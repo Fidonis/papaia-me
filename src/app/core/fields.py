@@ -39,44 +39,72 @@ class RuntimeWidening(ValueError):  # noqa: N818 - names what the module did, no
 # -- narrowing ---------------------------------------------------------------------
 
 
-def _runtime_options(raw: object, f: Field) -> tuple[Option, ...]:
+def token(value: object) -> str | None:
+    """The form's string for an option value of the module (str, int or bool)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return value
+    return None
+
+
+def _wire_of(value: object) -> str:
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int):
+        return "int"
+    return "str"
+
+
+def _runtime_options(raw: object, f: Field) -> tuple[tuple[Option, ...], str]:
     if not isinstance(raw, list) or len(raw) > MAX_OPTIONS:
         raise RuntimeWidening(f"{f.key}: options must be a list of at most {MAX_OPTIONS}")
     declared = {o.value: o for o in f.options or ()}
     out: list[Option] = []
+    wires: set[str] = set()
     for item in raw:
         value: object
         title_raw: object
-        if isinstance(item, str):
-            value, title_raw = item, None
-        elif isinstance(item, Mapping):
+        if isinstance(item, Mapping):
             value, title_raw = item.get("value"), item.get("title")
         else:
-            raise RuntimeWidening(f"{f.key}: option must be a value or a mapping")
-        if not isinstance(value, str) or not OPTION_VALUE.match(value):
+            value, title_raw = item, None
+        text = token(value)
+        if text is None or not OPTION_VALUE.match(text):
             raise RuntimeWidening(f"{f.key}: option value is not plain")
+        wires.add(_wire_of(value))
         if f.runtime_options:
             try:
                 title = (
                     localized(title_raw, TITLE_MAX)
                     if title_raw is not None
-                    else {"de": value, "en": value}
+                    else {"de": text, "en": text}
                 )
             except TextError as exc:
                 raise RuntimeWidening(f"{f.key}: option title: {exc}") from exc
-            out.append(Option(value, title))
+            out.append(Option(text, title))
         else:
-            if value not in declared:
-                raise RuntimeWidening(f"{f.key}: option {value!r} was not declared")
+            if text not in declared:
+                raise RuntimeWidening(f"{f.key}: option {text!r} was not declared")
             # Declared titles stay; the module cannot change the text at runtime.
-            out.append(declared[value])
+            out.append(declared[text])
     if len({o.value for o in out}) != len(out):
         raise RuntimeWidening(f"{f.key}: duplicate option values")
+    if len(wires) > 1:
+        raise RuntimeWidening(f"{f.key}: option values of mixed types")
     if f.options is not None:
         # Keep the declared order.
         order = {o.value: i for i, o in enumerate(f.options)}
         out.sort(key=lambda o: order[o.value])
-    return tuple(out)
+    return tuple(out), (wires.pop() if wires else f.wire)
+
+
+def _narrow_bools(raw: object, f: Field) -> tuple[bool, ...]:
+    if not isinstance(raw, list) or not raw or not all(isinstance(v, bool) for v in raw):
+        raise RuntimeWidening(f"{f.key}: options of a boolean must be true and/or false")
+    return tuple(dict.fromkeys(raw))
 
 
 def _bound(raw: object, key: str) -> int | None:
@@ -111,6 +139,8 @@ def _narrow_bounds(f: Field, raw: object) -> Field:
             f = replace(f, max_length=length)
         return f
     if f.type == "date":
+        # Other entries (a module may also name the last day) are not bounds of
+        # the contract and are not read.
         days = _bound(raw.get("max_days"), f.key)
         if days is not None:
             if days < 0 or (f.max_days is not None and days > f.max_days):
@@ -120,35 +150,66 @@ def _narrow_bounds(f: Field, raw: object) -> Field:
     raise RuntimeWidening(f"{f.key}: bounds for a {f.type} field")
 
 
-def narrow_group(group: Group, runtime: object) -> tuple[Field, ...]:
-    """The fields of `group` as the module's runtime answer narrows them."""
+def _narrow_field(f: Field, options: Mapping[str, Any], bounds: Mapping[str, Any]) -> Field:
+    if f.key in options:
+        if not f.supported:
+            raise RuntimeWidening(f"{f.key}: options for an unsupported field")
+        if f.type == "boolean":
+            f = replace(f, bools=_narrow_bools(options[f.key], f))
+        elif f.type in OPTION_TYPES:
+            narrowed, wire = _runtime_options(options[f.key], f)
+            f = replace(f, options=narrowed, wire=wire)
+        else:
+            raise RuntimeWidening(f"{f.key}: options for a {f.type} field")
+    if f.key in bounds:
+        f = _narrow_bounds(f, bounds[f.key])
+    return f
+
+
+def narrow(group: Group, runtime: object) -> tuple[tuple[Field, ...], tuple[str, ...]]:
+    """The fields of `group` as the module's runtime answer narrows them, and the
+    keys whose runtime entry was dropped.
+
+    An entry that would widen the declaration, or that cannot be read, is
+    dropped and never offered (contract 3.1); the field keeps its declaration.
+    For `options: runtime` that means: no options, so the field is not offered.
+    """
     if runtime is None:
         runtime = {}
     if not isinstance(runtime, Mapping):
-        raise RuntimeWidening("runtime must be a mapping")
+        return group.fields, ("runtime",)
     options = runtime.get("options") or {}
     bounds = runtime.get("bounds") or {}
-    if not isinstance(options, Mapping) or not isinstance(bounds, Mapping):
-        raise RuntimeWidening("runtime options and bounds must be mappings")
+    dropped: list[str] = []
+    if not isinstance(options, Mapping):
+        options, dropped = {}, ["options"]
+    if not isinstance(bounds, Mapping):
+        bounds, dropped = {}, [*dropped, "bounds"]
     by_key = {f.key: f for f in group.fields}
-    for key in [*options, *bounds]:
-        if key not in by_key:
-            raise RuntimeWidening(f"{key}: not a declared field")
+    dropped += [k for k in dict.fromkeys([*options, *bounds]) if k not in by_key]
     out: list[Field] = []
     for declared in group.fields:
-        f = declared
-        if f.key in options:
-            if f.type not in OPTION_TYPES or not f.supported:
-                raise RuntimeWidening(f"{f.key}: options for a {f.type} field")
-            f = replace(f, options=_runtime_options(options[f.key], f))
-        if f.key in bounds:
-            f = _narrow_bounds(f, bounds[f.key])
-        out.append(f)
-    return tuple(out)
+        try:
+            out.append(_narrow_field(declared, options, bounds))
+        except RuntimeWidening:
+            dropped.append(declared.key)
+            out.append(declared)
+    return tuple(out), tuple(dropped)
+
+
+def narrow_group(group: Group, runtime: object) -> tuple[Field, ...]:
+    """Like `narrow`, but refuses any answer from which something was dropped."""
+    fields, dropped = narrow(group, runtime)
+    if dropped:
+        raise RuntimeWidening(", ".join(dropped))
+    return fields
 
 
 def editable(f: Field) -> bool:
-    """A field the form can offer: supported and, for choices, with options."""
+    """A field the form can offer: supported, for choices with options, and not a
+    boolean the module fixed to one value."""
+    if f.type == "boolean" and f.bools is not None and len(f.bools) < 2:  # noqa: PLR2004
+        return False
     return f.supported and (f.type not in OPTION_TYPES or f.options is not None)
 
 
@@ -182,7 +243,9 @@ def validate(f: Field, value: Any, today: dt.date) -> str | None:  # noqa: PLR09
         return None if f.type != "boolean" else "invalid"
     t = f.type
     if t == "boolean":
-        return None if isinstance(value, bool) else "invalid"
+        if not isinstance(value, bool):
+            return "invalid"
+        return None if f.bools is None or value in f.bools else "invalid_choice"
     if t in ("choice", "person"):
         return None if isinstance(value, str) and value in _values(f) else "invalid_choice"
     if t in ("multi_choice", "ordered_multi_choice"):
@@ -206,12 +269,12 @@ def validate(f: Field, value: Any, today: dt.date) -> str | None:  # noqa: PLR09
             return "pattern_mismatch"
         return None
     if t == "time_range":
-        if not isinstance(value, Mapping) or set(value) != {"from", "to"}:
+        if not isinstance(value, Mapping) or set(value) != {"start", "end"}:
             return "invalid"
-        start, end = value["from"], value["to"]
-        if not all(isinstance(v, str) and _TIME.match(v) for v in (start, end)):
+        # An end before the start crosses midnight (contract 1.1).
+        if not all(isinstance(value[k], str) and _TIME.match(value[k]) for k in ("start", "end")):
             return "invalid_time"
-        return None if start < end else "invalid_range"
+        return None
     if t == "date":
         return _check_date(f, value, today)
     return "unsupported"
@@ -224,7 +287,48 @@ def from_module(f: Field, value: Any, today: dt.date) -> Any:
     outside the window of today and is still the module's current value.
     """
     probe = replace(f, max_days=None) if f.type == "date" else f
+    value = _from_wire(f, value)
     return value if validate(probe, value, today) is None else None
+
+
+def _from_wire(f: Field, value: Any) -> Any:
+    if f.type in ("choice",) and not isinstance(value, str):
+        return token(value)
+    if f.type in ("multi_choice", "ordered_multi_choice") and isinstance(value, list):
+        return [token(v) for v in value]
+    if f.type == "person" and isinstance(value, Mapping):
+        # Contract 1.1: a person is read as {"id": <sub>, "display": <name>}.
+        pid = value.get("id")
+        return pid if isinstance(pid, str) else None
+    return value
+
+
+def person_display(value: Any) -> str | None:
+    """The name a module sends with a person ({"id", "display"}), if any."""
+    if isinstance(value, Mapping):
+        display = value.get("display")
+        if isinstance(display, str):
+            return display
+    return None
+
+
+def to_module(f: Field, value: Any) -> Any:
+    """A checked form value in the JSON type the module uses."""
+    if value is None:
+        return None
+    if f.type == "choice" and f.wire != "str":
+        return _to_wire(f.wire, value)
+    if f.type in ("multi_choice", "ordered_multi_choice") and f.wire != "str":
+        return [_to_wire(f.wire, v) for v in value]
+    return value
+
+
+def _to_wire(wire: str, text: str) -> Any:
+    if wire == "int":
+        return int(text)
+    if wire == "bool":
+        return text == "true"
+    return text
 
 
 # -- forms -------------------------------------------------------------------------
@@ -244,11 +348,16 @@ def parse_field_input(  # noqa: PLR0911
 ) -> tuple[Any, str | None]:
     name = form_name(group, f.key)
     t = f.type
+    value: Any
     if t == "boolean":
-        return bool(form.get(name)), None
+        if f.bools is not None and len(f.bools) == 1:
+            # Fixed by the module; the disabled box is not sent by the browser.
+            return f.bools[0], None
+        checked = bool(form.get(name))
+        return checked, validate(f, checked, today)
     if t in ("choice", "person"):
         raw = _one(form, name)
-        value: Any = raw or None
+        value = raw or None
     elif t == "multi_choice":
         picked = set(form.get(name) or [])
         known = _values(f)
@@ -271,10 +380,10 @@ def parse_field_input(  # noqa: PLR0911
     elif t == "text":
         value = (form.get(name) or [""])[-1]
     elif t == "time_range":
-        start, end = _one(form, name + ".from"), _one(form, name + ".to")
+        start, end = _one(form, name + ".start"), _one(form, name + ".end")
         if not start and not end:
             return None, None
-        value = {"from": start, "to": end}
+        value = {"start": start, "end": end}
     elif t == "date":
         value = _one(form, name) or None
     else:
@@ -303,7 +412,7 @@ def raw_input(
     for f in fields:
         name = form_name(group, f.key)
         if f.type == "time_range":
-            out[f.key] = {"from": _one(form, name + ".from"), "to": _one(form, name + ".to")}
+            out[f.key] = {"start": _one(form, name + ".start"), "end": _one(form, name + ".end")}
         elif f.type in ("multi_choice", "ordered_multi_choice"):
             out[f.key] = list(form.get(name) or [])
         elif f.type == "boolean":

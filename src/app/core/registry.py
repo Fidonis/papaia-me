@@ -11,6 +11,7 @@ generation, is kept but shown read-only.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import re
 from collections.abc import Mapping
@@ -51,7 +52,7 @@ PATH = re.compile(r"^(/[A-Za-z0-9_.-]+)+$")
 AUDIENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 OPTION_VALUE = re.compile(r"^[A-Za-z0-9_.:@-]{1,64}$")
 
-MAX_OPTIONS = 200
+MAX_OPTIONS = 64
 MAX_GROUPS = 50
 MAX_FIELDS = 50
 TEXT_LENGTH_MAX = 2000
@@ -86,6 +87,11 @@ class Field:
     pattern: str | None = None
     max_days: int | None = None
     supported: bool = True
+    # JSON type the module uses for option values: "str", or "int"/"bool" when its
+    # runtime answer names them so; the form always works with strings.
+    wire: str = "str"
+    # A boolean the module narrowed to some of true/false (runtime.options).
+    bools: tuple[bool, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +117,7 @@ class Endpoint:
     base_path: str
     audience: str
     port: int | None = None
+    scheme: str = "http"
 
 
 @dataclass(frozen=True)
@@ -331,6 +338,9 @@ def parse_module(raw: object) -> Module:
         raise DeclarationError(f"{name}: endpoint.service must be a service name")
     if not isinstance(audience, str) or not AUDIENCE.match(audience):
         raise DeclarationError(f"{name}: endpoint.audience missing")
+    scheme = ep.get("scheme", "http")
+    if scheme not in ("http", "https"):
+        raise DeclarationError(f"{name}: endpoint.scheme must be http or https")
     port = _int(ep.get("port"), f"{name}: endpoint.port")
     if port is not None and not 1 <= port <= 65535:  # noqa: PLR2004 - TCP port range
         raise DeclarationError(f"{name}: endpoint.port out of range")
@@ -352,7 +362,7 @@ def parse_module(raw: object) -> Module:
         api=api,
         module=name,
         title=_text(raw.get("title"), TITLE_MAX, f"{name}.title"),
-        endpoint=Endpoint(service, base_path, audience, port),
+        endpoint=Endpoint(service, base_path, audience, port, str(scheme)),
         data=DataLinks(
             summary=_path(data.get("summary"), f"{name}: data.summary", required=False),
             export=_path(data.get("export"), f"{name}: data.export", required=False),
@@ -362,8 +372,15 @@ def parse_module(raw: object) -> Module:
     )
 
 
+REGISTRY_FORMAT = 1
+
+
 def parse_registry(raw: object) -> Registry:
     if not isinstance(raw, Mapping):
+        return Registry()
+    fmt = raw.get("registry", REGISTRY_FORMAT)
+    if fmt != REGISTRY_FORMAT:
+        log.warning("registry format %r is not served; no module is shown", fmt)
         return Registry()
     modules: list[Module] = []
     rejected: list[str] = []
@@ -402,11 +419,16 @@ def load_registry(path: Path) -> Registry:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Registry()
+    # The core writes the registry as JSON (contract 1.3); YAML is read for
+    # hand-written files in development.
     try:
-        raw = yaml.safe_load(text)
-    except yaml.YAMLError:
-        log.warning("registry %s is not valid YAML", path)
-        return Registry()
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        try:
+            raw = yaml.safe_load(text)
+        except yaml.YAMLError:
+            log.warning("registry %s is neither JSON nor YAML", path)
+            return Registry()
     return parse_registry(raw)
 
 

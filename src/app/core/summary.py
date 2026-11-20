@@ -47,7 +47,7 @@ def _part(f: Field, value: Any, lang: str, _: Callable[[str], str]) -> str | Non
         short = text if len(text) <= TEXT_PREVIEW else text[: TEXT_PREVIEW - 1] + "…"
         return f"{title}: {short}"
     if t == "time_range":
-        return f"{title}: {value['from']}–{value['to']}"
+        return f"{title}: {value['start']}–{value['end']}"
     if t == "date":
         return f"{title}: {value}"
     return None

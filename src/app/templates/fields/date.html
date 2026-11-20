@@ -1,0 +1,3 @@
+<label for="{{ fs.id }}" class="block font-medium">{{ fs.title }}</label>
+<input type="date" class="input input-bordered input-sm mt-1" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+{% if fs.field.max_days is not none %}<span class="ml-2 text-sm">{{ _("at most %(n)s days ahead") | format(n=fs.field.max_days) }}</span>{% endif %}

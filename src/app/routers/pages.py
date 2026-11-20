@@ -1,0 +1,592 @@
+"""Pages of the area: start page, group pages, collections, search, language.
+
+Every page works as a plain form without script (concept 3.4). Each save puts
+one whole group with the module's ETag; a conflict (412) reloads the group,
+a module's 422 is shown per field, and `step_up_required` leads through a
+fresh sign-in and back to the filled form.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import RedirectResponse, Response
+from starlette.datastructures import FormData
+
+from app.auth.csrf import csrf_ok
+from app.auth.session import Session
+from app.core.fields import editable, parse_form
+from app.core.modules import ITEM_ID, GroupView, ModuleClient, ModuleView, WriteResult
+from app.core.registry import Module, Registry
+from app.core.summary import sentence
+from app.core.text import pick
+from app.forms import error_text, field_states, move, submitted
+from app.i18n import LANGS
+from app.web import error_page, lang_of, render, require_session, safe_next, translator
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+
+def _registry(request: Request) -> Registry:
+    registry: Registry = request.app.state.registry.get()
+    return registry
+
+
+def _client(request: Request) -> ModuleClient:
+    client: ModuleClient = request.app.state.modules
+    return client
+
+
+def _form(form: FormData) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for key, value in form.multi_items():
+        if isinstance(value, str):
+            out.setdefault(key, []).append(value)
+    return out
+
+
+def _remember(session: Session, view: ModuleView) -> None:
+    if view.state == "forbidden":
+        session.hidden_modules.add(view.module.module)
+    else:
+        session.hidden_modules.discard(view.module.module)
+
+
+async def _load(
+    request: Request, session: Session, module_name: str, group_id: str
+) -> tuple[Module, GroupView] | Response:
+    _ = translator(request)
+    registry = _registry(request)
+    module = registry.module(module_name)
+    group = module.group(group_id) if module else None
+    if module is None or group is None:
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    view = await _client(request).read(session, module, dt.date.today())
+    _remember(session, view)
+    if view.state == "forbidden":
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    gv = next(g for g in view.groups if g.group.id == group_id)
+    return module, gv
+
+
+# -- start page ----------------------------------------------------------------------
+
+
+@router.get("/")
+async def home(request: Request) -> Response:
+    session = require_session(request)
+    lang = lang_of(request, session)
+    _ = translator(request)
+    registry = _registry(request)
+    views = await _client(request).read_all(session, registry.modules, dt.date.today())
+    tiles: list[dict[str, Any]] = []
+    for view in views:
+        _remember(session, view)
+        if view.state == "forbidden":
+            continue
+        tiles.append(
+            {
+                "module": view.module,
+                "state": view.state,
+                "groups": [
+                    {
+                        "view": g,
+                        "sentence": sentence(g, lang, _),
+                        "empty": g.group.collection and g.state == "ok" and not g.items,
+                    }
+                    for g in view.groups
+                ],
+            }
+        )
+    connected = sum(1 for v in views if v.state != "forbidden")
+    return render(
+        request,
+        "home.html",
+        session,
+        active="home",
+        tiles=tiles,
+        connected=connected,
+        others=len(registry.not_connected),
+        rejected=registry.rejected,
+    )
+
+
+# -- group pages -------------------------------------------------------------------------
+
+
+def _group_page(
+    request: Request,
+    session: Session,
+    gv: GroupView,
+    *,
+    status_code: int = 200,
+    form_values: dict[str, Any] | None = None,
+    errors: dict[str, str] | None = None,
+    notice: str = "",
+    notice_kind: str = "info",
+    saved: bool = False,
+    create_values: dict[str, Any] | None = None,
+    create_errors: dict[str, str] | None = None,
+    form_etag: str | None = None,
+) -> Response:
+    lang = lang_of(request, session)
+    _ = translator(request)
+    g = gv.group
+    writable = gv.writable
+    states = []
+    if not g.collection:
+        states = field_states(
+            g.id,
+            gv.fields,
+            form_values if form_values is not None else gv.values,
+            lang,
+            _,
+            writable=writable,
+            errors=errors,
+            from_form=form_values is not None,
+        )
+    items = []
+    if g.collection and gv.items is not None:
+        for item in gv.items:
+            renew_fields = [f for f in gv.fields if f.type == "date"]
+            items.append(
+                {
+                    "item": item,
+                    "shown": _item_text(gv, item.values, lang),
+                    "renew": field_states(
+                        g.id,
+                        renew_fields,
+                        item.values,
+                        lang,
+                        _,
+                        writable=writable,
+                        id_prefix=f"{item.id}--",
+                    ),
+                }
+            )
+    create = []
+    if g.collection:
+        create = field_states(
+            g.id,
+            gv.fields,
+            create_values,
+            lang,
+            _,
+            writable=writable,
+            errors=create_errors,
+            id_prefix="",
+            from_form=create_values is not None,
+        )
+    all_errors = {**(errors or {}), **(create_errors or {})}
+    summary = []
+    source = states if not g.collection else create
+    for fs in source:
+        if fs.error:
+            summary.append({"href": "#" + fs.anchor, "text": f"{fs.title}: {fs.error_text}"})
+    if "" in all_errors:
+        summary.append({"href": "", "text": error_text(all_errors[""], None, _)})
+    return render(
+        request,
+        "group.html",
+        session,
+        status_code,
+        active=gv.key,
+        gv=gv,
+        module=gv.module,
+        group=g,
+        states=states,
+        items=items,
+        create=create,
+        writable=writable,
+        notice=notice,
+        notice_kind=notice_kind,
+        saved=saved,
+        can_undo=gv.key in session.undo,
+        error_summary=summary,
+        state_text=_state_text(gv, _),
+        form_etag=form_etag or gv.etag or "",
+    )
+
+
+def _state_text(gv: GroupView, _: Callable[[str], str]) -> str:
+    return {
+        "unreachable": _(
+            "This module is currently unreachable. Values are not shown; nothing was changed."
+        ),
+        "unsupported": _(
+            "This module uses a contract version that is not supported here. "
+            "The settings are shown read-only; please change them in the module."
+        ),
+        "widened": _(
+            "The module offered more than it declared at installation. The group "
+            "is shown read-only."
+        ),
+        "invalid": _(
+            "The module answered in a form this area cannot read. The group is shown read-only."
+        ),
+        "missing": _("The module sent no values for this group."),
+    }.get(gv.state, "")
+
+
+def _item_text(gv: GroupView, values: dict[str, Any], lang: str) -> list[tuple[str, str]]:
+    out = []
+    for f in gv.fields:
+        v = values.get(f.key)
+        if v is None:
+            continue
+        if f.options:
+            titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
+            shown = (
+                ", ".join(titles.get(str(x), str(x)) for x in v)
+                if isinstance(v, list)
+                else titles.get(v, v)
+            )
+        elif isinstance(v, dict):
+            shown = f"{v.get('from', '')}–{v.get('to', '')}"
+        else:
+            shown = str(v)
+        out.append((pick(f.title, lang), shown))
+    return out
+
+
+@router.get("/m/{module_name}/{group_id}")
+async def group_page(request: Request, module_name: str, group_id: str) -> Response:
+    session = require_session(request)
+    _ = translator(request)
+    loaded = await _load(request, session, module_name, group_id)
+    if isinstance(loaded, Response):
+        return loaded
+    _module, gv = loaded
+    flash = session.flash.pop(gv.key, None)
+    draft = session.drafts.pop(gv.key, None)
+    if draft is not None and gv.writable:
+        form = draft["form"]
+        notice = _("Sign-in confirmed. Please save once more.")
+        if gv.group.collection:
+            values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
+            return _group_page(request, session, gv, create_values=values, notice=notice)
+        values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
+        return _group_page(
+            request,
+            session,
+            gv,
+            form_values=values,
+            notice=notice,
+            form_etag=(form.get("_etag") or [""])[-1] or None,
+        )
+    return _group_page(
+        request,
+        session,
+        gv,
+        saved=flash == "saved",
+        notice={"saved": _("Saved."), "created": _("Entry added."), "done": _("Done.")}.get(
+            flash or "", ""
+        ),
+        notice_kind="success" if flash else "info",
+    )
+
+
+def _after_write(
+    request: Request,
+    session: Session,
+    gv: GroupView,
+    result: WriteResult,
+    form: dict[str, list[str]],
+    *,
+    retry_values: dict[str, Any] | None,
+    create: bool = False,
+    form_etag: str | None = None,
+) -> Response | None:
+    """The common answers to a write; None when it succeeded."""
+    _ = translator(request)
+    path = f"/m/{gv.module.module}/{gv.group.id}"
+    if result.status == "ok":
+        return None
+    if result.status == "step_up":
+        # Keep what was typed, only in the server-side session, until the person is back.
+        session.drafts[gv.key] = {"form": form}
+        return RedirectResponse(f"/auth/step-up?next={path}", 303)
+    if result.status == "invalid":
+        kw = (
+            {"create_values": retry_values, "create_errors": result.errors}
+            if create
+            else {"form_values": retry_values, "errors": result.errors, "form_etag": form_etag}
+        )
+        return _group_page(request, session, gv, status_code=422, **kw)
+    if result.status == "unreachable":
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=503,
+            notice_kind="error",
+            notice=_("The module did not answer. Nothing was saved; please try again later."),
+        )
+    if result.status == "forbidden":
+        return error_page(
+            request,
+            403,
+            _("Not allowed"),
+            _("The module did not allow this change. Nothing was saved."),
+        )
+    return _group_page(
+        request,
+        session,
+        gv,
+        status_code=502,
+        notice_kind="error",
+        notice=_("The module refused the change. Nothing was saved."),
+    )
+
+
+async def _post_prelude(
+    request: Request, module_name: str, group_id: str
+) -> tuple[Session, dict[str, list[str]], GroupView] | Response:
+    session = require_session(request)
+    _ = translator(request)
+    form = _form(await request.form())
+    if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
+        return error_page(
+            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
+        )
+    loaded = await _load(request, session, module_name, group_id)
+    if isinstance(loaded, Response):
+        return loaded
+    _module, gv = loaded
+    if gv.state == "unreachable":
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=503,
+            notice_kind="error",
+            notice=_("The module did not answer. Nothing was saved; please try again later."),
+        )
+    if not gv.writable:
+        return _group_page(request, session, gv, status_code=409)
+    return session, form, gv
+
+
+@router.post("/m/{module_name}/{group_id}")
+async def group_post(request: Request, module_name: str, group_id: str) -> Response:  # noqa: PLR0911
+    prelude = await _post_prelude(request, module_name, group_id)
+    if isinstance(prelude, Response):
+        return prelude
+    session, form, gv = prelude
+    _ = translator(request)
+    g = gv.group
+    path = f"/m/{module_name}/{group_id}"
+    if g.collection:
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    action = (form.get("_action") or ["save"])[-1]
+    client = _client(request)
+    typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
+    if gv.etag is None or gv.values is None:
+        return _group_page(request, session, gv, status_code=409)
+    # The version the form was built from; a change in between is a conflict (412).
+    seen = (form.get("_etag") or [""])[-1]
+    etag = seen if seen and len(seen) <= 256 and seen.isprintable() else gv.etag  # noqa: PLR2004
+
+    if action.startswith("move:"):
+        parts = action.split(":")
+        if len(parts) == 4 and parts[3] in ("up", "down"):  # noqa: PLR2004
+            key, value, direction = parts[1], parts[2], parts[3]
+            if key in typed and isinstance(typed[key], dict):
+                typed[key] = move(typed[key], value, direction)
+        return _group_page(
+            request,
+            session,
+            gv,
+            form_values=typed,
+            form_etag=etag,
+            notice=_("Order changed, not saved yet."),
+        )
+
+    if action == "undo":
+        previous = session.undo.get(gv.key)
+        if previous is None:
+            return _group_page(
+                request, session, gv, status_code=409, notice=_("There is nothing to undo.")
+            )
+        values = previous
+    elif action == "reset":
+        values = {f.key: (f.default if f.has_default else gv.values.get(f.key)) for f in gv.fields}
+    else:
+        values, errors = parse_form(g.id, gv.fields, form, dt.date.today())
+        # Fields the form cannot offer keep the module's value.
+        for f in gv.fields:
+            if not editable(f):
+                values[f.key] = gv.values.get(f.key)
+                errors.pop(f.key, None)
+        if errors:
+            return _group_page(
+                request,
+                session,
+                gv,
+                status_code=422,
+                form_values=typed,
+                errors=errors,
+                form_etag=etag,
+            )
+
+    result = await client.put_group(session, gv.module, g, values, etag)
+    if result.status == "stale":
+        fresh = await _load(request, session, module_name, group_id)
+        if isinstance(fresh, Response):
+            return fresh
+        return _group_page(
+            request,
+            session,
+            fresh[1],
+            status_code=409,
+            notice_kind="warning",
+            notice=_(
+                "These settings were changed elsewhere in the meantime. The current "
+                "version has been reloaded; your input was not saved."
+            ),
+        )
+    answer = _after_write(request, session, gv, result, form, retry_values=typed, form_etag=etag)
+    if answer is not None:
+        return answer
+    if action == "undo":
+        session.undo.pop(gv.key, None)
+    else:
+        session.undo[gv.key] = dict(gv.values)
+    session.flash[gv.key] = "saved"
+    return RedirectResponse(path, 303)
+
+
+@router.post("/m/{module_name}/{group_id}/items")
+async def item_create(request: Request, module_name: str, group_id: str) -> Response:
+    prelude = await _post_prelude(request, module_name, group_id)
+    if isinstance(prelude, Response):
+        return prelude
+    session, form, gv = prelude
+    _ = translator(request)
+    g = gv.group
+    if not g.collection or "create" not in g.operations:
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
+    values, errors = parse_form(g.id, gv.fields, form, dt.date.today())
+    if errors:
+        return _group_page(
+            request, session, gv, status_code=422, create_values=typed, create_errors=errors
+        )
+    result = await _client(request).create_item(session, gv.module, g, values)
+    answer = _after_write(request, session, gv, result, form, retry_values=typed, create=True)
+    if answer is not None:
+        return answer
+    session.flash[gv.key] = "created"
+    return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
+
+
+@router.post("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
+async def item_operation(
+    request: Request, module_name: str, group_id: str, item_id: str, operation: str
+) -> Response:
+    _ = translator(request)
+    if not ITEM_ID.match(item_id) or item_id in (".", ".."):
+        require_session(request)
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    prelude = await _post_prelude(request, module_name, group_id)
+    if isinstance(prelude, Response):
+        return prelude
+    session, form, gv = prelude
+    g = gv.group
+    item = next((i for i in gv.items or [] if i.id == item_id), None)
+    if not g.collection or operation not in g.operations or operation == "create" or item is None:
+        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+    values: dict[str, Any] = {}
+    if operation == "renew":
+        date_fields = [f for f in gv.fields if f.type == "date"]
+        values, errors = parse_form(g.id, date_fields, form, dt.date.today())
+        if errors:
+            return _group_page(
+                request,
+                session,
+                gv,
+                status_code=422,
+                notice_kind="error",
+                notice=_("Please check the new date."),
+            )
+    result = await _client(request).operate_item(
+        session, gv.module, g, item, operation=operation, values=values
+    )
+    if result.status == "stale":
+        fresh = await _load(request, session, module_name, group_id)
+        if isinstance(fresh, Response):
+            return fresh
+        return _group_page(
+            request,
+            session,
+            fresh[1],
+            status_code=409,
+            notice_kind="warning",
+            notice=_(
+                "This entry was changed elsewhere in the meantime. The current version "
+                "has been reloaded."
+            ),
+        )
+    answer = _after_write(request, session, gv, result, form, retry_values=None)
+    if answer is not None:
+        return answer
+    session.flash[gv.key] = "done"
+    return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
+
+
+# -- search and language ------------------------------------------------------------------
+
+
+@router.get("/search")
+async def search(request: Request, q: str = "") -> Response:
+    session = require_session(request)
+    lang = lang_of(request, session)
+    needle = q.strip().casefold()[:100]
+    hits: list[dict[str, str]] = []
+    if needle:
+        for m in _registry(request).modules:
+            if m.module in session.hidden_modules:
+                continue
+            for g in m.groups:
+                base = f"/m/{m.module}/{g.id}"
+                if needle in (pick(g.title, lang) + " " + pick(g.description, lang)).casefold():
+                    hits.append(
+                        {
+                            "href": base,
+                            "title": pick(g.title, lang),
+                            "where": pick(m.title, lang),
+                            "text": pick(g.description, lang),
+                        }
+                    )
+                for f in g.fields:
+                    text = pick(f.title, lang) + " " + pick(f.hint, lang)
+                    if needle in text.casefold():
+                        hits.append(
+                            {
+                                "href": f"{base}#{g.id}--{f.key}",
+                                "title": pick(f.title, lang),
+                                "where": f"{pick(m.title, lang)} › {pick(g.title, lang)}",
+                                "text": pick(f.hint, lang),
+                            }
+                        )
+    return render(request, "search.html", session, active="search", q=q[:100], hits=hits)
+
+
+@router.post("/language")
+async def language(request: Request) -> Response:
+    session = require_session(request)
+    form = _form(await request.form())
+    _ = translator(request)
+    if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
+        return error_page(
+            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
+        )
+    lang = (form.get("lang") or [""])[-1]
+    if lang in LANGS:
+        session.lang = lang
+    return RedirectResponse(safe_next((form.get("next") or ["/"])[-1]), 303)

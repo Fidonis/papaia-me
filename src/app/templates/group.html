@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ t(group.title) }}{% endblock %}
+{% block content %}
+<nav aria-label="{{ _("Breadcrumb") }}" class="text-sm">
+  <a class="link" href="/">{{ _("Overview") }}</a> › <span aria-current="page">{{ t(group.title) }}</span>
+</nav>
+<div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+  <h1 class="font-brand text-2xl font-bold">{{ t(group.title) }}</h1>
+  <p class="text-sm">{{ _("Module:") }} {{ t(module.title) }}</p>
+</div>
+{% if group.description %}<p class="mt-1">{{ t(group.description) }}</p>{% endif %}
+<p class="mt-1 text-sm">{{ _("Data class:") }} {{ {"public": _("public"), "internal": _("internal"), "confidential": _("confidential"), "personal": _("personal data"), "special": _("special categories of personal data")}[group.data_class] }}</p>
+{% if group.sensitive and writable %}
+<p class="mt-1 text-sm">{{ _("Before a change is saved you may be asked to sign in again.") }}</p>
+{% endif %}
+
+{% if state_text %}
+<div role="status" class="alert alert-warning mt-4"><p>{{ state_text }}</p></div>
+{% endif %}
+
+{% if error_summary %}
+<div id="error-summary" role="alert" tabindex="-1" autofocus class="alert alert-error mt-4 block">
+  <h2 class="font-semibold">{{ _("Please check your input") }}</h2>
+  <ul class="mt-1 list-disc pl-6">
+    {% for e in error_summary %}
+    <li>{% if e.href %}<a class="link" href="{{ e.href }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div role="status" class="mt-4">
+  {% if notice %}
+  <div class="alert {{ {'success': 'alert-success', 'warning': 'alert-warning', 'error': 'alert-error'}.get(notice_kind, 'alert-info') }} flex flex-wrap items-center gap-3">
+    <p>{{ notice }}</p>
+    {% if saved and can_undo %}
+    <form method="post" action="/m/{{ module.module }}/{{ group.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="_etag" value="{{ form_etag }}">
+      <button class="btn btn-sm" name="_action" value="undo">{{ _("Undo") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not group.collection %}
+<form method="post" action="/m/{{ module.module }}/{{ group.id }}" class="mt-4" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# The version the person sees; saving sends it as If-Match (concept 3.2). #}
+  <input type="hidden" name="_etag" value="{{ form_etag }}">
+  {# Pressing Enter in a field saves; this button comes first so it is the form's default. #}
+  <button class="hidden" name="_action" value="save" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
+  <fieldset{% if not writable %} disabled{% endif %} id="group-{{ group.id }}" class="card bg-base-100 border border-base-300 p-4">
+    <legend class="px-1 text-lg font-semibold">{{ t(group.title) }}</legend>
+    {% for fs in states %}
+    {% include "_field.html" %}
+    {% endfor %}
+    <div class="mt-6 flex flex-wrap gap-3">
+      <button class="btn btn-primary" name="_action" value="save">{{ _("Save") }}</button>
+      <button class="btn btn-outline" name="_action" value="reset">{{ _("Reset to defaults") }}</button>
+    </div>
+  </fieldset>
+</form>
+{% else %}
+<section class="mt-4 card bg-base-100 border border-base-300 p-4" aria-labelledby="entries">
+  <h2 id="entries" class="text-lg font-semibold">{{ _("Entries") }}</h2>
+  {% if gv.state == "ok" and not items %}
+  <p class="mt-2">{{ _("No entries.") }}</p>
+  {% endif %}
+  {% if items %}
+  <ul class="mt-2 grid gap-3">
+    {% for row in items %}
+    <li class="rounded-lg border border-base-300 p-3">
+      <p class="font-medium">{{ {"active": _("Active"), "ended": _("Ended"), "scheduled": _("Scheduled")}.get(row.item.state, row.item.state) }}</p>
+      <dl class="mt-1 grid grid-cols-[auto,1fr] gap-x-3 text-sm">
+        {% for label, text in row.shown %}
+        <dt>{{ label }}</dt><dd>{{ text }}</dd>
+        {% endfor %}
+      </dl>
+      {% if writable and row.item.state != "ended" %}
+      <div class="mt-2 flex flex-wrap items-end gap-3">
+        {% if "renew" in group.operations and row.renew %}
+        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/renew" class="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% for fs in row.renew %}
+          {% include "_field.html" %}
+          {% endfor %}
+          <button class="btn btn-sm">{{ _("Renew") }}</button>
+        </form>
+        {% endif %}
+        {% if "end" in group.operations %}
+        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline">{{ _("End") }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% if "create" in group.operations %}
+<form method="post" action="/m/{{ module.module }}/{{ group.id }}/items" class="mt-4" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <fieldset{% if not writable %} disabled{% endif %} id="group-{{ group.id }}" class="card bg-base-100 border border-base-300 p-4">
+    <legend class="px-1 text-lg font-semibold">{{ _("New entry") }}: {{ t(group.title) }}</legend>
+    {% for fs in create %}
+    {% include "_field.html" %}
+    {% endfor %}
+    <div class="mt-6"><button class="btn btn-primary">{{ _("Add") }}</button></div>
+  </fieldset>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

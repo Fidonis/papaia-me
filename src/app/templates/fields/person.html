@@ -1,0 +1,8 @@
+{# A person is chosen from the list the module offers, never typed in. #}
+<label for="{{ fs.id }}" class="block font-medium">{{ fs.title }}</label>
+<select id="{{ fs.id }}" name="{{ fs.name }}" class="select select-bordered select-sm mt-1 w-full max-w-sm"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+  <option value="">{{ _("Please choose a person") }}</option>
+  {% for option, selected in fs.rows %}
+  <option value="{{ option.value }}"{% if selected %} selected{% endif %}>{{ t(option.title) }}</option>
+  {% endfor %}
+</select>

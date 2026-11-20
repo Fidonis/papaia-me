@@ -1,0 +1,19 @@
+{# Order by buttons, not only by dragging; works without script (concept 3.4). #}
+<fieldset>
+  <legend class="font-medium">{{ fs.title }} ({{ _("order") }})</legend>
+  <ol class="mt-1 grid gap-1">
+    {% for option, checked in fs.rows %}
+    <li class="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="{{ fs.name }}.order" value="{{ option.value }}">
+      <input type="checkbox" class="checkbox checkbox-sm" id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+      <label for="{{ fs.id }}-{{ option.value }}" class="min-w-[10rem]">{{ t(option.title) }}</label>
+      {% if not loop.first %}
+      <button class="btn btn-xs btn-ghost" name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:up" aria-label="{{ _("%(option)s up") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ _("Up") }}</button>
+      {% endif %}
+      {% if not loop.last %}
+      <button class="btn btn-xs btn-ghost" name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:down" aria-label="{{ _("%(option)s down") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ _("Down") }}</button>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</fieldset>

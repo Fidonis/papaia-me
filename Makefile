@@ -85,7 +85,3 @@ assets: ## Rebuild the front end assets into src/app/static (needs Docker)
 .PHONY: image
 image: ## Build the image papaia-me:dev
 	docker build -f docker/me/Dockerfile -t papaia-me:dev .
-
-.PHONY: demo
-demo: ## Run the area with a stand-in sign-in and stand-in modules on http://localhost:56900
-	$(UV_RUN) python scripts/demo.py

@@ -28,6 +28,3 @@ node_modules/
 .vscode/
 *.swp
 .DS_Store
-
-# --- Demo run output -------------------------------------------------------
-.demo/

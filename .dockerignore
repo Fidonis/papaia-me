@@ -16,4 +16,3 @@ spikes
 .env.*
 *.pem
 *.key
-.demo

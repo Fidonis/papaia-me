@@ -327,7 +327,12 @@ def test_flow_person_search_is_understood(world: World, flow: Module) -> None:
     deputies = next(g for g in flow.groups if g.id == "deputies")
     found = run(world, Replay("flow", "persons"), lambda c, s: c.persons(s, flow, deputies, "xa"))
     assert found.status == "ok"
-    assert found.persons == [Person("P-xaver", "Xaver Ernst")]
+    # Flow shows a part of the login next to the name, so two persons of the same name
+    # differ in the picker; the area shows that display as sent.
+    assert found.persons == [Person("P-xaver", "Xaver Ernst (xa…st)")]
+    assert [p.display for p in found.persons] == [
+        p["display"] for p in exchange("flow", "persons")["body"]["persons"]
+    ]
     # The bound Flow refuses is the bound the area keeps itself: it never sends that query.
     refused = exchange("flow", "persons-400")
     short = refused["request"]["path"].split("q=", 1)[1]

@@ -19,10 +19,9 @@ readonly PATTERN_B64='XGIoY2xhdWRlfGFudGhyb3BpY3xvcGVuYWl8Y2hhdGdwdHxncHR8Y29waW
 
 pattern="$(printf '%s' "$PATTERN_B64" | base64 -d 2>/dev/null || printf '%s' "$PATTERN_B64" | base64 -D)"
 
-# Fixed identifiers: the engineering reference file name, the platform name
-# and the directory `ai/` of the core repository.
+# Fixed identifiers: the platform name and the directory `ai/` of the core
+# repository.
 readonly -a ALLOWED=(
-  "AGENTS.md"
   "Fidonis AI Plattform"
   "Fidonis AI Platform"
   "src/ai/"

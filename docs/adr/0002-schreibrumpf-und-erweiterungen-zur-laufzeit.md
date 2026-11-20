@@ -1,12 +1,12 @@
 ---
 adr: 0002
 title: Schlichter Schreibrumpf und verworfene Erweiterungen zur Laufzeit
-status: Accepted
+status: Superseded
 date: 2026-11-20
 tags:
   - vertrag
 supersedes: null
-superseded_by: null
+superseded_by: 0003
 ---
 
 # 0002. Schlichter Schreibrumpf und verworfene Erweiterungen zur Laufzeit

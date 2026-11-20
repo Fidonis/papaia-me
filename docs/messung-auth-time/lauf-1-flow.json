@@ -1,0 +1,209 @@
+{
+  "first_exchange": {
+    "auth_time_present": true,
+    "claims": {
+      "acr": "1",
+      "allowed-origins": [
+        "http://127.0.0.1"
+      ],
+      "aud": "flow",
+      "auth_time": 1795168567,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168867,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168567,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "preferred_username": "anna",
+      "realm_access": {
+        "roles": [
+          "offline_access",
+          "uma_authorization",
+          "default-roles-papaia"
+        ]
+      },
+      "resource_access": {},
+      "scope": "aud-flow email profile",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "Bearer"
+    },
+    "lifetime_s": 300,
+    "status": 200
+  },
+  "first_sign_in": {
+    "access": {
+      "acr": "1",
+      "allowed-origins": [
+        "http://127.0.0.1"
+      ],
+      "aud": "account",
+      "auth_time": 1795168567,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168867,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168567,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "preferred_username": "anna",
+      "realm_access": {
+        "roles": [
+          "offline_access",
+          "uma_authorization",
+          "default-roles-papaia"
+        ]
+      },
+      "resource_access": {
+        "account": {
+          "roles": [
+            "manage-account",
+            "manage-account-links",
+            "view-profile"
+          ]
+        }
+      },
+      "scope": "openid email profile",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "Bearer"
+    },
+    "id": {
+      "acr": "1",
+      "at_hash": "x7rep8LJjBVXCJ_X8EUdKg",
+      "aud": "papaia-me",
+      "auth_time": 1795168567,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168867,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168567,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "nonce": "7ao2fiaaz11Qm_QVOZO1ew",
+      "preferred_username": "anna",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "ID"
+    },
+    "login_form_posted": true
+  },
+  "fresh_auth_time_newer": true,
+  "fresh_exchange": {
+    "auth_time_present": true,
+    "claims": {
+      "acr": "1",
+      "allowed-origins": [
+        "http://127.0.0.1"
+      ],
+      "aud": "flow",
+      "auth_time": 1795168570,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168870,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168570,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "preferred_username": "anna",
+      "realm_access": {
+        "roles": [
+          "offline_access",
+          "uma_authorization",
+          "default-roles-papaia"
+        ]
+      },
+      "resource_access": {},
+      "scope": "aud-flow email profile",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "Bearer"
+    },
+    "lifetime_s": 300,
+    "status": 200
+  },
+  "fresh_sign_in": {
+    "access": {
+      "acr": "1",
+      "allowed-origins": [
+        "http://127.0.0.1"
+      ],
+      "aud": "account",
+      "auth_time": 1795168570,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168870,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168570,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "preferred_username": "anna",
+      "realm_access": {
+        "roles": [
+          "offline_access",
+          "uma_authorization",
+          "default-roles-papaia"
+        ]
+      },
+      "resource_access": {
+        "account": {
+          "roles": [
+            "manage-account",
+            "manage-account-links",
+            "view-profile"
+          ]
+        }
+      },
+      "scope": "openid email profile",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "Bearer"
+    },
+    "id": {
+      "acr": "1",
+      "at_hash": "cVOT3tMPrVpz1BobpwjXWg",
+      "aud": "papaia-me",
+      "auth_time": 1795168570,
+      "azp": "papaia-me",
+      "email": "anna@example.org",
+      "email_verified": true,
+      "exp": 1795168870,
+      "family_name": "Test",
+      "given_name": "Anna",
+      "iat": 1795168570,
+      "iss": "http://127.0.0.1:43671/realms/papaia",
+      "jti": "<redacted>",
+      "name": "Anna Test",
+      "nonce": "15w4Pe8XzhFa0tua_pG7vQ",
+      "preferred_username": "anna",
+      "sid": "<redacted>",
+      "sub": "894aacd9-c062-43f6-8938-ec61381d0216",
+      "typ": "ID"
+    },
+    "login_form_posted": true
+  },
+  "pause_s": 3.0,
+  "two_audiences": {
+    "error": {
+      "error": "invalid_request",
+      "error_description": "Request not allowed"
+    },
+    "status": 400
+  }
+}

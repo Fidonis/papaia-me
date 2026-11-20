@@ -1,8 +1,10 @@
 # Vertragsannahmen
 
 Abgleich mit dem Vertrag v1 des Kerns (`docs/personal-settings-contract.md`,
-ADR 0015 im Repository `papaia`, Zweig `feat/personal-settings`) und mit den
-Formen, die Flow und Assist tatsächlich sprechen. Stand: 20.11.2026.
+ADR 0015 mit Nachtrag vom 20.11.2026 im Repository `papaia`, Zweig
+`feat/personal-settings`). Flow und Assist sprechen seit diesem Stand die
+Formen des Vertrags; der Bereich hat keine Sonderformen mehr (ADR 0003).
+Stand: 20.11.2026.
 
 ## Übernommen aus dem Vertrag des Kerns
 
@@ -28,65 +30,69 @@ Formen, die Flow und Assist tatsächlich sprechen. Stand: 20.11.2026.
   Erklärung erweitert oder nicht lesbar ist, wird verworfen und nie angeboten;
   das Feld behält seine Erklärung, die Gruppe bleibt schreibbar, ein Hinweis
   nennt es. Höchstens 64 Optionen.
-- **Fehler**: `code` aus dem eigenen Katalog übersetzt (`required`,
+- **Optionswerte** (Vertrag 1.1): Zeichenkette nach
+  `^[a-z0-9/][a-z0-9_./-]{0,254}$`, ganze Zahl (±2^53−1) oder Wahrheitswert; alle
+  Optionen eines Felds haben denselben Typ, ein Standardwert ebenfalls. Der
+  Bereich vergleicht als Text und schreibt im erklärten Typ zurück (Stufen von
+  Assist als Zahl, Ordner von Flow wie `/sales`).
+- **Laufzeitoptionen** (Vertrag 3.1) sind Objekte `{value, title?}`; ein
+  nackter Wert gilt als Erweiterung. Bei `options: runtime` ist `title` Pflicht.
+  Ein `boolean` wird mit `[{"value": false}]` auf einen Wert festgelegt und ist
+  dann gesperrt.
+- **Schreibrumpf** (Vertrag 3.2, 3.3): das reine Objekt der Werte bzw. Felder,
+  eine Person als Kennung (Zeichenkette); gelesen wird eine Person als
+  `{id, display}`. Die Form entsteht an einer Stelle (`module_body`).
+- **Fehler** (Vertrag 3.4): `contract_code` vor `code`. Feldfehler zeigen mit
+  `/<key>[/<index>]` in den reinen Rumpf; ihre Codes (`required`,
   `unknown_key`, `wrong_type`, `not_an_option`, `duplicate`, `out_of_range`,
   `too_long`, `pattern_mismatch`, `invalid_time`, `invalid_date`,
-  `unknown_person`); unbekannte Codes erscheinen mit Code und, falls vorhanden,
-  der `message` des Moduls als reiner Text. `412 stale` und `428
-  precondition_required` laden neu; `409 not_allowed_now` meldet, dass der
-  Schritt nicht zum Stand des Eintrags passt.
-- **Sammlungen**: `items` mit `id` (`^[A-Za-z0-9_-]{1,64}$`), `state`
-  (`active`, `ended`, `expired`), `fields`, `etag`, `operations`; nur die
-  Operationen, die ein Eintrag gerade erlaubt, werden angeboten. Personen werden
-  als `{id, display}` gelesen. Anlegen sendet einen `Idempotency-Key` je
-  dargestelltem Formular.
+  `unknown_person`) übersetzt der eigene Katalog; andere erscheinen mit Code und
+  der `message` des Moduls als reiner Text. `module_code` wird nicht gebraucht.
+  `412 stale` und `428 precondition_required` laden neu; `405`/`409
+  not_allowed_now` meldet, dass der Schritt nicht zum Stand passt;
+  `403 step_up_required` führt durch eine frische Anmeldung (`max_age=0`).
+- **Sammlungen** (Vertrag 3.3): Die Gruppenantwort trägt `{etag, count,
+  runtime}`, die Einträge kommen aus `GET …/{group}/items`. Ein Eintrag hat
+  `id` (Zeichenkette, `^[A-Za-z0-9_-]{1,64}$`), `state` (`active`, `ended`,
+  `expired`), `fields`, `etag` und `operations`; andere Einträge werden
+  weggelassen, eigene Schlüssel des Moduls (Flow: `role`, `renews`) übergangen.
+  Die Operationen gehören zur Gruppe der Erklärung. Anlegen sendet einen
+  `Idempotency-Key` je Formular, eine Operation `If-Match` mit dem Eintrags-`etag`
+  und einen `Idempotency-Key`.
+- **Person wählen** (Vertrag 3.3): `GET …/{group}/persons?q=` mit 2 bis 64
+  Zeichen; höchstens 20 Einträge aus genau `{id, display}` werden gezeigt, der
+  Rest verworfen. Das Formular sucht ohne Skript über eine eigene Schaltfläche
+  (`_action=search:<key>`) und zeigt die Treffer als Optionsfelder; die Zahl der
+  Treffer steht in einem Bereich mit `role="status"`. `429 rate_limited` wird
+  höflich gemeldet. Der Bereich führt kein Verzeichnis.
+- **Zusammenfassung** (Vertrag 3.5): `categories` als Liste mit `id`, `title`
+  (Pflicht) und `count`; eine Kategorie ohne Titel wird weggelassen.
+- **`not_connected`** (Vertrag 1.3): schreibt der Kern in die Registry; ohne
+  den Schlüssel sagt die Seite „Meine Daten“, dass keine Liste vorliegt.
 
-## Angepasst an die angeschlossenen Module
+## Aufgezeichnete Antworten der Module
 
-Abweichungen vom Vertragstext, weil Flow und Assist so antworten; beim
-Zusammenführen zu klären:
-
-- **Schreibrumpf**: Vertrag 3.2 und 3.3 nennen `{"values": {...}}` und
-  `{"fields": {...}}`. Flow und Assist nehmen das Werteobjekt selbst und lehnen
-  `values` als unbekannten Schlüssel ab. Der Bereich sendet daher das reine
-  Objekt; die Form steht an einer Stelle (`module_body` in
-  `src/app/core/modules.py`).
-- **Person beim Schreiben**: Vertrag 1.1 nennt `{"id": "<sub>"}`; Flow nimmt die
-  Kennung als Zeichenkette. Der Bereich sendet die Zeichenkette.
-- **Zeiger**: `/values/<key>`, `/fields/<key>` und `/<key>`, jeweils mit
-  optionalem Index, benennen das Feld.
-- **Fehlerform von Flow**: Problemantwort mit Modulcode in `code` und dem
-  Vertragscode in `contract_code`; der Bereich nimmt `contract_code` vor `code`.
-  Codes von Flow (`unknown_field`, `invalid_type`, `not_offered`,
-  `invalid_format`) und Assist (`ASSIST-SETTINGS-NOT-OFFERED`, …) werden auf den
-  eigenen Katalog abgebildet.
-- **`step_up_required`** gilt aus `code` oder `contract_code`; `max_age` (Assist)
-  oder `max_age_s` (Flow) werden nicht gebraucht, weil der Bereich immer mit
-  `max_age=0` neu anmeldet.
-- **Sammlungen von Flow**: die Gruppenantwort trägt `{kind, items, etag,
-  runtime}`; Einträge sind flach (`id` als Zahl, Felder neben `id`, ohne
-  `state` und Eintrags-`etag`). Der Bereich nimmt mitgelieferte `items`, sonst
-  liest er die Items-Route; fehlender `state` heißt `active`; ohne Eintrags-`etag`
-  wird kein `If-Match` gesendet.
-- **Optionswerte von Assist**: Laufzeitoptionen als Zahlen (Stufen) oder
-  Wahrheitswerte werden als Text verglichen und beim Schreiben im Typ
-  zurückgegeben, den das Modul nannte. Ein `boolean` kann über
-  `runtime.options` (`[false]`) auf einen Wert festgelegt werden; das Feld ist
-  dann gesperrt.
-- **Zusammenfassung**: `categories` als Liste oder als Abbildung
-  `{<kategorie>: <anzahl>}` (Assist); ohne `title` wird die Kennung gezeigt.
+`tests/golden/flow/`, `tests/golden/assist/` und `tests/golden/core/` sind
+bytegleiche Kopien der Aufzeichnungen, die Flow
+(`packages/flow-services/tests/golden/personal-settings/`) und Assist
+(`tests/golden/personal-settings/`) auf ihren eigenen Routen schreiben, dazu die
+Erklärungen (`deploy/papaia-addon/papaia-app.yaml` von Flow,
+`src/ai/assist/personal-settings.yaml` des Kerns) und die gerenderte Registry
+des Kerns. `tests/test_golden_modules.py` spielt sie gegen den Modul-Client ab:
+Der Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort
+verstehen. `make check-golden FLOW=… ASSIST=… CORE=…` vergleicht die Kopien mit
+den Quellen (ohne Angabe die Nachbarverzeichnisse `../papaia-flow`,
+`../papaia-assist`, `../papaia`; fehlt ein Checkout, wird er übersprungen);
+`python scripts/check_golden.py --update` übernimmt sie. Die Aufzeichnungen
+entstanden über die Test-Apps der Module, nicht auf einem laufenden System.
 
 ## Eigene Ergänzungen
 
-- `not_connected: [{id, title, hint}]` in der Registry (Dienste ohne
-  Anschluss). Der Kern schreibt den Schlüssel noch nicht; ohne ihn sagt die
-  Seite „Meine Daten“, dass keine Liste vorliegt und die Übersicht trotzdem
-  unvollständig sein kann.
-- Eine Person kann nur aus `runtime.options` des Moduls gewählt werden. Der
-  Vertrag sieht eine Auswahl aus dem Verzeichnis vor; eine Verzeichnissuche hat
-  der Bereich noch nicht. Ohne Laufzeitoptionen ist das Feld gesperrt.
 - Sitzung serverseitig im Speicher (ADR 0001); Abweichung vom „signierten
   Cookie“ des Konzepts.
 - ZIP: `index.json` mit `complete: false`, `modules: [{module, title, status,
   erasure}]` (`status`: `included`, `unreachable`, `too_large`, `invalid`,
   `none`) und `not_connected`; je Modul `<modul>.json`.
+- Frische Anmeldung: Keycloak 26.7.0 überträgt `auth_time` in das getauschte
+  Token, `prompt=login&max_age=0` setzt es neu (Messung:
+  `docs/messung-auth-time-token-austausch.md`). Ein Rückweg ist nicht nötig.

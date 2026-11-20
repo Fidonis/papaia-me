@@ -5,7 +5,7 @@
 
 [project]
 name = "papaia-me"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Personal settings area of the Fidonis AI Plattform"
 license = "MIT"
 requires-python = ">=3.12"

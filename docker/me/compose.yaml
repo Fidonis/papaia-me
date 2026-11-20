@@ -5,7 +5,7 @@ name: papaia-me-local
 
 services:
   me-web:
-    image: papaia-me:dev
+    image: ghcr.io/fidonis/papaia-me:0.1.0
     build:
       context: ../..
       dockerfile: docker/me/Dockerfile
@@ -15,15 +15,18 @@ services:
     security_opt: ["no-new-privileges:true"]
     tmpfs: [/tmp]
     environment:
-      ME_OIDC_ISSUER: ${ME_OIDC_ISSUER:-https://auth.example.test/realms/papaia}
-      ME_OIDC_INTERNAL_ISSUER: ${ME_OIDC_INTERNAL_ISSUER:-}
+      # Same names as the core profile `me` (src/infra/me/docker-compose.yml).
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.example.test/realms/papaia}
+      OIDC_AUTH_URL: ${OIDC_AUTH_URL:-}
+      OIDC_TOKEN_URL: ${OIDC_TOKEN_URL:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       ME_OIDC_CLIENT_ID: papaia-me
       ME_OIDC_CLIENT_SECRET: ${ME_OIDC_CLIENT_SECRET:?set ME_OIDC_CLIENT_SECRET}
-      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-https://me.example.test}
-      PAPAIA_CONFIG_DIR: /config
+      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:8130}
+      ME_REGISTRY_FILE: /registry/registry.yaml
     volumes:
-      - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/config/personal-settings:ro
+      - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro
     ports:
-      - "127.0.0.1:56900:8080"
+      - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"
     labels:
       de.fidonis.module: papaia-me

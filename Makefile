@@ -82,6 +82,8 @@ requirements: ## Export the hashed runtime requirements of the image
 assets: ## Rebuild the front end assets into src/app/static (needs Docker)
 	scripts/build_assets.sh
 
+IMAGE ?= ghcr.io/fidonis/papaia-me:0.1.0
+
 .PHONY: image
-image: ## Build the image papaia-me:dev
-	docker build -f docker/me/Dockerfile -t papaia-me:dev .
+image: ## Build the image ghcr.io/fidonis/papaia-me:0.1.0 (local only, never pushed)
+	docker build -f docker/me/Dockerfile -t $(IMAGE) .

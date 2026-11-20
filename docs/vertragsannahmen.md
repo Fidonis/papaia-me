@@ -70,6 +70,18 @@ Stand: 20.11.2026.
 - **`not_connected`** (Vertrag 1.3): schreibt der Kern in die Registry; ohne
   den Schlüssel sagt die Seite „Meine Daten“, dass keine Liste vorliegt.
 
+- **Transport** (Vertrag 3, „Transport“): Aufrufe an Module laufen über einen
+  eigenen Client ohne Weiterleitungen. Bei `https` werden Zertifikat und Name
+  gegen die Plattform-CA (`ME_MODULE_CA_FILE`, sonst `SSL_CERT_FILE`) und die
+  öffentlichen CA-Dateien der Module (`ME_MODULE_CA_DIR`, Standard
+  `module-ca/` neben der Registry, je `<modul>.pem`) geprüft; eine Datei mit
+  Schlüssel wird übergangen. Fehlt beides, gilt der Speicher des Systems. `http`
+  nur, wenn erklärt, und nie unter `PAPAIA_SECURITY_PROFILE=kritis`
+  (`ME_SECURITY_PROFILE` darf nur strenger sein); dann gilt das Modul als nicht
+  erreichbar.
+- **Namen von Personen**: `display` ist ein Name, nie eine E-Mail-Adresse;
+  ohne Namen `Person <8 Zeichen der Kennung>` (Vertrag 3.3).
+
 ## Aufgezeichnete Antworten der Module
 
 `tests/golden/flow/`, `tests/golden/assist/` und `tests/golden/core/` sind

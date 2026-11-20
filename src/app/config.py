@@ -6,10 +6,15 @@ shows comes from the modules at the moment a person asks.
 
 from __future__ import annotations
 
+import logging
 import os
+import ssl
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
+
+log = logging.getLogger(__name__)
+PROFILES = ("standard", "kritis")
 
 
 @dataclass(frozen=True)
@@ -48,10 +53,21 @@ class Settings:
     session_idle_seconds: int = 8 * 3600
     session_max_seconds: int = 12 * 3600
     default_lang: str = "de"
+    # Platform security profile (standard | kritis); under kritis no module is
+    # called over plain http, whatever its declaration says.
+    security_profile: str = "standard"
+    # Trust for module calls (contract "Transport"): the platform CA file and the
+    # folder in which modules place the public CA of their endpoint.
+    module_ca_file: Path | None = None
+    module_ca_dir: Path | None = None
 
     @property
     def registry_path(self) -> Path:
         return self.registry_file or self.config_dir / "personal-settings" / "registry.yaml"
+
+    @property
+    def module_ca_folder(self) -> Path:
+        return self.module_ca_dir or self.registry_path.parent / "module-ca"
 
     @property
     def redirect_uri(self) -> str:
@@ -96,6 +112,14 @@ class Settings:
         if issuer is None:
             raise SystemExit("setting ME_OIDC_ISSUER or OIDC_ISSUER is required")
         registry_file = opt("ME_REGISTRY_FILE")
+        profiles = [opt("PAPAIA_SECURITY_PROFILE") or "standard", opt("ME_SECURITY_PROFILE")]
+        for value in profiles:
+            if value not in (None, *PROFILES):
+                raise SystemExit(f"security profile {value!r} is not one of {', '.join(PROFILES)}")
+        # The area may only be stricter than the platform.
+        profile = "kritis" if "kritis" in profiles else "standard"
+        ca_file = opt("ME_MODULE_CA_FILE", "SSL_CERT_FILE")
+        ca_dir = opt("ME_MODULE_CA_DIR")
         return cls(
             issuer=issuer,
             auth_url=opt("ME_OIDC_AUTH_URL", "OIDC_AUTH_URL"),
@@ -115,4 +139,40 @@ class Settings:
             max_export_bytes=int(e.get("ME_EXPORT_MAX_BYTES", str(16 * 1024 * 1024))),
             module_port=int(e.get("ME_MODULE_PORT", "8080")),
             default_lang=e.get("ME_DEFAULT_LANG", "de"),
+            security_profile=profile,
+            module_ca_file=Path(ca_file) if ca_file else None,
+            module_ca_dir=Path(ca_dir) if ca_dir else None,
         )
+
+
+def module_tls(settings: Settings) -> ssl.SSLContext:
+    """TLS for module calls: certificate and host name are always checked.
+
+    Trusted are the platform CA file and every `*.pem` in the module CA folder
+    (public certificates only; anything else there is skipped). With neither,
+    the system's store applies.
+    """
+    files = []
+    if settings.module_ca_file is not None and settings.module_ca_file.is_file():
+        files.append(settings.module_ca_file)
+    folder = settings.module_ca_folder
+    if folder.is_dir():
+        files += sorted(p for p in folder.glob("*.pem") if p.is_file())
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    loaded = 0
+    for path in files:
+        try:
+            text = path.read_text(encoding="ascii")
+            if "PRIVATE KEY" in text:
+                log.warning("module CA %s holds a key; skipped", path)
+                continue
+            context.load_verify_locations(cadata=text)
+            loaded += 1
+        except (OSError, UnicodeDecodeError, ssl.SSLError, ValueError) as exc:
+            log.warning("module CA %s not loaded: %s", path, exc)
+    if not loaded:
+        context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    return context

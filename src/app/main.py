@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings
+from app.config import Settings, module_tls
 from app.core.modules import ModuleClient
 from app.core.registry import RegistryCache
 from app.routers import auth, data, pages
@@ -45,10 +45,16 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
+        async with (
+            httpx.AsyncClient(transport=transport, follow_redirects=False) as http,
+            # Module calls trust the platform CA and the modules' own CA files only.
+            httpx.AsyncClient(
+                transport=transport, follow_redirects=False, verify=module_tls(settings)
+            ) as module_http,
+        ):
             oidc = OIDCClient(settings, http)
             app.state.oidc = oidc
-            app.state.modules = ModuleClient(settings, http, TokenKeeper(oidc))
+            app.state.modules = ModuleClient(settings, module_http, TokenKeeper(oidc))
             yield
 
     app = FastAPI(

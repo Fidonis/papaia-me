@@ -260,6 +260,10 @@ class ModuleClient:
     ) -> tuple[int, bytes, str | None]:
         limit = limit or self.s.max_response_bytes
         time_limit = time_limit or self.s.module_timeout
+        if module.endpoint.scheme != "https" and self.s.security_profile == "kritis":
+            # Plain http only where the declaration says so and never under kritis.
+            log.warning("module %s: plain http refused under kritis", module.module)
+            raise Unreachable("plain http")
         try:
             token = await self.keeper.module_token(session, module.endpoint.audience)
         except SessionEnded:

@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth.oidc import OIDCClient
-from app.auth.session import COOKIE, SessionStore
+from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings
 from app.core.modules import ModuleClient, ModuleHttp
@@ -88,6 +88,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.sessions = SessionStore(settings.session_idle_seconds, settings.session_max_seconds)
+    app.state.pending = PendingSeal()
     app.state.registry = RegistryCache(settings.registry_path)
     csp = _csp(settings)
 

@@ -9,17 +9,23 @@ end after an idle time and after a hard maximum.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import secrets
 import time
-from collections.abc import Iterator
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from cryptography.fernet import Fernet, InvalidToken
+
 COOKIE = "papaia_me_session"
+# One cookie per sign-in in progress: `<LOGIN_COOKIE>_<digest of the state>`.
 LOGIN_COOKIE = "papaia_me_login"
 LOGIN_TTL = 600
+# Sign-ins one browser may have in progress at once; older ones are dropped.
+LOGIN_PER_BROWSER = 4
 MAX_SESSIONS = 10_000
-MAX_PENDING = 10_000
 
 
 @dataclass
@@ -54,7 +60,7 @@ class Session:
 
 @dataclass
 class PendingLogin:
-    browser: str = field(repr=False)
+    state: str = field(repr=False)
     verifier: str = field(repr=False)
     nonce: str = field(repr=False)
     next: str
@@ -64,12 +70,59 @@ class PendingLogin:
     previous_auth_time: int = 0
 
 
+def login_cookie(state: str) -> str:
+    """The name of the cookie that carries the sign-in of `state` (not the state)."""
+    return f"{LOGIN_COOKIE}_{hashlib.sha256(state.encode()).hexdigest()[:16]}"
+
+
+class PendingSeal:
+    """Sign-ins in progress live in the browser that started them, sealed.
+
+    The area keeps nothing between the start of a sign-in and its callback, so no
+    number of started sign-ins can push out the one of another person. The cookie
+    is encrypted and authenticated with a key that exists only in this process
+    (a restart means starting the sign-in again, as before), expires after
+    LOGIN_TTL, and names its state, so it fits one callback only.
+    """
+
+    def __init__(self) -> None:
+        self._fernet = Fernet(Fernet.generate_key())
+
+    def seal(self, pending: PendingLogin) -> str:
+        return self._fernet.encrypt(json.dumps(asdict(pending)).encode()).decode()
+
+    def open(self, state: str, sealed: str) -> PendingLogin | None:
+        try:
+            raw = json.loads(self._fernet.decrypt(sealed.encode(), ttl=LOGIN_TTL))
+            pending = PendingLogin(**raw)
+        except (InvalidToken, ValueError, TypeError):
+            return None
+        if not secrets.compare_digest(pending.state.encode(), state.encode()):
+            return None
+        if time.time() - pending.created > LOGIN_TTL:
+            return None
+        return pending
+
+    def started(self, cookies: Mapping[str, str]) -> list[tuple[float, str]]:
+        """(start time, cookie name) of the sign-ins a browser has in progress,
+        oldest first; a cookie that does not open counts as the oldest."""
+        found = []
+        for name, value in cookies.items():
+            if not name.startswith(LOGIN_COOKIE + "_"):
+                continue
+            try:
+                created = float(json.loads(self._fernet.decrypt(value.encode()))["created"])
+            except (InvalidToken, ValueError, TypeError, KeyError):
+                created = 0.0
+            found.append((created, name))
+        return sorted(found)
+
+
 class SessionStore:
     def __init__(self, idle: int, maximum: int) -> None:
         self.idle = idle
         self.maximum = maximum
         self._sessions: dict[str, Session] = {}
-        self._pending: dict[str, PendingLogin] = {}
 
     # -- sessions --------------------------------------------------------------------
     def create(self, **values: Any) -> Session:
@@ -98,28 +151,13 @@ class SessionStore:
     def all(self) -> Iterator[Session]:
         return iter(list(self._sessions.values()))
 
-    # -- sign-in in progress -------------------------------------------------------
-    def add_pending(self, state: str, pending: PendingLogin) -> None:
-        self._prune()
-        self._pending[state] = pending
-
-    def take_pending(self, state: str) -> PendingLogin | None:
-        pending = self._pending.pop(state, None)
-        if pending is None or time.time() - pending.created > LOGIN_TTL:
-            return None
-        return pending
-
     def _prune(self) -> None:
         now = time.time()
         for sid, s in list(self._sessions.items()):
             if now - s.seen > self.idle or now - s.created > self.maximum:
                 self._sessions.pop(sid, None)
-        for state, p in list(self._pending.items()):
-            if now - p.created > LOGIN_TTL:
-                self._pending.pop(state, None)
         # Bounded memory: the oldest go first.
         while len(self._sessions) >= MAX_SESSIONS:
             oldest = min(self._sessions.values(), key=lambda s: s.seen)
             self._sessions.pop(oldest.id, None)
-        while len(self._pending) >= MAX_PENDING:
-            self._pending.pop(next(iter(self._pending)))
+

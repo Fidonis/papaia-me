@@ -1,9 +1,10 @@
 """Sign-in, callback, step-up and sign-out (concept 3.3, 3.6).
 
-The code flow runs with PKCE (S256), `state` and `nonce`. The state is bound to
-the browser that started the sign-in by a short-lived cookie, so a callback
-carried into another browser is refused. After the callback the browser holds
-only an opaque session id; the tokens stay on the server.
+The code flow runs with PKCE (S256), `state` and `nonce`. What the callback needs
+(verifier, nonce, where to return) travels in a sealed cookie of the browser that
+started the sign-in (`PendingSeal`), so a callback carried into another browser is
+refused and the area keeps no state of sign-ins in progress. After the callback the
+browser holds only an opaque session id; the tokens stay on the server.
 """
 
 from __future__ import annotations
@@ -18,7 +19,15 @@ from fastapi.responses import RedirectResponse, Response
 
 from app.auth.csrf import csrf_ok
 from app.auth.oidc import OIDCClient, OIDCError, pkce_pair
-from app.auth.session import COOKIE, LOGIN_COOKIE, LOGIN_TTL, PendingLogin, SessionStore
+from app.auth.session import (
+    COOKIE,
+    LOGIN_PER_BROWSER,
+    LOGIN_TTL,
+    PendingLogin,
+    PendingSeal,
+    SessionStore,
+    login_cookie,
+)
 from app.config import Settings
 from app.web import current_session, error_page, login_redirect, render, safe_next, translator
 
@@ -31,27 +40,29 @@ def _start(
 ) -> Response:
     settings: Settings = request.app.state.settings
     oidc: OIDCClient = request.app.state.oidc
-    sessions: SessionStore = request.app.state.sessions
-    browser = request.cookies.get(LOGIN_COOKIE) or secrets.token_urlsafe(32)
+    seal: PendingSeal = request.app.state.pending
     verifier, challenge = pkce_pair()
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    sessions.add_pending(
-        state,
+    sealed = seal.seal(
         PendingLogin(
-            browser=browser,
+            state=state,
             verifier=verifier,
             nonce=nonce,
             next=safe_next(next_path),
             created=time.time(),
             step_up_session=step_up_session,
             previous_auth_time=previous,
-        ),
+        )
     )
     url = oidc.authorize_url(state, challenge, nonce, step_up=step_up_session is not None)
     response = RedirectResponse(url, 302)
+    # A browser keeps a few sign-ins in progress (several tabs); older ones go.
+    started = seal.started(request.cookies)
+    for _created, name in started[: max(0, len(started) - LOGIN_PER_BROWSER + 1)]:
+        response.delete_cookie(name, path="/auth")
     response.set_cookie(
-        LOGIN_COOKIE,
-        browser,
+        login_cookie(state),
+        sealed,
         max_age=LOGIN_TTL,
         path="/auth",
         httponly=True,
@@ -88,14 +99,15 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         # The provider's text is not shown: it is input from the address bar.
         log.info("sign-in ended by the provider")
         return error_page(request, 400, _("Sign-in failed"), failed)
-    pending = sessions.take_pending(state) if state else None
-    browser = request.cookies.get(LOGIN_COOKIE, "")
-    if (
-        pending is None
-        or not code
-        or not secrets.compare_digest(pending.browser.encode(), browser.encode())
-    ):
-        return error_page(request, 400, _("Sign-in failed"), failed)
+    seal: PendingSeal = request.app.state.pending
+    cookie = login_cookie(state) if state else ""
+    sealed = request.cookies.get(cookie, "") if cookie else ""
+    pending = seal.open(state, sealed) if sealed else None
+    if pending is None or not code:
+        refused: Response = error_page(request, 400, _("Sign-in failed"), failed)
+        if sealed:
+            refused.delete_cookie(cookie, path="/auth")
+        return refused
     try:
         tokens = await oidc.exchange_code(code, pending.verifier, pending.nonce)
     except OIDCError as exc:
@@ -126,7 +138,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         session.auth_time = auth_time
         session.module_tokens.clear()
         response = RedirectResponse(pending.next, 302)
-        response.delete_cookie(LOGIN_COOKIE, path="/auth")
+        response.delete_cookie(cookie, path="/auth")
         return response
 
     old = request.cookies.get(COOKIE)
@@ -143,7 +155,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         token_locale=locale if isinstance(locale, str) else None,
     )
     response = RedirectResponse(pending.next, 302)
-    response.delete_cookie(LOGIN_COOKIE, path="/auth")
+    response.delete_cookie(cookie, path="/auth")
     response.set_cookie(
         COOKIE,
         session.id,

@@ -17,8 +17,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings, module_tls
-from app.core.modules import ModuleClient
+from app.config import Settings
+from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
 from app.routers import auth, data, pages
 from app.web import NeedsLogin, current_session, error_page, login_redirect, translator
@@ -71,17 +71,17 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with (
-            httpx.AsyncClient(transport=transport, follow_redirects=False) as http,
-            # Module calls trust the platform CA and the modules' own CA files only.
-            httpx.AsyncClient(
-                transport=transport, follow_redirects=False, verify=module_tls(settings)
-            ) as module_http,
-        ):
+        # Module calls: one client per module, trusting the platform CA and that
+        # module's own CA file only.
+        module_http = ModuleHttp(settings, transport)
+        async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
             oidc = OIDCClient(settings, http)
             app.state.oidc = oidc
             app.state.modules = ModuleClient(settings, module_http, TokenKeeper(oidc))
-            yield
+            try:
+                yield
+            finally:
+                await module_http.aclose()
 
     app = FastAPI(
         title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan

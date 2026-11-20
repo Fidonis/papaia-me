@@ -26,7 +26,7 @@ import httpx
 from app.auth.oidc import OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings
+from app.config import Settings, module_tls
 from app.core.fields import from_module, narrow, person_display, to_module
 from app.core.registry import API_CURRENT, API_MIN, OPERATIONS, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
@@ -259,11 +259,44 @@ def parse_json(raw: bytes) -> Any:
         raise Malformed(exc.__class__.__name__) from exc
 
 
+class ModuleHttp:
+    """One HTTP client per module, each trusting the platform CA and that module's own
+    CA only (`module_tls`), so a module's CA never vouches for another module."""
+
+    def __init__(
+        self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        self.s = settings
+        self.transport = transport
+        self._clients: dict[str, httpx.AsyncClient] = {}
+
+    def get(self, module: Module) -> httpx.AsyncClient:
+        client = self._clients.get(module.module)
+        if client is None:
+            client = httpx.AsyncClient(
+                transport=self.transport,
+                follow_redirects=False,
+                verify=module_tls(self.s, module.module),
+            )
+            self._clients[module.module] = client
+        return client
+
+    async def aclose(self) -> None:
+        clients, self._clients = list(self._clients.values()), {}
+        for client in clients:
+            await client.aclose()
+
+
 class ModuleClient:
-    def __init__(self, settings: Settings, http: httpx.AsyncClient, keeper: TokenKeeper) -> None:
+    def __init__(
+        self, settings: Settings, http: httpx.AsyncClient | ModuleHttp, keeper: TokenKeeper
+    ) -> None:
         self.s = settings
         self.http = http
         self.keeper = keeper
+
+    def _http(self, module: Module) -> httpx.AsyncClient:
+        return self.http.get(module) if isinstance(self.http, ModuleHttp) else self.http
 
     def url(self, module: Module, path: str) -> str:
         ep = module.endpoint
@@ -307,11 +340,13 @@ class ModuleClient:
             content = json.dumps(body, ensure_ascii=False).encode()
             headers["Content-Type"] = "application/json"
 
+        http = self._http(module)
+
         async def call() -> tuple[int, bytes, str | None]:
-            request = self.http.build_request(
+            request = http.build_request(
                 method, self.url(module, path), headers=headers, content=content
             )
-            response = await self.http.send(request, stream=True)
+            response = await http.send(request, stream=True)
             try:
                 chunks: list[bytes] = []
                 size = 0

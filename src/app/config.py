@@ -145,19 +145,21 @@ class Settings:
         )
 
 
-def module_tls(settings: Settings) -> ssl.SSLContext:
-    """TLS for module calls: certificate and host name are always checked.
+def module_tls(settings: Settings, module: str) -> ssl.SSLContext:
+    """TLS for the calls to one module: certificate and host name are always checked.
 
-    Trusted are the platform CA file and every `*.pem` in the module CA folder
-    (public certificates only; anything else there is skipped). With neither,
-    the system's store applies.
+    Trusted are the platform CA file and `<module>.pem` in the module CA folder, the
+    CA that module placed for its own endpoint (a public certificate only; a file
+    with a key is skipped). The CA of another module is never trusted here: it
+    vouches for that module alone. With neither file, the system's store applies.
     """
     files = []
     if settings.module_ca_file is not None and settings.module_ca_file.is_file():
         files.append(settings.module_ca_file)
-    folder = settings.module_ca_folder
-    if folder.is_dir():
-        files += sorted(p for p in folder.glob("*.pem") if p.is_file())
+    own = settings.module_ca_folder / f"{module}.pem"
+    # The module name follows the registry's name rule, so it is a plain file name.
+    if "/" not in module and not module.startswith(".") and own.is_file():
+        files.append(own)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     loaded = 0
     for path in files:

@@ -235,8 +235,12 @@ def test_each_module_context_holds_the_platform_ca_and_its_own_ca_only(
     )
 
     def subjects(module: str) -> set[str]:
-        certs = module_tls(settings, module).get_ca_certs()
-        return {dict(x[0] for x in c["subject"])["commonName"] for c in certs}
+        names: set[str] = set()
+        for cert in module_tls(settings, module).get_ca_certs(binary_form=True):
+            parsed = x509.load_der_x509_certificate(cert)
+            for attribute in parsed.subject.get_attributes_for_oid(NameOID.COMMON_NAME):
+                names.add(str(attribute.value))
+        return names
 
     assert subjects("flow") == {"platform CA", "flow CA"}
     assert subjects("assist") == {"platform CA"}

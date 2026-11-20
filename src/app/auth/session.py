@@ -160,4 +160,3 @@ class SessionStore:
         while len(self._sessions) >= MAX_SESSIONS:
             oldest = min(self._sessions.values(), key=lambda s: s.seen)
             self._sessions.pop(oldest.id, None)
-

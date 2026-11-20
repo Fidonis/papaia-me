@@ -18,9 +18,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.core.pattern import safe
 from app.core.registry import (
     MAX_OPTIONS,
     OPTION_TYPES,
+    TEXT_LENGTH_MAX,
     Field,
     Group,
     Option,
@@ -254,9 +256,18 @@ def validate(f: Field, value: Any, today: dt.date) -> str | None:  # noqa: PLR09
     if t == "text":
         if not isinstance(value, str):
             return "invalid"
-        if f.max_length is not None and len(value) > f.max_length:
+        # The length bound comes first: a pattern is only ever matched against a text
+        # within the length its number of ways to match was counted for.
+        length = f.max_length if f.max_length is not None else TEXT_LENGTH_MAX
+        if len(value) > length:
             return "too_long"
-        if f.pattern is not None and value and not re.fullmatch(f.pattern, value):
+        # A pattern outside the safe subset (a field built around the registry check)
+        # is never matched; nothing fits it.
+        if (
+            f.pattern is not None
+            and value
+            and (not safe(f.pattern, length) or not re.fullmatch(f.pattern, value))
+        ):
             return "pattern_mismatch"
         return None
     if t == "time_range":

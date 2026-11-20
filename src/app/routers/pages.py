@@ -78,6 +78,26 @@ async def _load(
     return module, gv
 
 
+def keep_unread(gv: GroupView, values: dict[str, Any]) -> tuple[dict[str, Any], frozenset[str]]:
+    """`values` with the module's own value wherever the area could not read or offer it.
+
+    A PUT replaces the whole group. A field the form cannot offer (options the module
+    named without titles, a type of a newer contract) and a field whose stored value the
+    area could not read and the person left empty are written back exactly as the module
+    sent them, never as null. Returns the values and the keys taken from the module."""
+    raw = gv.raw or {}
+    out = dict(values)
+    kept: set[str] = set()
+    for f in gv.fields:
+        if f.key not in raw:
+            continue
+        unread = (gv.values or {}).get(f.key) is None and raw[f.key] is not None
+        if not editable(f) or (unread and out.get(f.key) in (None, "", [])):
+            out[f.key] = raw[f.key]
+            kept.add(f.key)
+    return out, frozenset(kept)
+
+
 # -- start page ----------------------------------------------------------------------
 
 
@@ -469,10 +489,8 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
         values = {f.key: (f.default if f.has_default else gv.values.get(f.key)) for f in gv.fields}
     else:
         values, errors = parse_form(g.id, gv.fields, form, dt.date.today())
-        # Fields the form cannot offer keep the module's value.
         for f in gv.fields:
             if not editable(f):
-                values[f.key] = gv.values.get(f.key)
                 errors.pop(f.key, None)
         if errors:
             return _group_page(
@@ -485,7 +503,8 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
                 form_etag=etag,
             )
 
-    result = await client.put_group(session, gv.module, g, values, etag)
+    values, raw_keys = keep_unread(gv, values)
+    result = await client.put_group(session, gv.module, g, values, etag, raw_keys=raw_keys)
     if result.status == "stale":
         fresh = await _load(request, session, module_name, group_id)
         if isinstance(fresh, Response):

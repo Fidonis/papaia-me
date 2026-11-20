@@ -17,6 +17,9 @@
 {% if state_text %}
 <div role="status" class="alert alert-warning mt-4"><p>{{ state_text }}</p></div>
 {% endif %}
+{% if dropped_text %}
+<div role="status" class="alert alert-warning mt-4"><p>{{ dropped_text }}</p></div>
+{% endif %}
 
 {% if error_summary %}
 <div id="error-summary" role="alert" tabindex="-1" autofocus class="alert alert-error mt-4 block">
@@ -72,15 +75,15 @@
   <ul class="mt-2 grid gap-3">
     {% for row in items %}
     <li class="rounded-lg border border-base-300 p-3">
-      <p class="font-medium">{{ {"active": _("Active"), "ended": _("Ended"), "scheduled": _("Scheduled")}.get(row.item.state, row.item.state) }}</p>
+      <p class="font-medium">{{ {"active": _("Active"), "ended": _("Ended"), "expired": _("Expired"), "scheduled": _("Scheduled")}.get(row.item.state, row.item.state) }}</p>
       <dl class="mt-1 grid grid-cols-[auto,1fr] gap-x-3 text-sm">
         {% for label, text in row.shown %}
         <dt>{{ label }}</dt><dd>{{ text }}</dd>
         {% endfor %}
       </dl>
-      {% if writable and row.item.state != "ended" %}
+      {% if writable and row.item.state == "active" %}
       <div class="mt-2 flex flex-wrap items-end gap-3">
-        {% if "renew" in group.operations and row.renew %}
+        {% if "renew" in group.operations and row.item.allows("renew") and row.renew %}
         <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/renew" class="flex flex-wrap items-end gap-2">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           {% for fs in row.renew %}
@@ -89,7 +92,7 @@
           <button class="btn btn-sm">{{ _("Renew") }}</button>
         </form>
         {% endif %}
-        {% if "end" in group.operations %}
+        {% if "end" in group.operations and row.item.allows("end") %}
         <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/end">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="btn btn-sm btn-outline">{{ _("End") }}</button>
@@ -105,6 +108,8 @@
 {% if "create" in group.operations %}
 <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items" class="mt-4" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# One key per rendered form: posting it twice creates one entry (contract 3.3). #}
+  <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
   <fieldset{% if not writable %} disabled{% endif %} id="group-{{ group.id }}" class="card bg-base-100 border border-base-300 p-4">
     <legend class="px-1 text-lg font-semibold">{{ _("New entry") }}: {{ t(group.title) }}</legend>
     {% for fs in create %}

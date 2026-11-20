@@ -37,7 +37,7 @@ class FieldState:
         """The element an error link jumps to."""
         t = self.field.type
         if t == "time_range":
-            return f"{self.id}-from"
+            return f"{self.id}-start"
         if t in ("multi_choice", "ordered_multi_choice") or (t == "choice" and self.radios):
             first = self.rows[0][0].value if self.rows else ""
             return f"{self.id}-{first}" if first else self.id
@@ -90,8 +90,8 @@ def typed_to_form(f: Field, value: Any) -> Any:  # noqa: PLR0911
         return list(value) if isinstance(value, list) else []
     if t == "time_range":
         if isinstance(value, Mapping):
-            return {"from": str(value.get("from", "")), "to": str(value.get("to", ""))}
-        return {"from": "", "to": ""}
+            return {"start": str(value.get("start", "")), "end": str(value.get("end", ""))}
+        return {"start": "", "end": ""}
     if value is None:
         return ""
     return str(value)
@@ -111,8 +111,8 @@ def submitted(group: str, f: Field, form: Mapping[str, Sequence[str]]) -> Any:
         return list(form.get(name) or [])
     if t == "time_range":
         return {
-            "from": (form.get(name + ".from") or [""])[-1],
-            "to": (form.get(name + ".to") or [""])[-1],
+            "start": (form.get(name + ".start") or [""])[-1],
+            "end": (form.get(name + ".end") or [""])[-1],
         }
     return (form.get(name) or [""])[-1]
 
@@ -141,14 +141,21 @@ def default_text(f: Field, lang: str, _: Callable[[str], str]) -> str:
     elif f.type in ("multi_choice", "ordered_multi_choice"):
         shown = ", ".join(titles.get(v, str(v)) for v in d) or _("none")
     elif f.type == "time_range":
-        shown = f"{d.get('from', '')}–{d.get('to', '')}"
+        shown = f"{d.get('start', '')}–{d.get('end', '')}"
     else:
         shown = str(d)
     return _("Default: %(value)s") % {"value": shown}
 
 
-def error_text(code: str, f: Field | None, _: Callable[[str], str]) -> str:
+def error_text(
+    code: str, f: Field | None, _: Callable[[str], str], message: str | None = None
+) -> str:
+    """The area's own text for an error code. A module's `message` is added as
+    plain text when the area does not know the code (contract 3.4)."""
     messages = {
+        "required": _("Please fill in this field."),
+        "duplicate": _("Each option may be chosen only once."),
+        "unknown_person": _("This person is not known."),
         "invalid": _("This value is not valid."),
         "too_long": _("This text is too long."),
         "pattern_mismatch": _("This text contains characters that are not allowed here."),
@@ -159,13 +166,14 @@ def error_text(code: str, f: Field | None, _: Callable[[str], str]) -> str:
         "in_past": _("The date must not lie in the past."),
         "too_far": _("The date lies too far ahead."),
         "invalid_time": _("Please enter both times as hours and minutes."),
-        "invalid_range": _("The end must come after the start."),
         "unsupported": _("This setting can only be changed in the module."),
     }
     if code in messages:
         return messages[code]
-    # A code the area does not know: shown as plain code text, never module prose.
-    return _("The module rejected the value (code: %(code)s).") % {"code": code}
+    # A code the area does not know: shown with its code; the module's message,
+    # if any, only as text.
+    text = _("The module rejected the value (code: %(code)s).") % {"code": code}
+    return f"{text} {message}" if message else text
 
 
 def field_states(
@@ -177,10 +185,12 @@ def field_states(
     *,
     writable: bool,
     errors: Mapping[str, str] | None = None,
+    messages: Mapping[str, str] | None = None,
     id_prefix: str = "",
     from_form: bool = False,
 ) -> list[FieldState]:
     errors = errors or {}
+    messages = messages or {}
     out: list[FieldState] = []
     for f in fields:
         base = f"{group}--{id_prefix}{f.key}"
@@ -201,7 +211,7 @@ def field_states(
                 value=value,
                 disabled=not (writable and editable(f)),
                 error=code,
-                error_text=error_text(code, f, _) if code else "",
+                error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
                 options=list(f.options or ()),
             )
         )

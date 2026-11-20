@@ -61,6 +61,9 @@ msgstr "Nach unten"
 msgid "Each module keeps its own settings. Here you see and change them in one place."
 msgstr "Jedes Modul hält seine eigenen Einstellungen. Hier sehen und ändern Sie sie an einer Stelle."
 
+msgid "Each option may be chosen only once."
+msgstr "Jede Möglichkeit darf nur einmal gewählt werden."
+
 msgid "End"
 msgstr "Beenden"
 
@@ -87,6 +90,9 @@ msgstr "Löschung: auf Antrag über die Datenschutzbeauftragten."
 
 msgid "Error"
 msgstr "Fehler"
+
+msgid "Expired"
+msgstr "Abgelaufen"
 
 msgid "Export everything (ZIP)"
 msgstr "Alles exportieren (ZIP)"
@@ -163,6 +169,9 @@ msgstr "Bitte eine ganze Zahl eingeben."
 msgid "Please enter both times as hours and minutes."
 msgstr "Bitte beide Zeiten in Stunden und Minuten eingeben."
 
+msgid "Please fill in this field."
+msgstr "Bitte dieses Feld ausfüllen."
+
 msgid "Renew"
 msgstr "Verlängern"
 
@@ -229,9 +238,6 @@ msgstr "Das Datum liegt zu weit in der Zukunft."
 msgid "The date must not lie in the past."
 msgstr "Das Datum darf nicht in der Vergangenheit liegen."
 
-msgid "The end must come after the start."
-msgstr "Das Ende muss nach dem Beginn liegen."
-
 msgid "The form has expired. Please reload the page."
 msgstr "Das Formular ist abgelaufen. Bitte die Seite neu laden."
 
@@ -247,8 +253,8 @@ msgstr "Das Modul hat diese Änderung nicht erlaubt. Es wurde nichts gespeichert
 msgid "The module did not answer. Nothing was saved; please try again later."
 msgstr "Das Modul hat nicht geantwortet. Es wurde nichts gespeichert; bitte später erneut versuchen."
 
-msgid "The module offered more than it declared at installation. The group is shown read-only."
-msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Die Gruppe wird nur angezeigt."
+msgid "The module offered more than it declared at installation. That part is not offered here."
+msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Dieser Teil wird hier nicht angeboten."
 
 msgid "The module refused the change. Nothing was saved."
 msgstr "Das Modul hat die Änderung abgelehnt. Es wurde nichts gespeichert."
@@ -301,8 +307,14 @@ msgstr "Diese Übersicht ist nicht vollständig: Sie umfasst nur die an diesen B
 msgid "This page does not exist."
 msgstr "Diese Seite gibt es nicht."
 
+msgid "This person is not known."
+msgstr "Diese Person ist nicht bekannt."
+
 msgid "This setting can only be changed in the module."
 msgstr "Diese Einstellung lässt sich nur im Modul ändern."
+
+msgid "This step does not fit the entry's current state. Nothing was changed."
+msgstr "Dieser Schritt passt nicht zum aktuellen Stand des Eintrags. Es wurde nichts geändert."
 
 msgid "This text contains characters that are not allowed here."
 msgstr "Dieser Text enthält Zeichen, die hier nicht erlaubt sind."

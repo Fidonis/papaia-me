@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
+import secrets
 from collections.abc import Callable
 from typing import Any
 
@@ -20,7 +22,7 @@ from starlette.datastructures import FormData
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core.fields import editable, parse_form
-from app.core.modules import ITEM_ID, GroupView, ModuleClient, ModuleView, WriteResult
+from app.core.modules import ITEM_ID, GroupView, Item, ModuleClient, ModuleView, WriteResult
 from app.core.registry import Module, Registry
 from app.core.summary import sentence
 from app.core.text import pick
@@ -29,6 +31,8 @@ from app.i18n import LANGS
 from app.web import error_page, lang_of, render, require_session, safe_next, translator
 
 log = logging.getLogger(__name__)
+IDEMPOTENCY = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
 router = APIRouter()
 
 
@@ -133,6 +137,7 @@ def _group_page(
     create_values: dict[str, Any] | None = None,
     create_errors: dict[str, str] | None = None,
     form_etag: str | None = None,
+    messages: dict[str, str] | None = None,
 ) -> Response:
     lang = lang_of(request, session)
     _ = translator(request)
@@ -148,6 +153,7 @@ def _group_page(
             _,
             writable=writable,
             errors=errors,
+            messages=messages,
             from_form=form_values is not None,
         )
     items = []
@@ -157,7 +163,7 @@ def _group_page(
             items.append(
                 {
                     "item": item,
-                    "shown": _item_text(gv, item.values, lang),
+                    "shown": _item_text(gv, item, lang),
                     "renew": field_states(
                         g.id,
                         renew_fields,
@@ -179,6 +185,7 @@ def _group_page(
             _,
             writable=writable,
             errors=create_errors,
+            messages=messages,
             id_prefix="",
             from_form=create_values is not None,
         )
@@ -189,7 +196,9 @@ def _group_page(
         if fs.error:
             summary.append({"href": "#" + fs.anchor, "text": f"{fs.title}: {fs.error_text}"})
     if "" in all_errors:
-        summary.append({"href": "", "text": error_text(all_errors[""], None, _)})
+        summary.append(
+            {"href": "", "text": error_text(all_errors[""], None, _, (messages or {}).get(""))}
+        )
     return render(
         request,
         "group.html",
@@ -209,7 +218,16 @@ def _group_page(
         can_undo=gv.key in session.undo,
         error_summary=summary,
         state_text=_state_text(gv, _),
+        dropped_text=(
+            _(
+                "The module offered more than it declared at installation. "
+                "That part is not offered here."
+            )
+            if gv.dropped
+            else ""
+        ),
         form_etag=form_etag or gv.etag or "",
+        idempotency_key=secrets.token_urlsafe(18),
     )
 
 
@@ -222,10 +240,6 @@ def _state_text(gv: GroupView, _: Callable[[str], str]) -> str:
             "This module uses a contract version that is not supported here. "
             "The settings are shown read-only; please change them in the module."
         ),
-        "widened": _(
-            "The module offered more than it declared at installation. The group "
-            "is shown read-only."
-        ),
         "invalid": _(
             "The module answered in a form this area cannot read. The group is shown read-only."
         ),
@@ -233,13 +247,15 @@ def _state_text(gv: GroupView, _: Callable[[str], str]) -> str:
     }.get(gv.state, "")
 
 
-def _item_text(gv: GroupView, values: dict[str, Any], lang: str) -> list[tuple[str, str]]:
+def _item_text(gv: GroupView, item: Item, lang: str) -> list[tuple[str, str]]:
     out = []
     for f in gv.fields:
-        v = values.get(f.key)
+        v = item.values.get(f.key)
         if v is None:
             continue
-        if f.options:
+        if f.key in item.display:
+            shown = item.display[f.key]
+        elif f.options:
             titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
             shown = (
                 ", ".join(titles.get(str(x), str(x)) for x in v)
@@ -247,7 +263,7 @@ def _item_text(gv: GroupView, values: dict[str, Any], lang: str) -> list[tuple[s
                 else titles.get(v, v)
             )
         elif isinstance(v, dict):
-            shown = f"{v.get('from', '')}–{v.get('to', '')}"
+            shown = f"{v.get('start', '')}–{v.get('end', '')}"
         else:
             shown = str(v)
         out.append((pick(f.title, lang), shown))
@@ -312,12 +328,36 @@ def _after_write(
         session.drafts[gv.key] = {"form": form}
         return RedirectResponse(f"/auth/step-up?next={path}", 303)
     if result.status == "invalid":
-        kw = (
-            {"create_values": retry_values, "create_errors": result.errors}
-            if create
-            else {"form_values": retry_values, "errors": result.errors, "form_etag": form_etag}
+        if create:
+            return _group_page(
+                request,
+                session,
+                gv,
+                status_code=422,
+                create_values=retry_values,
+                create_errors=result.errors,
+                messages=result.messages,
+            )
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=422,
+            form_values=retry_values,
+            errors=result.errors,
+            form_etag=form_etag,
+            messages=result.messages,
         )
-        return _group_page(request, session, gv, status_code=422, **kw)
+    if result.status == "not_now":
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=409,
+            notice_kind="warning",
+            notice=result.messages.get("")
+            or _("This step does not fit the entry's current state. Nothing was changed."),
+        )
     if result.status == "unreachable":
         return _group_page(
             request,
@@ -477,7 +517,15 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         return _group_page(
             request, session, gv, status_code=422, create_values=typed, create_errors=errors
         )
-    result = await _client(request).create_item(session, gv.module, g, values)
+    key = (form.get("_idempotency") or [""])[-1]
+    result = await _client(request).create_item(
+        session,
+        gv.module,
+        g,
+        values,
+        fields=gv.fields,
+        idempotency_key=key if IDEMPOTENCY.match(key) else None,
+    )
     answer = _after_write(request, session, gv, result, form, retry_values=typed, create=True)
     if answer is not None:
         return answer
@@ -499,7 +547,13 @@ async def item_operation(
     session, form, gv = prelude
     g = gv.group
     item = next((i for i in gv.items or [] if i.id == item_id), None)
-    if not g.collection or operation not in g.operations or operation == "create" or item is None:
+    if (
+        not g.collection
+        or operation not in g.operations
+        or operation == "create"
+        or item is None
+        or not item.allows(operation)
+    ):
         return error_page(request, 404, _("Not found"), _("This page does not exist."))
     values: dict[str, Any] = {}
     if operation == "renew":
@@ -515,7 +569,7 @@ async def item_operation(
                 notice=_("Please check the new date."),
             )
     result = await _client(request).operate_item(
-        session, gv.module, g, item, operation=operation, values=values
+        session, gv.module, g, item, operation=operation, values=values, fields=gv.fields
     )
     if result.status == "stale":
         fresh = await _load(request, session, module_name, group_id)

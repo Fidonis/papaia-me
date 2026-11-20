@@ -207,3 +207,98 @@ def test_step_up_needs_a_session(client: TestClient) -> None:
     r = client.get("/auth/step-up", params={"next": "/"})
     assert r.status_code == 303
     assert r.headers["location"].startswith("/auth/login")
+
+
+@pytest.mark.concept("3.6")
+def test_step_up_needs_a_sign_in_after_it_was_asked_for(client: TestClient, world: World) -> None:
+    """A provider that answers with an earlier sign-in (here: one made elsewhere after
+    the area's session began, but before the step-up) does not confirm anything."""
+    world.idp.clock_offset = -100
+    sign_in(client, world.idp, "anna")
+    for s in client.app.state.sessions.all():  # type: ignore[attr-defined]
+        s.auth_time -= 1000
+    world.idp.clock_offset = 0
+    world.idp.ignore_prompt_login = True
+    r = client.get("/auth/step-up", params={"next": "/m/flow/deputies"})
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 403
+
+
+@pytest.mark.concept("3.6")
+def test_a_fresh_step_up_is_taken(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.get("/auth/step-up", params={"next": "/m/flow/deputies"})
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 302
+    assert r.headers["location"] == "/m/flow/deputies"
+
+
+# -- sign-ins in progress -----------------------------------------------------------
+
+
+@pytest.mark.concept("3.6")
+def test_the_area_keeps_no_state_of_sign_ins_in_progress(client: TestClient, world: World) -> None:
+    """Started sign-ins cost the area no memory, so nobody can push out the sign-in of
+    another person by starting many."""
+    r = client.get("/auth/login")
+    first_location = r.headers["location"]
+    first_cookies = dict(client.cookies)
+    for _ in range(300):
+        # Without the context manager: the app's clients of the first test client stay.
+        other = TestClient(client.app, base_url="https://me.test", follow_redirects=False)
+        other.get("/auth/login")
+    sessions = client.app.state.sessions  # type: ignore[attr-defined]
+    assert not getattr(sessions, "_pending", {})
+    client.cookies.clear()
+    for name, value in first_cookies.items():
+        client.cookies.set(name, value, domain="me.test", path="/auth")
+    code, state = world.idp.authorize(first_location, "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 302
+
+
+@pytest.mark.concept("3.3")
+def test_the_sign_in_cookie_carries_no_readable_secret(client: TestClient, world: World) -> None:
+    r = client.get("/auth/login")
+    q = query(r.headers["location"])
+    cookies = " ".join(r.headers.get_list("set-cookie"))
+    assert q["state"] not in cookies
+    assert q["nonce"] not in cookies
+    assert "/m/" not in cookies
+
+
+@pytest.mark.concept("3.3")
+def test_two_sign_ins_in_one_browser_both_complete(client: TestClient, world: World) -> None:
+    first = client.get("/auth/login", params={"next": "/data"}).headers["location"]
+    second = client.get("/auth/login", params={"next": "/"}).headers["location"]
+    code, state = world.idp.authorize(first, "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert (r.status_code, r.headers["location"]) == (302, "/data")
+    code, state = world.idp.authorize(second, "anna")
+    assert client.get("/auth/callback", params={"code": code, "state": state}).status_code == 302
+
+
+@pytest.mark.concept("3.3")
+def test_a_changed_sign_in_cookie_is_refused(client: TestClient, world: World) -> None:
+    r = client.get("/auth/login")
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    for cookie in list(client.cookies.jar):
+        if cookie.name.startswith("papaia_me_login"):
+            tail = "BBBB" if cookie.value.endswith("AAAA") else "AAAA"
+            cookie.value = cookie.value[:-4] + tail
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 400
+
+
+@pytest.mark.concept("3.3")
+def test_a_sign_in_older_than_ten_minutes_is_refused(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = client.get("/auth/login")
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 601)
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 400

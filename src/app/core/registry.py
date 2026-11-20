@@ -21,6 +21,7 @@ from typing import Any
 
 import yaml
 
+from app.core.pattern import pattern_ways
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, localized
 
 log = logging.getLogger(__name__)
@@ -47,8 +48,10 @@ OPERATIONS = ("create", "end", "renew")
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 MODULE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-SERVICE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$|^127\.0\.0\.1$")
-PATH = re.compile(r"^(/[A-Za-z0-9_.-]+)+$")
+# The same rules as the core's render step: a service is a DNS label, a path has no
+# `~` and no segment that starts with a dot.
+SERVICE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+PATH = re.compile(r"^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$")
 AUDIENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 # Contract 1.1: an option value is a string of this grammar, an integer JSON keeps
 # exactly, or a boolean. The form works with the string token of a value; `wire`
@@ -59,7 +62,8 @@ INT_LIMIT = 2**53 - 1
 
 MAX_OPTIONS = 64
 MAX_GROUPS = 50
-MAX_FIELDS = 50
+# As many settings as the core renders in one group.
+MAX_FIELDS = 64
 TEXT_LENGTH_MAX = 2000
 PATTERN_MAX = 200
 MAX_DAYS_MAX = 3660
@@ -268,9 +272,11 @@ def parse_field(raw: object, where: str) -> Field:
             if not isinstance(pattern, str) or len(pattern) > PATTERN_MAX:
                 raise DeclarationError(f"{where}: pattern too long")
             try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise DeclarationError(f"{where}: pattern does not compile") from exc
+                pattern_ways(pattern, length)
+            except ValueError as exc:
+                raise DeclarationError(
+                    f"{where}: pattern outside the safe pattern language: it {exc}"
+                ) from exc
         f = replace(f, max_length=length, pattern=pattern)
     if ftype == "date":
         days = _int(raw.get("max_days"), f"{where}.max_days")
@@ -469,10 +475,10 @@ def load_registry(path: Path) -> Registry:
     # hand-written files in development.
     try:
         raw = json.loads(text)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         try:
             raw = yaml.safe_load(text)
-        except yaml.YAMLError:
+        except (yaml.YAMLError, RecursionError):
             log.warning("registry %s is neither JSON nor YAML", path)
             return Registry()
     return parse_registry(raw)

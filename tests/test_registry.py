@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
-from app.core.registry import DeclarationError, load_registry, parse_module
+from app.core.registry import DeclarationError, load_registry, parse_field, parse_module
 
 FIXTURE = Path(__file__).parent / "fixtures" / "registry.yaml"
 
@@ -287,3 +287,98 @@ def test_operations_belong_to_the_group() -> None:
     deputies["item"]["operations"] = deputies.pop("operations")
     with pytest.raises(DeclarationError):
         parse_module(raw)
+
+
+# -- the same rules as the core's render step ---------------------------------------------
+
+# Declared patterns: the subset whose ways to match stay bounded (contract, section 1).
+SAFE_PATTERNS = [
+    "^[^@]*$",
+    "[A-Za-zÄÖÜäöüß ]+",
+    "^[A-Za-z0-9_-]{1,64}$",
+    "^https://[^/]+$",
+    "^(https://\\S+)?$",
+    "^([a-z0-9][a-z0-9._-]{0,62})?$",
+    "^(dev|test|prod)$",
+    "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    "a*?b",
+]
+
+UNSAFE_PATTERNS = [
+    "([A-Za-z]+ ?)+",
+    "(?:a+)+$",
+    "(a|ab)*c",
+    "(a)\\1",
+    "(?P<x>a)(?P=x)",
+    "(?=a)a",
+    "(?<=a)b",
+    "(?i)abc",
+    "(a)?(?(1)b|c)",
+    "a*+",
+    "a{2}{3}",
+    "a*a*a*a*b",
+    "\\p{L}",
+    "a{0,5000}",
+    "a{b",
+    "[[a]",
+    "(a",
+]
+
+
+def _text_field(pattern: str) -> dict[str, Any]:
+    return {
+        "key": "name",
+        "type": "text",
+        "max_length": 200,
+        "pattern": pattern,
+        "title": {"en": "Name"},
+    }
+
+
+@pytest.mark.concept("3.1")
+@pytest.mark.parametrize("pattern", SAFE_PATTERNS)
+def test_a_pattern_of_the_safe_subset_is_read(pattern: str) -> None:
+    assert parse_field(_text_field(pattern), "x").pattern == pattern
+
+
+@pytest.mark.concept("3.6")
+@pytest.mark.parametrize("pattern", UNSAFE_PATTERNS)
+def test_a_pattern_outside_the_safe_subset_is_refused(pattern: str) -> None:
+    with pytest.raises(DeclarationError, match="pattern"):
+        parse_field(_text_field(pattern), "x")
+
+
+@pytest.mark.concept("3.1")
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("endpoint", "service"), "flow.api"),
+        (("endpoint", "service"), "127.0.0.1"),
+        (("endpoint", "base_path"), "/api/~me"),
+        (("endpoint", "base_path"), "/.well-known/me"),
+        (("data", "summary"), "/~summary"),
+    ],
+)
+def test_endpoint_names_follow_the_core_rules(path: tuple[str, str], value: str) -> None:
+    raw = flow_section()
+    raw[path[0]][path[1]] = value
+    with pytest.raises(DeclarationError):
+        parse_module(raw)
+
+
+@pytest.mark.concept("3.1")
+def test_as_many_settings_as_the_core_renders_are_read() -> None:
+    raw = flow_section()
+    settings = raw["groups"][0]["settings"]
+    template = {"key": "k", "type": "boolean", "title": {"en": "K"}}
+    raw["groups"][0]["settings"] = settings + [
+        {**template, "key": f"k{i}"} for i in range(64 - len(settings))
+    ]
+    assert len(parse_module(raw).groups[0].fields) == 64
+
+
+@pytest.mark.concept("3.6")
+def test_a_registry_nested_beyond_the_parser_is_empty_not_a_crash(tmp_path: Path) -> None:
+    path = tmp_path / "registry.yaml"
+    path.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    assert load_registry(path).modules == ()

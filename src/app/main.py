@@ -15,10 +15,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth.oidc import OIDCClient
-from app.auth.session import COOKIE, SessionStore
+from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings, module_tls
-from app.core.modules import ModuleClient
+from app.config import Settings
+from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
 from app.routers import auth, data, pages
 from app.web import NeedsLogin, current_session, error_page, login_redirect, translator
@@ -37,31 +37,58 @@ def _csp(settings: Settings) -> str:
     )
 
 
+class QueryFilter(logging.Filter):
+    """Drops the query string from the server's access lines.
+
+    The settings search sends what a person typed as `q`; a log line is no place for
+    it (concept 3.6: who, which module, result; never a value)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):  # noqa: PLR2004
+            path, _, query = args[2].partition("?")
+            if query:
+                record.args = (*args[:2], path, *args[3:])
+        return True
+
+
+def _quiet_logs() -> None:
+    # The client library logs every request line at INFO, query string included: a
+    # person search would name who was looked for. Only its warnings are kept.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, QueryFilter) for f in access.filters):
+        access.addFilter(QueryFilter())
+
+
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    _quiet_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with (
-            httpx.AsyncClient(transport=transport, follow_redirects=False) as http,
-            # Module calls trust the platform CA and the modules' own CA files only.
-            httpx.AsyncClient(
-                transport=transport, follow_redirects=False, verify=module_tls(settings)
-            ) as module_http,
-        ):
+        # Module calls: one client per module, trusting the platform CA and that
+        # module's own CA file only.
+        module_http = ModuleHttp(settings, transport)
+        async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
             oidc = OIDCClient(settings, http)
             app.state.oidc = oidc
             app.state.modules = ModuleClient(settings, module_http, TokenKeeper(oidc))
-            yield
+            try:
+                yield
+            finally:
+                await module_http.aclose()
 
     app = FastAPI(
         title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
     app.state.settings = settings
     app.state.sessions = SessionStore(settings.session_idle_seconds, settings.session_max_seconds)
+    app.state.pending = PendingSeal()
     app.state.registry = RegistryCache(settings.registry_path)
     csp = _csp(settings)
 

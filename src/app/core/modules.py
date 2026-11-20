@@ -26,7 +26,7 @@ import httpx
 from app.auth.oidc import OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings
+from app.config import Settings, module_tls
 from app.core.fields import from_module, narrow, person_display, to_module
 from app.core.registry import API_CURRENT, API_MIN, OPERATIONS, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
@@ -99,6 +99,10 @@ class GroupView:
     items: list[Item] | None = None
     # Runtime entries the area did not take because they widen the declaration.
     dropped: tuple[str, ...] = ()
+    # The module's values as it sent them. A value the area cannot read or offer is
+    # written back from here unchanged, never as null (contract 3.2: a PUT replaces
+    # the whole group).
+    raw: dict[str, Any] | None = None
 
     @property
     def key(self) -> str:
@@ -173,11 +177,17 @@ def _message(body: dict[str, Any]) -> dict[str, str]:
     return {"": text} if text else {}
 
 
-def module_body(fields: tuple[Field, ...], values: dict[str, Any]) -> dict[str, Any]:
+def module_body(
+    fields: tuple[Field, ...], values: dict[str, Any], raw_keys: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     """The request body of a write (contract 3.2, 3.3): the plain object of values
-    or fields, each in the JSON type the module declared; a person as its id."""
+    or fields, each in the JSON type the module declared; a person as its id.
+    Keys in `raw_keys` carry the module's own value and are sent as they came."""
     by_key = {f.key: f for f in fields}
-    return {k: (to_module(by_key[k], v) if k in by_key else v) for k, v in values.items()}
+    return {
+        k: (to_module(by_key[k], v) if k in by_key and k not in raw_keys else v)
+        for k, v in values.items()
+    }
 
 
 def _item(raw: object, g: Group, fields: tuple[Field, ...], today: dt.date) -> Item | None:
@@ -233,11 +243,60 @@ def _etag(raw: object) -> str | None:
     return None
 
 
+class Malformed(Unreachable):
+    """The module answered, but not in a form the area can read: not JSON, nested
+    beyond what the parser follows, or outside the contract. The module is shown
+    as invalid; nothing of it is used."""
+
+
+def parse_json(raw: bytes) -> Any:
+    """A module's answer as JSON. Nesting deep enough to exhaust the parser's
+    recursion (a few hundred kilobytes of brackets fit in an allowed answer)
+    counts as a malformed answer of that module, never as a failure of the area."""
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
+        raise Malformed(exc.__class__.__name__) from exc
+
+
+class ModuleHttp:
+    """One HTTP client per module, each trusting the platform CA and that module's own
+    CA only (`module_tls`), so a module's CA never vouches for another module."""
+
+    def __init__(
+        self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        self.s = settings
+        self.transport = transport
+        self._clients: dict[str, httpx.AsyncClient] = {}
+
+    def get(self, module: Module) -> httpx.AsyncClient:
+        client = self._clients.get(module.module)
+        if client is None:
+            client = httpx.AsyncClient(
+                transport=self.transport,
+                follow_redirects=False,
+                verify=module_tls(self.s, module.module),
+            )
+            self._clients[module.module] = client
+        return client
+
+    async def aclose(self) -> None:
+        clients, self._clients = list(self._clients.values()), {}
+        for client in clients:
+            await client.aclose()
+
+
 class ModuleClient:
-    def __init__(self, settings: Settings, http: httpx.AsyncClient, keeper: TokenKeeper) -> None:
+    def __init__(
+        self, settings: Settings, http: httpx.AsyncClient | ModuleHttp, keeper: TokenKeeper
+    ) -> None:
         self.s = settings
         self.http = http
         self.keeper = keeper
+
+    def _http(self, module: Module) -> httpx.AsyncClient:
+        return self.http.get(module) if isinstance(self.http, ModuleHttp) else self.http
 
     def url(self, module: Module, path: str) -> str:
         ep = module.endpoint
@@ -281,11 +340,13 @@ class ModuleClient:
             content = json.dumps(body, ensure_ascii=False).encode()
             headers["Content-Type"] = "application/json"
 
+        http = self._http(module)
+
         async def call() -> tuple[int, bytes, str | None]:
-            request = self.http.build_request(
+            request = http.build_request(
                 method, self.url(module, path), headers=headers, content=content
             )
-            response = await self.http.send(request, stream=True)
+            response = await http.send(request, stream=True)
             try:
                 chunks: list[bytes] = []
                 size = 0
@@ -309,15 +370,14 @@ class ModuleClient:
 
     @staticmethod
     def _json(raw: bytes) -> Any:
-        try:
-            return json.loads(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise Unreachable("answer is not JSON") from exc
+        return parse_json(raw)
 
     # -- reading -----------------------------------------------------------------------
     async def read(self, session: Session, module: Module, today: dt.date) -> ModuleView:
         try:
             view = await self._read(session, module, today)
+        except Malformed:
+            view = self.offline(module, "invalid")
         except Unreachable:
             view = self.offline(module, "unreachable")
         except Forbidden:
@@ -337,7 +397,7 @@ class ModuleClient:
             raise Unreachable(f"HTTP {status}")
         body = self._json(raw)
         if not isinstance(body, dict) or not isinstance(body.get("groups"), dict):
-            raise Unreachable("answer outside the contract")
+            raise Malformed("answer outside the contract")
         contract = body.get("contract")
         if not isinstance(contract, int) or not API_MIN <= contract <= API_CURRENT:
             return self.offline(module, "unsupported")
@@ -368,7 +428,7 @@ class ModuleClient:
         if not isinstance(values, dict) or etag is None:
             return GroupView(module, g, fields, "invalid", dropped=dropped)
         shown = {f.key: from_module(f, values.get(f.key), today) for f in fields}
-        return GroupView(module, g, fields, "ok", shown, etag, dropped=dropped)
+        return GroupView(module, g, fields, "ok", shown, etag, dropped=dropped, raw=values)
 
     @staticmethod
     def _narrow(
@@ -433,9 +493,9 @@ class ModuleClient:
     def _write_result(self, status: int, raw: bytes, etag_header: str | None) -> WriteResult:
         body: dict[str, Any] = {}
         try:
-            parsed = json.loads(raw) if raw else {}
+            parsed = parse_json(raw) if raw else {}
             body = parsed if isinstance(parsed, dict) else {}
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except Malformed:
             body = {}
         if 200 <= status < 300:  # noqa: PLR2004
             values = body.get("values")
@@ -509,7 +569,14 @@ class ModuleClient:
         return result
 
     async def put_group(
-        self, session: Session, module: Module, group: Group, values: dict[str, Any], etag: str
+        self,
+        session: Session,
+        module: Module,
+        group: Group,
+        values: dict[str, Any],
+        etag: str,
+        *,
+        raw_keys: frozenset[str] = frozenset(),
     ) -> WriteResult:
         return await self._write(
             session,
@@ -517,7 +584,7 @@ class ModuleClient:
             op="write",
             method="PUT",
             path=f"{module.endpoint.base_path}/{group.id}",
-            body=module_body(group.fields, values),
+            body=module_body(group.fields, values, raw_keys),
             if_match=etag,
         )
 
@@ -662,8 +729,8 @@ class ModuleClient:
             self._log(session, module, "export", "unreachable")
             return "unreachable", None
         try:
-            json.loads(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError):
+            parse_json(raw)
+        except Malformed:
             self._log(session, module, "export", "invalid")
             return "invalid", None
         self._log(session, module, "export", "ok")

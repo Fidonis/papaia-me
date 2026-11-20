@@ -29,7 +29,7 @@
         "truncated": false
       },
       {
-        "count": 1,
+        "count": 2,
         "id": "rate_limit",
         "title": {
           "de": "Zähler der Aufrufbegrenzung",

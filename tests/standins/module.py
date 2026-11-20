@@ -92,6 +92,8 @@ class StandInModule:
     step_up_window: int = 300
     export_padding: int = 0
     raw_body: bytes | None = None
+    # An answer to every write, sent as it is (to test answers beyond the contract).
+    raw_write: bytes | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
     # Person searches allowed per person before 429 (contract 3.3).
     search_bound: int = 30
@@ -240,6 +242,8 @@ class StandInModule:
                 return self.error(412, "stale", etag=self.etag(sub, group))
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
+            if self.raw_write is not None:
+                return Response(self.raw_write, media_type="application/json")
             values = json.loads(await request.body())
             if not isinstance(values, dict):
                 return self.error(400, "malformed_request")

@@ -10,6 +10,8 @@ import json
 import zipfile
 
 import pytest
+from fastapi import FastAPI
+from fastapi.responses import Response
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -95,3 +97,41 @@ def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
 @pytest.mark.concept("3.5")
 def test_export_needs_a_session(client: TestClient) -> None:
     assert client.get("/data/export.zip").status_code == 303
+
+
+DEEP = b"[" * 100_000 + b"]" * 100_000
+
+
+@pytest.mark.concept("3.6")
+def test_a_deeply_nested_export_marks_that_module_invalid_and_the_rest_is_kept(
+    world: World,
+) -> None:
+    """A module's export of 200 KB of nested brackets must not break the archive."""
+    deep = FastAPI()
+
+    @deep.get("/api/v1/me/data/export")
+    async def export() -> Response:
+        return Response(DEEP, media_type="application/json")
+
+    @deep.get("/api/v1/me/data/summary")
+    async def summary() -> Response:
+        return Response(DEEP, media_type="application/json")
+
+    world.net.down.discard("docs-api")
+    world.net.add("docs-api", deep)
+    with TestClient(
+        create_app(world.settings, transport=world.net),
+        base_url=PUBLIC_URL,
+        follow_redirects=False,
+        raise_server_exceptions=True,
+    ) as c:
+        sign_in(c, world.idp, "anna")
+        archive = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+        index = json.loads(archive.read("index.json"))
+        assert {m["module"]: m["status"] for m in index["modules"]} == {
+            "flow": "included",
+            "assist": "included",
+            "docs": "invalid",
+        }
+        assert "docs.json" not in archive.namelist()
+        assert c.get("/data").status_code == 200

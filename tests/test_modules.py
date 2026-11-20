@@ -470,3 +470,77 @@ def test_error_pointers_name_the_field_of_the_plain_body(
     body = {"errors": [{"pointer": pointer, "code": "not_an_option"}]}
     result = client._write_result(422, json.dumps(body).encode(), None)  # noqa: SLF001
     assert result.errors == {key: "invalid_choice"}
+
+
+# -- values the area could not read ------------------------------------------------
+
+
+@pytest.mark.concept("3.4")
+def test_a_field_the_area_cannot_offer_keeps_the_module_value_on_save(
+    client: TestClient, world: World
+) -> None:
+    """Runtime options without titles are dropped, so `channels` is not offered; saving
+    another field of the group must write the module's own value back, not null."""
+    world.flow.set(
+        ANNA, "notifications", {"channels": ["mail"], "quiet_hours": False, "digest": "off"}
+    )
+    world.flow.runtime["notifications"] = {"options": {"channels": [{"value": "mail"}]}}
+    sign_in(client, world.idp, "anna")
+    r = save(client, "/m/flow/notifications", {"notifications.digest": "daily"})
+    assert r.status_code == 303, r.text  # type: ignore[attr-defined]
+    stored = world.flow.get(ANNA, "notifications")
+    assert stored["channels"] == ["mail"]
+    assert stored["digest"] == "daily"
+
+
+@pytest.mark.concept("3.4")
+def test_a_value_the_area_cannot_read_is_kept_when_the_person_leaves_the_field_empty(
+    client: TestClient, world: World
+) -> None:
+    """A value outside the declaration is shown as empty; an untouched empty field
+    keeps the module's value instead of clearing it."""
+    world.flow.set(
+        ANNA, "notifications", {"channels": ["mail"], "quiet_hours": False, "digest": "hourly"}
+    )
+    sign_in(client, world.idp, "anna")
+    r = save(
+        client,
+        "/m/flow/notifications",
+        {"notifications.channels": ["mail"], "notifications.quiet_hours": "on"},
+    )
+    assert r.status_code == 303, r.text  # type: ignore[attr-defined]
+    stored = world.flow.get(ANNA, "notifications")
+    assert stored["digest"] == "hourly"
+    assert stored["quiet_hours"] is True
+
+
+# -- answers the area cannot parse -----------------------------------------------------
+
+DEEP = b"[" * 100_000 + b"]" * 100_000
+
+
+@pytest.mark.concept("3.6")
+def test_a_deeply_nested_settings_answer_marks_only_that_module_invalid(
+    client: TestClient, world: World
+) -> None:
+    world.flow.raw_body = DEEP
+    sign_in(client, world.idp, "anna")
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Fido" in client.get("/m/assist/assistant").text
+    page = client.get("/m/flow/notifications")
+    assert page.status_code == 200
+    assert "nicht lesen" in page.text
+
+
+@pytest.mark.concept("3.6")
+def test_a_deeply_nested_write_answer_is_a_refusal_not_a_crash(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    token = csrf(client, "/m/assist/assistant")
+    world.assist.raw_write = DEEP
+    r = client.post(
+        "/m/assist/assistant", data={"csrf_token": token, "_action": "save", **ASSISTANT}
+    )
+    assert r.status_code in (303, 502), r.text

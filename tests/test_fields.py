@@ -7,6 +7,7 @@ sending; the module checks bindingly afterwards).
 from __future__ import annotations
 
 import datetime as dt
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -360,3 +361,27 @@ def test_integer_option_values_keep_their_type_towards_the_module() -> None:
     assert from_module(f, 2, TODAY) == "2"
     assert to_module(f, "2") == 2
     assert from_module(f, 4, TODAY) is None  # outside what the module offers now
+
+
+@pytest.mark.concept("3.6")
+def test_a_pattern_is_matched_in_bounded_time_even_if_it_was_never_checked() -> None:
+    """Defence in depth: a field built around the registry check (or a pattern
+    outside the safe subset) is not matched at all; the value is refused."""
+    f = Field(
+        key="name",
+        type="text",
+        title={"en": "Name"},
+        max_length=200,
+        pattern="([A-Za-z]+ ?)+",
+    )
+    start = time.monotonic()
+    assert validate(f, "a" * 25 + "!", TODAY) == "pattern_mismatch"
+    assert time.monotonic() - start < 0.5  # noqa: PLR2004
+
+
+@pytest.mark.concept("3.6")
+def test_a_text_longer_than_its_bound_is_never_matched_against_the_pattern() -> None:
+    f = Field(key="name", type="text", title={"en": "Name"}, max_length=10, pattern="a*b*")
+    assert validate(f, "a" * 11, TODAY) == "too_long"
+    unbounded = replace(f, max_length=None)
+    assert validate(unbounded, "a" * 5000, TODAY) == "too_long"

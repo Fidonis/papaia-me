@@ -1,0 +1,368 @@
+# German catalogue of papaia Me. English is the source language.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgid "%(n)s active entries."
+msgstr "%(n)s aktive Einträge."
+
+msgid "%(n)s modules connected, %(m)s only through data protection."
+msgstr "%(n)s Module angeschlossen, %(m)s nur über den Datenschutz."
+
+msgid "%(n)s results for “%(q)s”"
+msgstr "%(n)s Treffer für „%(q)s“"
+
+msgid "%(option)s down"
+msgstr "%(option)s nach unten"
+
+msgid "%(option)s up"
+msgstr "%(option)s nach oben"
+
+msgid ", then "
+msgstr ", dann "
+
+msgid "Account and security"
+msgstr "Konto und Sicherheit"
+
+msgid "Active"
+msgstr "Aktiv"
+
+msgid "Add"
+msgstr "Anlegen"
+
+msgid "Back to the overview"
+msgstr "Zurück zur Übersicht"
+
+msgid "Before a change is saved you may be asked to sign in again."
+msgstr "Vor dem Speichern müssen Sie sich unter Umständen erneut anmelden."
+
+msgid "Breadcrumb"
+msgstr "Brotkrumen"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "Connected modules"
+msgstr "Angeschlossene Module"
+
+msgid "Data class:"
+msgstr "Datenklasse:"
+
+msgid "Default: %(value)s"
+msgstr "Standard: %(value)s"
+
+msgid "Done."
+msgstr "Erledigt."
+
+msgid "Down"
+msgstr "Nach unten"
+
+msgid "Each module keeps its own settings. Here you see and change them in one place."
+msgstr "Jedes Modul hält seine eigenen Einstellungen. Hier sehen und ändern Sie sie an einer Stelle."
+
+msgid "End"
+msgstr "Beenden"
+
+msgid "Ended"
+msgstr "Beendet"
+
+msgid "Enter a word to search titles and hints of all settings."
+msgstr "Geben Sie ein Wort ein, um Titel und Hinweise aller Einstellungen zu durchsuchen."
+
+msgid "Entries"
+msgstr "Einträge"
+
+msgid "Entry added."
+msgstr "Eintrag angelegt."
+
+msgid "Erasure: by yourself in the module."
+msgstr "Löschung: selbst im Modul."
+
+msgid "Erasure: not offered by the module; ask the data protection officer."
+msgstr "Löschung: vom Modul nicht angeboten; bitte an die Datenschutzbeauftragten wenden."
+
+msgid "Erasure: on request through the data protection officer."
+msgstr "Löschung: auf Antrag über die Datenschutzbeauftragten."
+
+msgid "Error"
+msgstr "Fehler"
+
+msgid "Export everything (ZIP)"
+msgstr "Alles exportieren (ZIP)"
+
+msgid "From"
+msgstr "Von"
+
+msgid "Module:"
+msgstr "Modul:"
+
+msgid "My area"
+msgstr "Mein Bereich"
+
+msgid "My data"
+msgstr "Meine Daten"
+
+msgid "Navigation"
+msgstr "Navigation"
+
+msgid "New entry"
+msgstr "Neuer Eintrag"
+
+msgid "No data recorded."
+msgstr "Keine Daten erfasst."
+
+msgid "No entries."
+msgstr "Keine Einträge."
+
+msgid "No list of further services was provided; the overview may still be incomplete."
+msgstr "Es liegt keine Liste weiterer Dienste vor; die Übersicht kann trotzdem unvollständig sein."
+
+msgid "Not allowed"
+msgstr "Nicht erlaubt"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
+msgid "Nothing set yet."
+msgstr "Noch nichts eingestellt."
+
+msgid "One active entry."
+msgstr "Ein aktiver Eintrag."
+
+msgid "Order changed, not saved yet."
+msgstr "Reihenfolge geändert, noch nicht gespeichert."
+
+msgid "Overview"
+msgstr "Übersicht"
+
+msgid "Platform services not connected"
+msgstr "Nicht angeschlossene Dienste der Plattform"
+
+msgid "Please check the new date."
+msgstr "Bitte das neue Datum prüfen."
+
+msgid "Please check your input"
+msgstr "Bitte Eingaben prüfen"
+
+msgid "Please choose"
+msgstr "Bitte wählen"
+
+msgid "Please choose a person"
+msgstr "Bitte eine Person wählen"
+
+msgid "Please choose one of the offered options."
+msgstr "Bitte eine der angebotenen Möglichkeiten wählen."
+
+msgid "Please enter a date."
+msgstr "Bitte ein Datum eingeben."
+
+msgid "Please enter a whole number."
+msgstr "Bitte eine ganze Zahl eingeben."
+
+msgid "Please enter both times as hours and minutes."
+msgstr "Bitte beide Zeiten in Stunden und Minuten eingeben."
+
+msgid "Renew"
+msgstr "Verlängern"
+
+msgid "Request refused"
+msgstr "Anfrage abgelehnt"
+
+msgid "Reset to defaults"
+msgstr "Auf Standard zurücksetzen"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Saved."
+msgstr "Gespeichert."
+
+msgid "Scheduled"
+msgstr "Geplant"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Search settings"
+msgstr "Einstellungen suchen"
+
+msgid "Search settings …"
+msgstr "Einstellung suchen …"
+
+msgid "Set up"
+msgstr "Einrichten"
+
+msgid "Set. Open to see the values."
+msgstr "Eingestellt. Öffnen, um die Werte zu sehen."
+
+msgid "Sign in again"
+msgstr "Erneut anmelden"
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Sign-in confirmed. Please save once more."
+msgstr "Anmeldung bestätigt. Bitte noch einmal speichern."
+
+msgid "Sign-in failed"
+msgstr "Anmeldung fehlgeschlagen"
+
+msgid "Sign-in not confirmed"
+msgstr "Anmeldung nicht bestätigt"
+
+msgid "Signed out"
+msgstr "Abgemeldet"
+
+msgid "Skip to content"
+msgstr "Zum Inhalt springen"
+
+msgid "Some modules could not be read and are left out:"
+msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
+
+msgid "The archive is built for this download and not kept. It contains one file per module and a list of what is missing."
+msgstr "Das Archiv wird für diesen Download erstellt und nicht aufbewahrt. Es enthält eine Datei je Modul und eine Liste dessen, was fehlt."
+
+msgid "The date lies too far ahead."
+msgstr "Das Datum liegt zu weit in der Zukunft."
+
+msgid "The date must not lie in the past."
+msgstr "Das Datum darf nicht in der Vergangenheit liegen."
+
+msgid "The end must come after the start."
+msgstr "Das Ende muss nach dem Beginn liegen."
+
+msgid "The form has expired. Please reload the page."
+msgstr "Das Formular ist abgelaufen. Bitte die Seite neu laden."
+
+msgid "The fresh sign-in could not be confirmed. Nothing was changed."
+msgstr "Die erneute Anmeldung konnte nicht bestätigt werden. Es wurde nichts geändert."
+
+msgid "The module answered in a form this area cannot read. The group is shown read-only."
+msgstr "Das Modul hat in einer Form geantwortet, die dieser Bereich nicht lesen kann. Die Gruppe wird nur angezeigt."
+
+msgid "The module did not allow this change. Nothing was saved."
+msgstr "Das Modul hat diese Änderung nicht erlaubt. Es wurde nichts gespeichert."
+
+msgid "The module did not answer. Nothing was saved; please try again later."
+msgstr "Das Modul hat nicht geantwortet. Es wurde nichts gespeichert; bitte später erneut versuchen."
+
+msgid "The module offered more than it declared at installation. The group is shown read-only."
+msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Die Gruppe wird nur angezeigt."
+
+msgid "The module refused the change. Nothing was saved."
+msgstr "Das Modul hat die Änderung abgelehnt. Es wurde nichts gespeichert."
+
+msgid "The module rejected the value (code: %(code)s)."
+msgstr "Das Modul hat den Wert abgelehnt (Code: %(code)s)."
+
+msgid "The module sent no values for this group."
+msgstr "Das Modul hat für diese Gruppe keine Werte gesendet."
+
+msgid "The request failed."
+msgstr "Die Anfrage ist fehlgeschlagen."
+
+msgid "The settings are shown read-only."
+msgstr "Die Einstellungen werden nur angezeigt."
+
+msgid "The sign-in could not be completed. Please start again."
+msgstr "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut beginnen."
+
+msgid "There is nothing to undo."
+msgstr "Es gibt nichts rückgängig zu machen."
+
+msgid "These services also keep data about you but are not connected to this area. Information about them is given by the data protection officer."
+msgstr "Diese Dienste speichern ebenfalls Daten über Sie, sind aber nicht angeschlossen. Auskunft darüber geben die Datenschutzbeauftragten."
+
+msgid "These settings were changed elsewhere in the meantime. The current version has been reloaded; your input was not saved."
+msgstr "Diese Einstellungen wurden inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen; Ihre Eingaben wurden nicht gespeichert."
+
+msgid "This entry was changed elsewhere in the meantime. The current version has been reloaded."
+msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen."
+
+msgid "This module is currently unreachable. Values are not shown; nothing was changed."
+msgstr "Dieses Modul ist derzeit nicht erreichbar. Werte werden nicht angezeigt; nichts wurde geändert."
+
+msgid "This module offers no overview."
+msgstr "Dieses Modul bietet keine Übersicht an."
+
+msgid "This module uses a contract version that is not supported here."
+msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird."
+
+msgid "This module uses a contract version that is not supported here. The settings are shown read-only; please change them in the module."
+msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird. Die Einstellungen werden nur angezeigt; bitte im Modul ändern."
+
+msgid "This number is outside the allowed range."
+msgstr "Diese Zahl liegt außerhalb des erlaubten Bereichs."
+
+msgid "This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area."
+msgstr "Diese Übersicht ist nicht vollständig: Sie umfasst nur die an diesen Bereich angeschlossenen Module. Dieser Bereich speichert nichts von dem, was hier angezeigt wird."
+
+msgid "This page does not exist."
+msgstr "Diese Seite gibt es nicht."
+
+msgid "This setting can only be changed in the module."
+msgstr "Diese Einstellung lässt sich nur im Modul ändern."
+
+msgid "This text contains characters that are not allowed here."
+msgstr "Dieser Text enthält Zeichen, die hier nicht erlaubt sind."
+
+msgid "This text is too long."
+msgstr "Dieser Text ist zu lang."
+
+msgid "This value is not valid."
+msgstr "Dieser Wert ist nicht gültig."
+
+msgid "To"
+msgstr "Bis"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Up"
+msgstr "Nach oben"
+
+msgid "View"
+msgstr "Ansehen"
+
+msgid "What the platform knows about me"
+msgstr "Was die Plattform über mich weiß"
+
+msgid "You have been signed out of the platform."
+msgstr "Sie wurden von der Plattform abgemeldet."
+
+msgid "Your settings"
+msgstr "Ihre Einstellungen"
+
+msgid "at most %(n)s days ahead"
+msgstr "höchstens %(n)s Tage im Voraus"
+
+msgid "confidential"
+msgstr "vertraulich"
+
+msgid "internal"
+msgstr "intern"
+
+msgid "none"
+msgstr "keine"
+
+msgid "off"
+msgstr "aus"
+
+msgid "on"
+msgstr "an"
+
+msgid "order"
+msgstr "Reihenfolge"
+
+msgid "personal data"
+msgstr "personenbezogen"
+
+msgid "public"
+msgstr "öffentlich"
+
+msgid "sign-in service"
+msgstr "Anmeldedienst"
+
+msgid "special categories of personal data"
+msgstr "besondere Kategorien personenbezogener Daten"

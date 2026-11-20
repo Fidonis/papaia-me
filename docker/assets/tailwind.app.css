@@ -1,0 +1,29 @@
+/* Application layer of papaia Me. The brand layer (tailwind.brand.css, with
+   the @tailwind directives) comes first; daisyUI components cover the pages,
+   this layer adds what accessibility needs explicitly (concept 3.4). */
+
+/* Visible focus for every control, in both themes (WCAG 2.4.7). */
+:focus-visible {
+  outline: 3px solid oklch(var(--s));
+  outline-offset: 2px;
+}
+
+/* The skip link is the first stop of the keyboard and appears on focus. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: oklch(var(--b1));
+  color: oklch(var(--bc));
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* The target of the skip link takes focus without a ring around the page. */
+main:focus {
+  outline: none;
+}

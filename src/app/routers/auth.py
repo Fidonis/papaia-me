@@ -5,6 +5,9 @@ The code flow runs with PKCE (S256), `state` and `nonce`. What the callback need
 started the sign-in (`PendingSeal`), so a callback carried into another browser is
 refused and the area keeps no state of sign-ins in progress. After the callback the
 browser holds only an opaque session id; the tokens stay on the server.
+
+A step-up counts only with a sign-in made after it was asked for (`auth_time` not
+before the start of the step-up) by the same person.
 """
 
 from __future__ import annotations
@@ -118,12 +121,15 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     auth_time = int(claims.get("auth_time") or 0)
     if pending.step_up_session is not None:
         session = sessions.get(pending.step_up_session)
-        # A provider that ignored `prompt=login` keeps the old auth_time; another
-        # account is not this person confirming anything.
+        # A provider that ignored `prompt=login` keeps an earlier auth_time (also one
+        # of a sign-in elsewhere after this session began); another account is not
+        # this person confirming anything. Only a sign-in made after the step-up was
+        # asked for counts.
         if (
             session is None
             or claims["sub"] != session.sub
             or auth_time <= pending.previous_auth_time
+            or auth_time < int(pending.created)
         ):
             log.warning("step-up refused")
             return error_page(

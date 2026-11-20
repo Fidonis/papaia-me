@@ -99,6 +99,10 @@ class GroupView:
     items: list[Item] | None = None
     # Runtime entries the area did not take because they widen the declaration.
     dropped: tuple[str, ...] = ()
+    # The module's values as it sent them. A value the area cannot read or offer is
+    # written back from here unchanged, never as null (contract 3.2: a PUT replaces
+    # the whole group).
+    raw: dict[str, Any] | None = None
 
     @property
     def key(self) -> str:
@@ -173,11 +177,17 @@ def _message(body: dict[str, Any]) -> dict[str, str]:
     return {"": text} if text else {}
 
 
-def module_body(fields: tuple[Field, ...], values: dict[str, Any]) -> dict[str, Any]:
+def module_body(
+    fields: tuple[Field, ...], values: dict[str, Any], raw_keys: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     """The request body of a write (contract 3.2, 3.3): the plain object of values
-    or fields, each in the JSON type the module declared; a person as its id."""
+    or fields, each in the JSON type the module declared; a person as its id.
+    Keys in `raw_keys` carry the module's own value and are sent as they came."""
     by_key = {f.key: f for f in fields}
-    return {k: (to_module(by_key[k], v) if k in by_key else v) for k, v in values.items()}
+    return {
+        k: (to_module(by_key[k], v) if k in by_key and k not in raw_keys else v)
+        for k, v in values.items()
+    }
 
 
 def _item(raw: object, g: Group, fields: tuple[Field, ...], today: dt.date) -> Item | None:
@@ -368,7 +378,7 @@ class ModuleClient:
         if not isinstance(values, dict) or etag is None:
             return GroupView(module, g, fields, "invalid", dropped=dropped)
         shown = {f.key: from_module(f, values.get(f.key), today) for f in fields}
-        return GroupView(module, g, fields, "ok", shown, etag, dropped=dropped)
+        return GroupView(module, g, fields, "ok", shown, etag, dropped=dropped, raw=values)
 
     @staticmethod
     def _narrow(
@@ -509,7 +519,14 @@ class ModuleClient:
         return result
 
     async def put_group(
-        self, session: Session, module: Module, group: Group, values: dict[str, Any], etag: str
+        self,
+        session: Session,
+        module: Module,
+        group: Group,
+        values: dict[str, Any],
+        etag: str,
+        *,
+        raw_keys: frozenset[str] = frozenset(),
     ) -> WriteResult:
         return await self._write(
             session,
@@ -517,7 +534,7 @@ class ModuleClient:
             op="write",
             method="PUT",
             path=f"{module.endpoint.base_path}/{group.id}",
-            body=module_body(group.fields, values),
+            body=module_body(group.fields, values, raw_keys),
             if_match=etag,
         )
 

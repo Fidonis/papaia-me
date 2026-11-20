@@ -71,11 +71,11 @@ Stand: 20.11.2026.
   den Schlüssel sagt die Seite „Meine Daten“, dass keine Liste vorliegt.
 
 - **Transport** (Vertrag 3, „Transport“): Aufrufe an Module laufen über einen
-  eigenen Client ohne Weiterleitungen. Bei `https` werden Zertifikat und Name
-  gegen die Plattform-CA (`ME_MODULE_CA_FILE`, sonst `SSL_CERT_FILE`) und die
-  öffentlichen CA-Dateien der Module (`ME_MODULE_CA_DIR`, Standard
-  `module-ca/` neben der Registry, je `<modul>.pem`) geprüft; eine Datei mit
-  Schlüssel wird übergangen. Fehlt beides, gilt der Speicher des Systems. `http`
+  eigenen Client je Modul ohne Weiterleitungen. Bei `https` werden Zertifikat und
+  Name gegen die Plattform-CA (`ME_MODULE_CA_FILE`, sonst `SSL_CERT_FILE`) und die
+  öffentliche CA-Datei genau dieses Moduls (`ME_MODULE_CA_DIR`, Standard
+  `module-ca/` neben der Registry, `<modul>.pem`) geprüft, nie gegen die CA eines
+  anderen Moduls (ADR 0004); eine Datei mit Schlüssel wird übergangen. Fehlt beides, gilt der Speicher des Systems. `http`
   nur, wenn erklärt, und nie unter `PAPAIA_SECURITY_PROFILE=kritis`
   (`ME_SECURITY_PROFILE` darf nur strenger sein); dann gilt das Modul als nicht
   erreichbar.
@@ -108,3 +108,7 @@ entstanden über die Test-Apps der Module, nicht auf einem laufenden System.
 - Frische Anmeldung: Keycloak 26.7.0 überträgt `auth_time` in das getauschte
   Token, `prompt=login&max_age=0` setzt es neu (Messung:
   `docs/messung-auth-time-token-austausch.md`). Ein Rückweg ist nicht nötig.
+- **Muster und Endpunkte wie im Kern** (ADR 0004): `pattern` nur aus der sicheren
+  Teilmenge des Vertrags (Abschnitt 1), geprüft beim Lesen der Registry und vor
+  jedem Abgleich; `service` ist ein DNS-Label, Pfade ohne `~` und ohne Segment, das
+  mit einem Punkt beginnt; bis zu 64 Einstellungen je Gruppe.

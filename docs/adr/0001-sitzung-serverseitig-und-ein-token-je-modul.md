@@ -24,6 +24,7 @@ JavaScript funktionieren.
 
 1. Die Sitzung liegt im Speicher des Dienstes; der Browser hält nur einen
    zufälligen Schlüssel. Der Dienst läuft mit einem Prozess.
+   Begonnene Anmeldungen liegen dagegen versiegelt beim Browser (ADR 0004).
 2. Für jedes Modul wird das Token des Bereichs per Token Exchange gegen ein
    Token mit genau der Zielgruppe des Moduls getauscht. Vor der Nutzung prüft
    der Bereich Aussteller, Zielgruppe, `azp`, `sub`, Lebensdauer (≤ 300 s) und

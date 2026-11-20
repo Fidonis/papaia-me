@@ -1,0 +1,78 @@
+# papaia Me uv project.
+#
+# One service, `me-web`: the personal settings area of the Fidonis AI Plattform.
+# It stores no values; every module keeps and checks its own (concept 3.2).
+
+[project]
+name = "papaia-me"
+version = "0.1.0.dev0"
+description = "Personal settings area of the Fidonis AI Plattform"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "babel>=2.17",
+    "cryptography>=45",
+    "fastapi>=0.116",
+    "httpx>=0.28",
+    "jinja2>=3.1.6",
+    "pyjwt>=2.10",
+    "python-multipart>=0.0.20",
+    "pyyaml>=6.0.2",
+    "uvicorn>=0.35",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "beautifulsoup4>=4.13",
+    "mypy>=1.17",
+    "pytest>=8.4",
+    "ruff>=0.12",
+    "types-pyyaml>=6.0.12",
+    "yamllint>=1.37",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "RET", "SIM", "ASYNC", "S", "PL"]
+ignore = ["PLR0913", "PLR0911", "PLR0912"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106", "S107", "S311", "S603", "S607", "PLR2004"]
+"scripts/*.py" = ["S603", "S607"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+explicit_package_bases = true
+mypy_path = ["src", "scripts", "tests"]
+files = ["src/app", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["babel", "babel.*", "bs4", "bs4.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+pythonpath = ["src", "tests", "scripts"]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
+markers = [
+    "concept(*sections): sections of the concept (konzept-persoenliche-einstellungen) this test accepts",
+]

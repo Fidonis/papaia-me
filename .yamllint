@@ -1,0 +1,22 @@
+---
+extends: default
+
+ignore: |
+  node_modules/
+  .venv/
+  **/node_modules/
+
+rules:
+  line-length:
+    max: 140
+    level: warning
+  document-start: disable
+  truthy:
+    # GitHub Actions uses the bare key `on:`.
+    allowed-values: ["true", "false"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    spaces: 2
+    indent-sequences: consistent

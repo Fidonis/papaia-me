@@ -1,0 +1,69 @@
+# License allowlist (dependency policy of papaia Flow, ADR 0019). Read by scripts/check_licenses.py.
+#
+# A dependency passes when its license expression, normalised to SPDX, is
+# satisfied by `allowed` (for OR every alternative is tried, for AND all parts
+# must pass). A missing or unknown license is an error. Weak-copyleft licenses
+# pass only for packages listed under [exceptions] with the ADR that justifies
+# them. Packages whose metadata is empty or ambiguous may be listed under
+# [verified] after the license was checked at the source; the entry names that
+# source.
+
+[allowed]
+spdx = [
+  "MIT",
+  "MIT-0",
+  "BSD",               # metadata classifier "BSD License" without a variant
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "0BSD",
+  "ISC",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "PSF-2.0",
+  "Python-2.0",
+  "PostgreSQL",
+  "CC0-1.0",
+  "Unlicense",
+  "Zlib",
+  "OFL-1.1",
+  "UPL-1.0",
+]
+
+# Allowed only unmodified, dynamically linked and with an ADR (table 4.7).
+[conditional]
+spdx = [
+  "MPL-2.0",
+  "EPL-2.0",
+  "LGPL-2.1-only",
+  "LGPL-2.1-or-later",
+  "LGPL-3.0-only",
+  "LGPL-3.0-or-later",
+]
+
+# Never allowed for code that belongs to Flow or a shipped provider.
+[denied]
+spdx = [
+  "GPL-2.0-only",
+  "GPL-2.0-or-later",
+  "GPL-3.0-only",
+  "GPL-3.0-or-later",
+  "AGPL-3.0-only",
+  "AGPL-3.0-or-later",
+  "SSPL-1.0",
+  "BUSL-1.1",
+  "Elastic-2.0",
+]
+
+[exceptions]
+# certifi ships the Mozilla CA bundle as data, unmodified, installed by the
+# package manager (ADR 0019).
+certifi = { license = "MPL-2.0", adr = "0019" }
+
+[verified]
+# name = { license = "<SPDX>", source = "<where it was checked>" }
+
+[dev]
+# GPL tools that run standalone in development or CI and never enter an
+# artefact (table 4.7, column "Build/Test"). Weak copyleft is allowed for all
+# build and test dependencies.
+standalone_tools = ["yamllint"]

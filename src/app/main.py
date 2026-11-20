@@ -37,11 +37,37 @@ def _csp(settings: Settings) -> str:
     )
 
 
+class QueryFilter(logging.Filter):
+    """Drops the query string from the server's access lines.
+
+    The settings search sends what a person typed as `q`; a log line is no place for
+    it (concept 3.6: who, which module, result; never a value)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):  # noqa: PLR2004
+            path, _, query = args[2].partition("?")
+            if query:
+                record.args = (*args[:2], path, *args[3:])
+        return True
+
+
+def _quiet_logs() -> None:
+    # The client library logs every request line at INFO, query string included: a
+    # person search would name who was looked for. Only its warnings are kept.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, QueryFilter) for f in access.filters):
+        access.addFilter(QueryFilter())
+
+
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    _quiet_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

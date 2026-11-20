@@ -18,7 +18,6 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import httpx
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -29,7 +28,7 @@ from test_config import CORE_ENV
 from test_golden_modules import Keeper, session
 
 from app.config import Settings, module_tls
-from app.core.modules import ModuleClient
+from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import DataLinks, Endpoint, Module
 from conftest import World, sign_in
 
@@ -181,10 +180,14 @@ def call(settings: Settings, port: int) -> str:
     )
 
     async def go() -> str:
-        async with httpx.AsyncClient(verify=module_tls(settings)) as http:
-            client = ModuleClient(settings, http, Keeper())  # type: ignore[arg-type]
+        # The pool the service uses: one client per module, each with its own trust.
+        pool = ModuleHttp(settings)
+        try:
+            client = ModuleClient(settings, pool, Keeper())  # type: ignore[arg-type]
             view = await client.read(session(), module, dt.date.today())
             return view.state
+        finally:
+            await pool.aclose()
 
     return asyncio.run(go())
 
@@ -201,6 +204,42 @@ def test_a_module_signed_by_its_own_ca_is_reached_once_its_ca_is_placed(
     assert call(settings, port) == "unreachable"
     (folder / "probe.pem").write_bytes(pem(ca))
     assert call(settings, port) == "ok"
+
+
+@pytest.mark.concept("3.6")
+def test_the_ca_of_another_module_is_not_trusted_for_this_one(
+    world: World, tmp_path: Path, module_server: tuple[int, x509.Certificate]
+) -> None:
+    """A module that places a CA vouches for its own endpoint only: the server signed by
+    that CA is not taken as the module `probe`."""
+    port, ca = module_server
+    folder = tmp_path / "module-ca"
+    folder.mkdir()
+    (folder / "other.pem").write_bytes(pem(ca))
+    settings = replace(world.settings, module_ca_file=None, module_ca_dir=folder)
+    assert call(settings, port) == "unreachable"
+
+
+@pytest.mark.concept("3.6")
+def test_each_module_context_holds_the_platform_ca_and_its_own_ca_only(
+    world: World, tmp_path: Path
+) -> None:
+    platform, flow, other = (make_ca(cn)[1] for cn in ("platform CA", "flow CA", "other CA"))
+    (tmp_path / "local-ca.crt").write_bytes(pem(platform))
+    folder = tmp_path / "module-ca"
+    folder.mkdir()
+    (folder / "flow.pem").write_bytes(pem(flow))
+    (folder / "other.pem").write_bytes(pem(other))
+    settings = replace(
+        world.settings, module_ca_file=tmp_path / "local-ca.crt", module_ca_dir=folder
+    )
+
+    def subjects(module: str) -> set[str]:
+        certs = module_tls(settings, module).get_ca_certs()
+        return {dict(x[0] for x in c["subject"])["commonName"] for c in certs}
+
+    assert subjects("flow") == {"platform CA", "flow CA"}
+    assert subjects("assist") == {"platform CA"}
 
 
 @pytest.mark.concept("3.6")
@@ -222,14 +261,14 @@ def test_the_platform_ca_file_is_trusted_and_others_are_not(
 def test_the_module_context_always_checks_certificate_and_name(
     world: World, tmp_path: Path
 ) -> None:
-    context = module_tls(replace(world.settings, module_ca_file=None, module_ca_dir=tmp_path))
+    context = module_tls(replace(world.settings, module_ca_file=None, module_ca_dir=tmp_path), "a")
     assert context.verify_mode == ssl.CERT_REQUIRED
     assert context.check_hostname
     assert context.minimum_version >= ssl.TLSVersion.TLSv1_2
     # A key in the folder is never read as a CA; a non-certificate file is skipped.
     (tmp_path / "a.pem").write_text("not a certificate\n", encoding="utf-8")
     (tmp_path / "b.key").write_text("-----BEGIN PRIVATE KEY-----\n", encoding="utf-8")
-    module_tls(replace(world.settings, module_ca_file=None, module_ca_dir=tmp_path))
+    module_tls(replace(world.settings, module_ca_file=None, module_ca_dir=tmp_path), "b")
 
 
 # -- plain http -------------------------------------------------------------------------

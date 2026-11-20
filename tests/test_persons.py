@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 from urllib.parse import parse_qs
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.main import QueryFilter
 from conftest import World, csrf, sign_in
 from standins.idp import PEOPLE
 
@@ -161,3 +163,35 @@ def test_a_module_answer_beyond_the_contract_is_cut(
     page = search(anna, "Muster").text  # type: ignore[attr-defined]
     assert page.count('type="radio" name="deputies.delegate"') == 20  # noqa: PLR2004
     assert "x" * 81 not in page
+
+
+@pytest.mark.concept("3.6")
+def test_no_search_text_reaches_the_log(
+    anna: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A person search names who is looked for; neither the client library's request
+    lines nor anything else may write it to the log."""
+    caplog.set_level(logging.DEBUG)
+    search(anna, "Cem Yilmaz")
+    assert person_requests(world), "the search reached the module"
+    leaked = [r.getMessage() for r in caplog.records if "Yilmaz" in r.getMessage()]
+    assert leaked == []
+    assert not any("q=" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.concept("3.6")
+def test_the_access_log_of_the_server_carries_no_query_string() -> None:
+    """The settings search of the area itself is a GET with `q`; the server's access
+    line keeps the path and drops the query."""
+    record = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        __file__,
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("10.0.0.1:5000", "GET", "/search?q=Cem+Yilmaz", "1.1", 200),
+        None,
+    )
+    assert QueryFilter().filter(record)
+    assert "Yilmaz" not in record.getMessage()
+    assert "/search" in record.getMessage()

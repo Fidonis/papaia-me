@@ -21,15 +21,17 @@ from typing import Any
 from app.core.registry import (
     MAX_OPTIONS,
     OPTION_TYPES,
-    OPTION_VALUE,
     Field,
     Group,
     Option,
+    option_token,
 )
 from app.core.text import TITLE_MAX, TextError, localized
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# A person's id as the module names it (contract 1.1: the `sub` of the person).
+_PERSON_ID = re.compile(r"^[!-~]{1,255}$")
 
 
 class RuntimeWidening(ValueError):  # noqa: N818 - names what the module did, not a failure of ours
@@ -41,21 +43,8 @@ class RuntimeWidening(ValueError):  # noqa: N818 - names what the module did, no
 
 def token(value: object) -> str | None:
     """The form's string for an option value of the module (str, int or bool)."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int):
-        return str(value)
-    if isinstance(value, str):
-        return value
-    return None
-
-
-def _wire_of(value: object) -> str:
-    if isinstance(value, bool):
-        return "bool"
-    if isinstance(value, int):
-        return "int"
-    return "str"
+    found = option_token(value)
+    return found[0] if found is not None else None
 
 
 def _runtime_options(raw: object, f: Field) -> tuple[tuple[Option, ...], str]:
@@ -65,28 +54,23 @@ def _runtime_options(raw: object, f: Field) -> tuple[tuple[Option, ...], str]:
     out: list[Option] = []
     wires: set[str] = set()
     for item in raw:
-        value: object
-        title_raw: object
-        if isinstance(item, Mapping):
-            value, title_raw = item.get("value"), item.get("title")
-        else:
-            value, title_raw = item, None
-        text = token(value)
-        if text is None or not OPTION_VALUE.match(text):
+        # Contract 3.1: every entry is an object {value, title?}, never a bare value.
+        if not isinstance(item, Mapping):
+            raise RuntimeWidening(f"{f.key}: option is not an object")
+        found = option_token(item.get("value"))
+        if found is None:
             raise RuntimeWidening(f"{f.key}: option value is not plain")
-        wires.add(_wire_of(value))
+        text, wire = found
+        wires.add(wire)
         if f.runtime_options:
+            # The module is the only source of these options: a title is required.
             try:
-                title = (
-                    localized(title_raw, TITLE_MAX)
-                    if title_raw is not None
-                    else {"de": text, "en": text}
-                )
+                title = localized(item.get("title"), TITLE_MAX)
             except TextError as exc:
                 raise RuntimeWidening(f"{f.key}: option title: {exc}") from exc
             out.append(Option(text, title))
         else:
-            if text not in declared:
+            if text not in declared or wire != f.wire:
                 raise RuntimeWidening(f"{f.key}: option {text!r} was not declared")
             # Declared titles stay; the module cannot change the text at runtime.
             out.append(declared[text])
@@ -102,9 +86,14 @@ def _runtime_options(raw: object, f: Field) -> tuple[tuple[Option, ...], str]:
 
 
 def _narrow_bools(raw: object, f: Field) -> tuple[bool, ...]:
-    if not isinstance(raw, list) or not raw or not all(isinstance(v, bool) for v in raw):
+    values = (
+        [v.get("value") if isinstance(v, Mapping) else None for v in raw]
+        if isinstance(raw, list)
+        else []
+    )
+    if not values or not all(isinstance(v, bool) for v in values):
         raise RuntimeWidening(f"{f.key}: options of a boolean must be true and/or false")
-    return tuple(dict.fromkeys(raw))
+    return tuple(dict.fromkeys(bool(v) for v in values))
 
 
 def _bound(raw: object, key: str) -> int | None:
@@ -246,8 +235,10 @@ def validate(f: Field, value: Any, today: dt.date) -> str | None:  # noqa: PLR09
         if not isinstance(value, bool):
             return "invalid"
         return None if f.bools is None or value in f.bools else "invalid_choice"
-    if t in ("choice", "person"):
+    if t == "choice":
         return None if isinstance(value, str) and value in _values(f) else "invalid_choice"
+    if t == "person":
+        return None if isinstance(value, str) and _PERSON_ID.match(value) else "unknown_person"
     if t in ("multi_choice", "ordered_multi_choice"):
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             return "invalid"
@@ -296,9 +287,9 @@ def _from_wire(f: Field, value: Any) -> Any:
         return token(value)
     if f.type in ("multi_choice", "ordered_multi_choice") and isinstance(value, list):
         return [token(v) for v in value]
-    if f.type == "person" and isinstance(value, Mapping):
+    if f.type == "person":
         # Contract 1.1: a person is read as {"id": <sub>, "display": <name>}.
-        pid = value.get("id")
+        pid = value.get("id") if isinstance(value, Mapping) else None
         return pid if isinstance(pid, str) else None
     return value
 

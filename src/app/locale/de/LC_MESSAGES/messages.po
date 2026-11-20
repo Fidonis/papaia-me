@@ -154,8 +154,6 @@ msgstr "Bitte Eingaben prüfen"
 msgid "Please choose"
 msgstr "Bitte wählen"
 
-msgid "Please choose a person"
-msgstr "Bitte eine Person wählen"
 
 msgid "Please choose one of the offered options."
 msgstr "Bitte eine der angebotenen Möglichkeiten wählen."
@@ -378,3 +376,34 @@ msgstr "Anmeldedienst"
 
 msgid "special categories of personal data"
 msgstr "besondere Kategorien personenbezogener Daten"
+
+msgid "Please search for a person and choose one."
+msgstr "Bitte eine Person suchen und auswählen."
+
+msgid "Please enter at least 2 characters."
+msgstr "Bitte mindestens 2 Zeichen eingeben."
+
+
+msgid "No person found."
+msgstr "Keine Person gefunden."
+
+msgid "1 person found."
+msgstr "1 Person gefunden."
+
+msgid "%(n)d persons found."
+msgstr "%(n)d Personen gefunden."
+
+msgid "Too many searches. Please wait a moment and try again."
+msgstr "Zu viele Suchen. Bitte einen Moment warten und erneut versuchen."
+
+msgid "The module did not answer. Please try again later."
+msgstr "Das Modul hat nicht geantwortet. Bitte später erneut versuchen."
+
+msgid "The module offers no persons to choose from here."
+msgstr "Das Modul bietet hier keine Personen zur Auswahl an."
+
+msgid "Search by name (at least 2 characters)"
+msgstr "Nach Namen suchen (mindestens 2 Zeichen)"
+
+msgid "Choose a person"
+msgstr "Person auswählen"

@@ -21,12 +21,12 @@ from starlette.datastructures import FormData
 
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
-from app.core.fields import editable, parse_form
+from app.core.fields import editable, form_name, parse_form
 from app.core.modules import ITEM_ID, GroupView, Item, ModuleClient, ModuleView, WriteResult
 from app.core.registry import Module, Registry
 from app.core.summary import sentence
 from app.core.text import pick
-from app.forms import error_text, field_states, move, submitted
+from app.forms import PersonChoice, error_text, field_states, move, submitted
 from app.i18n import LANGS
 from app.web import error_page, lang_of, render, require_session, safe_next, translator
 
@@ -138,6 +138,7 @@ def _group_page(
     create_errors: dict[str, str] | None = None,
     form_etag: str | None = None,
     messages: dict[str, str] | None = None,
+    searches: dict[str, PersonChoice] | None = None,
 ) -> Response:
     lang = lang_of(request, session)
     _ = translator(request)
@@ -188,6 +189,7 @@ def _group_page(
             messages=messages,
             id_prefix="",
             from_form=create_values is not None,
+            searches=searches,
         )
     all_errors = {**(errors or {}), **(create_errors or {})}
     summary = []
@@ -285,7 +287,14 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
         notice = _("Sign-in confirmed. Please save once more.")
         if gv.group.collection:
             values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
-            return _group_page(request, session, gv, create_values=values, notice=notice)
+            return _group_page(
+                request,
+                session,
+                gv,
+                create_values=values,
+                notice=notice,
+                searches=await _search_persons(request, session, gv, form),
+            )
         values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
         return _group_page(
             request,
@@ -317,6 +326,7 @@ def _after_write(
     retry_values: dict[str, Any] | None,
     create: bool = False,
     form_etag: str | None = None,
+    searches: dict[str, PersonChoice] | None = None,
 ) -> Response | None:
     """The common answers to a write; None when it succeeded."""
     _ = translator(request)
@@ -337,6 +347,7 @@ def _after_write(
                 create_values=retry_values,
                 create_errors=result.errors,
                 messages=result.messages,
+                searches=searches,
             )
         return _group_page(
             request,
@@ -501,8 +512,31 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     return RedirectResponse(path, 303)
 
 
+async def _search_persons(
+    request: Request,
+    session: Session,
+    gv: GroupView,
+    form: dict[str, list[str]],
+    *,
+    only: str | None = None,
+) -> dict[str, PersonChoice]:
+    """The search of every person field of the form (or of `only`), run again so a
+    form shown once more keeps its list and the person chosen in it."""
+    choices: dict[str, PersonChoice] = {}
+    for f in gv.fields:
+        if f.type != "person":
+            continue
+        query = (form.get(form_name(gv.group.id, f.key) + ".q") or [""])[-1].strip()[:64]
+        choice = PersonChoice(query=query)
+        if (only is None and len(query) >= 2) or only == f.key:  # noqa: PLR2004
+            found = await _client(request).persons(session, gv.module, gv.group, query)
+            choice.status, choice.persons = found.status, found.persons
+        choices[f.key] = choice
+    return choices
+
+
 @router.post("/m/{module_name}/{group_id}/items")
-async def item_create(request: Request, module_name: str, group_id: str) -> Response:
+async def item_create(request: Request, module_name: str, group_id: str) -> Response:  # noqa: PLR0911
     prelude = await _post_prelude(request, module_name, group_id)
     if isinstance(prelude, Response):
         return prelude
@@ -512,10 +546,36 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
     if not g.collection or "create" not in g.operations:
         return error_page(request, 404, _("Not found"), _("This page does not exist."))
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
+    action = (form.get("_action") or ["create"])[-1]
+    if action.startswith("search:"):
+        # Ask the module whom the person may name; nothing is written (contract 3.3).
+        key = action.split(":", 1)[1]
+        if not any(f.key == key and f.type == "person" for f in gv.fields):
+            return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        searches = await _search_persons(request, session, gv, form, only=key)
+        status = searches[key].status
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code={"too_short": 422, "rate_limited": 429}.get(status, 200),
+            create_values=typed,
+            create_errors={key: "query_too_short"} if status == "too_short" else None,
+            searches=searches,
+        )
     values, errors = parse_form(g.id, gv.fields, form, dt.date.today())
+    for f in gv.fields:
+        if f.type == "person" and values.get(f.key) is None:
+            errors[f.key] = "choose_person"
     if errors:
         return _group_page(
-            request, session, gv, status_code=422, create_values=typed, create_errors=errors
+            request,
+            session,
+            gv,
+            status_code=422,
+            create_values=typed,
+            create_errors=errors,
+            searches=await _search_persons(request, session, gv, form),
         )
     key = (form.get("_idempotency") or [""])[-1]
     result = await _client(request).create_item(
@@ -526,7 +586,12 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         fields=gv.fields,
         idempotency_key=key if IDEMPOTENCY.match(key) else None,
     )
-    answer = _after_write(request, session, gv, result, form, retry_values=typed, create=True)
+    again = (
+        await _search_persons(request, session, gv, form) if result.status == "invalid" else None
+    )
+    answer = _after_write(
+        request, session, gv, result, form, retry_values=typed, create=True, searches=again
+    )
     if answer is not None:
         return answer
     session.flash[gv.key] = "created"

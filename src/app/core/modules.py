@@ -19,6 +19,7 @@ import secrets
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
@@ -34,38 +35,33 @@ log = logging.getLogger(__name__)
 access_log = logging.getLogger("app.access")
 
 ITEM_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-STATE = re.compile(r"^[a-z_]{1,32}$")
+STATES = ("active", "ended", "expired")
 CODE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
-# Contract 3.4 points into the request body: /values/<key>[/<index>]; modules
-# that take the plain values object point at /<key>[/<index>].
-POINTER = re.compile(r"^/(?:values/|fields/)?([a-z][a-z0-9_]{0,63})(?:/.*)?$")
-# Codes of a field error, as the contract (3.4) and the modules name them,
-# mapped to the area's own catalogue; anything else is shown with its code.
+# Contract 3.4 points into the plain request body: /<key>[/<index>].
+POINTER = re.compile(r"^/([a-z][a-z0-9_]{0,63})(?:/.*)?$")
+# Codes of a field error (contract 3.4), mapped to the area's own catalogue;
+# anything else is shown with its code and the module's message as text.
 FIELD_CODES = {
     "required": "required",
     "unknown_key": "invalid",
-    "unknown_field": "invalid",
     "wrong_type": "invalid",
-    "invalid_type": "invalid",
-    "invalid": "invalid",
     "not_an_option": "invalid_choice",
-    "not_offered": "invalid_choice",
-    "ASSIST-SETTINGS-NOT-OFFERED": "invalid_choice",
-    "ASSIST-SETTINGS-MISSING": "required",
-    "ASSIST-SETTINGS-UNKNOWN": "invalid",
-    "ASSIST-API-INVALID": "invalid",
     "duplicate": "duplicate",
     "out_of_range": "out_of_range",
     "too_long": "too_long",
     "pattern_mismatch": "pattern_mismatch",
     "invalid_time": "invalid_time",
     "invalid_date": "invalid_date",
-    "invalid_format": "invalid_date",
     "unknown_person": "unknown_person",
 }
 MAX_ITEMS = 500
 MAX_CATEGORIES = 100
 ETAG_MAX = 256
+# Contract 3.3: a query of 2 to 64 characters, at most 20 persons of {id, display}.
+QUERY_MIN = 2
+QUERY_MAX = 64
+PERSONS_MAX = 20
+PERSON_ID = re.compile(r"^[!-~]{1,255}$")
 
 
 class Unreachable(Exception):  # noqa: N818 - a state of the module, not our failure
@@ -139,6 +135,19 @@ class Category:
     count: int
 
 
+@dataclass(frozen=True)
+class Person:
+    id: str
+    display: str
+
+
+@dataclass
+class PersonSearch:
+    # ok | too_short | rate_limited | unreachable | forbidden | refused
+    status: str
+    persons: list[Person] = field(default_factory=list)
+
+
 @dataclass
 class Summary:
     module: Module
@@ -165,32 +174,23 @@ def _message(body: dict[str, Any]) -> dict[str, str]:
 
 
 def module_body(fields: tuple[Field, ...], values: dict[str, Any]) -> dict[str, Any]:
-    """The request body of a write: the plain values object, as the modules take it.
-
-    Contract 3.2 wraps it as {"values": ...} and items as {"fields": ...}; the
-    modules connected today take the values object itself. This is the one place
-    that decides the shape.
-    """
+    """The request body of a write (contract 3.2, 3.3): the plain object of values
+    or fields, each in the JSON type the module declared; a person as its id."""
     by_key = {f.key: f for f in fields}
     return {k: (to_module(by_key[k], v) if k in by_key else v) for k, v in values.items()}
 
 
 def _item(raw: object, g: Group, fields: tuple[Field, ...], today: dt.date) -> Item | None:
-    """One item of a collection, as the contract (3.3) or a module sends it."""
+    """One item of a collection (contract 3.3); anything else is left out."""
     if not isinstance(raw, dict):
         return None
     iid = raw.get("id")
-    if isinstance(iid, int) and not isinstance(iid, bool):
-        iid = str(iid)
     if not isinstance(iid, str) or not ITEM_ID.match(iid):
         return None
-    state = raw.get("state", "active")
-    if not isinstance(state, str) or not STATE.match(state):
+    state = raw.get("state")
+    if state not in STATES:
         return None
-    values = raw.get("fields", raw.get("values"))
-    if values is None:
-        # Flat items: the declared keys sit next to id and state.
-        values = {f.key: raw[f.key] for f in fields if f.key in raw}
+    values = raw.get("fields")
     if not isinstance(values, dict):
         return None
     ops = raw.get("operations")
@@ -207,6 +207,24 @@ def _item(raw: object, g: Group, fields: tuple[Field, ...], today: dt.date) -> I
                 display[f.key] = clean(name)[:TITLE_MAX]
     shown = {f.key: from_module(f, values.get(f.key), today) for f in fields}
     return Item(iid, state, shown, _etag(raw.get("etag")), operations, display)
+
+
+def _persons(listed: list[object]) -> list[Person]:
+    """At most 20 entries of exactly {id, display}; anything else is left out."""
+    out: list[Person] = []
+    for entry in listed:
+        if len(out) == PERSONS_MAX:
+            break
+        if not isinstance(entry, dict) or set(entry) != {"id", "display"}:
+            continue
+        pid, display = entry["id"], entry["display"]
+        if not isinstance(pid, str) or not PERSON_ID.match(pid) or not isinstance(display, str):
+            continue
+        shown = clean(display).strip()
+        if not shown or len(shown) > TITLE_MAX:
+            continue
+        out.append(Person(pid, shown))
+    return out
 
 
 def _etag(raw: object) -> str | None:
@@ -323,21 +341,12 @@ class ModuleClient:
             return self.offline(module, "unsupported")
         answered: dict[str, Any] = body["groups"]
         views: list[GroupView] = []
-        # A collection's items come with the group (as some modules send them) or
-        # from its items route (contract 3.3).
-        embedded = {
-            g.id: answered[g.id]
-            for g in module.groups
-            if g.collection
-            and isinstance(answered.get(g.id), dict)
-            and isinstance(answered[g.id].get("items"), list)
-        }
-        collections = [g for g in module.groups if g.collection and g.id not in embedded]
+        # A collection's items come from its items route (contract 3.3).
+        collections = [g for g in module.groups if g.collection]
         items = await asyncio.gather(
             *(self._items(session, module, g) for g in collections), return_exceptions=True
         )
         item_answers: dict[str, Any] = dict(zip([g.id for g in collections], items, strict=True))
-        item_answers.update(embedded)
         for g in module.groups:
             entry = answered.get(g.id)
             if g.collection:
@@ -379,8 +388,6 @@ class ModuleClient:
         if isinstance(answer, BaseException) or not isinstance(answer, dict):
             return GroupView(module, g, g.fields, "unreachable")
         runtime = entry.get("runtime") if isinstance(entry, dict) else None
-        if runtime is None:
-            runtime = answer.get("runtime")
         fields, dropped = self._narrow(module, g, runtime)
         items: list[Item] = []
         raw_items = answer.get("items")
@@ -444,7 +451,7 @@ class ModuleClient:
         if status == 422 or code == "invalid":  # noqa: PLR2004
             errors, messages = self._errors(body)
             return WriteResult("invalid", errors=errors, messages=messages)
-        if status == 409:  # noqa: PLR2004
+        if status in (405, 409) or code == "not_allowed_now":  # noqa: PLR2004
             # not_allowed_now: the operation does not fit the item's state.
             return WriteResult("not_now", messages=_message(body))
         return WriteResult("refused")
@@ -542,6 +549,8 @@ class ModuleClient:
         values: dict[str, Any],
         fields: tuple[Field, ...] = (),
     ) -> WriteResult:
+        # Contract 3.3: If-Match and an Idempotency-Key. A repeated post meets a new
+        # item tag and is answered 412, so a fresh key per post is enough.
         return await self._write(
             session,
             module,
@@ -550,7 +559,41 @@ class ModuleClient:
             path=f"{module.endpoint.base_path}/{group.id}/items/{item.id}/{operation}",
             body=module_body(fields, values),
             if_match=item.etag,
+            idempotency_key=secrets.token_urlsafe(18),
         )
+
+    async def persons(
+        self, session: Session, module: Module, group: Group, query: str
+    ) -> PersonSearch:
+        """The persons the caller may name in `group` (contract 3.3). Only the query
+        is sent; the module decides from the token who may be named."""
+        query = query.strip()
+        if not QUERY_MIN <= len(query) <= QUERY_MAX:
+            return PersonSearch("too_short")
+        path = f"{module.endpoint.base_path}/{group.id}/persons?" + urlencode({"q": query})
+        try:
+            status, raw, _tag = await self._send(session, module, "GET", path)
+        except Unreachable:
+            self._log(session, module, "persons", "unreachable")
+            return PersonSearch("unreachable")
+        if status == 429:  # noqa: PLR2004
+            result = PersonSearch("rate_limited")
+        elif status in (401, 403):
+            result = PersonSearch("forbidden")
+        elif status != 200:  # noqa: PLR2004
+            result = PersonSearch("refused")
+        else:
+            try:
+                body = self._json(raw)
+            except Unreachable:
+                body = None
+            listed = body.get("persons") if isinstance(body, dict) else None
+            if not isinstance(listed, list):
+                result = PersonSearch("refused")
+            else:
+                result = PersonSearch("ok", _persons(listed))
+        self._log(session, module, "persons", result.status)
+        return result
 
     # -- data ---------------------------------------------------------------------------------
     async def summary(self, session: Session, module: Module) -> Summary:
@@ -569,9 +612,6 @@ class ModuleClient:
         except Unreachable:
             body = None
         cats = body.get("categories") if isinstance(body, dict) else None
-        if isinstance(cats, dict):
-            # Some modules answer {<category>: <count>}.
-            cats = [{"id": k, "count": v} for k, v in cats.items()]
         if not isinstance(cats, list):
             self._log(session, module, "summary", "invalid")
             return Summary(module, "unreachable")
@@ -585,9 +625,11 @@ class ModuleClient:
             if isinstance(count, bool) or not isinstance(count, int) or count < 0:
                 continue
             try:
+                # Required (contract 3.5): a person reads titles, never table names.
                 title = localized(c.get("title"), TITLE_MAX)
             except TextError:
-                title = {"de": cid, "en": cid}
+                log.warning("module %s: category %s without a title left out", module.module, cid)
+                continue
             out.append(Category(cid, title, count))
         self._log(session, module, "summary", "ok")
         return Summary(module, "ok", out)

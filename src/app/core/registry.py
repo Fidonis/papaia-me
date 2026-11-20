@@ -40,7 +40,7 @@ FIELD_TYPES = (
     "date",
     "person",
 )
-OPTION_TYPES = {"choice", "multi_choice", "ordered_multi_choice", "person"}
+OPTION_TYPES = {"choice", "multi_choice", "ordered_multi_choice"}
 DATA_CLASSES = ("public", "internal", "confidential", "personal", "special")
 ERASURE = ("none", "self", "request")
 OPERATIONS = ("create", "end", "renew")
@@ -50,7 +50,12 @@ MODULE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 SERVICE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$|^127\.0\.0\.1$")
 PATH = re.compile(r"^(/[A-Za-z0-9_.-]+)+$")
 AUDIENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
-OPTION_VALUE = re.compile(r"^[A-Za-z0-9_.:@-]{1,64}$")
+# Contract 1.1: an option value is a string of this grammar, an integer JSON keeps
+# exactly, or a boolean. The form works with the string token of a value; `wire`
+# of the field names the JSON type to write back.
+STRING_OPTION = re.compile(r"^[a-z0-9/][a-z0-9_./-]{0,254}$")
+OPTION_VALUE = re.compile(r"^(?:[a-z0-9/][a-z0-9_./-]{0,254}|-?[0-9]{1,16}|true|false)$")
+INT_LIMIT = 2**53 - 1
 
 MAX_OPTIONS = 64
 MAX_GROUPS = 50
@@ -179,20 +184,53 @@ def _int(raw: object, where: str) -> int | None:
     return raw
 
 
-def _options(raw: object, where: str) -> tuple[Option, ...]:
+def option_token(value: object) -> tuple[str, str] | None:
+    """(form token, JSON type) of an option value, or None when it is none."""
+    if isinstance(value, bool):
+        return ("true" if value else "false"), "bool"
+    if isinstance(value, int):
+        return (str(value), "int") if -INT_LIMIT <= value <= INT_LIMIT else None
+    if isinstance(value, str) and STRING_OPTION.match(value):
+        return value, "str"
+    return None
+
+
+def _options(raw: object, where: str) -> tuple[tuple[Option, ...], str]:
+    """The declared options as tokens, and the one JSON type they share."""
     if not isinstance(raw, list) or not raw or len(raw) > MAX_OPTIONS:
         raise DeclarationError(f"{where}: options must be a non-empty list")
     out: list[Option] = []
+    wires: set[str] = set()
     for item in raw:
         if not isinstance(item, Mapping):
             raise DeclarationError(f"{where}: option must be a mapping")
-        value = item.get("value")
-        if not isinstance(value, str) or not OPTION_VALUE.match(value):
+        found = option_token(item.get("value"))
+        if found is None:
             raise DeclarationError(f"{where}: option value must be plain")
+        value, wire = found
+        wires.add(wire)
         out.append(Option(value, _text(item.get("title"), TITLE_MAX, f"{where}.{value}")))
     if len({o.value for o in out}) != len(out):
         raise DeclarationError(f"{where}: duplicate option values")
-    return tuple(out)
+    if len(wires) != 1:
+        raise DeclarationError(f"{where}: option values of mixed types")
+    return tuple(out), wires.pop()
+
+
+def _typed_default(f: Field, default: object, where: str) -> object:
+    """A declared default of an option field as tokens, in the options' type."""
+
+    def one(value: object) -> str:
+        found = option_token(value)
+        if found is None or found[1] != f.wire:
+            raise DeclarationError(f"{where}: default does not fit the declaration")
+        return found[0]
+
+    if f.type == "choice":
+        return one(default)
+    if not isinstance(default, list):
+        raise DeclarationError(f"{where}: default does not fit the declaration")
+    return [one(v) for v in default]
 
 
 def parse_field(raw: object, where: str) -> Field:
@@ -210,11 +248,12 @@ def parse_field(raw: object, where: str) -> Field:
         return Field(key=key, type=str(ftype)[:40], title=title, hint=hint, supported=False)
     f = Field(key=key, type=str(ftype), title=title, hint=hint)
     if ftype in OPTION_TYPES:
-        opts = raw.get("options", "runtime" if ftype == "person" else None)
+        opts = raw.get("options")
         if opts == "runtime":
             f = replace(f, runtime_options=True)
         else:
-            f = replace(f, options=_options(opts, where))
+            options, wire = _options(opts, where)
+            f = replace(f, options=options, wire=wire)
     if ftype == "integer":
         lo, hi = _int(raw.get("min"), f"{where}.min"), _int(raw.get("max"), f"{where}.max")
         if lo is not None and hi is not None and lo > hi:
@@ -239,28 +278,34 @@ def parse_field(raw: object, where: str) -> Field:
             raise DeclarationError(f"{where}: max_days out of range")
         f = replace(f, max_days=days)
     if "default" in raw:
-        default = raw["default"]
-        # A default must be a value the declaration itself allows; dates are
-        # checked without a window because "today" moves.
-        # Imported here: the value checks build on the types of this module.
-        from app.core.fields import validate  # noqa: PLC0415
-
-        probe = replace(f, max_days=None)
-        if f.runtime_options:
-            # The options are named only at runtime; the default must at least be plain.
-            listed = default if isinstance(default, list) else [default]
-            probe = replace(
-                probe,
-                options=tuple(
-                    Option(str(v), {})
-                    for v in listed
-                    if isinstance(v, str) and OPTION_VALUE.match(v)
-                ),
-            )
-        if default is not None and validate(probe, default, dt.date(2000, 1, 1)) is not None:
-            raise DeclarationError(f"{where}: default does not fit the declaration")
-        f = replace(f, default=default, has_default=True)
+        f = _with_default(f, raw["default"], where)
     return f
+
+
+def _with_default(f: Field, default: object, where: str) -> Field:
+    """`f` with its declared default, which must be a value the declaration itself
+    allows; dates are checked without a window because "today" moves."""
+    # Imported here: the value checks build on the types of this module.
+    from app.core.fields import validate  # noqa: PLC0415
+
+    ftype = f.type
+    probe = replace(f, max_days=None)
+    if f.runtime_options:
+        # The options are named only at runtime; the default must at least be plain.
+        listed = default if isinstance(default, list) else [default]
+        tokens = [option_token(v) for v in listed]
+        probe = replace(probe, options=tuple(Option(t[0], {}) for t in tokens if t is not None))
+        if default is not None and None not in tokens:
+            f = replace(f, wire=next((t[1] for t in tokens if t is not None), "str"))
+            probe = replace(probe, wire=f.wire)
+            default = [t[0] for t in tokens if t is not None]
+            if ftype == "choice":
+                default = default[0]
+    elif ftype in OPTION_TYPES and default is not None:
+        default = _typed_default(f, default, where)
+    if default is not None and validate(probe, default, dt.date(2000, 1, 1)) is not None:
+        raise DeclarationError(f"{where}: default does not fit the declaration")
+    return replace(f, default=default, has_default=True)
 
 
 def parse_group(raw: object, where: str, supported: bool) -> Group:
@@ -285,8 +330,9 @@ def parse_group(raw: object, where: str, supported: bool) -> Group:
         if not isinstance(item, Mapping):
             raise DeclarationError(f"{where}: collection needs item")
         raw_fields = item.get("fields")
-        ops = item.get("operations", raw.get("operations", ["create"]))
-        if not isinstance(ops, list) or any(o not in OPERATIONS for o in ops):
+        # Contract 1: the operations belong to the group, not to the item.
+        ops = raw.get("operations")
+        if not isinstance(ops, list) or not ops or any(o not in OPERATIONS for o in ops):
             raise DeclarationError(f"{where}: operations must be among {OPERATIONS}")
         operations = tuple(dict.fromkeys(ops))
     else:

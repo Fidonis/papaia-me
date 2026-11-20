@@ -13,8 +13,19 @@ from dataclasses import field as dc_field
 from typing import Any
 
 from app.core.fields import editable, form_name
+from app.core.modules import Person
 from app.core.registry import Field, Option
 from app.core.text import pick
+
+
+@dataclass
+class PersonChoice:
+    """The search of one person field: what was asked and what the module named."""
+
+    query: str = ""
+    # "" (not searched) | ok | too_short | rate_limited | unreachable | forbidden | refused
+    status: str = ""
+    persons: list[Person] = dc_field(default_factory=list)
 
 
 @dataclass
@@ -31,6 +42,9 @@ class FieldState:
     error: str | None = None
     error_text: str = ""
     options: list[Option] = dc_field(default_factory=list)
+    # Person fields: the search and the sentence that reports its result.
+    search: PersonChoice | None = None
+    search_text: str = ""
 
     @property
     def anchor(self) -> str:
@@ -38,6 +52,8 @@ class FieldState:
         t = self.field.type
         if t == "time_range":
             return f"{self.id}-start"
+        if t == "person":
+            return f"{self.id}-q"
         if t in ("multi_choice", "ordered_multi_choice") or (t == "choice" and self.radios):
             first = self.rows[0][0].value if self.rows else ""
             return f"{self.id}-{first}" if first else self.id
@@ -75,6 +91,8 @@ class FieldState:
             ids.append(f"{self.id}-hint")
         if self.error:
             ids.append(f"{self.id}-error")
+        if self.search_text:
+            ids.append(f"{self.id}-found")
         return " ".join(ids)
 
 
@@ -136,7 +154,7 @@ def default_text(f: Field, lang: str, _: Callable[[str], str]) -> str:
     titles = {o.value: pick(o.title, lang) for o in f.options or ()}
     if f.type == "boolean":
         shown = _("on") if d else _("off")
-    elif f.type in ("choice", "person"):
+    elif f.type == "choice":
         shown = titles.get(d, str(d))
     elif f.type in ("multi_choice", "ordered_multi_choice"):
         shown = ", ".join(titles.get(v, str(v)) for v in d) or _("none")
@@ -156,6 +174,8 @@ def error_text(
         "required": _("Please fill in this field."),
         "duplicate": _("Each option may be chosen only once."),
         "unknown_person": _("This person is not known."),
+        "choose_person": _("Please search for a person and choose one."),
+        "query_too_short": _("Please enter at least 2 characters."),
         "invalid": _("This value is not valid."),
         "too_long": _("This text is too long."),
         "pattern_mismatch": _("This text contains characters that are not allowed here."),
@@ -176,6 +196,24 @@ def error_text(
     return f"{text} {message}" if message else text
 
 
+def search_text(choice: PersonChoice, _: Callable[[str], str]) -> str:
+    """The sentence a screen reader hears after a search (role=status)."""
+    if choice.status == "ok":
+        n = len(choice.persons)
+        if n == 0:
+            return _("No person found.")
+        if n == 1:
+            return _("1 person found.")
+        return _("%(n)d persons found.") % {"n": n}
+    return {
+        "too_short": _("Please enter at least 2 characters."),
+        "rate_limited": _("Too many searches. Please wait a moment and try again."),
+        "unreachable": _("The module did not answer. Please try again later."),
+        "forbidden": _("The module offers no persons to choose from here."),
+        "refused": _("The module offers no persons to choose from here."),
+    }.get(choice.status, "")
+
+
 def field_states(
     group: str,
     fields: Sequence[Field],
@@ -188,9 +226,11 @@ def field_states(
     messages: Mapping[str, str] | None = None,
     id_prefix: str = "",
     from_form: bool = False,
+    searches: Mapping[str, PersonChoice] | None = None,
 ) -> list[FieldState]:
     errors = errors or {}
     messages = messages or {}
+    searches = searches or {}
     out: list[FieldState] = []
     for f in fields:
         base = f"{group}--{id_prefix}{f.key}"
@@ -199,6 +239,7 @@ def field_states(
         else:
             value = typed_to_form(f, (values or {}).get(f.key))
         code = errors.get(f.key)
+        choice = (searches.get(f.key) or PersonChoice()) if f.type == "person" else None
         out.append(
             FieldState(
                 field=f,
@@ -213,6 +254,8 @@ def field_states(
                 error=code,
                 error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
                 options=list(f.options or ()),
+                search=choice,
+                search_text=search_text(choice, _) if choice is not None else "",
             )
         )
     return out

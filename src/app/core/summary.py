@@ -34,7 +34,10 @@ def _part(f: Field, value: Any, lang: str, _: Callable[[str], str]) -> str | Non
     t = f.type
     if t == "boolean":
         return f"{title}: {_('on') if value else _('off')}"
-    if t in ("choice", "person"):
+    if t == "person":
+        # The id says nothing to a person; the module names it on the group page.
+        return None
+    if t == "choice":
         return _option_title(f, value, lang)
     if t == "ordered_multi_choice":
         return _(", then ").join(_option_title(f, v, lang) for v in value)

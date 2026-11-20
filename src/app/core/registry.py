@@ -21,6 +21,7 @@ from typing import Any
 
 import yaml
 
+from app.core.pattern import pattern_ways
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, localized
 
 log = logging.getLogger(__name__)
@@ -268,9 +269,11 @@ def parse_field(raw: object, where: str) -> Field:
             if not isinstance(pattern, str) or len(pattern) > PATTERN_MAX:
                 raise DeclarationError(f"{where}: pattern too long")
             try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise DeclarationError(f"{where}: pattern does not compile") from exc
+                pattern_ways(pattern, length)
+            except ValueError as exc:
+                raise DeclarationError(
+                    f"{where}: pattern outside the safe pattern language: it {exc}"
+                ) from exc
         f = replace(f, max_length=length, pattern=pattern)
     if ftype == "date":
         days = _int(raw.get("max_days"), f"{where}.max_days")

@@ -469,10 +469,10 @@ def load_registry(path: Path) -> Registry:
     # hand-written files in development.
     try:
         raw = json.loads(text)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         try:
             raw = yaml.safe_load(text)
-        except yaml.YAMLError:
+        except (yaml.YAMLError, RecursionError):
             log.warning("registry %s is neither JSON nor YAML", path)
             return Registry()
     return parse_registry(raw)

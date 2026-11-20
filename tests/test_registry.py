@@ -375,3 +375,10 @@ def test_as_many_settings_as_the_core_renders_are_read() -> None:
         {**template, "key": f"k{i}"} for i in range(64 - len(settings))
     ]
     assert len(parse_module(raw).groups[0].fields) == 64
+
+
+@pytest.mark.concept("3.6")
+def test_a_registry_nested_beyond_the_parser_is_empty_not_a_crash(tmp_path: Path) -> None:
+    path = tmp_path / "registry.yaml"
+    path.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    assert load_registry(path).modules == ()

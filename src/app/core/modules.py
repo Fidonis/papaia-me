@@ -243,6 +243,22 @@ def _etag(raw: object) -> str | None:
     return None
 
 
+class Malformed(Unreachable):
+    """The module answered, but not in a form the area can read: not JSON, nested
+    beyond what the parser follows, or outside the contract. The module is shown
+    as invalid; nothing of it is used."""
+
+
+def parse_json(raw: bytes) -> Any:
+    """A module's answer as JSON. Nesting deep enough to exhaust the parser's
+    recursion (a few hundred kilobytes of brackets fit in an allowed answer)
+    counts as a malformed answer of that module, never as a failure of the area."""
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
+        raise Malformed(exc.__class__.__name__) from exc
+
+
 class ModuleClient:
     def __init__(self, settings: Settings, http: httpx.AsyncClient, keeper: TokenKeeper) -> None:
         self.s = settings
@@ -319,15 +335,14 @@ class ModuleClient:
 
     @staticmethod
     def _json(raw: bytes) -> Any:
-        try:
-            return json.loads(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise Unreachable("answer is not JSON") from exc
+        return parse_json(raw)
 
     # -- reading -----------------------------------------------------------------------
     async def read(self, session: Session, module: Module, today: dt.date) -> ModuleView:
         try:
             view = await self._read(session, module, today)
+        except Malformed:
+            view = self.offline(module, "invalid")
         except Unreachable:
             view = self.offline(module, "unreachable")
         except Forbidden:
@@ -347,7 +362,7 @@ class ModuleClient:
             raise Unreachable(f"HTTP {status}")
         body = self._json(raw)
         if not isinstance(body, dict) or not isinstance(body.get("groups"), dict):
-            raise Unreachable("answer outside the contract")
+            raise Malformed("answer outside the contract")
         contract = body.get("contract")
         if not isinstance(contract, int) or not API_MIN <= contract <= API_CURRENT:
             return self.offline(module, "unsupported")
@@ -443,9 +458,9 @@ class ModuleClient:
     def _write_result(self, status: int, raw: bytes, etag_header: str | None) -> WriteResult:
         body: dict[str, Any] = {}
         try:
-            parsed = json.loads(raw) if raw else {}
+            parsed = parse_json(raw) if raw else {}
             body = parsed if isinstance(parsed, dict) else {}
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except Malformed:
             body = {}
         if 200 <= status < 300:  # noqa: PLR2004
             values = body.get("values")
@@ -679,8 +694,8 @@ class ModuleClient:
             self._log(session, module, "export", "unreachable")
             return "unreachable", None
         try:
-            json.loads(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError):
+            parse_json(raw)
+        except Malformed:
             self._log(session, module, "export", "invalid")
             return "invalid", None
         self._log(session, module, "export", "ok")

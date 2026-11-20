@@ -48,8 +48,10 @@ OPERATIONS = ("create", "end", "renew")
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 MODULE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-SERVICE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$|^127\.0\.0\.1$")
-PATH = re.compile(r"^(/[A-Za-z0-9_.-]+)+$")
+# The same rules as the core's render step: a service is a DNS label, a path has no
+# `~` and no segment that starts with a dot.
+SERVICE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+PATH = re.compile(r"^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$")
 AUDIENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 # Contract 1.1: an option value is a string of this grammar, an integer JSON keeps
 # exactly, or a boolean. The form works with the string token of a value; `wire`
@@ -60,7 +62,8 @@ INT_LIMIT = 2**53 - 1
 
 MAX_OPTIONS = 64
 MAX_GROUPS = 50
-MAX_FIELDS = 50
+# As many settings as the core renders in one group.
+MAX_FIELDS = 64
 TEXT_LENGTH_MAX = 2000
 PATTERN_MAX = 200
 MAX_DAYS_MAX = 3660

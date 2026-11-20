@@ -1,5 +1,10 @@
 """OIDC client of the area: code flow with PKCE (S256) and nonce, refresh,
-token exchange per module and back-channel sign-out.
+token exchange per module, and the end of the provider's session when a person
+signs out here.
+
+The area does not receive the provider's back-channel logout: a session ended
+elsewhere ends here when its refresh is refused, at the latest after the access
+token's lifetime (concept 3.3, ADR 0004).
 
 The area is the confidential client `papaia-me` and works as backend for the
 page (concept 3.3), following the manager's pattern (`app/auth/oidc.py`,

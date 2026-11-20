@@ -7,7 +7,9 @@ requires:
   # the `knowledge:` declaration belong to later generations; cores without
   # them ignore the unknown keys, and README.md gives the manual commands.
   # ADDON_API_KNOWLEDGE_GENERATION: @UNDECIDED@ (see README.md, "Knowledge map")
-  addon_api: 2
+  # 4: me-web (the personal settings area) is attachable; generation 4 is a
+  # superset of 2, so the template above keeps working.
+  addon_api: 4
 # Fallback for cores that do not read `requires` yet: 1.3.0 is the first core
 # serving addon_api 2.
 papaia_compat: ">=1.3.0"
@@ -51,8 +53,10 @@ networks:
   app_network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-net"
   # nginx-proxy-manager publishes the API; keycloak issues and exchanges
   # tokens (reached by flow-control only through the link container);
-  # librechat uses the MCP surface "use" with the person's own token.
-  attach: [nginx-proxy-manager, keycloak, librechat]
+  # librechat uses the MCP surface "use" with the person's own token; me-web,
+  # the personal settings area, calls the settings routes of flow-api with a
+  # token for the audience flow only (ADR 0124).
+  attach: [nginx-proxy-manager, keycloak, librechat, me-web]
 
 local_ca_env:
   flow-control: [SSL_CERT_FILE]

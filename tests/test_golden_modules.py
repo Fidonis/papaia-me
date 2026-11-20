@@ -178,7 +178,7 @@ def test_flow_read_takes_every_group_and_the_deputy(world: World, flow: Module) 
     [item] = deputies.items or []
     assert (item.id, item.state, item.operations) == ("item-1", "active", ("end", "renew"))
     assert item.values["delegate"] == "P-xaver"
-    assert item.display["delegate"] == "xaver.ernst"
+    assert item.display["delegate"] == "Xaver Ernst"
     assert item.etag
 
 
@@ -296,12 +296,38 @@ def test_flow_deputy_is_named_renewed_and_ended(world: World, flow: Module) -> N
     assert result.status == "ok"
 
 
+@pytest.mark.concept("3.6")
+def test_flow_early_refusals_are_understood(world: World, flow: Module) -> None:
+    view = run(world, Replay("flow", "get-401"), lambda c, s: c.read(s, flow, TODAY))
+    assert view.state == "forbidden"
+    recorded = exchange("flow", "item-create-409-conflict")
+    deputies = next(g for g in flow.groups if g.id == "deputies")
+    result = run(
+        world,
+        Replay("flow", "item-create-409-conflict"),
+        lambda c, s: c._write(  # noqa: SLF001 - a key reused for another request
+            s,
+            flow,
+            op="create",
+            method="POST",
+            path=recorded["request"]["path"],
+            body=recorded["request"]["body"],
+            idempotency_key=recorded["request"]["headers"]["idempotency-key"],
+        ),
+    )
+    assert deputies.collection
+    # Nothing was written; the person is told the step does not fit and reloads.
+    assert result.status == "not_now"
+    created = exchange("flow", "item-create-201")
+    assert created["headers"]["location"] == "/api/v1/me/settings/deputies/items/item-1"
+
+
 @pytest.mark.concept("3.3")
 def test_flow_person_search_is_understood(world: World, flow: Module) -> None:
     deputies = next(g for g in flow.groups if g.id == "deputies")
     found = run(world, Replay("flow", "persons"), lambda c, s: c.persons(s, flow, deputies, "xa"))
     assert found.status == "ok"
-    assert found.persons == [Person("P-xaver", "xaver.ernst")]
+    assert found.persons == [Person("P-xaver", "Xaver Ernst")]
     # The bound Flow refuses is the bound the area keeps itself: it never sends that query.
     refused = exchange("flow", "persons-400")
     short = refused["request"]["path"].split("q=", 1)[1]

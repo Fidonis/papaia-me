@@ -1,0 +1,28 @@
+{
+  "body": {
+    "cause": "The same key came with a different method, path or body.",
+    "code": "FLOW-API-IDEMPOTENCY-KEY-REUSED",
+    "contract_code": "conflict",
+    "detail": "golden-create-fresh",
+    "next": "Use a new key for a new change.",
+    "status": 409,
+    "title": "The Idempotency-Key was used for another request.",
+    "type": "urn:papaia:flow:error:FLOW-API-IDEMPOTENCY-KEY-REUSED"
+  },
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "delegate": "P-xaver",
+      "folder": "/sales",
+      "until": "<today+3>"
+    },
+    "headers": {
+      "idempotency-key": "golden-create-fresh"
+    },
+    "method": "POST",
+    "path": "/api/v1/me/settings/deputies/items"
+  },
+  "status": 409
+}

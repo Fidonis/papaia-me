@@ -3,7 +3,7 @@
     "etag": "\"<etag>\"",
     "fields": {
       "delegate": {
-        "display": "xaver.ernst",
+        "display": "Xaver Ernst",
         "id": "P-xaver"
       },
       "folder": "/sales",
@@ -20,7 +20,8 @@
     "state": "active"
   },
   "headers": {
-    "content-type": "application/json"
+    "content-type": "application/json",
+    "location": "/api/v1/me/settings/deputies/items/<item-2>"
   },
   "request": {
     "body": {

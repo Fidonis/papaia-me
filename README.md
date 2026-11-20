@@ -16,15 +16,16 @@ module only.
 1. **Sign-in.** Authorisation code flow with PKCE against the platform's
    sign-in service, confidential client `papaia-me`. Tokens stay on the server;
    the browser holds one random session cookie.
-2. **Registry.** `$PAPAIA_CONFIG_DIR/personal-settings/registry.yaml` lists the
-   modules, their groups and fields. It is read-only and re-read when it
-   changes. Field types form a closed set: `boolean`, `choice`, `multi_choice`,
+2. **Registry.** The core renders `personal-settings/registry.yaml` (JSON) with
+   the modules, their groups and fields; the area mounts it read-only and
+   re-reads it when it changes. Field types form a closed set: `boolean`, `choice`, `multi_choice`,
    `ordered_multi_choice`, `integer`, `text`, `time_range`, `date`, `person`.
-3. **One token per module.** For each call the area exchanges its token for a
-   token with exactly the module's audience (at most 300 s) and checks the
+3. **One token per module.** For each call the area exchanges its token
+   (`audience` and `scope=aud-<audience>`) for a token with exactly the
+   module's audience (at most 300 s) and checks the
    issued token before it is used. The module takes the person from `sub`.
-4. **Forms.** A module may narrow the declared options and bounds at runtime,
-   never widen them. Pages work without JavaScript and follow WCAG 2.1 AA.
+4. **Forms.** A module may narrow the declared options and bounds at runtime;
+   an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
 5. **Partial operation.** A module that does not answer within two seconds is
    shown as "derzeit nicht erreichbar"; nothing can be saved there, the other
    modules work as usual.
@@ -52,7 +53,7 @@ module only.
 make bootstrap   # uv sync --locked
 make lint test   # every check; tests run against stand-ins only
 make assets      # rebuild CSS and fonts (Docker)
-make image       # papaia-me:dev
+make image       # ghcr.io/fidonis/papaia-me:0.1.0, local only; listens on 8000
 ```
 
 The tests use a stand-in sign-in service and stand-in modules in process

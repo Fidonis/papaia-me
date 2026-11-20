@@ -48,9 +48,9 @@ Non-negotiable. A change that violates one of them is rejected and undone.
    blocker.
 6. **The area stores nothing** of the values: no database, no cache on disk,
    no export kept after the download.
-7. **The registry is read-only.** Declarations come from
-   `$PAPAIA_CONFIG_DIR/personal-settings/registry.yaml`; runtime answers of a
-   module may only narrow them. A widening makes the group read-only.
+7. **The registry is read-only.** Declarations come from the rendered
+   registry (`ME_REGISTRY_FILE`, mounted read-only); runtime answers of a
+   module may only narrow them. A widening entry is dropped and never offered.
 
 ### Clean room
 

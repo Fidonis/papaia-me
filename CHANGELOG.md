@@ -6,6 +6,20 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Aligned with contract v1 of the core: registry in the rendered JSON shape
+  with `scheme` and `port`, `time_range` as `start`/`end`, token exchange with
+  `audience` and `scope=aud-<audience>`, widening runtime entries dropped
+  instead of making the group read-only, error codes and `409
+  not_allowed_now`, item states and allowed operations, `Idempotency-Key`.
+- Accepts the shapes of the connected modules: plain write bodies, problem
+  answers with `contract_code`, collections in the group answer, flat items,
+  typed option values, a boolean narrowed by `runtime.options`, summary
+  categories as a mapping.
+- Image `ghcr.io/fidonis/papaia-me:0.1.0` on port 8000 with the setting names
+  of the core profile `me`.
+
 ### Added
 
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF

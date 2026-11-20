@@ -22,7 +22,7 @@ operates it as the core profile `me`. To be confirmed by counsel.
 | Token reaches the wrong module or the browser | exactly one audience per exchange; check of `aud`, `azp`, `sub`, `iss`, lifetime ≤ 300 s, signature; tokens only in the server-side session | `tests/test_exchange.py`, `tests/test_auth.py` |
 | Cross-site request forgery | per-session token in every form, `SameSite=Lax` cookie, `form-action` in the content security policy | `tests/test_auth.py`, `tests/test_modules.py` |
 | Markup injection through declarations or runtime answers | closed field types, plain option values, length bounds, autoescape, no inline script | `tests/test_render.py`, `tests/test_registry.py` |
-| Module widens its own form at runtime | widening makes the group read-only | `tests/test_fields.py`, `tests/test_modules.py` |
+| Module widens its own form at runtime | the widening entry is dropped and never offered; the declaration holds | `tests/test_fields.py`, `tests/test_modules.py` |
 | Slow or hostile module blocks the area | 2 s time limit, response size limit, isolated failure per module | `tests/test_modules.py` |
 | Export kept after the download | archive is streamed and not stored | `tests/test_data.py` |
 | Sensitive change without fresh sign-in | module answers `step_up_required`; the area signs in again with `max_age=0` and checks person and `auth_time` | `tests/test_auth.py`, `tests/test_collections.py` |

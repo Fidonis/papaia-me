@@ -1,0 +1,29 @@
+# Local check of the image as the core profile `me` would run it (the profile
+# itself and its realm client belong to the core repository, concept packages
+# 2 and 3). Needs a reachable realm; values below are placeholders.
+name: papaia-me-local
+
+services:
+  me-web:
+    image: papaia-me:dev
+    build:
+      context: ../..
+      dockerfile: docker/me/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    environment:
+      ME_OIDC_ISSUER: ${ME_OIDC_ISSUER:-https://auth.example.test/realms/papaia}
+      ME_OIDC_INTERNAL_ISSUER: ${ME_OIDC_INTERNAL_ISSUER:-}
+      ME_OIDC_CLIENT_ID: papaia-me
+      ME_OIDC_CLIENT_SECRET: ${ME_OIDC_CLIENT_SECRET:?set ME_OIDC_CLIENT_SECRET}
+      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-https://me.example.test}
+      PAPAIA_CONFIG_DIR: /config
+    volumes:
+      - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/config/personal-settings:ro
+    ports:
+      - "127.0.0.1:56900:8080"
+    labels:
+      de.fidonis.module: papaia-me

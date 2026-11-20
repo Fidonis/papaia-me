@@ -1,0 +1,19 @@
+# The image needs only docker/me/requirements.txt and src/app.
+.git
+.github
+.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+docs
+scripts
+spikes
+*.md
+.env
+.env.*
+*.pem
+*.key
+.demo

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 from typing import Any
 
@@ -184,3 +185,26 @@ def test_duplicate_module_names_keep_the_first(tmp_path: Path) -> None:
     reg = load_registry(path)
     assert [m.module for m in reg.modules].count("flow") == 1
     assert reg.rejected == ("flow",)
+
+
+@pytest.mark.concept("3.1")
+def test_the_registry_as_the_core_writes_it_is_read(tmp_path: Path) -> None:
+    """JSON with format, window and digest (contract 1.3), endpoint with scheme and port."""
+    raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+    path = tmp_path / "registry.yaml"
+    path.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    reg = load_registry(path)
+    assert [m.module for m in reg.modules] == ["flow", "assist", "docs", "files"]
+    flow = reg.modules[0]
+    assert (flow.endpoint.scheme, flow.endpoint.port) == ("https", 8444)
+    raw["registry"] = 2
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    assert load_registry(path).modules == ()
+
+
+@pytest.mark.concept("3.1")
+def test_an_endpoint_scheme_other_than_http_or_https_is_refused() -> None:
+    raw = flow_section()
+    raw["endpoint"]["scheme"] = "file"
+    with pytest.raises(DeclarationError):
+        parse_module(raw)

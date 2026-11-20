@@ -101,8 +101,8 @@ def test_every_field_type_renders_its_control(world: World, client: TestClient) 
     prox = doc.find(id="assistant--proactivity")
     assert prox["type"] == "number" and prox["min"] == "0" and prox["max"] == "5"
     assert doc.find(id="assistant--topics-mail")["type"] == "checkbox"
-    assert doc.find(id="assistant--focus_time-from")["type"] == "time"
-    assert doc.find(id="assistant--focus_time-to")["type"] == "time"
+    assert doc.find(id="assistant--focus_time-start")["type"] == "time"
+    assert doc.find(id="assistant--focus_time-end")["type"] == "time"
     assert doc.find(id="assistant--holiday")["type"] == "date"
     doc = BeautifulSoup(client.get("/m/flow/notifications").text, "html.parser")
     assert doc.find(id="notifications--quiet_hours")["type"] == "checkbox"

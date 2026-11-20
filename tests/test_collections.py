@@ -53,9 +53,9 @@ def test_create_posts_the_values_of_the_new_item(anna: TestClient, world: World)
     assert r.status_code == 303
     post = [s for s in world.flow.seen if s.method == "POST"][-1]
     assert post.path == "/api/v1/me/settings/deputies/items"
-    assert json.loads(post.body) == {
-        "values": {"delegate": "p-cem", "folder": "sales", "until": in_days(14)}
-    }
+    # The plain fields object, as the connected modules take it.
+    assert json.loads(post.body) == {"delegate": "p-cem", "folder": "sales", "until": in_days(14)}
+    assert post.headers["idempotency-key"]
     page = anna.get("/m/flow/deputies").text
     assert "Cem Yilmaz" in page and "Vertrieb" in page
 
@@ -66,7 +66,7 @@ def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) 
         {
             "id": "i1",
             "state": "active",
-            "values": {"delegate": "p-ben", "folder": "all", "until": in_days(5)},
+            "fields": {"delegate": "p-ben", "folder": "all", "until": in_days(5)},
         }
     ]
     page = anna.get("/m/flow/deputies").text
@@ -77,17 +77,61 @@ def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) 
         "/m/flow/deputies/items/i1/renew", data={"csrf_token": token, "deputies.until": in_days(30)}
     )
     assert r.status_code == 303
-    assert world.flow.items[(ANNA, "deputies")][0]["values"]["until"] == in_days(30)
+    assert world.flow.items[(ANNA, "deputies")][0]["fields"]["until"] == in_days(30)
     r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
-    assert "Beendet" in anna.get("/m/flow/deputies").text
+    # Flow lists active deputies only; an ended one is gone.
+    assert "Keine Einträge" in anna.get("/m/flow/deputies").text
+
+
+@pytest.mark.concept("3.2")
+def test_items_in_the_contract_shape(anna: TestClient, world: World) -> None:
+    """Group answer with `count` only, items from the items route, persons as
+    {id, display}, item tags as If-Match, states and allowed operations."""
+    world.flow.style = "contract"
+    world.flow.people = {"p-ben": "Ben Muster"}
+    world.flow.items[(ANNA, "deputies")] = [
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}},
+        {
+            "id": "i2",
+            "state": "expired",
+            "fields": {"delegate": "p-ben", "until": in_days(1)},
+            "operations": [],
+        },
+    ]
+    page = anna.get("/m/flow/deputies").text
+    assert any(s.path.endswith("/deputies/items") for s in world.flow.seen if s.method == "GET")
+    assert "Ben Muster" in page and "Abgelaufen" in page
+    assert 'action="/m/flow/deputies/items/i2/end"' not in page
+    token = csrf(anna, "/m/flow/deputies")
+    tag = world.flow.item_etag(world.flow.items[(ANNA, "deputies")][0])
+    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
+    assert r.status_code == 303
+    end = [s for s in world.flow.seen if s.method == "POST"][-1]
+    assert end.headers["if-match"] == tag
+    # An operation that does not fit the item's state is refused by the area.
+    r = anna.post("/m/flow/deputies/items/i2/end", data={"csrf_token": token})
+    assert r.status_code == 404
+
+
+@pytest.mark.concept("3.2")
+def test_an_operation_that_no_longer_fits_says_so(anna: TestClient, world: World) -> None:
+    world.flow.style = "contract"
+    world.flow.items[(ANNA, "deputies")] = [
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
+    ]
+    token = csrf(anna, "/m/flow/deputies")
+    world.flow.not_now.add("i1")
+    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
+    assert r.status_code == 409
+    assert "Schon beendet." in r.text
 
 
 @pytest.mark.concept("3.2")
 def test_undeclared_operation_is_refused_by_the_area(anna: TestClient, world: World) -> None:
     world.flow.items[(ANNA, "deputies")] = [
-        {"id": "i1", "state": "active", "values": {"delegate": "p-ben"}}
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben"}}
     ]
     token = csrf(anna, "/m/flow/deputies")
     r = anna.post("/m/flow/deputies/items/i1/delete", data={"csrf_token": token})
@@ -109,8 +153,8 @@ def test_item_ids_cannot_leave_the_items_route(
 @pytest.mark.concept("3.1")
 def test_item_ids_from_the_module_must_be_plain(anna: TestClient, world: World) -> None:
     world.flow.items[(ANNA, "deputies")] = [
-        {"id": "../../admin", "state": "active", "values": {"delegate": "p-ben"}},
-        {"id": "i2", "state": "active", "values": {"delegate": "p-cem"}},
+        {"id": "../../admin", "state": "active", "fields": {"delegate": "p-ben"}},
+        {"id": "i2", "state": "active", "fields": {"delegate": "p-cem"}},
     ]
     page = anna.get("/m/flow/deputies").text
     assert "../../admin" not in page

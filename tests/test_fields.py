@@ -7,13 +7,23 @@ sending; the module checks bindingly afterwards).
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from app.core.fields import RuntimeWidening, from_module, narrow_group, parse_form, validate
-from app.core.registry import Field, Group, load_registry
+from app.core.fields import (
+    RuntimeWidening,
+    editable,
+    from_module,
+    narrow,
+    narrow_group,
+    parse_form,
+    to_module,
+    validate,
+)
+from app.core.registry import Field, Group, Option, load_registry
 
 FIXTURE = Path(__file__).parent / "fixtures" / "registry.yaml"
 TODAY = dt.date(2026, 11, 20)
@@ -110,7 +120,8 @@ def test_runtime_may_not_lengthen_a_date_window() -> None:
         {"value": "ma il", "title": {"de": "Mail"}},
         {"value": "", "title": {"de": "Mail"}},
         {"value": "mail", "title": "Mail"},
-        42,
+        3.5,
+        ["mail"],
     ],
 )
 def test_runtime_options_must_be_plain_and_bounded(option: Any) -> None:
@@ -128,7 +139,7 @@ def test_runtime_options_for_unknown_keys_or_non_option_fields_are_widening() ->
 
 @pytest.mark.concept("3.1")
 def test_too_many_runtime_options_are_rejected() -> None:
-    many = [{"value": f"o{i}", "title": {"de": f"O {i}"}} for i in range(201)]
+    many = [{"value": f"o{i}", "title": {"de": f"O {i}"}} for i in range(65)]
     with pytest.raises(RuntimeWidening):
         narrow_group(group("flow", "notifications"), {"options": {"channels": many}})
 
@@ -159,9 +170,11 @@ def test_runtime_control_characters_in_titles_are_removed() -> None:
         ("topics", ["mail", "tasks"], None),
         ("topics", ["mail", "mail"], "invalid_choice"),
         ("topics", ["radio"], "invalid_choice"),
-        ("focus_time", {"from": "09:00", "to": "11:30"}, None),
-        ("focus_time", {"from": "25:00", "to": "11:30"}, "invalid_time"),
-        ("focus_time", {"from": "12:00", "to": "11:30"}, "invalid_range"),
+        ("focus_time", {"start": "09:00", "end": "11:30"}, None),
+        ("focus_time", {"start": "25:00", "end": "11:30"}, "invalid_time"),
+        # An end before the start crosses midnight (contract 1.1).
+        ("focus_time", {"start": "22:00", "end": "06:00"}, None),
+        ("focus_time", {"from": "09:00", "to": "11:30"}, "invalid"),
         ("holiday", "2026-12-24", None),
         ("holiday", "24.12.2026", "invalid_date"),
     ],
@@ -211,8 +224,8 @@ def test_form_of_every_field_type_is_parsed() -> None:
         "assistant.name": ["Fiona"],
         "assistant.proactivity": ["4"],
         "assistant.topics": ["calendar", "mail"],
-        "assistant.focus_time.from": ["08:00"],
-        "assistant.focus_time.to": ["10:00"],
+        "assistant.focus_time.start": ["08:00"],
+        "assistant.focus_time.end": ["10:00"],
         "assistant.holiday": ["2026-12-27"],
     }
     values, errors = parse_form("assistant", fields, form, TODAY)
@@ -221,7 +234,7 @@ def test_form_of_every_field_type_is_parsed() -> None:
         "name": "Fiona",
         "proactivity": 4,
         "topics": ["mail", "calendar"],  # declaration order, not form order
-        "focus_time": {"from": "08:00", "to": "10:00"},
+        "focus_time": {"start": "08:00", "end": "10:00"},
         "holiday": "2026-12-27",
     }
 
@@ -246,8 +259,8 @@ def test_form_errors_are_codes_per_field() -> None:
         "assistant.name": ["x" * 30],
         "assistant.proactivity": ["many"],
         "assistant.topics": ["radio"],
-        "assistant.focus_time.from": ["08:00"],
-        "assistant.focus_time.to": [""],
+        "assistant.focus_time.start": ["08:00"],
+        "assistant.focus_time.end": [""],
     }
     _values, errors = parse_form("assistant", fields, form, TODAY)
     assert errors == {
@@ -265,3 +278,50 @@ def test_empty_optional_fields_are_none() -> None:
     assert errors == {}
     assert values["holiday"] is None and values["focus_time"] is None
     assert values["proactivity"] is None and values["topics"] == []
+
+
+@pytest.mark.concept("3.1")
+def test_a_widening_entry_is_dropped_and_the_declaration_stays() -> None:
+    g = group("flow", "notifications")
+    fields, dropped = narrow(
+        g, {"options": {"digest": ["off", "hourly"], "channels": CHANNELS, "secret": ["x"]}}
+    )
+    assert set(dropped) == {"digest", "secret"}
+    by_key = {f.key: f for f in fields}
+    assert [o.value for o in by_key["digest"].options or ()] == ["off", "daily"]
+    assert [o.value for o in by_key["channels"].options or ()] == ["mail", "chat"]
+
+
+@pytest.mark.concept("3.1")
+def test_a_boolean_can_be_narrowed_to_one_value() -> None:
+    g = group("flow", "notifications")
+    fields, dropped = narrow(g, {"options": {"quiet_hours": [False]}})
+    assert dropped == ()
+    quiet = {f.key: f for f in fields}["quiet_hours"]
+    assert quiet.bools == (False,)
+    assert not editable(quiet)
+    assert validate(quiet, True, TODAY) == "invalid_choice"
+    assert validate(quiet, False, TODAY) is None
+    # The disabled box is not sent; the fixed value is taken.
+    assert parse_form("notifications", [quiet], {}, TODAY)[0] == {"quiet_hours": False}
+    _, dropped = narrow(g, {"options": {"quiet_hours": ["no"]}})
+    assert dropped == ("quiet_hours",)
+
+
+@pytest.mark.concept("3.1")
+def test_integer_option_values_keep_their_type_towards_the_module() -> None:
+    g = group("flow", "notifications")
+    levels = replace(
+        g.fields[2],
+        options=tuple(Option(str(i), {"de": str(i)}) for i in range(6)),
+        default=None,
+        has_default=False,
+    )
+    g = replace(g, fields=(levels,))
+    fields, dropped = narrow(g, {"options": {"digest": [0, 1, 2]}})
+    assert dropped == ()
+    f = fields[0]
+    assert [o.value for o in f.options or ()] == ["0", "1", "2"]
+    assert from_module(f, 2, TODAY) == "2"
+    assert to_module(f, "2") == 2
+    assert from_module(f, 4, TODAY) is None  # outside what the module offers now

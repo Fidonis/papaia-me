@@ -1,9 +1,25 @@
-"""Stand-in module that offers the module API v1 of concept 3.2.
+"""Stand-in module that offers the module API v1 (contract section 3).
 
 It keeps values per person, read from the token's `sub` only, checks `If-Match`
 per group, answers 422 with field pointers, asks for a fresh sign-in on
 sensitive groups and records every request it receives, so tests can show what
 the area sends. Switches make it answer like a broken or hostile module.
+
+`style` makes it answer in the shapes the connected modules chose where the
+contract left room or where they differ from it:
+
+* ``flow``: errors as problem details with a module code and `contract_code`;
+  collections carried in the group answer (`kind`, `items`, `etag`, `runtime`)
+  with flat items (no `state`, no item `etag`); item posts need an
+  `Idempotency-Key`; summary categories without titles.
+* ``assist``: `403 {code: step_up_required, max_age}`; `422 {errors: [{pointer,
+  code, message}]}`; summary categories as a mapping of counts.
+* ``contract``: the shapes of the contract document (collections with `count`
+  in the group answer, items with `fields`, `state` and `etag`, persons as
+  `{id, display}`).
+
+Every style takes the plain values object as the body of a write, as the
+connected modules do.
 """
 
 from __future__ import annotations
@@ -19,6 +35,13 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from standins.idp import IdP
+
+FLOW_CODES = {
+    "invalid": "FLOW-ME-SETTINGS-INVALID",
+    "stale": "FLOW-ME-SETTINGS-STALE",
+    "precondition_required": "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED",
+    "step_up_required": "FLOW-ME-STEP-UP-REQUIRED",
+}
 
 
 @dataclass
@@ -37,6 +60,7 @@ class StandInModule:
     audience: str
     base_path: str
     groups: dict[str, dict[str, Any]]  # group id -> default values
+    style: str = "contract"
     runtime: dict[str, dict[str, Any]] = field(default_factory=dict)
     sensitive: set[str] = field(default_factory=set)
     collections: set[str] = field(default_factory=set)
@@ -44,8 +68,14 @@ class StandInModule:
     export_path: str = "/api/v1/me/data/export"
     values: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     versions: dict[tuple[str, str], int] = field(default_factory=dict)
+    # Items in the contract's shape: {id, state, fields, etag?, operations?}.
     items: dict[tuple[str, str], list[dict[str, Any]]] = field(default_factory=dict)
+    # Names of persons, for {id, display} (contract) answers.
+    people: dict[str, str] = field(default_factory=dict)
     seen: list[Seen] = field(default_factory=list)
+    idempotent: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Items whose state changed elsewhere right before an operation reaches them.
+    not_now: set[str] = field(default_factory=set)
     forbidden: bool = False
     contract: int = 1
     reject: dict[str, str] = field(default_factory=dict)  # key -> error code on PUT
@@ -68,6 +98,67 @@ class StandInModule:
 
     def requests_by(self, sub: str) -> list[Seen]:
         return [s for s in self.seen if s.sub == sub]
+
+    # -- answers in the module's style --------------------------------------------
+    def error(self, status: int, code: str, **extra: Any) -> JSONResponse:
+        if self.style == "flow":
+            body = {
+                "type": f"urn:papaia:flow:error:{FLOW_CODES.get(code, code)}",
+                "status": status,
+                "code": FLOW_CODES.get(code, code),
+                "title": code,
+                "detail": "",
+                **({"contract_code": code} if code in FLOW_CODES else {}),
+                **extra,
+            }
+        elif self.style == "assist" and code == "step_up_required":
+            body = {"code": code, "max_age": 300, "message": "Bitte erneut anmelden.", **extra}
+        else:
+            body = {"code": code, **extra}
+        return JSONResponse(body, status)
+
+    def invalid(self, errors: list[tuple[str, str]]) -> JSONResponse:
+        if self.style == "contract":
+            listed = [{"pointer": f"/values/{k}", "code": c} for k, c in errors]
+        elif self.style == "assist":
+            listed = [
+                {"pointer": f"/{k}", "code": c, "message": f"Nicht möglich: {c}"} for k, c in errors
+            ]
+        else:
+            listed = [{"pointer": f"/{k}", "code": c} for k, c in errors]
+        if self.style == "assist":
+            return JSONResponse({"errors": listed}, 422)
+        return self.error(422, "invalid", errors=listed)
+
+    def item_etag(self, item: dict[str, Any]) -> str:
+        raw = json.dumps(item, sort_keys=True)
+        return '"' + hashlib.sha256(raw.encode()).hexdigest()[:12] + '"'
+
+    def shown_item(self, item: dict[str, Any]) -> dict[str, Any]:
+        if self.style == "flow":
+            # Flat, like Flow's deputies: only active ones, no state, no item tag.
+            return {"id": item["id"], **item["fields"], "operations": ["end", "renew"]}
+        out = dict(item)
+        out["etag"] = self.item_etag(item)
+        fields = dict(item["fields"])
+        for key, value in fields.items():
+            if isinstance(value, str) and value in self.people:
+                fields[key] = {"id": value, "display": self.people[value]}
+        out["fields"] = fields
+        out.setdefault(
+            "operations", ["end", "renew"] if item.get("state", "active") == "active" else []
+        )
+        return out
+
+    def shown_items(self, sub: str, group: str) -> list[dict[str, Any]]:
+        items = self.items.get((sub, group), [])
+        if self.style == "flow":
+            items = [i for i in items if i.get("state", "active") == "active"]
+        return [self.shown_item(i) for i in items]
+
+    def collection_etag(self, sub: str, group: str) -> str:
+        raw = json.dumps(self.items.get((sub, group), []), sort_keys=True)
+        return '"' + hashlib.sha256(raw.encode()).hexdigest()[:12] + '"'
 
     # -- the ASGI app ---------------------------------------------------------------
     def app(self) -> FastAPI:  # noqa: PLR0915 - one closure per route of the contract
@@ -108,13 +199,26 @@ class StandInModule:
                 return Response(self.raw_body, media_type="application/json")
             groups: dict[str, Any] = {}
             for gid in self.groups:
+                runtime = self.runtime.get(gid, {})
                 if gid in self.collections:
-                    groups[gid] = {"runtime": self.runtime.get(gid, {})}
+                    if self.style == "flow":
+                        groups[gid] = {
+                            "kind": "collection",
+                            "items": self.shown_items(sub, gid),
+                            "etag": self.collection_etag(sub, gid),
+                            "runtime": runtime,
+                        }
+                    else:
+                        groups[gid] = {
+                            "etag": self.collection_etag(sub, gid),
+                            "count": len(self.items.get((sub, gid), [])),
+                            "runtime": runtime,
+                        }
                     continue
                 groups[gid] = {
                     "values": self.get(sub, gid),
                     "etag": self.etag(sub, gid),
-                    "runtime": self.runtime.get(gid, {}),
+                    "runtime": runtime,
                 }
             groups.update(self.extra_groups)
             return JSONResponse({"contract": self.contract, "groups": groups})
@@ -125,63 +229,78 @@ class StandInModule:
             if isinstance(sub, Response):
                 return sub
             if group not in self.groups or group in self.collections:
-                return JSONResponse({"code": "not_found"}, 404)
-            if request.headers.get("if-match") != self.etag(sub, group):
-                return JSONResponse({"code": "stale"}, 412)
+                return JSONResponse({"code": "unknown_group"}, 404)
+            sent = request.headers.get("if-match")
+            if not sent:
+                return self.error(428, "precondition_required")
+            if sent != self.etag(sub, group):
+                return self.error(412, "stale", etag=self.etag(sub, group))
             if group in self.sensitive and not fresh(request):
-                return JSONResponse({"code": "step_up_required"}, 403)
-            body = json.loads(await request.body())
-            values = body.get("values")
+                return self.error(403, "step_up_required")
+            values = json.loads(await request.body())
             if not isinstance(values, dict):
-                return JSONResponse({"errors": [{"pointer": "/values", "code": "invalid"}]}, 422)
-            errors = [
-                {"pointer": f"/values/{key}", "code": code}
-                for key, code in self.reject.items()
-                if key in values
-            ]
+                return self.invalid([("", "wrong_type")])
+            # The plain values object: every declared key, nothing else.
+            declared = set(self.groups[group])
+            errors = [(k, "unknown_key") for k in values if k not in declared]
+            errors += [(k, "required") for k in declared if k not in values]
+            errors += [(k, c) for k, c in self.reject.items() if k in values]
             if errors:
-                return JSONResponse({"errors": errors}, 422)
+                return self.invalid(errors)
             self.set(sub, group, values)
-            return JSONResponse({"values": values, "etag": self.etag(sub, group)})
+            tag = self.etag(sub, group)
+            return JSONResponse({"values": values, "etag": tag}, headers={"ETag": tag})
 
         @app.get(base + "/{group}/items")
         async def list_items(group: str, request: Request) -> Response:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
-            items = self.items.get((sub, group), [])
-            return JSONResponse({"items": items, "runtime": self.runtime.get(group, {})})
+            return JSONResponse(
+                {"etag": self.collection_etag(sub, group), "items": self.shown_items(sub, group)}
+            )
 
         @app.post(base + "/{group}/items")
         async def create(group: str, request: Request) -> Response:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
+            key = request.headers.get("idempotency-key")
+            if self.style == "flow" and not key:
+                return JSONResponse({"code": "FLOW-API-IDEMPOTENCY-KEY-REQUIRED"}, 400)
             if group in self.sensitive and not fresh(request):
-                return JSONResponse({"code": "step_up_required"}, 403)
-            body = json.loads(await request.body())
+                return self.error(403, "step_up_required")
+            if key and key in self.idempotent:
+                return JSONResponse(self.shown_item(self.idempotent[key]), 201)
+            fields = json.loads(await request.body())
             items = self.items.setdefault((sub, group), [])
-            item = {"id": f"i{len(items) + 1}", "state": "active", "values": body["values"]}
+            item = {"id": f"i{len(items) + 1}", "state": "active", "fields": fields}
             items.append(item)
-            return JSONResponse(item, 201)
+            if key:
+                self.idempotent[key] = item
+            return JSONResponse(self.shown_item(item), 201)
 
         @app.post(base + "/{group}/items/{item_id}/{operation}")
         async def operate(group: str, item_id: str, operation: str, request: Request) -> Response:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
-            if group in self.sensitive and not fresh(request):
-                return JSONResponse({"code": "step_up_required"}, 403)
             items = self.items.get((sub, group), [])
             item = next((i for i in items if i["id"] == item_id), None)
             if item is None:
-                return JSONResponse({"code": "not_found"}, 404)
+                return JSONResponse({"code": "unknown_item"}, 404)
+            if self.style != "flow" and request.headers.get("if-match") != self.item_etag(item):
+                return self.error(412, "stale")
+            if item.get("state", "active") != "active" or item_id in self.not_now:
+                return self.error(409, "not_allowed_now", message="Schon beendet.")
+            if operation == "renew" and group in self.sensitive and not fresh(request):
+                return self.error(403, "step_up_required")
             body = json.loads(await request.body() or b"{}")
             if operation == "end":
                 item["state"] = "ended"
             elif operation == "renew":
-                item["values"].update(body.get("values", {}))
-            return JSONResponse(item)
+                item["fields"].update(body)
+            return JSONResponse(self.shown_item(item))
 
         @app.get(self.summary_path)
         async def summary(request: Request) -> Response:
@@ -190,8 +309,19 @@ class StandInModule:
                 return sub
             count = sum(1 for (s, _g) in self.values if s == sub)
             items = sum(len(v) for (s, _g), v in self.items.items() if s == sub)
+            if self.style == "assist":
+                return JSONResponse(
+                    {"contract": 1, "categories": {"settings": count, "records": items}}
+                )
+            if self.style == "flow":
+                cats = [
+                    {"id": "settings", "count": count, "truncated": False},
+                    {"id": "records", "count": items, "truncated": False},
+                ]
+                return JSONResponse({"contract": 1, "module": "flow", "categories": cats})
             return JSONResponse(
                 {
+                    "contract": 1,
                     "categories": [
                         {
                             "id": "settings",
@@ -199,7 +329,7 @@ class StandInModule:
                             "count": count,
                         },
                         {"id": "records", "title": {"de": "Einträge"}, "count": items},
-                    ]
+                    ],
                 }
             )
 
@@ -209,8 +339,9 @@ class StandInModule:
             if isinstance(sub, Response):
                 return sub
             data = {
-                "person": sub,
-                "settings": {g: self.get(sub, g) for g in self.groups if g not in self.collections},
+                "contract": 1,
+                "subject": sub,
+                "data": {g: self.get(sub, g) for g in self.groups if g not in self.collections},
                 "padding": "x" * self.export_padding,
             }
             return JSONResponse(data)

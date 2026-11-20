@@ -92,7 +92,7 @@ def test_every_page_passes_the_automated_checks(client: TestClient, world: World
         {
             "id": "i1",
             "state": "active",
-            "values": {"delegate": "p-ben", "folder": "all", "until": "2026-12-01"},
+            "fields": {"delegate": "p-ben", "folder": "all", "until": "2026-12-01"},
         }
     ]
     for path in PAGES:

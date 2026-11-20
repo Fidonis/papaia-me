@@ -32,6 +32,10 @@ def test_summary_shows_categories_with_counts_per_module(anna: TestClient, world
     )
     page = anna.get("/data").text
     assert "Abläufe" in page and "Assistenz" in page
+    # Flow and Assist send no titles: the category id is shown as it is.
+    assert "settings" in page and "records" in page
+    world.assist.style = "contract"
+    page = anna.get("/data").text
     assert "Einstellungen" in page and "Einträge" in page
     assert "Löschung: auf Antrag über die Datenschutzbeauftragten" in page
     assert "Löschung: selbst im Modul" in page
@@ -57,7 +61,7 @@ def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, wor
     archive = zipfile.ZipFile(io.BytesIO(r.content))
     names = sorted(archive.namelist())
     assert names == ["assist.json", "flow.json", "index.json"]
-    assert json.loads(archive.read("flow.json"))["person"] == ANNA
+    assert json.loads(archive.read("flow.json"))["subject"] == ANNA
     index = json.loads(archive.read("index.json"))
     assert index["complete"] is False
     assert {m["module"]: m["status"] for m in index["modules"]} == {

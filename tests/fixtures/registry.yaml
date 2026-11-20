@@ -1,13 +1,18 @@
-# Registry as the core's render step writes it (decided shape, see
-# docs/vertragsannahmen.md): the checked `personal_settings` sections of every
-# active module, plus the platform services that do not take part.
-api: 1
+# Registry in the shape of the core's render step (contract 1.3; the core
+# writes it as JSON, which is YAML too). `not_connected` is an addition of
+# this area (docs/vertragsannahmen.md); the core does not write it yet.
+registry: 1
+api: {min: 1, current: 1}
+digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 modules:
   - api: 1
     module: flow
+    declared_by: "addon:papaia-flow@0.1.0"
     title: {de: "Abläufe", en: "Workflows"}
     endpoint:
       service: flow-api
+      scheme: https
+      port: 8444
       base_path: /api/v1/me/settings
       audience: flow
     data:
@@ -44,15 +49,18 @@ modules:
         data_class: personal
         item:
           fields:
-            - {key: delegate, type: person, options: runtime, title: {de: "Vertreten durch", en: "Deputy"}}
+            - {key: delegate, type: person, title: {de: "Vertreten durch", en: "Deputy"}}
             - {key: folder, type: choice, options: runtime, title: {de: "Bereich", en: "Area"}}
             - {key: until, type: date, max_days: 90, title: {de: "Bis", en: "Until"}}
           operations: [create, end, renew]
   - api: 1
     module: assist
+    declared_by: "module:assist"
     title: {de: "Assistenz", en: "Assistant"}
     endpoint:
       service: assist-api
+      scheme: http
+      port: 8000
       base_path: /api/v1/me/personal-settings
       audience: assist-api
     data:
@@ -96,6 +104,7 @@ modules:
     title: {de: "Dokumente", en: "Documents"}
     endpoint:
       service: docs-api
+      port: 8080
       base_path: /api/v1/me/settings
       audience: docs
     data:
@@ -116,6 +125,7 @@ modules:
     title: {de: "Dateien", en: "Files"}
     endpoint:
       service: files-api
+      port: 8080
       base_path: /api/v1/me/settings
       audience: files
     data:

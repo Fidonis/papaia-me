@@ -63,6 +63,7 @@ def world(tmp_path: Path) -> World:
         idp=idp,
         audience="flow",
         base_path="/api/v1/me/settings",
+        style="flow",
         groups={
             "notifications": {"channels": ["mail"], "quiet_hours": False, "digest": "off"},
             "deputies": {},
@@ -89,6 +90,7 @@ def world(tmp_path: Path) -> World:
         idp=idp,
         audience="assist-api",
         base_path="/api/v1/me/personal-settings",
+        style="assist",
         groups={
             "assistant": {
                 "name": "Fido",

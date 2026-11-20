@@ -13,8 +13,18 @@ from collections.abc import Mapping
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.modules import ModuleClient
 from app.main import create_app
-from conftest import PUBLIC_URL, World, csrf, hidden, make_settings, query, sign_in
+from conftest import (
+    CHANNELS,
+    PUBLIC_URL,
+    World,
+    csrf,
+    hidden,
+    make_settings,
+    query,
+    sign_in,
+)
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -24,6 +34,12 @@ def save(client: TestClient, path: str, data: Mapping[str, object]) -> object:
     token = csrf(client, path)
     return client.post(path, data={"csrf_token": token, "_action": "save", **data})
 
+
+ASSISTANT = {
+    "assistant.name": "Ada",
+    "assistant.proactivity": "2",
+    "assistant.topics": ["mail"],
+}
 
 NOTIFY = {
     "notifications.channels.order": ["mail", "chat", "webhook"],
@@ -123,8 +139,11 @@ def test_save_puts_the_whole_group_with_if_match(client: TestClient, world: Worl
     put = [s for s in world.flow.seen if s.method == "PUT"][-1]
     assert put.path == "/api/v1/me/settings/notifications"
     assert put.headers["if-match"] == etag
+    # The plain values object, as the connected modules take it (docs/vertragsannahmen.md).
     assert json.loads(put.body) == {
-        "values": {"channels": ["mail", "chat"], "quiet_hours": True, "digest": "daily"}
+        "channels": ["mail", "chat"],
+        "quiet_hours": True,
+        "digest": "daily",
     }
     page = client.get(r.headers["location"]).text  # type: ignore[attr-defined]
     assert 'role="status"' in page and "Gespeichert" in page
@@ -231,7 +250,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     form["csrf_token"] = token
     r = client.post("/m/flow/deputies/items", data=form)
     assert r.status_code == 303
-    assert world.flow.items[(ANNA, "deputies")][0]["values"]["delegate"] == "p-ben"
+    assert world.flow.items[(ANNA, "deputies")][0]["fields"]["delegate"] == "p-ben"
 
 
 @pytest.mark.concept("3.6")
@@ -263,17 +282,21 @@ def test_unreachable_module_shows_structure_without_values_and_no_saving(
 
 
 @pytest.mark.concept("3.1")
-def test_widening_runtime_answer_makes_the_group_read_only(
+def test_a_widening_runtime_entry_is_dropped_and_never_offered(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, world.idp, "anna")
-    world.flow.runtime["notifications"] = {"options": {"digest": ["off", "daily", "hourly"]}}
+    world.flow.runtime["notifications"] = {
+        "options": {"digest": ["off", "daily", "hourly"], "channels": CHANNELS}
+    }
     r = client.get("/m/flow/notifications")
     assert "über seine Erklärung hinaus" in r.text
-    assert "<fieldset disabled" in r.text
-    r = save(client, "/m/flow/notifications", NOTIFY)
-    assert r.status_code == 409  # type: ignore[attr-defined]
-    assert not [s for s in world.flow.seen if s.method == "PUT"]
+    assert 'value="hourly"' not in r.text
+    assert "<fieldset disabled" not in r.text
+    # The declaration still holds: saving works, an undeclared value is refused.
+    assert save(client, "/m/flow/notifications", NOTIFY).status_code == 303  # type: ignore[attr-defined]
+    bad = {**NOTIFY, "notifications.digest": "hourly"}
+    assert save(client, "/m/flow/notifications", bad).status_code == 422  # type: ignore[attr-defined]
 
 
 # -- comfort ---------------------------------------------------------------------
@@ -346,3 +369,101 @@ def test_unknown_module_or_group_is_404(client: TestClient, world: World) -> Non
     sign_in(client, world.idp, "anna")
     assert client.get("/m/nope/x").status_code == 404
     assert client.get("/m/flow/nope").status_code == 404
+
+
+# -- shapes of the connected modules ----------------------------------------------
+
+
+@pytest.mark.concept("3.2")
+def test_modules_are_called_with_scheme_and_port_of_the_registry(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    client.get("/")
+    urls = {str(q.url) for q in world.net.seen if q.url.host in ("flow-api", "assist-api")}
+    assert "https://flow-api:8444/api/v1/me/settings" in urls
+    assert "http://assist-api:8000/api/v1/me/personal-settings" in urls
+
+
+@pytest.mark.concept("3.6")
+def test_step_up_answer_with_max_age_is_understood(client: TestClient, world: World) -> None:
+    world.assist.sensitive.add("assistant")
+    world.assist.step_up_window = -1
+    sign_in(client, world.idp, "anna")
+    r = save(client, "/m/assist/assistant", ASSISTANT)
+    assert r.status_code == 303  # type: ignore[attr-defined]
+    assert r.headers["location"] == "/auth/step-up?next=/m/assist/assistant"  # type: ignore[attr-defined]
+
+
+@pytest.mark.concept("3.4")
+def test_a_module_message_is_shown_as_text_next_to_its_code(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.assist.reject = {"name": "ASSIST-NAME-TAKEN"}
+    r = save(client, "/m/assist/assistant", ASSISTANT)
+    assert r.status_code == 422  # type: ignore[attr-defined]
+    assert "Nicht möglich: ASSIST-NAME-TAKEN" in r.text  # type: ignore[attr-defined]
+    world.assist.reject = {"topics": "ASSIST-SETTINGS-NOT-OFFERED"}
+    r = save(client, "/m/assist/assistant", ASSISTANT)
+    assert "Bitte eine der angebotenen Möglichkeiten wählen." in r.text  # type: ignore[attr-defined]
+
+
+@pytest.mark.concept("3.1")
+def test_a_boolean_fixed_by_the_module_cannot_be_switched(client: TestClient, world: World) -> None:
+    world.flow.runtime["notifications"] = {
+        "options": {"channels": CHANNELS, "quiet_hours": [False]}
+    }
+    sign_in(client, world.idp, "anna")
+    page = client.get("/m/flow/notifications").text
+    box = page[page.index('id="notifications--quiet_hours"') - 200 :]
+    assert "disabled" in box[: box.index(">", 200) + 1]
+    r = save(client, "/m/flow/notifications", NOTIFY)  # NOTIFY asks for quiet hours on
+    assert r.status_code == 303  # type: ignore[attr-defined]
+    assert world.flow.get(ANNA, "notifications")["quiet_hours"] is False
+
+
+@pytest.mark.concept("3.2", "3.6")
+@pytest.mark.parametrize(
+    ("status", "body", "expected"),
+    [
+        (428, {"code": "precondition_required"}, "stale"),
+        (412, {"code": "FLOW-ME-SETTINGS-STALE", "contract_code": "stale"}, "stale"),
+        (403, {"code": "FLOW-ME-STEP-UP-REQUIRED", "contract_code": "step_up_required"}, "step_up"),
+        (403, {"code": "step_up_required", "max_age": 300}, "step_up"),
+        (403, {"code": "forbidden"}, "forbidden"),
+        (409, {"code": "not_allowed_now"}, "not_now"),
+        (
+            422,
+            {"code": "invalid", "errors": [{"pointer": "/values/x", "code": "duplicate"}]},
+            "invalid",
+        ),
+        (500, {}, "refused"),
+    ],
+)
+def test_write_answers_of_either_shape_are_understood(
+    world: World, status: int, body: dict[str, object], expected: str
+) -> None:
+    client = ModuleClient(world.settings, None, None)  # type: ignore[arg-type]
+    result = client._write_result(status, json.dumps(body).encode(), None)  # noqa: SLF001
+    assert result.status == expected
+
+
+@pytest.mark.concept("3.4")
+@pytest.mark.parametrize(
+    ("pointer", "key"),
+    [
+        ("/values/digest", "digest"),
+        ("/digest", "digest"),
+        ("/values/channels/1", "channels"),
+        ("/fields/until", "until"),
+        ("/channels/0", "channels"),
+    ],
+)
+def test_error_pointers_of_either_shape_name_the_field(
+    world: World, pointer: str, key: str
+) -> None:
+    client = ModuleClient(world.settings, None, None)  # type: ignore[arg-type]
+    body = {"errors": [{"pointer": pointer, "code": "not_offered"}]}
+    result = client._write_result(422, json.dumps(body).encode(), None)  # noqa: SLF001
+    assert result.errors == {key: "invalid_choice"}

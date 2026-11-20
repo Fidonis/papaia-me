@@ -26,7 +26,9 @@ def test_login_uses_code_flow_with_pkce_s256_state_and_nonce(client: TestClient)
     r = client.get("/auth/login")
     assert r.status_code == 302
     q = query(r.headers["location"])
-    assert r.headers["location"].startswith("http://idp.test/realms/papaia/protocol/openid-connect/auth?")
+    assert r.headers["location"].startswith(
+        "http://idp.test/realms/papaia/protocol/openid-connect/auth?"
+    )
     assert q["response_type"] == "code"
     assert q["client_id"] == CLIENT_ID
     assert q["code_challenge_method"] == "S256"

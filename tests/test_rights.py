@@ -45,14 +45,18 @@ def test_no_request_to_a_module_carries_a_person_id(
         c.get("/data")
         c.get("/data/export.zip")
         token = csrf(c, "/m/assist/assistant")
-        c.post("/m/assist/assistant", data={"csrf_token": token, "_action": "save",
-                                            "assistant.name": "Fiona"})
+        c.post(
+            "/m/assist/assistant",
+            data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+        )
     ids = [ANNA, BEN, "anna", "ben"]
     for req in world.net.seen:
         if req.url.host == "idp.test":
             continue
-        visible = str(req.url) + req.content.decode() + json.dumps(
-            {k: v for k, v in req.headers.items() if k != "authorization"}
+        visible = (
+            str(req.url)
+            + req.content.decode()
+            + json.dumps({k: v for k, v in req.headers.items() if k != "authorization"})
         )
         for pid in ids:
             assert pid not in visible, (req.method, str(req.url))
@@ -63,10 +67,16 @@ def test_each_person_sees_only_their_own_values(
     two: tuple[TestClient, TestClient], world: World
 ) -> None:
     a, b = two
-    world.assist.set(ANNA, "assistant", {"name": "Annabot", "proactivity": 1, "topics": [],
-                                         "focus_time": None, "holiday": None})
-    world.assist.set(BEN, "assistant", {"name": "Benbot", "proactivity": 4, "topics": [],
-                                         "focus_time": None, "holiday": None})
+    world.assist.set(
+        ANNA,
+        "assistant",
+        {"name": "Annabot", "proactivity": 1, "topics": [], "focus_time": None, "holiday": None},
+    )
+    world.assist.set(
+        BEN,
+        "assistant",
+        {"name": "Benbot", "proactivity": 4, "topics": [], "focus_time": None, "holiday": None},
+    )
     page_a = a.get("/m/assist/assistant").text
     page_b = b.get("/m/assist/assistant").text
     assert "Annabot" in page_a and "Benbot" not in page_a
@@ -74,13 +84,13 @@ def test_each_person_sees_only_their_own_values(
 
 
 @pytest.mark.concept("3.3")
-def test_a_save_by_a_changes_nothing_of_b(
-    two: tuple[TestClient, TestClient], world: World
-) -> None:
+def test_a_save_by_a_changes_nothing_of_b(two: tuple[TestClient, TestClient], world: World) -> None:
     a, _b = two
     token = csrf(a, "/m/assist/assistant")
-    a.post("/m/assist/assistant", data={"csrf_token": token, "_action": "save",
-                                        "assistant.name": "Fiona"})
+    a.post(
+        "/m/assist/assistant",
+        data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+    )
     assert world.assist.get(ANNA, "assistant")["name"] == "Fiona"
     assert world.assist.get(BEN, "assistant")["name"] == "Fido"
     assert all(s.sub == ANNA for s in world.assist.seen if s.method == "PUT")
@@ -122,8 +132,10 @@ def test_undo_state_of_a_is_not_usable_by_b(
 ) -> None:
     a, b = two
     token = csrf(a, "/m/assist/assistant")
-    a.post("/m/assist/assistant", data={"csrf_token": token, "_action": "save",
-                                        "assistant.name": "Fiona"})
+    a.post(
+        "/m/assist/assistant",
+        data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+    )
     token_b = csrf(b, "/m/assist/assistant")
     r = b.post("/m/assist/assistant", data={"csrf_token": token_b, "_action": "undo"})
     assert r.status_code == 409
@@ -136,7 +148,9 @@ def test_csrf_token_of_a_does_not_work_for_b(
 ) -> None:
     a, b = two
     token_a = csrf(a, "/m/assist/assistant")
-    r = b.post("/m/assist/assistant", data={"csrf_token": token_a, "_action": "save",
-                                            "assistant.name": "Mallory"})
+    r = b.post(
+        "/m/assist/assistant",
+        data={"csrf_token": token_a, "_action": "save", "assistant.name": "Mallory"},
+    )
     assert r.status_code == 403
     assert world.assist.get(BEN, "assistant")["name"] == "Fido"

@@ -45,7 +45,7 @@ def test_missing_registry_is_empty_not_an_error(tmp_path: Path) -> None:
 @pytest.mark.concept("3.1")
 def test_control_characters_are_removed_from_texts() -> None:
     raw = flow_section()
-    raw["title"] = {"de": "Ab\x00läu\x1bfe‮", "en": "Work\x07flows"}
+    raw["title"] = {"de": "Ab\x00läu\x1bfe\u202e", "en": "Work\x07flows"}
     module = parse_module(raw)
     assert module.title == {"de": "Abläufe", "en": "Workflows"}
 

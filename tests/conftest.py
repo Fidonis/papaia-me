@@ -7,6 +7,7 @@ a live system.
 
 from __future__ import annotations
 
+import html
 import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -134,12 +135,16 @@ def sign_in(client: TestClient, idp: IdP, username: str, next_path: str = "/") -
     assert r.status_code == 302, r.text
 
 
+def hidden(page: str, name: str) -> str:
+    """The value of the first hidden field `name` of a rendered page."""
+    marker = f'name="{name}" value="'
+    start = page.index(marker) + len(marker)
+    return html.unescape(page[start : page.index('"', start)])
+
+
 def csrf(client: TestClient, path: str = "/") -> str:
     """The CSRF token from the hidden field of a rendered page."""
-    page = client.get(path).text
-    marker = 'name="csrf_token" value="'
-    start = page.index(marker) + len(marker)
-    return page[start : page.index('"', start)]
+    return hidden(client.get(path).text, "csrf_token")
 
 
 def query(location: str) -> dict[str, str]:

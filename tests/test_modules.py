@@ -6,18 +6,21 @@ stand-ins: `flow` and `assist` answer, `docs` is down, `files` answers 403.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+from collections.abc import Mapping
 
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import World, csrf, query, sign_in
+from app.main import create_app
+from conftest import PUBLIC_URL, World, csrf, hidden, make_settings, query, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
 
 
-def save(client: TestClient, path: str, data: dict[str, object]) -> object:
+def save(client: TestClient, path: str, data: Mapping[str, object]) -> object:
     token = csrf(client, path)
     return client.post(path, data={"csrf_token": token, "_action": "save", **data})
 
@@ -35,8 +38,11 @@ NOTIFY = {
 @pytest.mark.concept("11", "3.7")
 def test_start_page_summarises_every_group_in_a_sentence(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    world.flow.set(ANNA, "notifications", {"channels": ["mail", "chat"], "quiet_hours": True,
-                                           "digest": "daily"})
+    world.flow.set(
+        ANNA,
+        "notifications",
+        {"channels": ["mail", "chat"], "quiet_hours": True, "digest": "daily"},
+    )
     r = client.get("/")
     assert r.status_code == 200
     page = r.text
@@ -67,25 +73,11 @@ def test_module_that_answers_403_is_not_shown(client: TestClient, world: World) 
 
 @pytest.mark.concept("3.7")
 def test_slow_module_counts_as_unreachable(world: World) -> None:
-    import asyncio
-
-    from app.main import create_app
-    from conftest import PUBLIC_URL, make_settings
-
-    async def slow(_request: object) -> None:
-        await asyncio.sleep(0.5)
-
     settings = make_settings(world.config_dir, module_timeout=0.1)
-    original = world.net.handle_async_request
-
-    async def delayed(request):  # type: ignore[no-untyped-def]
-        if request.url.host == "assist-api":
-            await asyncio.sleep(0.5)
-        return await original(request)
-
-    world.net.handle_async_request = delayed  # type: ignore[method-assign]
-    with TestClient(create_app(settings, transport=world.net), base_url=PUBLIC_URL,
-                    follow_redirects=False) as c:
+    world.net.delay["assist-api"] = 0.5
+    with TestClient(
+        create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
+    ) as c:
         sign_in(c, world.idp, "anna")
         page = c.get("/").text
     assert page.count("derzeit nicht erreichbar") == 2  # docs and assist
@@ -154,8 +146,9 @@ def test_save_needs_csrf(client: TestClient, world: World) -> None:
 @pytest.mark.concept("3.4")
 def test_invalid_input_is_not_sent_and_errors_are_linked(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    r = save(client, "/m/assist/assistant", {"assistant.name": "x" * 30,
-                                             "assistant.proactivity": "9"})
+    r = save(
+        client, "/m/assist/assistant", {"assistant.name": "x" * 30, "assistant.proactivity": "9"}
+    )
     assert r.status_code == 422  # type: ignore[attr-defined]
     page = r.text  # type: ignore[attr-defined]
     assert not [s for s in world.assist.seen if s.method == "PUT"]
@@ -172,8 +165,9 @@ def test_module_422_errors_are_shown_per_field_from_the_catalogue(
 ) -> None:
     sign_in(client, world.idp, "anna")
     world.assist.reject = {"name": "name_taken", "proactivity": "above_ceiling"}
-    r = save(client, "/m/assist/assistant", {"assistant.name": "Fiona",
-                                             "assistant.proactivity": "5"})
+    r = save(
+        client, "/m/assist/assistant", {"assistant.name": "Fiona", "assistant.proactivity": "5"}
+    )
     assert r.status_code == 422  # type: ignore[attr-defined]
     page = r.text  # type: ignore[attr-defined]
     assert 'href="#assistant--name"' in page
@@ -185,12 +179,17 @@ def test_module_422_errors_are_shown_per_field_from_the_catalogue(
 @pytest.mark.concept("3.2", "10")
 def test_conflict_412_shows_a_clear_message_and_reloads(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    token = csrf(client, "/m/flow/notifications")
+    page = client.get("/m/flow/notifications").text
+    token, seen = hidden(page, "csrf_token"), hidden(page, "_etag")
+    assert seen == world.flow.etag(ANNA, "notifications")
     # Someone changes the group elsewhere in between (second tab, module page).
-    world.flow.set(ANNA, "notifications", {"channels": ["chat"], "quiet_hours": True,
-                                           "digest": "daily"})
-    r = client.post("/m/flow/notifications",
-                    data={"csrf_token": token, "_action": "save", **NOTIFY})
+    world.flow.set(
+        ANNA, "notifications", {"channels": ["chat"], "quiet_hours": True, "digest": "daily"}
+    )
+    r = client.post(
+        "/m/flow/notifications",
+        data={"csrf_token": token, "_etag": seen, "_action": "save", **NOTIFY},
+    )
     assert r.status_code == 409
     assert "inzwischen an anderer Stelle geändert" in r.text
     assert "neu geladen" in r.text
@@ -204,13 +203,15 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     sign_in(client, world.idp, "anna")
     world.flow.step_up_window = 0  # the sign-in above is already too old
     token = csrf(client, "/m/flow/deputies")
-    form = {"csrf_token": token, "deputies.delegate": "p-ben", "deputies.folder": "all",
-            "deputies.until": "2099-01-01"}
+    form = {
+        "csrf_token": token,
+        "deputies.delegate": "p-ben",
+        "deputies.folder": "all",
+        "deputies.until": "2099-01-01",
+    }
     # until too far in the future is checked by the area first
     r = client.post("/m/flow/deputies/items", data=form)
     assert r.status_code == 422
-    import datetime as dt
-
     form["deputies.until"] = (dt.date.today() + dt.timedelta(days=10)).isoformat()
     r = client.post("/m/flow/deputies/items", data=form)
     assert r.status_code == 303
@@ -252,8 +253,10 @@ def test_unreachable_module_shows_structure_without_values_and_no_saving(
     assert "Bei neuen Dokumenten melden" in r.text
     assert "derzeit nicht erreichbar" in r.text
     assert "<fieldset disabled" in r.text
-    r = client.post("/m/docs/inbox", data={"csrf_token": csrf(client, "/m/docs/inbox"),
-                                           "_action": "save", "inbox.notify": "on"})
+    r = client.post(
+        "/m/docs/inbox",
+        data={"csrf_token": csrf(client, "/m/docs/inbox"), "_action": "save", "inbox.notify": "on"},
+    )
     assert r.status_code == 503
     # Another module stays fully usable meanwhile.
     assert save(client, "/m/flow/notifications", NOTIFY).status_code == 303  # type: ignore[attr-defined]
@@ -300,20 +303,29 @@ def test_undo_writes_the_previous_values_back(client: TestClient, world: World) 
     r = client.post("/m/flow/notifications", data={"csrf_token": token, "_action": "undo"})
     assert r.status_code == 303
     assert world.flow.get(ANNA, "notifications") == {
-        "channels": ["mail"], "quiet_hours": False, "digest": "off"
+        "channels": ["mail"],
+        "quiet_hours": False,
+        "digest": "off",
     }
 
 
 @pytest.mark.concept("3.4")
 def test_reset_writes_the_declared_defaults(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    world.assist.set(ANNA, "assistant", {"name": "Ada", "proactivity": 5, "topics": ["tasks"],
-                                         "focus_time": None, "holiday": None})
+    world.assist.set(
+        ANNA,
+        "assistant",
+        {"name": "Ada", "proactivity": 5, "topics": ["tasks"], "focus_time": None, "holiday": None},
+    )
     token = csrf(client, "/m/assist/assistant")
     r = client.post("/m/assist/assistant", data={"csrf_token": token, "_action": "reset"})
     assert r.status_code == 303
     assert world.assist.get(ANNA, "assistant") == {
-        "name": "Fido", "proactivity": 2, "topics": ["mail"], "focus_time": None, "holiday": None
+        "name": "Fido",
+        "proactivity": 2,
+        "topics": ["mail"],
+        "focus_time": None,
+        "holiday": None,
     }
 
 

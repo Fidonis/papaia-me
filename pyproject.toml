@@ -47,7 +47,7 @@ ignore = ["PLR0913", "PLR0911", "PLR0912"]
 "scripts/*.py" = ["S603", "S607"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["app", "conftest", "standins"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -66,13 +66,22 @@ files = ["src/app", "scripts", "tests"]
 module = ["babel", "babel.*", "bs4", "bs4.*"]
 ignore_missing_imports = true
 
+# The page checks walk parsed HTML; a missing element fails the test anyway.
+[[tool.mypy.overrides]]
+module = ["test_a11y", "test_render"]
+disable_error_code = ["union-attr", "call-overload", "index", "arg-type"]
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 pythonpath = ["src", "tests", "scripts"]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # The test client of the framework still runs on httpx; the area itself uses httpx directly.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 markers = [
     "concept(*sections): sections of the concept (konzept-persoenliche-einstellungen) this test accepts",
 ]

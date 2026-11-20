@@ -7,6 +7,7 @@ the test did not set up fails loudly.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 
 import httpx
@@ -16,6 +17,8 @@ class Network(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.hosts: dict[str, httpx.ASGITransport] = {}
         self.down: set[str] = set()
+        # Seconds a host takes to answer, like a slow container.
+        self.delay: dict[str, float] = {}
         self.seen: list[httpx.Request] = []
         self.on_request: Callable[[httpx.Request], None] | None = None
 
@@ -27,6 +30,8 @@ class Network(httpx.AsyncBaseTransport):
         if self.on_request is not None:
             self.on_request(request)
         host = request.url.host
+        if host in self.delay:
+            await asyncio.sleep(self.delay[host])
         if host in self.down or host not in self.hosts:
             raise httpx.ConnectError(f"{host} is not reachable", request=request)
         return await self.hosts[host].handle_async_request(request)

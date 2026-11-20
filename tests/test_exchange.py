@@ -18,7 +18,7 @@ from standins.idp import CLIENT_ID
 def bearer_audiences(world: World) -> dict[str, set[str]]:
     """Which audience each module's received tokens carried."""
     out: dict[str, set[str]] = {}
-    for host in ("flow-api", "assist-api", "files-api"):
+    for host in ("flow-api", "assist-api", "files-api", "docs-api"):
         out[host] = set()
     for req in world.net.seen:
         auth = req.headers.get("authorization", "")
@@ -40,6 +40,7 @@ def test_each_module_gets_a_token_with_exactly_its_own_audience(
         "flow-api": {"flow"},
         "assist-api": {"assist-api"},
         "files-api": {"files"},
+        "docs-api": {"docs"},  # attempted; the module is down
     }
     # Every exchange asked for exactly one audience.
     assert {e["audience"] for e in world.idp.exchanges} == {"flow", "assist-api", "files", "docs"}
@@ -89,9 +90,7 @@ def test_an_issued_token_that_fails_the_check_is_never_used(
 
 
 @pytest.mark.concept("3.3")
-def test_refused_exchange_shows_the_module_as_unavailable(
-    client: TestClient, world: World
-) -> None:
+def test_refused_exchange_shows_the_module_as_unavailable(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     world.idp.exchange_mode = "refuse"
     r = client.get("/")

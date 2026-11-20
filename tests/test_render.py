@@ -16,7 +16,7 @@ from conftest import World, sign_in
 from standins.idp import PEOPLE
 
 TEMPLATES = Path(__file__).parents[1] / "src" / "app" / "templates"
-HOSTILE = '<script>alert(1)</script><img src=x onerror=alert(2)>"\'&'
+HOSTILE = "<script>alert(1)</script><img src=x onerror=alert(2)>\"'&"
 
 
 def write_registry(world: World, mutate: object) -> None:
@@ -54,9 +54,11 @@ def test_markup_in_module_values_and_runtime_titles_is_shown_as_text(
     world.flow.runtime["notifications"] = {
         "options": {"channels": [{"value": "mail", "title": {"de": "<b>Mail</b>"}}]}
     }
-    world.assist.set(PEOPLE["anna"].sub, "assistant", {
-        "name": HOSTILE[:24], "proactivity": 1, "topics": [], "focus_time": None, "holiday": None
-    })
+    world.assist.set(
+        PEOPLE["anna"].sub,
+        "assistant",
+        {"name": HOSTILE[:24], "proactivity": 1, "topics": [], "focus_time": None, "holiday": None},
+    )
     html = client.get("/m/flow/notifications").text
     assert "<b>Mail</b>" not in html and "&lt;b&gt;Mail&lt;/b&gt;" in html
     html = client.get("/").text
@@ -75,10 +77,19 @@ def test_templates_never_mark_text_safe() -> None:
 @pytest.mark.concept("3.4")
 def test_one_fixed_template_per_field_type() -> None:
     names = sorted(p.stem for p in (TEMPLATES / "fields").glob("*.html"))
-    assert names == sorted([
-        "boolean", "choice", "date", "integer", "multi_choice", "ordered_multi_choice",
-        "person", "text", "time_range",
-    ])
+    assert names == sorted(
+        [
+            "boolean",
+            "choice",
+            "date",
+            "integer",
+            "multi_choice",
+            "ordered_multi_choice",
+            "person",
+            "text",
+            "time_range",
+        ]
+    )
 
 
 @pytest.mark.concept("3.4")

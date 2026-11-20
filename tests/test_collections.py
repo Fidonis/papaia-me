@@ -41,10 +41,15 @@ def test_empty_collection_offers_a_create_form(anna: TestClient) -> None:
 @pytest.mark.concept("3.2")
 def test_create_posts_the_values_of_the_new_item(anna: TestClient, world: World) -> None:
     token = csrf(anna, "/m/flow/deputies")
-    r = anna.post("/m/flow/deputies/items", data={
-        "csrf_token": token, "deputies.delegate": "p-cem", "deputies.folder": "sales",
-        "deputies.until": in_days(14),
-    })
+    r = anna.post(
+        "/m/flow/deputies/items",
+        data={
+            "csrf_token": token,
+            "deputies.delegate": "p-cem",
+            "deputies.folder": "sales",
+            "deputies.until": in_days(14),
+        },
+    )
     assert r.status_code == 303
     post = [s for s in world.flow.seen if s.method == "POST"][-1]
     assert post.path == "/api/v1/me/settings/deputies/items"
@@ -58,15 +63,19 @@ def test_create_posts_the_values_of_the_new_item(anna: TestClient, world: World)
 @pytest.mark.concept("3.2")
 def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) -> None:
     world.flow.items[(ANNA, "deputies")] = [
-        {"id": "i1", "state": "active",
-         "values": {"delegate": "p-ben", "folder": "all", "until": in_days(5)}}
+        {
+            "id": "i1",
+            "state": "active",
+            "values": {"delegate": "p-ben", "folder": "all", "until": in_days(5)},
+        }
     ]
     page = anna.get("/m/flow/deputies").text
     assert 'action="/m/flow/deputies/items/i1/end"' in page
     assert 'action="/m/flow/deputies/items/i1/renew"' in page
     token = csrf(anna, "/m/flow/deputies")
-    r = anna.post("/m/flow/deputies/items/i1/renew",
-                  data={"csrf_token": token, "deputies.until": in_days(30)})
+    r = anna.post(
+        "/m/flow/deputies/items/i1/renew", data={"csrf_token": token, "deputies.until": in_days(30)}
+    )
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["values"]["until"] == in_days(30)
     r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})

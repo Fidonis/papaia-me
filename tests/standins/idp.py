@@ -180,7 +180,7 @@ class IdP:
             return self.jwks()
 
         @app.post(base + "/token")
-        async def token(  # noqa: PLR0911 - one answer per grant type and failure
+        async def token(  # noqa: PLR0911, PLR0917 - the form fields of the token endpoint
             grant_type: str = Form(...),
             client_id: str = Form(""),
             client_secret: str = Form(""),

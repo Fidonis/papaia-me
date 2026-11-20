@@ -19,8 +19,15 @@ from fastapi.testclient import TestClient
 from conftest import World, csrf, sign_in
 from standins.idp import PEOPLE
 
-PAGES = ["/", "/m/flow/notifications", "/m/flow/deputies", "/m/assist/assistant",
-         "/m/docs/inbox", "/data", "/search?q=e"]
+PAGES = [
+    "/",
+    "/m/flow/notifications",
+    "/m/flow/deputies",
+    "/m/assist/assistant",
+    "/m/docs/inbox",
+    "/data",
+    "/search?q=e",
+]
 
 
 def soup(html: str) -> BeautifulSoup:
@@ -47,9 +54,11 @@ def check_page(html: str) -> list[str]:  # noqa: PLR0912 - one rule per block
     for el in doc.find_all(["input", "select", "textarea"]):
         if el.get("type") in ("hidden", "submit", "button"):
             continue
-        has_label = bool(el.get("aria-label")) or (
-            el.get("id") and doc.find("label", attrs={"for": el["id"]})
-        ) or el.find_parent("label") is not None
+        has_label = (
+            bool(el.get("aria-label"))
+            or (el.get("id") and doc.find("label", attrs={"for": el["id"]}))
+            or el.find_parent("label") is not None
+        )
         if not has_label:
             problems.append(f"control without label: {el.get('name')}")
         for ref in (el.get("aria-describedby") or "").split():
@@ -80,8 +89,11 @@ def check_page(html: str) -> list[str]:  # noqa: PLR0912 - one rule per block
 def test_every_page_passes_the_automated_checks(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     world.flow.items[(PEOPLE["anna"].sub, "deputies")] = [
-        {"id": "i1", "state": "active", "values": {"delegate": "p-ben", "folder": "all",
-                                                   "until": "2026-12-01"}}
+        {
+            "id": "i1",
+            "state": "active",
+            "values": {"delegate": "p-ben", "folder": "all", "until": "2026-12-01"},
+        }
     ]
     for path in PAGES:
         r = client.get(path)
@@ -103,10 +115,15 @@ def test_error_summary_has_focus_jump_links_and_linked_fields(
 ) -> None:
     sign_in(client, world.idp, "anna")
     token = csrf(client, "/m/assist/assistant")
-    r = client.post("/m/assist/assistant", data={
-        "csrf_token": token, "_action": "save", "assistant.name": "R2D2",
-        "assistant.proactivity": "x",
-    })
+    r = client.post(
+        "/m/assist/assistant",
+        data={
+            "csrf_token": token,
+            "_action": "save",
+            "assistant.name": "R2D2",
+            "assistant.proactivity": "x",
+        },
+    )
     doc = soup(r.text)
     summary = doc.find(id="error-summary")
     assert summary is not None
@@ -128,7 +145,8 @@ def test_hints_are_linked_to_their_field(client: TestClient, world: World) -> No
     doc = soup(client.get("/m/assist/assistant").text)
     field = doc.find(id="assistant--proactivity")
     hint_ids = [d for d in field["aria-describedby"].split() if d.endswith("-hint")]
-    assert doc.find(id=hint_ids[0]).get_text(strip=True) == "0 heißt: nur auf Anfrage."
+    text = doc.find(id=hint_ids[0]).get_text(" ", strip=True)
+    assert text == "0 heißt: nur auf Anfrage. Standard: 2"
 
 
 @pytest.mark.concept("3.4")

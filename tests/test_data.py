@@ -12,7 +12,8 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import World, sign_in
+from app.main import create_app
+from conftest import PUBLIC_URL, World, make_settings, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -26,8 +27,9 @@ def anna(client: TestClient, world: World) -> TestClient:
 
 @pytest.mark.concept("3.5")
 def test_summary_shows_categories_with_counts_per_module(anna: TestClient, world: World) -> None:
-    world.flow.set(ANNA, "notifications", {"channels": ["mail"], "quiet_hours": True,
-                                           "digest": "off"})
+    world.flow.set(
+        ANNA, "notifications", {"channels": ["mail"], "quiet_hours": True, "digest": "off"}
+    )
     page = anna.get("/data").text
     assert "Abläufe" in page and "Assistenz" in page
     assert "Einstellungen" in page and "Einträge" in page
@@ -59,7 +61,9 @@ def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, wor
     index = json.loads(archive.read("index.json"))
     assert index["complete"] is False
     assert {m["module"]: m["status"] for m in index["modules"]} == {
-        "flow": "included", "assist": "included", "docs": "unreachable",
+        "flow": "included",
+        "assist": "included",
+        "docs": "unreachable",
     }
     assert [n["id"] for n in index["not_connected"]] == ["chat", "identity"]
 
@@ -75,13 +79,11 @@ def test_nothing_of_the_export_is_stored(anna: TestClient, world: World) -> None
 
 @pytest.mark.concept("3.6")
 def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
-    from app.main import create_app
-    from conftest import PUBLIC_URL, make_settings
-
     world.flow.export_padding = 5000
     settings = make_settings(world.config_dir, max_export_bytes=2048)
-    with TestClient(create_app(settings, transport=world.net), base_url=PUBLIC_URL,
-                    follow_redirects=False) as c:
+    with TestClient(
+        create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
+    ) as c:
         sign_in(c, world.idp, "anna")
         archive = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
     index = json.loads(archive.read("index.json"))

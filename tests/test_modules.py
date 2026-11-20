@@ -1,0 +1,336 @@
+"""Module calls: read, save with If-Match, 412, 422, step-up, partial operation.
+
+Concept 3.2, 3.4, 3.6, 3.7 and the sketches of section 11. Modules are
+stand-ins: `flow` and `assist` answer, `docs` is down, `files` answers 403.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import World, csrf, query, sign_in
+from standins.idp import PEOPLE
+
+ANNA = PEOPLE["anna"].sub
+
+
+def save(client: TestClient, path: str, data: dict[str, object]) -> object:
+    token = csrf(client, path)
+    return client.post(path, data={"csrf_token": token, "_action": "save", **data})
+
+
+NOTIFY = {
+    "notifications.channels.order": ["mail", "chat", "webhook"],
+    "notifications.channels": ["mail", "chat"],
+    "notifications.quiet_hours": "on",
+    "notifications.digest": "daily",
+}
+
+# -- start page --------------------------------------------------------------------
+
+
+@pytest.mark.concept("11", "3.7")
+def test_start_page_summarises_every_group_in_a_sentence(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.flow.set(ANNA, "notifications", {"channels": ["mail", "chat"], "quiet_hours": True,
+                                           "digest": "daily"})
+    r = client.get("/")
+    assert r.status_code == 200
+    page = r.text
+    assert "Benachrichtigungen" in page
+    assert "E-Mail, dann Chat der Assistenz" in page
+    assert "Ruhezeiten einhalten: an" in page
+    assert "Einmal täglich gesammelt" in page
+    assert "Keine Einträge" in page  # deputies collection is empty
+    assert 'href="/m/flow/notifications"' in page
+
+
+@pytest.mark.concept("3.7")
+def test_module_that_is_down_is_shown_as_unreachable(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get("/").text
+    assert "Dokumente" in page
+    assert "derzeit nicht erreichbar" in page
+    assert "nichts wurde geändert" in page
+
+
+@pytest.mark.concept("3.3")
+def test_module_that_answers_403_is_not_shown(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get("/").text
+    assert "Freigaben" not in page and "Dateien" not in page
+    assert client.get("/m/files/sharing").status_code == 404
+
+
+@pytest.mark.concept("3.7")
+def test_slow_module_counts_as_unreachable(world: World) -> None:
+    import asyncio
+
+    from app.main import create_app
+    from conftest import PUBLIC_URL, make_settings
+
+    async def slow(_request: object) -> None:
+        await asyncio.sleep(0.5)
+
+    settings = make_settings(world.config_dir, module_timeout=0.1)
+    original = world.net.handle_async_request
+
+    async def delayed(request):  # type: ignore[no-untyped-def]
+        if request.url.host == "assist-api":
+            await asyncio.sleep(0.5)
+        return await original(request)
+
+    world.net.handle_async_request = delayed  # type: ignore[method-assign]
+    with TestClient(create_app(settings, transport=world.net), base_url=PUBLIC_URL,
+                    follow_redirects=False) as c:
+        sign_in(c, world.idp, "anna")
+        page = c.get("/").text
+    assert page.count("derzeit nicht erreichbar") == 2  # docs and assist
+    assert "Benachrichtigungen" in page
+
+
+@pytest.mark.concept("3.6")
+def test_oversized_module_answer_is_refused(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.assist.raw_body = b'{"contract": 1, "groups": {}, "pad": "' + b"x" * 300_000 + b'"}'
+    page = client.get("/").text
+    assert page.count("derzeit nicht erreichbar") == 2
+
+
+@pytest.mark.concept("3.8")
+def test_module_with_another_contract_is_read_only(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.assist.contract = 2
+    page = client.get("/m/assist/assistant").text
+    assert "nicht unterstützt" in page
+    assert "disabled" in page
+
+
+# -- group page and saving -----------------------------------------------------
+
+
+@pytest.mark.concept("3.2", "11")
+def test_group_page_shows_values_and_defaults(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.get("/m/flow/notifications")
+    assert r.status_code == 200
+    assert "Standard: Einzeln" in r.text
+    assert "Standard: aus" in r.text
+    assert 'name="notifications.digest" value="off" checked' in r.text
+
+
+@pytest.mark.concept("3.2")
+def test_save_puts_the_whole_group_with_if_match(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    etag = world.flow.etag(ANNA, "notifications")
+    r = save(client, "/m/flow/notifications", NOTIFY)
+    assert r.status_code == 303  # type: ignore[attr-defined]
+    put = [s for s in world.flow.seen if s.method == "PUT"][-1]
+    assert put.path == "/api/v1/me/settings/notifications"
+    assert put.headers["if-match"] == etag
+    assert json.loads(put.body) == {
+        "values": {"channels": ["mail", "chat"], "quiet_hours": True, "digest": "daily"}
+    }
+    page = client.get(r.headers["location"]).text  # type: ignore[attr-defined]
+    assert 'role="status"' in page and "Gespeichert" in page
+    assert "Rückgängig" in page
+
+
+@pytest.mark.concept("3.4")
+def test_save_needs_csrf(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.post("/m/flow/notifications", data={"_action": "save", **NOTIFY})
+    assert r.status_code == 403
+    r = client.post(
+        "/m/flow/notifications", data={"_action": "save", "csrf_token": "wrong", **NOTIFY}
+    )
+    assert r.status_code == 403
+    assert not [s for s in world.flow.seen if s.method == "PUT"]
+
+
+@pytest.mark.concept("3.4")
+def test_invalid_input_is_not_sent_and_errors_are_linked(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    r = save(client, "/m/assist/assistant", {"assistant.name": "x" * 30,
+                                             "assistant.proactivity": "9"})
+    assert r.status_code == 422  # type: ignore[attr-defined]
+    page = r.text  # type: ignore[attr-defined]
+    assert not [s for s in world.assist.seen if s.method == "PUT"]
+    assert 'href="#assistant--name"' in page
+    assert 'href="#assistant--proactivity"' in page
+    assert 'aria-invalid="true"' in page
+    # What the person typed stays in the form.
+    assert 'value="' + "x" * 30 + '"' in page
+
+
+@pytest.mark.concept("3.2", "3.4")
+def test_module_422_errors_are_shown_per_field_from_the_catalogue(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.assist.reject = {"name": "name_taken", "proactivity": "above_ceiling"}
+    r = save(client, "/m/assist/assistant", {"assistant.name": "Fiona",
+                                             "assistant.proactivity": "5"})
+    assert r.status_code == 422  # type: ignore[attr-defined]
+    page = r.text  # type: ignore[attr-defined]
+    assert 'href="#assistant--name"' in page
+    # Unknown codes appear as plain code text, never as module prose.
+    assert "name_taken" in page and "above_ceiling" in page
+    assert "Das Modul hat den Wert abgelehnt" in page
+
+
+@pytest.mark.concept("3.2", "10")
+def test_conflict_412_shows_a_clear_message_and_reloads(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    token = csrf(client, "/m/flow/notifications")
+    # Someone changes the group elsewhere in between (second tab, module page).
+    world.flow.set(ANNA, "notifications", {"channels": ["chat"], "quiet_hours": True,
+                                           "digest": "daily"})
+    r = client.post("/m/flow/notifications",
+                    data={"csrf_token": token, "_action": "save", **NOTIFY})
+    assert r.status_code == 409
+    assert "inzwischen an anderer Stelle geändert" in r.text
+    assert "neu geladen" in r.text
+    # The reloaded form shows the current values of the module.
+    assert 'name="notifications.digest" value="daily" checked' in r.text
+    assert world.flow.get(ANNA, "notifications")["channels"] == ["chat"]
+
+
+@pytest.mark.concept("3.6")
+def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.flow.step_up_window = 0  # the sign-in above is already too old
+    token = csrf(client, "/m/flow/deputies")
+    form = {"csrf_token": token, "deputies.delegate": "p-ben", "deputies.folder": "all",
+            "deputies.until": "2099-01-01"}
+    # until too far in the future is checked by the area first
+    r = client.post("/m/flow/deputies/items", data=form)
+    assert r.status_code == 422
+    import datetime as dt
+
+    form["deputies.until"] = (dt.date.today() + dt.timedelta(days=10)).isoformat()
+    r = client.post("/m/flow/deputies/items", data=form)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/auth/step-up?next=/m/flow/deputies"
+    r = client.get(r.headers["location"])
+    q = query(r.headers["location"])
+    assert q["prompt"] == "login" and q["max_age"] == "0"
+    world.flow.step_up_window = 300
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.headers["location"] == "/m/flow/deputies"
+    page = client.get("/m/flow/deputies").text
+    # The entered values come back so the person only confirms once more.
+    assert "Bitte noch einmal" in page
+    assert 'value="p-ben" selected' in page
+    token = csrf(client, "/m/flow/deputies")
+    form["csrf_token"] = token
+    r = client.post("/m/flow/deputies/items", data=form)
+    assert r.status_code == 303
+    assert world.flow.items[(ANNA, "deputies")][0]["values"]["delegate"] == "p-ben"
+
+
+@pytest.mark.concept("3.6")
+def test_sensitive_group_says_a_fresh_sign_in_may_be_needed(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get("/m/flow/deputies").text
+    assert "erneut anmelden" in page
+
+
+@pytest.mark.concept("3.7")
+def test_unreachable_module_shows_structure_without_values_and_no_saving(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.get("/m/docs/inbox")
+    assert r.status_code == 200
+    assert "Bei neuen Dokumenten melden" in r.text
+    assert "derzeit nicht erreichbar" in r.text
+    assert "<fieldset disabled" in r.text
+    r = client.post("/m/docs/inbox", data={"csrf_token": csrf(client, "/m/docs/inbox"),
+                                           "_action": "save", "inbox.notify": "on"})
+    assert r.status_code == 503
+    # Another module stays fully usable meanwhile.
+    assert save(client, "/m/flow/notifications", NOTIFY).status_code == 303  # type: ignore[attr-defined]
+
+
+@pytest.mark.concept("3.1")
+def test_widening_runtime_answer_makes_the_group_read_only(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.flow.runtime["notifications"] = {"options": {"digest": ["off", "daily", "hourly"]}}
+    r = client.get("/m/flow/notifications")
+    assert "über seine Erklärung hinaus" in r.text
+    assert "<fieldset disabled" in r.text
+    r = save(client, "/m/flow/notifications", NOTIFY)
+    assert r.status_code == 409  # type: ignore[attr-defined]
+    assert not [s for s in world.flow.seen if s.method == "PUT"]
+
+
+# -- comfort ---------------------------------------------------------------------
+
+
+@pytest.mark.concept("3.4", "11")
+def test_channel_order_moves_without_javascript_and_without_saving(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    token = csrf(client, "/m/flow/notifications")
+    data = {"csrf_token": token, "_action": "move:channels:chat:up", **NOTIFY}
+    r = client.post("/m/flow/notifications", data=data)
+    assert r.status_code == 200
+    page = r.text
+    assert page.index('value="chat"') < page.index('value="mail"')
+    assert "noch nicht gespeichert" in page
+    assert not [s for s in world.flow.seen if s.method == "PUT"]
+
+
+@pytest.mark.concept("3.4")
+def test_undo_writes_the_previous_values_back(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    save(client, "/m/flow/notifications", NOTIFY)
+    assert world.flow.get(ANNA, "notifications")["digest"] == "daily"
+    token = csrf(client, "/m/flow/notifications")
+    r = client.post("/m/flow/notifications", data={"csrf_token": token, "_action": "undo"})
+    assert r.status_code == 303
+    assert world.flow.get(ANNA, "notifications") == {
+        "channels": ["mail"], "quiet_hours": False, "digest": "off"
+    }
+
+
+@pytest.mark.concept("3.4")
+def test_reset_writes_the_declared_defaults(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.assist.set(ANNA, "assistant", {"name": "Ada", "proactivity": 5, "topics": ["tasks"],
+                                         "focus_time": None, "holiday": None})
+    token = csrf(client, "/m/assist/assistant")
+    r = client.post("/m/assist/assistant", data={"csrf_token": token, "_action": "reset"})
+    assert r.status_code == 303
+    assert world.assist.get(ANNA, "assistant") == {
+        "name": "Fido", "proactivity": 2, "topics": ["mail"], "focus_time": None, "holiday": None
+    }
+
+
+@pytest.mark.concept("3.4")
+def test_search_finds_titles_and_hints_of_all_modules(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.get("/search", params={"q": "ruhezeit"})
+    assert r.status_code == 200
+    assert 'href="/m/flow/notifications#notifications--quiet_hours"' in r.text
+    r = client.get("/search", params={"q": "nur auf anfrage"})
+    assert 'href="/m/assist/assistant#assistant--proactivity"' in r.text
+    r = client.get("/search", params={"q": "<script>"})
+    assert "<script>" not in r.text
+
+
+@pytest.mark.concept("3.4")
+def test_unknown_module_or_group_is_404(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.get("/m/nope/x").status_code == 404
+    assert client.get("/m/flow/nope").status_code == 404

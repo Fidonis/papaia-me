@@ -1,0 +1,146 @@
+"""Fixtures: the area wired to a stand-in identity provider and stand-in modules.
+
+`flow` and `assist` answer, `docs` is down (connection refused), `files`
+answers 403 to everything. All checks here run against stand-ins, not against
+a live system.
+"""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from standins.idp import CLIENT_ID, CLIENT_SECRET, ISSUER, IdP
+from standins.module import StandInModule
+from standins.net import Network
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PUBLIC_URL = "https://me.test"
+
+CHANNELS = [
+    {"value": "mail", "title": {"de": "E-Mail", "en": "Mail"}},
+    {"value": "chat", "title": {"de": "Chat der Assistenz", "en": "Assistant chat"}},
+    {"value": "webhook", "title": {"de": "Webhook Team", "en": "Team webhook"}},
+]
+
+
+@dataclass
+class World:
+    idp: IdP
+    net: Network
+    flow: StandInModule
+    assist: StandInModule
+    files: StandInModule
+    settings: Settings
+    config_dir: Path
+
+
+def make_settings(config_dir: Path, **overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "issuer": ISSUER,
+        "client_id": CLIENT_ID,
+        "client_secret": CLIENT_SECRET,
+        "public_url": PUBLIC_URL,
+        "config_dir": config_dir,
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def world(tmp_path: Path) -> World:
+    idp = IdP()
+    flow = StandInModule(
+        idp=idp,
+        audience="flow",
+        base_path="/api/v1/me/settings",
+        groups={
+            "notifications": {"channels": ["mail"], "quiet_hours": False, "digest": "off"},
+            "deputies": {},
+        },
+        collections={"deputies"},
+        sensitive={"deputies"},
+        runtime={
+            "notifications": {"options": {"channels": CHANNELS}},
+            "deputies": {
+                "options": {
+                    "delegate": [
+                        {"value": "p-ben", "title": {"de": "Ben Muster"}},
+                        {"value": "p-cem", "title": {"de": "Cem Yilmaz"}},
+                    ],
+                    "folder": [
+                        {"value": "all", "title": {"de": "Alle Bereiche", "en": "All areas"}},
+                        {"value": "sales", "title": {"de": "Vertrieb", "en": "Sales"}},
+                    ],
+                }
+            },
+        },
+    )
+    assist = StandInModule(
+        idp=idp,
+        audience="assist-api",
+        base_path="/api/v1/me/personal-settings",
+        groups={
+            "assistant": {
+                "name": "Fido",
+                "proactivity": 2,
+                "topics": ["mail"],
+                "focus_time": None,
+                "holiday": None,
+            }
+        },
+    )
+    files = StandInModule(
+        idp=idp,
+        audience="files",
+        base_path="/api/v1/me/settings",
+        groups={"sharing": {"public_links": False}},
+        forbidden=True,
+    )
+    net = Network()
+    net.add("idp.test", idp.app())
+    net.add("flow-api", flow.app())
+    net.add("assist-api", assist.app())
+    net.add("files-api", files.app())
+    net.down.add("docs-api")
+
+    config_dir = tmp_path / "config"
+    (config_dir / "personal-settings").mkdir(parents=True)
+    shutil.copy(FIXTURES / "registry.yaml", config_dir / "personal-settings" / "registry.yaml")
+    return World(idp, net, flow, assist, files, make_settings(config_dir), config_dir)
+
+
+@pytest.fixture
+def client(world: World) -> Iterator[TestClient]:
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        yield c
+
+
+def sign_in(client: TestClient, idp: IdP, username: str, next_path: str = "/") -> None:
+    """Run the code flow as a browser would: area -> provider -> callback."""
+    r = client.get("/auth/login", params={"next": next_path})
+    assert r.status_code == 302, r.text
+    code, state = idp.authorize(r.headers["location"], username)
+    r = client.get("/auth/callback", params={"code": code, "state": state})
+    assert r.status_code == 302, r.text
+
+
+def csrf(client: TestClient, path: str = "/") -> str:
+    """The CSRF token from the hidden field of a rendered page."""
+    page = client.get(path).text
+    marker = 'name="csrf_token" value="'
+    start = page.index(marker) + len(marker)
+    return page[start : page.index('"', start)]
+
+
+def query(location: str) -> dict[str, str]:
+    return {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}

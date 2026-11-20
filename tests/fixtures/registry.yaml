@@ -1,0 +1,140 @@
+# Registry as the core's render step writes it (decided shape, see
+# docs/vertragsannahmen.md): the checked `personal_settings` sections of every
+# active module, plus the platform services that do not take part.
+api: 1
+modules:
+  - api: 1
+    module: flow
+    title: {de: "Abläufe", en: "Workflows"}
+    endpoint:
+      service: flow-api
+      base_path: /api/v1/me/settings
+      audience: flow
+    data:
+      summary: /api/v1/me/data/summary
+      export: /api/v1/me/data/export
+      erasure: request
+    groups:
+      - id: notifications
+        title: {de: "Benachrichtigungen", en: "Notifications"}
+        description: {de: "Wie und wann Abläufe Sie erreichen.", en: "How and when workflows reach you."}
+        data_class: personal
+        sensitive: false
+        settings:
+          - key: channels
+            type: ordered_multi_choice
+            options: runtime
+            title: {de: "Kanäle", en: "Channels"}
+            hint: {de: "Aufforderungen zum Handeln kommen immer an.", en: "Calls for action always reach you."}
+          - key: quiet_hours
+            type: boolean
+            default: false
+            title: {de: "Ruhezeiten einhalten", en: "Respect quiet hours"}
+          - key: digest
+            type: choice
+            default: "off"
+            options:
+              - {value: "off", title: {de: "Einzeln", en: "One by one"}}
+              - {value: "daily", title: {de: "Einmal täglich gesammelt", en: "Daily digest"}}
+            title: {de: "Hinweise zur Information", en: "Information notices"}
+      - id: deputies
+        kind: collection
+        sensitive: true
+        title: {de: "Vertretung", en: "Deputy"}
+        data_class: personal
+        item:
+          fields:
+            - {key: delegate, type: person, options: runtime, title: {de: "Vertreten durch", en: "Deputy"}}
+            - {key: folder, type: choice, options: runtime, title: {de: "Bereich", en: "Area"}}
+            - {key: until, type: date, max_days: 90, title: {de: "Bis", en: "Until"}}
+          operations: [create, end, renew]
+  - api: 1
+    module: assist
+    title: {de: "Assistenz", en: "Assistant"}
+    endpoint:
+      service: assist-api
+      base_path: /api/v1/me/personal-settings
+      audience: assist-api
+    data:
+      summary: /api/v1/me/data/summary
+      export: /api/v1/me/data/export
+      erasure: self
+    groups:
+      - id: assistant
+        title: {de: "Ihre Assistenz", en: "Your assistant"}
+        data_class: personal
+        settings:
+          - key: name
+            type: text
+            max_length: 24
+            pattern: "[A-Za-zÄÖÜäöüß ]+"
+            default: "Fido"
+            title: {de: "Name der Assistenz", en: "Name of the assistant"}
+          - key: proactivity
+            type: integer
+            min: 0
+            max: 5
+            default: 2
+            title: {de: "Eigeninitiative", en: "Initiative"}
+            hint: {de: "0 heißt: nur auf Anfrage.", en: "0 means: only when asked."}
+          - key: topics
+            type: multi_choice
+            options:
+              - {value: "mail", title: {de: "E-Mail", en: "Mail"}}
+              - {value: "calendar", title: {de: "Kalender", en: "Calendar"}}
+              - {value: "tasks", title: {de: "Aufgaben", en: "Tasks"}}
+            default: ["mail"]
+            title: {de: "Themen", en: "Topics"}
+          - key: focus_time
+            type: time_range
+            title: {de: "Konzentrationszeit", en: "Focus time"}
+          - key: holiday
+            type: date
+            title: {de: "Urlaub ab", en: "Holiday from"}
+  - api: 1
+    module: docs
+    title: {de: "Dokumente", en: "Documents"}
+    endpoint:
+      service: docs-api
+      base_path: /api/v1/me/settings
+      audience: docs
+    data:
+      summary: /api/v1/me/data/summary
+      export: /api/v1/me/data/export
+      erasure: none
+    groups:
+      - id: inbox
+        title: {de: "Posteingang", en: "Inbox"}
+        data_class: internal
+        settings:
+          - key: notify
+            type: boolean
+            default: true
+            title: {de: "Bei neuen Dokumenten melden", en: "Tell me about new documents"}
+  - api: 1
+    module: files
+    title: {de: "Dateien", en: "Files"}
+    endpoint:
+      service: files-api
+      base_path: /api/v1/me/settings
+      audience: files
+    data:
+      summary: /api/v1/me/data/summary
+      export: /api/v1/me/data/export
+      erasure: none
+    groups:
+      - id: sharing
+        title: {de: "Freigaben", en: "Sharing"}
+        data_class: internal
+        settings:
+          - key: public_links
+            type: boolean
+            default: false
+            title: {de: "Öffentliche Links", en: "Public links"}
+not_connected:
+  - id: chat
+    title: {de: "Chat-Oberfläche", en: "Chat interface"}
+    hint: {de: "Gespräche: Auskunft über die Datenschutzbeauftragten.", en: "Conversations: ask the data protection officer."}
+  - id: identity
+    title: {de: "Anmeldedienst", en: "Sign-in service"}
+    hint: {de: "Name, Passwort, Sitzungen: in der Kontoverwaltung.", en: "Name, password, sessions: in the account console."}

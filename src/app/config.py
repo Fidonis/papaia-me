@@ -24,6 +24,15 @@ class Settings:
     # Base for back-channel calls when the provider is reached under another
     # name inside the platform network (for example `http://keycloak:8080/realms/papaia`).
     internal_issuer: str | None = None
+    # Explicit endpoints as the core profile `me` passes them (browser-side
+    # authorisation URL; token and keys on the internal name). Each one left
+    # out is derived from the issuer with Keycloak's paths.
+    auth_url: str | None = None
+    token_url: str | None = None
+    jwks_url: str | None = None
+    logout_url: str | None = None
+    # The rendered registry; the profile mounts it at /registry/registry.yaml.
+    registry_file: Path | None = None
     # Keycloak's account console; identity data stays there (concept 3.4).
     account_url: str | None = None
     scope: str = "openid profile"
@@ -42,7 +51,7 @@ class Settings:
 
     @property
     def registry_path(self) -> Path:
-        return self.config_dir / "personal-settings" / "registry.yaml"
+        return self.registry_file or self.config_dir / "personal-settings" / "registry.yaml"
 
     @property
     def redirect_uri(self) -> str:
@@ -58,7 +67,8 @@ class Settings:
 
     @property
     def issuer_origin(self) -> str:
-        parts = urlsplit(self.issuer)
+        """Origin of the sign-in page the browser is sent to (CSP form-action)."""
+        parts = urlsplit(self.auth_url or self.issuer)
         return f"{parts.scheme}://{parts.netloc}"
 
     @property
@@ -75,8 +85,24 @@ class Settings:
                 raise SystemExit(f"setting {name} is required")
             return value
 
+        def opt(*names: str) -> str | None:
+            for name in names:
+                value = e.get(name, "").strip()
+                if value:
+                    return value
+            return None
+
+        issuer = opt("ME_OIDC_ISSUER", "OIDC_ISSUER")
+        if issuer is None:
+            raise SystemExit("setting ME_OIDC_ISSUER or OIDC_ISSUER is required")
+        registry_file = opt("ME_REGISTRY_FILE")
         return cls(
-            issuer=req("ME_OIDC_ISSUER"),
+            issuer=issuer,
+            auth_url=opt("ME_OIDC_AUTH_URL", "OIDC_AUTH_URL"),
+            token_url=opt("ME_OIDC_TOKEN_URL", "OIDC_TOKEN_URL"),
+            jwks_url=opt("ME_OIDC_JWKS_URL", "OIDC_JWKS_URL"),
+            logout_url=opt("ME_OIDC_LOGOUT_URL", "OIDC_LOGOUT_URL"),
+            registry_file=Path(registry_file) if registry_file else None,
             client_id=e.get("ME_OIDC_CLIENT_ID", "papaia-me"),
             client_secret=req("ME_OIDC_CLIENT_SECRET"),
             public_url=req("ME_PUBLIC_URL"),

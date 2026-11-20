@@ -106,10 +106,12 @@ class OIDCClient:
         self.s = settings
         self.http = http
         base = settings.backchannel + "/protocol/openid-connect"
-        self.token_endpoint = base + "/token"
-        self.jwks_endpoint = base + "/certs"
-        self.logout_endpoint = base + "/logout"
-        self.auth_endpoint = settings.issuer.rstrip("/") + "/protocol/openid-connect/auth"
+        self.token_endpoint = settings.token_url or base + "/token"
+        self.jwks_endpoint = settings.jwks_url or base + "/certs"
+        self.logout_endpoint = settings.logout_url or base + "/logout"
+        self.auth_endpoint = (
+            settings.auth_url or settings.issuer.rstrip("/") + "/protocol/openid-connect/auth"
+        )
         self._jwks: dict[str, Any] | None = None
         self._jwks_at = 0.0
         self._lock = asyncio.Lock()
@@ -199,7 +201,10 @@ class OIDCClient:
                 "subject_token": subject_token,
                 "subject_token_type": ACCESS,
                 "requested_token_type": ACCESS,
+                # Both are needed (contract 2): the optional scope makes the audience
+                # available, the parameter keeps the realm's default audiences out.
                 "audience": audience,
+                "scope": f"aud-{audience}",
             }
         )
         raw = body.get("access_token")

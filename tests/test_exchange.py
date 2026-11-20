@@ -42,8 +42,9 @@ def test_each_module_gets_a_token_with_exactly_its_own_audience(
         "files-api": {"files"},
         "docs-api": {"docs"},  # attempted; the module is down
     }
-    # Every exchange asked for exactly one audience.
+    # Every exchange asked for exactly one audience, with its scope (contract 2).
     assert {e["audience"] for e in world.idp.exchanges} == {"flow", "assist-api", "files", "docs"}
+    assert all(e["scope"] == "aud-" + e["audience"] for e in world.idp.exchanges)
 
 
 @pytest.mark.concept("3.3")
@@ -73,7 +74,15 @@ def test_exchanged_tokens_are_reused_while_valid(client: TestClient, world: Worl
 @pytest.mark.concept("3.3")
 @pytest.mark.parametrize(
     "mode",
-    ["two_audiences", "long_lifetime", "wrong_azp", "wrong_sub", "wrong_issuer", "bad_signature"],
+    [
+        "two_audiences",
+        "account_audience",
+        "long_lifetime",
+        "wrong_azp",
+        "wrong_sub",
+        "wrong_issuer",
+        "bad_signature",
+    ],
 )
 def test_an_issued_token_that_fails_the_check_is_never_used(
     client: TestClient, world: World, mode: str

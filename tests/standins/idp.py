@@ -139,6 +139,8 @@ class IdP:
         mode = self.exchange_mode
         if mode == "two_audiences":
             claims["aud"] = [audience, "other-module"]
+        elif mode == "account_audience":
+            claims["aud"] = [audience, "account"]
         elif mode == "long_lifetime":
             claims["exp"] = claims["iat"] + 3600
         elif mode == "wrong_azp":
@@ -163,6 +165,10 @@ class IdP:
         public = jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key(), as_dict=True)
         public.update({"kid": self.kid, "use": "sig", "alg": "RS256"})
         return {"keys": [public]}
+
+    def decode_unverified(self, token: str) -> dict[str, Any]:
+        claims: dict[str, Any] = jwt.decode(token, options={"verify_signature": False})
+        return claims
 
     def decode(self, token: str, audience: str) -> dict[str, Any]:
         claims: dict[str, Any] = jwt.decode(
@@ -190,6 +196,7 @@ class IdP:
             refresh_token: str = Form(""),
             subject_token: str = Form(""),
             audience: list[str] | None = Form(None),  # noqa: B008 - FastAPI form list
+            scope: str = Form(""),
         ) -> Response:
             if client_id != CLIENT_ID or client_secret != CLIENT_SECRET:
                 return JSONResponse({"error": "invalid_client"}, 401)
@@ -209,14 +216,34 @@ class IdP:
                 return JSONResponse(self._token_set(grant))
             if grant_type == EXCHANGE:
                 audiences = audience or []
-                self.exchanges.append({"audience": ",".join(audiences)})
-                if self.exchange_mode == "refuse" or len(audiences) != 1:
+                scopes = [s for s in scope.split() if s.startswith("aud-")]
+                self.exchanges.append({"audience": ",".join(audiences), "scope": scope})
+                if self.exchange_mode == "refuse":
                     return JSONResponse({"error": "access_denied"}, 403)
+                # Realm policies papaia-one-audience-*: two managed audience scopes are refused.
+                if len(scopes) > 1 or len(audiences) > 1:
+                    return JSONResponse(
+                        {"error": "invalid_request", "error_description": "Request not allowed"},
+                        400,
+                    )
+                # The audience is only available through its optional scope.
+                granted = [s.removeprefix("aud-") for s in scopes]
+                if audiences and audiences[0] not in granted:
+                    return JSONResponse({"error": "invalid_target"}, 400)
+                if not granted:
+                    return JSONResponse({"error": "invalid_target"}, 400)
                 try:
                     subject = self.decode(subject_token, CLIENT_ID)
                 except jwt.PyJWTError:
                     return JSONResponse({"error": "invalid_token"}, 400)
-                return JSONResponse(self.exchanged(subject, audiences[0]))
+                answer = self.exchanged(subject, granted[0])
+                if not audiences:
+                    # Without the audience parameter the realm adds the audiences of
+                    # its default scopes (account for a person with default roles).
+                    claims = self.decode_unverified(answer["access_token"])
+                    claims["aud"] = [granted[0], "account"]
+                    answer["access_token"] = self.sign(claims)
+                return JSONResponse(answer)
             return JSONResponse({"error": "unsupported_grant_type"}, 400)
 
         @app.post(base + "/logout")

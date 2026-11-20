@@ -1,7 +1,7 @@
 # Contributing
 
-Thank you for your interest in papaia Me. Read [AGENTS.md](AGENTS.md) first:
-it holds the rules every change has to follow.
+Thank you for your interest in papaia Me. Every change follows the steps
+below.
 
 1. Create a branch with a prefix (`feat/`, `fix/`, `docs/`, `chore/`, `ci/`,
    `refactor/`, `test/`).

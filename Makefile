@@ -23,7 +23,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-licenses check-assets lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-assets lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -32,6 +32,10 @@ check-no-trace: ## Vendor-neutral wording
 .PHONY: check-foreign-marks
 check-foreign-marks: ## No foreign names, notices or claims
 	$(UV_RUN) python scripts/check_foreign_marks.py
+
+.PHONY: check-root-markdown
+check-root-markdown: ## Only the listed Markdown files at the repository root
+	$(UV_RUN) python scripts/check_root_markdown.py
 
 .PHONY: check-licenses
 check-licenses: ## License allowlist for the locked Python environment

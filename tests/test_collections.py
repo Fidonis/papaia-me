@@ -32,9 +32,8 @@ def test_empty_collection_offers_a_create_form(anna: TestClient) -> None:
     page = anna.get("/m/flow/deputies").text
     assert "Keine Einträge" in page
     assert 'action="/m/flow/deputies/items"' in page
-    # person is a choice from the list the module offers, never free text
-    assert '<select id="deputies--delegate"' in page
-    assert '<option value="p-ben"' in page
+    # A person is searched in the module and picked, never typed in (tests/test_persons.py).
+    assert 'name="deputies.delegate.q"' in page
     assert 'type="date"' in page
 
 
@@ -81,8 +80,8 @@ def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) 
     r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
-    # Flow lists active deputies only; an ended one is gone.
-    assert "Keine Einträge" in anna.get("/m/flow/deputies").text
+    # An ended entry offers no operation any more.
+    assert 'action="/m/flow/deputies/items/i1/end"' not in anna.get("/m/flow/deputies").text
 
 
 @pytest.mark.concept("3.2")

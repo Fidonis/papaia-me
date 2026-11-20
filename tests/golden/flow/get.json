@@ -1,0 +1,64 @@
+{
+  "body": {
+    "contract": 1,
+    "groups": {
+      "deputies": {
+        "count": 0,
+        "etag": "\"<etag>\"",
+        "runtime": {
+          "bounds": {
+            "until": {
+              "max_days": 90
+            }
+          },
+          "options": {
+            "folder": [
+              {
+                "title": {
+                  "de": "/sales",
+                  "en": "/sales"
+                },
+                "value": "/sales"
+              }
+            ]
+          }
+        }
+      },
+      "notifications": {
+        "etag": "\"<etag>\"",
+        "runtime": {
+          "options": {
+            "channels": [
+              {
+                "title": {
+                  "de": "E-Mail: mail",
+                  "en": "Mail: mail"
+                },
+                "value": "mail"
+              }
+            ]
+          }
+        },
+        "values": {
+          "channels": [
+            "mail"
+          ],
+          "digest": "off",
+          "locale": "de",
+          "mute_info": false,
+          "quiet_hours": false
+        }
+      }
+    },
+    "module": "papaia-flow"
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/settings"
+  },
+  "status": 200
+}

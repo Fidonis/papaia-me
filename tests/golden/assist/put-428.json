@@ -1,0 +1,22 @@
+{
+  "body": {
+    "code": "ASSIST-SETTINGS-IF-MATCH",
+    "contract_code": "precondition_required",
+    "message": "Please send the version of the settings you read."
+  },
+  "headers": {
+    "content-type": "application/json"
+  },
+  "request": {
+    "body": {
+      "assistant_name": "Fido",
+      "contact": "chat",
+      "proactivity": "on_request",
+      "tone": "brief"
+    },
+    "headers": {},
+    "method": "PUT",
+    "path": "/api/v1/me/personal-settings/assistant"
+  },
+  "status": 428
+}

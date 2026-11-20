@@ -41,6 +41,10 @@ check-licenses: ## License allowlist for the locked Python environment
 check-assets: ## Vendored front end assets match their SHA-256 sums
 	cd src/app/static && shasum -a 256 -c --quiet SHA256SUMS
 
+.PHONY: check-golden
+check-golden: ## Copies of the modules' recorded answers match their checkouts (FLOW=, ASSIST=, CORE= dirs)
+	$(UV_RUN) python scripts/check_golden.py $(if $(FLOW),--flow "$(FLOW)") $(if $(ASSIST),--assist "$(ASSIST)") $(if $(CORE),--core "$(CORE)")
+
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head
 	@test -n "$(RANGE)" || { echo "usage: make check-commits RANGE=<base>..HEAD"; exit 2; }

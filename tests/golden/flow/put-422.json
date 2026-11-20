@@ -1,0 +1,47 @@
+{
+  "body": {
+    "cause": "One or more values break the declaration of the group or the options Flow offers now, for example a channel that is switched off or a folder you cannot delegate. Each field is named in errors with a pointer and a code.",
+    "code": "FLOW-ME-SETTINGS-INVALID",
+    "contract_code": "invalid",
+    "detail": "see errors",
+    "errors": [
+      {
+        "code": "required",
+        "pointer": "/digest"
+      },
+      {
+        "code": "not_an_option",
+        "module_code": "not_offered",
+        "pointer": "/channels/0"
+      },
+      {
+        "code": "wrong_type",
+        "module_code": "invalid_type",
+        "pointer": "/mute_info"
+      }
+    ],
+    "next": "Correct the named fields and save again.",
+    "status": 422,
+    "title": "Some of the settings cannot be saved.",
+    "type": "urn:papaia:flow:error:FLOW-ME-SETTINGS-INVALID"
+  },
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "channels": [
+        "fax"
+      ],
+      "locale": "de",
+      "mute_info": "no",
+      "quiet_hours": true
+    },
+    "headers": {
+      "if-match": "\"<etag>\""
+    },
+    "method": "PUT",
+    "path": "/api/v1/me/settings/notifications"
+  },
+  "status": 422
+}

@@ -1,0 +1,39 @@
+{
+  "body": {
+    "code": "ASSIST-SETTINGS-INVALID",
+    "contract_code": "invalid",
+    "errors": [
+      {
+        "code": "unknown_key",
+        "message": "This setting does not belong to the group.",
+        "module_code": "ASSIST-SETTINGS-UNKNOWN",
+        "pointer": "/person"
+      },
+      {
+        "code": "not_an_option",
+        "message": "The request is not valid.",
+        "module_code": "ASSIST-API-INVALID",
+        "pointer": "/tone"
+      }
+    ],
+    "message": "Some settings do not fit; see the details."
+  },
+  "headers": {
+    "content-type": "application/json"
+  },
+  "request": {
+    "body": {
+      "assistant_name": "Fido",
+      "contact": "chat",
+      "person": "someone",
+      "proactivity": "on_request",
+      "tone": "loud"
+    },
+    "headers": {
+      "If-Match": "\"711b7b51af2dda71409ed3a082030348\""
+    },
+    "method": "PUT",
+    "path": "/api/v1/me/personal-settings/assistant"
+  },
+  "status": 422
+}

@@ -1,0 +1,33 @@
+{
+  "body": {
+    "cause": "The group was changed after you read it, in another window or by another device. Nothing was saved, so no change is lost.",
+    "code": "FLOW-ME-SETTINGS-STALE",
+    "contract_code": "stale",
+    "detail": "changed since it was read",
+    "etag": "\"<etag>\"",
+    "next": "Load the settings again, check them and save once more.",
+    "status": 412,
+    "title": "The settings were changed in the meantime.",
+    "type": "urn:papaia:flow:error:FLOW-ME-SETTINGS-STALE"
+  },
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "channels": [
+        "mail"
+      ],
+      "digest": "daily",
+      "locale": "de",
+      "mute_info": false,
+      "quiet_hours": true
+    },
+    "headers": {
+      "if-match": "\"<etag>\""
+    },
+    "method": "PUT",
+    "path": "/api/v1/me/settings/notifications"
+  },
+  "status": 412
+}

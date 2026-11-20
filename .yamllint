@@ -5,6 +5,8 @@ ignore: |
   node_modules/
   .venv/
   **/node_modules/
+  # Byte-exact copies of the modules' files (scripts/check_golden.py).
+  tests/golden/
 
 rules:
   line-length:

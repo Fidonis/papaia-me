@@ -1,0 +1,20 @@
+{
+  "body": {
+    "cause": "A field is missing or has the wrong type.",
+    "code": "FLOW-API-INVALID-REQUEST",
+    "contract_code": "malformed_request",
+    "detail": "q needs 2 to 64 characters",
+    "next": "Correct the request body.",
+    "status": 400,
+    "title": "The request is invalid.",
+    "type": "urn:papaia:flow:error:FLOW-API-INVALID-REQUEST"
+  },
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/settings/deputies/persons?q=x"
+  },
+  "status": 400
+}

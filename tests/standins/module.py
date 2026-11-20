@@ -5,21 +5,21 @@ per group, answers 422 with field pointers, asks for a fresh sign-in on
 sensitive groups and records every request it receives, so tests can show what
 the area sends. Switches make it answer like a broken or hostile module.
 
-`style` makes it answer in the shapes the connected modules chose where the
-contract left room or where they differ from it:
+Every style answers in the shapes of the contract (core
+`docs/personal-settings-contract.md`): the plain values object as the body of a
+write, collections with `count` in the group answer and items with `fields`,
+`state` and `etag`, persons as `{id, display}`, titled summary categories, and
+the person search. `style` only changes the error envelope the contract allows:
 
-* ``flow``: errors as problem details with a module code and `contract_code`;
-  collections carried in the group answer (`kind`, `items`, `etag`, `runtime`)
-  with flat items (no `state`, no item `etag`); item posts need an
-  `Idempotency-Key`; summary categories without titles.
-* ``assist``: `403 {code: step_up_required, max_age}`; `422 {errors: [{pointer,
-  code, message}]}`; summary categories as a mapping of counts.
-* ``contract``: the shapes of the contract document (collections with `count`
-  in the group answer, items with `fields`, `state` and `etag`, persons as
-  `{id, display}`).
+* ``flow``: problem details with Flow's own code and `contract_code`; item
+  posts need an `Idempotency-Key`.
+* ``assist``: Assist's own code with `contract_code` and a `message`; `422`
+  entries carry `module_code` and `message`.
+* ``contract``: the contract's code in `code`.
 
-Every style takes the plain values object as the body of a write, as the
-connected modules do.
+The real answers of the modules are replayed from their golden files in
+`tests/test_golden_modules.py`; this stand-in covers what those files cannot
+(failures, hostile answers, other persons).
 """
 
 from __future__ import annotations
@@ -41,7 +41,17 @@ FLOW_CODES = {
     "stale": "FLOW-ME-SETTINGS-STALE",
     "precondition_required": "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED",
     "step_up_required": "FLOW-ME-STEP-UP-REQUIRED",
+    "not_allowed_now": "FLOW-API-DELEGATION-REFUSED",
+    "rate_limited": "FLOW-API-RATE-LIMITED",
 }
+ASSIST_CODES = {
+    "invalid": "ASSIST-SETTINGS-INVALID",
+    "stale": "ASSIST-SETTINGS-STALE",
+    "precondition_required": "ASSIST-SETTINGS-IF-MATCH",
+    "step_up_required": "ASSIST-SETTINGS-STEP-UP",
+}
+# Contract 3.3: at most 20 persons, a query of 2 to 64 characters.
+PERSONS_MAX = 20
 
 
 @dataclass
@@ -83,6 +93,9 @@ class StandInModule:
     export_padding: int = 0
     raw_body: bytes | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
+    # Person searches allowed per person before 429 (contract 3.3).
+    search_bound: int = 30
+    searches: dict[str, int] = field(default_factory=dict)
 
     # -- state helpers ----------------------------------------------------------
     def get(self, sub: str, group: str) -> dict[str, Any]:
@@ -101,33 +114,34 @@ class StandInModule:
 
     # -- answers in the module's style --------------------------------------------
     def error(self, status: int, code: str, **extra: Any) -> JSONResponse:
+        if code == "step_up_required":
+            extra = {"max_age": 300, **extra}
         if self.style == "flow":
+            own = FLOW_CODES.get(code, f"FLOW-{code.upper()}")
             body = {
-                "type": f"urn:papaia:flow:error:{FLOW_CODES.get(code, code)}",
+                "type": f"urn:papaia:flow:error:{own}",
                 "status": status,
-                "code": FLOW_CODES.get(code, code),
+                "code": own,
                 "title": code,
                 "detail": "",
-                **({"contract_code": code} if code in FLOW_CODES else {}),
+                "contract_code": code,
                 **extra,
             }
-        elif self.style == "assist" and code == "step_up_required":
-            body = {"code": code, "max_age": 300, "message": "Bitte erneut anmelden.", **extra}
+        elif self.style == "assist":
+            own = ASSIST_CODES.get(code, f"ASSIST-{code.upper()}")
+            body = {"code": own, "contract_code": code, "message": "Bitte prüfen.", **extra}
         else:
             body = {"code": code, **extra}
         return JSONResponse(body, status)
 
     def invalid(self, errors: list[tuple[str, str]]) -> JSONResponse:
-        if self.style == "contract":
-            listed = [{"pointer": f"/values/{k}", "code": c} for k, c in errors]
-        elif self.style == "assist":
-            listed = [
-                {"pointer": f"/{k}", "code": c, "message": f"Nicht möglich: {c}"} for k, c in errors
-            ]
-        else:
-            listed = [{"pointer": f"/{k}", "code": c} for k, c in errors]
-        if self.style == "assist":
-            return JSONResponse({"errors": listed}, 422)
+        listed: list[dict[str, str]] = []
+        for key, code in errors:
+            entry = {"pointer": f"/{key}" if key else "", "code": code}
+            if self.style == "assist":
+                entry["module_code"] = f"ASSIST-{code.upper()}"
+                entry["message"] = f"Nicht möglich: {code}"
+            listed.append(entry)
         return self.error(422, "invalid", errors=listed)
 
     def item_etag(self, item: dict[str, Any]) -> str:
@@ -135,9 +149,6 @@ class StandInModule:
         return '"' + hashlib.sha256(raw.encode()).hexdigest()[:12] + '"'
 
     def shown_item(self, item: dict[str, Any]) -> dict[str, Any]:
-        if self.style == "flow":
-            # Flat, like Flow's deputies: only active ones, no state, no item tag.
-            return {"id": item["id"], **item["fields"], "operations": ["end", "renew"]}
         out = dict(item)
         out["etag"] = self.item_etag(item)
         fields = dict(item["fields"])
@@ -152,8 +163,6 @@ class StandInModule:
 
     def shown_items(self, sub: str, group: str) -> list[dict[str, Any]]:
         items = self.items.get((sub, group), [])
-        if self.style == "flow":
-            items = [i for i in items if i.get("state", "active") == "active"]
         return [self.shown_item(i) for i in items]
 
     def collection_etag(self, sub: str, group: str) -> str:
@@ -201,19 +210,11 @@ class StandInModule:
             for gid in self.groups:
                 runtime = self.runtime.get(gid, {})
                 if gid in self.collections:
-                    if self.style == "flow":
-                        groups[gid] = {
-                            "kind": "collection",
-                            "items": self.shown_items(sub, gid),
-                            "etag": self.collection_etag(sub, gid),
-                            "runtime": runtime,
-                        }
-                    else:
-                        groups[gid] = {
-                            "etag": self.collection_etag(sub, gid),
-                            "count": len(self.items.get((sub, gid), [])),
-                            "runtime": runtime,
-                        }
+                    groups[gid] = {
+                        "etag": self.collection_etag(sub, gid),
+                        "count": len(self.items.get((sub, gid), [])),
+                        "runtime": runtime,
+                    }
                     continue
                 groups[gid] = {
                     "values": self.get(sub, gid),
@@ -228,8 +229,10 @@ class StandInModule:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
-            if group not in self.groups or group in self.collections:
-                return JSONResponse({"code": "unknown_group"}, 404)
+            if group not in self.groups:
+                return self.error(404, "unknown_group")
+            if group in self.collections:
+                return self.error(405, "not_allowed_now")
             sent = request.headers.get("if-match")
             if not sent:
                 return self.error(428, "precondition_required")
@@ -239,7 +242,7 @@ class StandInModule:
                 return self.error(403, "step_up_required")
             values = json.loads(await request.body())
             if not isinstance(values, dict):
-                return self.invalid([("", "wrong_type")])
+                return self.error(400, "malformed_request")
             # The plain values object: every declared key, nothing else.
             declared = set(self.groups[group])
             errors = [(k, "unknown_key") for k in values if k not in declared]
@@ -267,7 +270,7 @@ class StandInModule:
                 return sub
             key = request.headers.get("idempotency-key")
             if self.style == "flow" and not key:
-                return JSONResponse({"code": "FLOW-API-IDEMPOTENCY-KEY-REQUIRED"}, 400)
+                return self.error(400, "malformed_request")
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
             if key and key in self.idempotent:
@@ -288,8 +291,13 @@ class StandInModule:
             items = self.items.get((sub, group), [])
             item = next((i for i in items if i["id"] == item_id), None)
             if item is None:
-                return JSONResponse({"code": "unknown_item"}, 404)
-            if self.style != "flow" and request.headers.get("if-match") != self.item_etag(item):
+                return self.error(404, "unknown_item")
+            if self.style == "flow" and not request.headers.get("idempotency-key"):
+                return self.error(400, "malformed_request")
+            sent = request.headers.get("if-match")
+            if not sent:
+                return self.error(428, "precondition_required")
+            if sent != self.item_etag(item):
                 return self.error(412, "stale")
             if item.get("state", "active") != "active" or item_id in self.not_now:
                 return self.error(409, "not_allowed_now", message="Schon beendet.")
@@ -302,6 +310,32 @@ class StandInModule:
                 item["fields"].update(body)
             return JSONResponse(self.shown_item(item))
 
+        @app.get(base + "/{group}/persons")
+        async def persons(group: str, request: Request) -> Response:
+            sub = await person(request)
+            if isinstance(sub, Response):
+                return sub
+            if group not in self.collections:
+                return self.error(404, "unknown_group")
+            self.searches[sub] = self.searches.get(sub, 0) + 1
+            if self.searches[sub] > self.search_bound:
+                response = self.error(429, "rate_limited")
+                response.headers["Retry-After"] = "60"
+                return response
+            q = (request.query_params.get("q") or "").strip()
+            if not 2 <= len(q) <= 64:  # noqa: PLR2004
+                return self.error(400, "malformed_request")
+            # Never the caller; only {id, display}.
+            found = sorted(
+                (
+                    {"id": pid, "display": name}
+                    for pid, name in self.people.items()
+                    if pid != sub and q.casefold() in name.casefold()
+                ),
+                key=lambda p: p["display"],
+            )
+            return JSONResponse({"persons": found[:PERSONS_MAX]})
+
         @app.get(self.summary_path)
         async def summary(request: Request) -> Response:
             sub = await person(request)
@@ -309,16 +343,6 @@ class StandInModule:
                 return sub
             count = sum(1 for (s, _g) in self.values if s == sub)
             items = sum(len(v) for (s, _g), v in self.items.items() if s == sub)
-            if self.style == "assist":
-                return JSONResponse(
-                    {"contract": 1, "categories": {"settings": count, "records": items}}
-                )
-            if self.style == "flow":
-                cats = [
-                    {"id": "settings", "count": count, "truncated": False},
-                    {"id": "records", "count": items, "truncated": False},
-                ]
-                return JSONResponse({"contract": 1, "module": "flow", "categories": cats})
             return JSONResponse(
                 {
                     "contract": 1,

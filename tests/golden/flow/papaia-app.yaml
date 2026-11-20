@@ -1,0 +1,347 @@
+name: papaia-flow
+version: 0.1.0
+addon_repo: papaia-flow
+requires:
+  # 2: networks.app_network carries a ${PAPAIA_PROJECT:-papaia} template that
+  # the core resolves against its .env. `actions` (maintenance actions) and
+  # the `knowledge:` declaration belong to later generations; cores without
+  # them ignore the unknown keys, and README.md gives the manual commands.
+  # ADDON_API_KNOWLEDGE_GENERATION: @UNDECIDED@ (see README.md, "Knowledge map")
+  addon_api: 2
+# Fallback for cores that do not read `requires` yet: 1.3.0 is the first core
+# serving addon_api 2.
+papaia_compat: ">=1.3.0"
+description: "Workflows with approvals, run identities and audit for the papaia platform"
+
+components:
+  - id: papaia-flow
+    name: papaia Flow (control, API, ingress, worker, poller, egress, providers)
+    role: primary
+    kind: fidonis
+    image_var: PAPAIA_FLOW_IMAGE
+    version: "0.1.0"
+    source: https://github.com/Fidonis/papaia-flow
+  - id: postgres
+    name: PostgreSQL
+    role: sidecar
+    kind: upstream
+    image_var: PAPAIA_FLOW_POSTGRES_IMAGE
+    version: "18.3"
+    # PostgreSQL names no patch level beyond the minor; the catalog rule reads
+    # two parts as floating.
+    pinned: false
+    source: https://www.postgresql.org
+  - id: socat
+    name: socat (identity provider link)
+    role: sidecar
+    kind: upstream
+    image_var: PAPAIA_FLOW_LINK_IMAGE
+    version: "1.8.0.3"
+    source: https://github.com/alpine-docker/socat
+  - id: prometheus
+    name: Prometheus (metrics and SLO rules of Flow)
+    role: sidecar
+    kind: upstream
+    image_var: PAPAIA_FLOW_PROMETHEUS_IMAGE
+    # Same pin as the platform's own Prometheus.
+    version: "v3.16.0"
+    source: https://github.com/prometheus/prometheus
+
+networks:
+  app_network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-net"
+  # nginx-proxy-manager publishes the API; keycloak issues and exchanges
+  # tokens (reached by flow-control only through the link container);
+  # librechat uses the MCP surface "use" with the person's own token.
+  attach: [nginx-proxy-manager, keycloak, librechat]
+
+local_ca_env:
+  flow-control: [SSL_CERT_FILE]
+  flow-api: [SSL_CERT_FILE]
+  flow-idp-setup: [SSL_CERT_FILE]
+  flow-doctor: [SSL_CERT_FILE]
+
+env_prompts:
+  PAPAIA_CONFIG_DIR:
+    label: "papAIa config directory"
+    hint: "Path to the directory created by the core setup (PAPAIA_CONFIG_DIR)"
+    default_from_core: PAPAIA_CONFIG_DIR
+    type: text
+
+  OIDC_ISSUER:
+    label: "Keycloak issuer URL"
+    hint: "Browser-facing issuer of the papaia realm, must match OIDC_ISSUER of the core"
+    default_from_core: OIDC_ISSUER
+    type: url
+
+  PAPAIA_FLOW_REALM:
+    label: "Keycloak realm"
+    hint: "Realm of the papaia platform"
+    type: text
+    pattern: "^[A-Za-z0-9_-]{1,64}$"
+
+  PAPAIA_FLOW_PUBLIC_URL:
+    label: "Flow URL"
+    hint: "Origin of the API and the MCP surfaces, e.g. https://flow.example.com"
+    type: url
+    pattern: "^https://[^/]+$"
+
+  PAPAIA_FLOW_CONSOLE_URL:
+    label: "Address in notifications"
+    hint: "Where persons open their tasks from a message, e.g. https://flow.example.com; empty sends no link"
+    type: url
+    pattern: "^(https://\\S+)?$"
+
+  PAPAIA_FLOW_NOTIFY_MAIL_CONNECTION:
+    label: "Connection for notifications by mail"
+    hint: "Name of an approved connection of the provider mail; empty serves the task list only"
+    type: text
+    pattern: "^([a-z0-9][a-z0-9._-]{0,62})?$"
+
+  PAPAIA_FLOW_FAILURE_HANDLER:
+    label: "Workflow told about failed runs"
+    hint: "Name of a workflow with a workflow@1 trigger, e.g. failure-notice; empty tells nobody"
+    type: text
+    pattern: "^([a-z0-9][a-z0-9-]{0,62})?$"
+
+  PAPAIA_FLOW_ENVIRONMENT:
+    label: "Environment of this installation"
+    hint: "dev, test or prod; one database per environment (AR-36)"
+    type: text
+    pattern: "^(dev|test|prod)$"
+
+  PAPAIA_FLOW_TENANT:
+    label: "Tenant id"
+    type: text
+    pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+
+  PAPAIA_FLOW_BOOTSTRAP_ADMIN:
+    label: "First administrator (Keycloak user id)"
+    hint: "person_id of the first administrator: the Keycloak user id (ADR 0069). Used only while no binding exists"
+    type: text
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+
+  PAPAIA_FLOW_HOLIDAYS:
+    label: "Public holidays"
+    hint: "ISO dates, comma-separated, for review periods (P-23) and the default calendar"
+    type: text
+
+  PAPAIA_FLOW_TIMEZONE:
+    label: "Time zone"
+    hint: "IANA name of the default operating calendar, for example Europe/Berlin"
+    type: text
+    default: "Europe/Berlin"
+
+  PAPAIA_FLOW_EVIDENCE_PLAIN_YEARS:
+    label: "Years approvers stay in plain text"
+    hint: "Retention duty of the installation (ADR 0067); 0 when none is registered"
+    type: integer
+    min: 0
+    max: 10
+
+  PAPAIA_FLOW_SUPPORT_MAX_CLASS:
+    label: "Highest data class of the support view"
+    hint: "public, internal, partner_contact or personal (ADR 0060)"
+    type: text
+    pattern: "^(public|internal|partner_contact|personal)$"
+
+  PAPAIA_FLOW_DB_PASSWORD:
+    label: "Database owner password"
+    secret: true
+
+  PAPAIA_FLOW_API_DB_PASSWORD:
+    label: "Database password of flow-api"
+    secret: true
+
+  PAPAIA_FLOW_INGRESS_DB_PASSWORD:
+    label: "Database password of flow-ingress"
+    secret: true
+
+  PAPAIA_FLOW_SERVICE_IDENTITIES:
+    label: "Service identities of workflows"
+    hint: "Space-separated client ids (ADR 0057); each needs an [[identities]] block in idp-setup.toml"
+    type: text
+
+  PAPAIA_FLOW_CODETERMINATION_FILE:
+    label: "Works-council policy file"
+    hint: "/etc/flow/config/codetermination.toml when a works council exists; empty otherwise"
+    type: text
+
+  PAPAIA_FLOW_SSL_CERT_FILE:
+    label: "Extra CA file for outbound TLS"
+    hint: "Empty for a publicly trusted Keycloak; /certs/local-ca.crt only for a local-dev core"
+    type: text
+
+  PAPAIA_FLOW_INSTALLATION_ID:
+    label: "Installation id"
+    hint: "Source id in the federated governance events (ADR 0085); one per environment, never reused"
+    type: text
+    pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+
+  PAPAIA_FLOW_SIEM_TARGET:
+    label: "SIEM target (optional)"
+    hint: "tcp+tls://host:port and/or https://host/path; empty for no SIEM export (ADR 0082, ADR 0098)"
+    type: text
+    pattern: "^((tcp\\+tls://[^,\\s]+:[0-9]+|https://[^,\\s]+)(,\\s*(tcp\\+tls://[^,\\s]+:[0-9]+|https://[^,\\s]+))?)?$"
+
+  PAPAIA_FLOW_OTLP_ENDPOINT:
+    label: "OTLP collector (optional)"
+    hint: "https URL of an OpenTelemetry collector the Flow processes reach; empty keeps span export off"
+    type: text
+    pattern: "^(https://[^\\s]+)?$"
+
+# Knowledge map: one delegating entry for all workflows (ADR 0070). Which
+# workflows exist is answered live by find_workflows on the MCP surface "use"
+# with the asking person's own rights; the map never lists workflows.
+knowledge:
+  sources:
+    - id: papaia-flow.workflows
+      system: "Workflows (papaia Flow)"
+      access:
+        - via: mcp
+          target: "papaia Flow"
+          key_tools: [find_workflows]
+          best_for: "which released workflow handles a request, and how to start it"
+          freshness: live
+      coverage: >-
+        Released workflows with name, folder, purpose and how they start
+        (form, mail, schedule, by hand), as far as the asking person may see
+        them. Starting a workflow needs a one-time sign-in to papaia Flow from
+        the chat client's MCP menu.
+      topics:
+        - id: processes.workflows
+          label: "Workflows & approvals"
+          synonyms: [workflow, approval, process, Ablauf, Freigabe, Genehmigung, Antrag, Prozess]
+      not_covered:
+        - {what: "the content of runs (inputs, documents, decisions)"}
+        - {what: "who approved what (audit, only in Flow)"}
+      example_queries:
+        - "how do I request a purchase"
+        - "is there a workflow for onboarding"
+      counter_examples:
+        - "what did the approval of purchase 4711 say"
+      required_roles: []
+      governance_proposal: {classification: internal, personal_data: none}
+
+# Personal settings area (contract v1, ADR 0124): what a person sets here
+# about themselves. Flow stores and checks the values; the area only shows
+# them. Options marked runtime come from Flow and only narrow. This is the
+# only declaration of Flow: the core renders it from the manifest of the
+# active add-on, under the add-on's name and the client of idp-setup.
+personal_settings:
+  api: 1
+  module: papaia-flow
+  title: {de: "Abläufe", en: "Workflows"}
+  endpoint:
+    service: flow-api
+    scheme: https
+    port: 8444
+    base_path: /api/v1/me/settings
+    audience: flow
+  data:
+    summary: /api/v1/me/data/summary
+    export: /api/v1/me/data/export
+    erasure: request
+  groups:
+    - id: notifications
+      title: {de: "Benachrichtigungen", en: "Notifications"}
+      description:
+        de: "Wie und wann Abläufe Sie erreichen."
+        en: "How and when workflows reach you."
+      data_class: personal
+      sensitive: false
+      settings:
+        - key: channels
+          type: ordered_multi_choice
+          options: runtime
+          title: {de: "Kanäle", en: "Channels"}
+          hint:
+            de: "Aufforderungen zum Handeln kommen immer an, auch in der Aufgabenliste."
+            en: "Calls for action always reach you, also in the task list."
+        - key: mute_info
+          type: boolean
+          default: false
+          title: {de: "Hinweise zur Information stumm", en: "Mute information notices"}
+        - key: quiet_hours
+          type: boolean
+          default: false
+          title: {de: "Ruhezeiten einhalten", en: "Respect quiet hours"}
+        - key: digest
+          type: choice
+          default: "off"
+          options:
+            - {value: "off", title: {de: "Einzeln", en: "One by one"}}
+            - {value: "daily", title: {de: "Einmal täglich gesammelt", en: "Daily digest"}}
+          title: {de: "Hinweise zur Information", en: "Information notices"}
+        - key: locale
+          type: choice
+          default: "de"
+          options:
+            - {value: "de", title: {de: "Deutsch", en: "German"}}
+            - {value: "en", title: {de: "Englisch", en: "English"}}
+          title: {de: "Sprache der Benachrichtigungen", en: "Language of notifications"}
+    - id: deputies
+      kind: collection
+      sensitive: true
+      title: {de: "Vertretung", en: "Deputy"}
+      description:
+        de: "Wer für Sie entscheidet, solange Sie fort sind."
+        en: "Who decides for you while you are away."
+      data_class: personal
+      item:
+        fields:
+          - {key: delegate, type: person, title: {de: "Vertreten durch", en: "Deputy"}}
+          - {key: folder, type: choice, options: runtime, title: {de: "Bereich", en: "Area"}}
+          - {key: until, type: date, max_days: 90, title: {de: "Bis", en: "Until"}}
+          - key: reason
+            type: text
+            max_length: 500
+            title: {de: "Anlass", en: "Reason"}
+      operations: [create, end, renew]
+
+integration:
+  librechat: integration/librechat/librechat.yaml
+  nginx: integration/infra/nginx/papaia-flow.conf
+
+# Maintenance actions (later add-on generation; on older cores run the
+# commands from README.md). Fixed arguments only.
+actions:
+  idp-setup:
+    service: flow-idp-setup
+    args: []
+    description: "Bring the realm into the state Flow needs (clients, scopes, person_id, token exchange)"
+  doctor:
+    service: flow-doctor
+    args: []
+    description: "Check realm, providers and egress; read only"
+  federation-key:
+    service: flow-federation-key
+    args: []
+    description: "Print the public key of the federated governance events for the receiver"
+
+install_notes:
+  - >-
+    Run the action idp-setup once (papaia-ctl addon run papaia-flow idp-setup), or the
+    command in README.md "Realm". It creates the client flow with private_key_jwt, the
+    scope person-id with the Keycloak user id as person_id, token exchange and the
+    downscoping policy; a mapper that fills person_id from anything else is reported.
+  - "Add the Flow host in nginx-proxy-manager using integration/infra/nginx/papaia-flow.conf."
+  - >-
+    Set PAPAIA_FLOW_BOOTSTRAP_ADMIN to the Keycloak user id of the first administrator;
+    the binding is created only while none exists.
+  - >-
+    For a works council, copy integration/papaia-flow/codetermination.example.toml to
+    $PAPAIA_CONFIG_DIR/addons/papaia-flow/codetermination.toml with the purpose categories
+    of your Studio preset and set PAPAIA_FLOW_CODETERMINATION_FILE to
+    /etc/flow/config/codetermination.toml (ADR 0073).
+  - >-
+    Set PAPAIA_FLOW_INSTALLATION_ID once per environment. flow-control delivers the signed
+    governance events (ADR 0085) into the volume ${PAPAIA_PROJECT}-papaia-flow-federation;
+    the receiver mounts it read-only and takes the public key printed by the action
+    federation-key (papaia-ctl addon run papaia-flow federation-key) out of band.
+  - >-
+    For a SIEM, set PAPAIA_FLOW_SIEM_TARGET and put CA, client certificate and key or token
+    into $PAPAIA_CONFIG_DIR/addons/papaia-flow/siem/ (readable by uid 10001). The export
+    leaves only through flow-egress, which opens exactly these targets (ADR 0098).
+  - >-
+    The actions read a realm administration token from
+    $PAPAIA_CONFIG_DIR/addons/papaia-flow/admin-token; delete the file afterwards.

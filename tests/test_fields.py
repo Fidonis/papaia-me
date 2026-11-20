@@ -57,7 +57,9 @@ def test_runtime_options_fill_a_runtime_field() -> None:
 
 @pytest.mark.concept("3.1")
 def test_runtime_may_offer_a_subset_of_declared_options() -> None:
-    fields = narrow_group(group("flow", "notifications"), {"options": {"digest": ["off"]}})
+    fields = narrow_group(
+        group("flow", "notifications"), {"options": {"digest": [{"value": "off"}]}}
+    )
     digest = fields[2]
     assert digest.options is not None
     assert [o.value for o in digest.options] == ["off"]
@@ -68,7 +70,28 @@ def test_runtime_may_offer_a_subset_of_declared_options() -> None:
 @pytest.mark.concept("3.1")
 def test_runtime_may_not_add_a_declared_option() -> None:
     with pytest.raises(RuntimeWidening):
-        narrow_group(group("flow", "notifications"), {"options": {"digest": ["off", "hourly"]}})
+        narrow_group(
+            group("flow", "notifications"),
+            {"options": {"digest": [{"value": "off"}, {"value": "hourly"}]}},
+        )
+
+
+@pytest.mark.concept("3.1")
+def test_runtime_options_are_objects_never_bare_values() -> None:
+    with pytest.raises(RuntimeWidening):
+        narrow_group(group("flow", "notifications"), {"options": {"digest": ["off"]}})
+
+
+@pytest.mark.concept("3.1")
+def test_options_the_module_names_need_a_title() -> None:
+    g = group("flow", "notifications")
+    fields, dropped = narrow(g, {"options": {"channels": [{"value": "mail"}]}})
+    assert dropped == ("channels",)
+    fields, dropped = narrow(
+        g, {"options": {"channels": [{"value": "mail", "title": {"de": "E-Mail"}}]}}
+    )
+    assert dropped == ()
+    assert [o.value for o in fields[0].options or ()] == ["mail"]
 
 
 @pytest.mark.concept("3.1")
@@ -185,7 +208,9 @@ def test_values_are_checked_against_the_declaration(key: str, value: Any, code: 
 
 @pytest.mark.concept("3.4")
 def test_choice_must_be_one_of_the_effective_options() -> None:
-    fields = narrow_group(group("flow", "notifications"), {"options": {"digest": ["off"]}})
+    fields = narrow_group(
+        group("flow", "notifications"), {"options": {"digest": [{"value": "off"}]}}
+    )
     assert validate(fields[2], "off", TODAY) is None
     assert validate(fields[2], "daily", TODAY) == "invalid_choice"
 
@@ -199,11 +224,18 @@ def test_date_with_a_window_must_lie_inside_it() -> None:
 
 
 @pytest.mark.concept("3.4")
-def test_person_is_chosen_from_the_offered_list_never_free_text() -> None:
+def test_a_person_is_written_as_its_id_and_read_from_id_and_display() -> None:
     deputies = group("flow", "deputies")
-    fields = narrow_group(deputies, {"options": {"delegate": [{"value": "p-ben"}]}})
-    assert validate(fields[0], "p-ben", TODAY) is None
-    assert validate(fields[0], "someone typed this", TODAY) == "invalid_choice"
+    delegate = deputies.fields[0]
+    assert validate(delegate, "p-ben", TODAY) is None
+    assert validate(delegate, "someone typed this", TODAY) == "unknown_person"
+    assert validate(delegate, 42, TODAY) == "unknown_person"
+    assert from_module(delegate, {"id": "p-ben", "display": "Ben Muster"}, TODAY) == "p-ben"
+    # Contract 1.1: read as {id, display}; a bare id is not that shape.
+    assert from_module(delegate, "p-ben", TODAY) is None
+    # A person is never offered from runtime options: such an entry is dropped.
+    _, dropped = narrow(deputies, {"options": {"delegate": [{"value": "p-ben"}]}})
+    assert dropped == ("delegate",)
 
 
 @pytest.mark.concept("3.4")
@@ -295,7 +327,7 @@ def test_a_widening_entry_is_dropped_and_the_declaration_stays() -> None:
 @pytest.mark.concept("3.1")
 def test_a_boolean_can_be_narrowed_to_one_value() -> None:
     g = group("flow", "notifications")
-    fields, dropped = narrow(g, {"options": {"quiet_hours": [False]}})
+    fields, dropped = narrow(g, {"options": {"quiet_hours": [{"value": False}]}})
     assert dropped == ()
     quiet = {f.key: f for f in fields}["quiet_hours"]
     assert quiet.bools == (False,)
@@ -304,7 +336,9 @@ def test_a_boolean_can_be_narrowed_to_one_value() -> None:
     assert validate(quiet, False, TODAY) is None
     # The disabled box is not sent; the fixed value is taken.
     assert parse_form("notifications", [quiet], {}, TODAY)[0] == {"quiet_hours": False}
-    _, dropped = narrow(g, {"options": {"quiet_hours": ["no"]}})
+    _, dropped = narrow(g, {"options": {"quiet_hours": [{"value": "no"}]}})
+    assert dropped == ("quiet_hours",)
+    _, dropped = narrow(g, {"options": {"quiet_hours": [False]}})
     assert dropped == ("quiet_hours",)
 
 
@@ -316,9 +350,10 @@ def test_integer_option_values_keep_their_type_towards_the_module() -> None:
         options=tuple(Option(str(i), {"de": str(i)}) for i in range(6)),
         default=None,
         has_default=False,
+        wire="int",
     )
     g = replace(g, fields=(levels,))
-    fields, dropped = narrow(g, {"options": {"digest": [0, 1, 2]}})
+    fields, dropped = narrow(g, {"options": {"digest": [{"value": v} for v in (0, 1, 2)]}})
     assert dropped == ()
     f = fields[0]
     assert [o.value for o in f.options or ()] == ["0", "1", "2"]

@@ -1,0 +1,19 @@
+{
+  "body": {
+    "persons": [
+      {
+        "display": "xaver.ernst",
+        "id": "P-xaver"
+      }
+    ]
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/settings/deputies/persons?q=xa"
+  },
+  "status": 200
+}

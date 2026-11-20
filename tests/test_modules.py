@@ -224,6 +224,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     token = csrf(client, "/m/flow/deputies")
     form = {
         "csrf_token": token,
+        "deputies.delegate.q": "Ben",
         "deputies.delegate": "p-ben",
         "deputies.folder": "all",
         "deputies.until": "2099-01-01",
@@ -245,7 +246,8 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     page = client.get("/m/flow/deputies").text
     # The entered values come back so the person only confirms once more.
     assert "Bitte noch einmal" in page
-    assert 'value="p-ben" selected' in page
+    # The search runs again, so the chosen person is offered and checked.
+    assert 'value="p-ben" id="deputies--delegate-1" class="radio radio-sm" checked' in page
     token = csrf(client, "/m/flow/deputies")
     form["csrf_token"] = token
     r = client.post("/m/flow/deputies/items", data=form)
@@ -287,7 +289,10 @@ def test_a_widening_runtime_entry_is_dropped_and_never_offered(
 ) -> None:
     sign_in(client, world.idp, "anna")
     world.flow.runtime["notifications"] = {
-        "options": {"digest": ["off", "daily", "hourly"], "channels": CHANNELS}
+        "options": {
+            "digest": [{"value": v} for v in ("off", "daily", "hourly")],
+            "channels": CHANNELS,
+        }
     }
     r = client.get("/m/flow/notifications")
     assert "über seine Erklärung hinaus" in r.text
@@ -400,11 +405,11 @@ def test_a_module_message_is_shown_as_text_next_to_its_code(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, world.idp, "anna")
-    world.assist.reject = {"name": "ASSIST-NAME-TAKEN"}
+    world.assist.reject = {"name": "not_allowed"}
     r = save(client, "/m/assist/assistant", ASSISTANT)
     assert r.status_code == 422  # type: ignore[attr-defined]
-    assert "Nicht möglich: ASSIST-NAME-TAKEN" in r.text  # type: ignore[attr-defined]
-    world.assist.reject = {"topics": "ASSIST-SETTINGS-NOT-OFFERED"}
+    assert "Nicht möglich: not_allowed" in r.text  # type: ignore[attr-defined]
+    world.assist.reject = {"topics": "not_an_option"}
     r = save(client, "/m/assist/assistant", ASSISTANT)
     assert "Bitte eine der angebotenen Möglichkeiten wählen." in r.text  # type: ignore[attr-defined]
 
@@ -412,7 +417,7 @@ def test_a_module_message_is_shown_as_text_next_to_its_code(
 @pytest.mark.concept("3.1")
 def test_a_boolean_fixed_by_the_module_cannot_be_switched(client: TestClient, world: World) -> None:
     world.flow.runtime["notifications"] = {
-        "options": {"channels": CHANNELS, "quiet_hours": [False]}
+        "options": {"channels": CHANNELS, "quiet_hours": [{"value": False}]}
     }
     sign_in(client, world.idp, "anna")
     page = client.get("/m/flow/notifications").text
@@ -453,17 +458,15 @@ def test_write_answers_of_either_shape_are_understood(
 @pytest.mark.parametrize(
     ("pointer", "key"),
     [
-        ("/values/digest", "digest"),
         ("/digest", "digest"),
-        ("/values/channels/1", "channels"),
-        ("/fields/until", "until"),
         ("/channels/0", "channels"),
+        ("", ""),
     ],
 )
-def test_error_pointers_of_either_shape_name_the_field(
+def test_error_pointers_name_the_field_of_the_plain_body(
     world: World, pointer: str, key: str
 ) -> None:
     client = ModuleClient(world.settings, None, None)  # type: ignore[arg-type]
-    body = {"errors": [{"pointer": pointer, "code": "not_offered"}]}
+    body = {"errors": [{"pointer": pointer, "code": "not_an_option"}]}
     result = client._write_result(422, json.dumps(body).encode(), None)  # noqa: SLF001
     assert result.errors == {key: "invalid_choice"}

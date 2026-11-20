@@ -32,10 +32,7 @@ def test_summary_shows_categories_with_counts_per_module(anna: TestClient, world
     )
     page = anna.get("/data").text
     assert "Abläufe" in page and "Assistenz" in page
-    # Flow and Assist send no titles: the category id is shown as it is.
-    assert "settings" in page and "records" in page
-    world.assist.style = "contract"
-    page = anna.get("/data").text
+    # Titles are required (contract 3.5): the person reads them, never table names.
     assert "Einstellungen" in page and "Einträge" in page
     assert "Löschung: auf Antrag über die Datenschutzbeauftragten" in page
     assert "Löschung: selbst im Modul" in page

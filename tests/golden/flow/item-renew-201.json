@@ -1,0 +1,37 @@
+{
+  "body": {
+    "etag": "\"<etag>\"",
+    "fields": {
+      "delegate": {
+        "display": "xaver.ernst",
+        "id": "P-xaver"
+      },
+      "folder": "/sales",
+      "reason": "personal settings",
+      "until": "<today+30>"
+    },
+    "id": "<item-2>",
+    "operations": [
+      "end",
+      "renew"
+    ],
+    "renews": "<item-1>",
+    "role": "delegator",
+    "state": "active"
+  },
+  "headers": {
+    "content-type": "application/json"
+  },
+  "request": {
+    "body": {
+      "until": "<today+30>"
+    },
+    "headers": {
+      "idempotency-key": "golden-renew",
+      "if-match": "\"<etag>\""
+    },
+    "method": "POST",
+    "path": "/api/v1/me/settings/deputies/items/<item-1>/renew"
+  },
+  "status": 201
+}

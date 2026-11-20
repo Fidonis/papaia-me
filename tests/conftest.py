@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from standins.idp import CLIENT_ID, CLIENT_SECRET, ISSUER, IdP
+from standins.idp import CLIENT_ID, CLIENT_SECRET, ISSUER, PEOPLE, IdP
 from standins.module import StandInModule
 from standins.net import Network
 
@@ -74,16 +74,19 @@ def world(tmp_path: Path) -> World:
             "notifications": {"options": {"channels": CHANNELS}},
             "deputies": {
                 "options": {
-                    "delegate": [
-                        {"value": "p-ben", "title": {"de": "Ben Muster"}},
-                        {"value": "p-cem", "title": {"de": "Cem Yilmaz"}},
-                    ],
                     "folder": [
                         {"value": "all", "title": {"de": "Alle Bereiche", "en": "All areas"}},
                         {"value": "sales", "title": {"de": "Vertrieb", "en": "Sales"}},
                     ],
                 }
             },
+        },
+        # Persons the stand-in offers in its person search (contract 3.3).
+        people={
+            "p-ben": "Ben Muster",
+            "p-cem": "Cem Yilmaz",
+            "p-bea": "Bea <b>Fett</b>",
+            PEOPLE["anna"].sub: PEOPLE["anna"].name,
         },
     )
     assist = StandInModule(

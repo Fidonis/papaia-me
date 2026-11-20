@@ -1,0 +1,37 @@
+{
+  "body": {
+    "etag": "\"<etag>\"",
+    "fields": {
+      "delegate": {
+        "display": "xaver.ernst",
+        "id": "P-xaver"
+      },
+      "folder": "/sales",
+      "reason": "personal settings",
+      "until": "<today+14>"
+    },
+    "id": "<item-1>",
+    "operations": [
+      "end",
+      "renew"
+    ],
+    "role": "delegator",
+    "state": "active"
+  },
+  "headers": {
+    "content-type": "application/json"
+  },
+  "request": {
+    "body": {
+      "delegate": "P-xaver",
+      "folder": "/sales",
+      "until": "<today+14>"
+    },
+    "headers": {
+      "idempotency-key": "golden-create-fresh"
+    },
+    "method": "POST",
+    "path": "/api/v1/me/settings/deputies/items"
+  },
+  "status": 201
+}

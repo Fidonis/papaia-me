@@ -1,0 +1,1339 @@
+{
+  "registry": 1,
+  "api": {
+    "min": 1,
+    "current": 1
+  },
+  "digest": "sha256:6e24b4609cfd86543b9b3d24b5244537282fafbd320864071b50a3a9ab3dfa1d",
+  "modules": [
+    {
+      "api": 1,
+      "module": "assist",
+      "title": {
+        "de": "Assistenz",
+        "en": "Assistant"
+      },
+      "endpoint": {
+        "service": "assist-api",
+        "scheme": "http",
+        "port": 8080,
+        "base_path": "/api/v1/me/personal-settings",
+        "audience": "assist-api"
+      },
+      "data": {
+        "summary": "/api/v1/me/data/summary",
+        "export": "/api/v1/me/data/export",
+        "erasure": "request"
+      },
+      "groups": [
+        {
+          "id": "assistant",
+          "kind": "settings",
+          "title": {
+            "de": "Ihre Assistenz",
+            "en": "Your assistant"
+          },
+          "description": {
+            "de": "Wie Ihre Assistenz heißt, spricht und Sie erreicht.",
+            "en": "What your assistant is called, how it speaks and how it reaches you."
+          },
+          "data_class": "personal",
+          "sensitive": false,
+          "settings": [
+            {
+              "key": "assistant_name",
+              "type": "text",
+              "title": {
+                "de": "Name der Assistenz",
+                "en": "Name of your assistant"
+              },
+              "hint": {
+                "de": "2 bis 24 Zeichen. Namen von Personen und Funktionen sind ausgeschlossen.",
+                "en": "2 to 24 characters. Names of persons and functions are not allowed."
+              },
+              "max_length": 24,
+              "default": "Fido"
+            },
+            {
+              "key": "tone",
+              "type": "choice",
+              "title": {
+                "de": "Ton",
+                "en": "Tone"
+              },
+              "options": [
+                {
+                  "value": "neutral",
+                  "title": {
+                    "de": "Sachlich",
+                    "en": "Neutral"
+                  }
+                },
+                {
+                  "value": "brief",
+                  "title": {
+                    "de": "Knapp",
+                    "en": "Brief"
+                  }
+                },
+                {
+                  "value": "friendly",
+                  "title": {
+                    "de": "Freundlich",
+                    "en": "Friendly"
+                  }
+                }
+              ],
+              "default": "neutral"
+            },
+            {
+              "key": "contact",
+              "type": "choice",
+              "title": {
+                "de": "Kontaktweg",
+                "en": "How it reaches you"
+              },
+              "options": [
+                {
+                  "value": "chat",
+                  "title": {
+                    "de": "Im Chat",
+                    "en": "In the chat"
+                  }
+                },
+                {
+                  "value": "mail",
+                  "title": {
+                    "de": "Per E-Mail",
+                    "en": "By mail"
+                  }
+                },
+                {
+                  "value": "workplace",
+                  "title": {
+                    "de": "Am Arbeitsplatz",
+                    "en": "At the workplace"
+                  }
+                }
+              ],
+              "default": "chat"
+            },
+            {
+              "key": "proactivity",
+              "type": "choice",
+              "title": {
+                "de": "Von sich aus",
+                "en": "On its own initiative"
+              },
+              "options": [
+                {
+                  "value": "on_request",
+                  "title": {
+                    "de": "Nur auf Anfrage",
+                    "en": "Only when asked"
+                  }
+                },
+                {
+                  "value": "daily_digest",
+                  "title": {
+                    "de": "Einmal täglich gesammelt",
+                    "en": "Daily digest"
+                  }
+                },
+                {
+                  "value": "notify",
+                  "title": {
+                    "de": "Meldet sich von selbst",
+                    "en": "Gets in touch itself"
+                  }
+                }
+              ],
+              "default": "on_request"
+            }
+          ]
+        },
+        {
+          "id": "channels",
+          "kind": "settings",
+          "title": {
+            "de": "In Gruppenräumen",
+            "en": "In group rooms"
+          },
+          "description": {
+            "de": "Wann Ihre Assistenz in gemeinsamen Räumen mitliest.",
+            "en": "When your assistant reads along in shared rooms."
+          },
+          "data_class": "personal",
+          "sensitive": false,
+          "settings": [
+            {
+              "key": "group_mode",
+              "type": "choice",
+              "title": {
+                "de": "In Gruppenräumen",
+                "en": "In group rooms"
+              },
+              "options": [
+                {
+                  "value": "addressed_only",
+                  "title": {
+                    "de": "Nur wenn angesprochen",
+                    "en": "Only when addressed"
+                  }
+                },
+                {
+                  "value": "attentive",
+                  "title": {
+                    "de": "Bietet Hilfe an, wenn ihr Thema aufkommt",
+                    "en": "Offers help when its topic comes up"
+                  }
+                }
+              ],
+              "default": "addressed_only"
+            },
+            {
+              "key": "attentive_mode",
+              "type": "boolean",
+              "title": {
+                "de": "Aufmerksamer Modus",
+                "en": "Attentive mode"
+              },
+              "hint": {
+                "de": "Nur nach Freigabe durch Ihre Organisation.",
+                "en": "Only after your organisation released it."
+              },
+              "default": false
+            }
+          ]
+        },
+        {
+          "id": "approvals",
+          "kind": "settings",
+          "title": {
+            "de": "Was Ihre Assistenz tun darf",
+            "en": "What your assistant may do"
+          },
+          "description": {
+            "de": "Stufe je Art von Aktion und der Weg der Freigabe. Angeboten wird nur, was Ihre Organisation erlaubt.",
+            "en": "Level per kind of action and the way you approve. Only what your organisation allows is offered."
+          },
+          "data_class": "personal",
+          "sensitive": true,
+          "settings": [
+            {
+              "key": "approval_path",
+              "type": "choice",
+              "title": {
+                "de": "Freigabeweg",
+                "en": "How you approve"
+              },
+              "options": [
+                {
+                  "value": "page",
+                  "title": {
+                    "de": "Auf der Freigabeseite",
+                    "en": "On the approval page"
+                  }
+                },
+                {
+                  "value": "chat",
+                  "title": {
+                    "de": "Im Chat mit Einmalcode",
+                    "en": "In the chat with a one-time code"
+                  }
+                }
+              ],
+              "default": "page"
+            },
+            {
+              "key": "mail_mark",
+              "type": "choice",
+              "title": {
+                "de": "Mails markieren",
+                "en": "Mark mail"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "mail_move",
+              "type": "choice",
+              "title": {
+                "de": "Mails in meine Ordner verschieben",
+                "en": "Move mail to my folders"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "mail_draft",
+              "type": "choice",
+              "title": {
+                "de": "Antworten in meinem Postfach entwerfen",
+                "en": "Draft replies in my mailbox"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "calendar_tentative",
+              "type": "choice",
+              "title": {
+                "de": "Termine vorläufig eintragen",
+                "en": "Enter appointments tentatively"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "task_create",
+              "type": "choice",
+              "title": {
+                "de": "Aufgaben für mich anlegen",
+                "en": "Create tasks for me"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "chat_reply",
+              "type": "choice",
+              "title": {
+                "de": "In meinen eigenen Räumen antworten",
+                "en": "Reply in my own rooms"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "wiki_edit",
+              "type": "choice",
+              "title": {
+                "de": "Wiki-Seiten bearbeiten",
+                "en": "Edit wiki pages"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "docs_edit",
+              "type": "choice",
+              "title": {
+                "de": "Gemeinsame Dokumente bearbeiten",
+                "en": "Edit shared documents"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "mail_send_external",
+              "type": "choice",
+              "title": {
+                "de": "Mails nach außen senden",
+                "en": "Send mail outside the company"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "mail_send_internal",
+              "type": "choice",
+              "title": {
+                "de": "Mails im Haus senden",
+                "en": "Send mail inside the company"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "calendar_invite",
+              "type": "choice",
+              "title": {
+                "de": "Andere zu Terminen einladen",
+                "en": "Invite others to appointments"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "workflow_start",
+              "type": "choice",
+              "title": {
+                "de": "Abläufe starten",
+                "en": "Start workflows"
+              },
+              "options": [
+                {
+                  "value": 0,
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": 1,
+                  "title": {
+                    "de": "Vorschlagen",
+                    "en": "Propose"
+                  }
+                },
+                {
+                  "value": 2,
+                  "title": {
+                    "de": "Entwerfen",
+                    "en": "Draft"
+                  }
+                },
+                {
+                  "value": 3,
+                  "title": {
+                    "de": "Nach Freigabe",
+                    "en": "After approval"
+                  }
+                },
+                {
+                  "value": 4,
+                  "title": {
+                    "de": "Tun und berichten",
+                    "en": "Do and report"
+                  }
+                },
+                {
+                  "value": 5,
+                  "title": {
+                    "de": "Selbstständig",
+                    "en": "On its own"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "memory",
+          "kind": "settings",
+          "title": {
+            "de": "Lernen",
+            "en": "Learning"
+          },
+          "description": {
+            "de": "Was sich Ihre Assistenz merkt.",
+            "en": "What your assistant remembers."
+          },
+          "data_class": "personal",
+          "sensitive": true,
+          "settings": [
+            {
+              "key": "learning_mode",
+              "type": "choice",
+              "title": {
+                "de": "Lernen",
+                "en": "Learning"
+              },
+              "options": [
+                {
+                  "value": "off",
+                  "title": {
+                    "de": "Aus",
+                    "en": "Off"
+                  }
+                },
+                {
+                  "value": "ask",
+                  "title": {
+                    "de": "Fragt vorher, was sie sich merkt",
+                    "en": "Asks before it remembers"
+                  }
+                },
+                {
+                  "value": "silent",
+                  "title": {
+                    "de": "Merkt sich Muster selbst, als abgeleitet markiert",
+                    "en": "Notes patterns itself, marked as derived"
+                  }
+                }
+              ],
+              "default": "ask"
+            }
+          ]
+        },
+        {
+          "id": "sharing",
+          "kind": "settings",
+          "title": {
+            "de": "Andere Assistenzen",
+            "en": "Other assistants"
+          },
+          "description": {
+            "de": "Was Assistenzen anderer Personen über Ihre Termine erfahren.",
+            "en": "What the assistants of other persons learn about your appointments."
+          },
+          "data_class": "personal",
+          "sensitive": true,
+          "settings": [
+            {
+              "key": "disclose_to_assistants",
+              "type": "choice",
+              "title": {
+                "de": "Offenlegung",
+                "en": "Disclosure"
+              },
+              "options": [
+                {
+                  "value": "none",
+                  "title": {
+                    "de": "Nichts",
+                    "en": "Nothing"
+                  }
+                },
+                {
+                  "value": "free_busy",
+                  "title": {
+                    "de": "Nur frei oder belegt",
+                    "en": "Free or busy only"
+                  }
+                },
+                {
+                  "value": "details",
+                  "title": {
+                    "de": "Einzelheiten",
+                    "en": "Details"
+                  }
+                }
+              ],
+              "default": "free_busy"
+            }
+          ]
+        }
+      ],
+      "declared_by": "module:assist"
+    },
+    {
+      "api": 1,
+      "module": "docs",
+      "title": {
+        "de": "Dokumente",
+        "en": "Documents"
+      },
+      "endpoint": {
+        "service": "docs-api",
+        "scheme": "http",
+        "port": 8000,
+        "base_path": "/api/me/settings",
+        "audience": "docs-api"
+      },
+      "data": {
+        "summary": "/api/me/data/summary",
+        "export": "/api/me/data/export",
+        "erasure": "self"
+      },
+      "groups": [
+        {
+          "id": "inbox",
+          "kind": "settings",
+          "title": {
+            "de": "Eingang",
+            "en": "Inbox"
+          },
+          "description": {
+            "en": "How new documents reach you."
+          },
+          "data_class": "personal",
+          "sensitive": false,
+          "settings": [
+            {
+              "key": "notify",
+              "type": "boolean",
+              "title": {
+                "en": "Notify"
+              },
+              "default": true
+            },
+            {
+              "key": "sort",
+              "type": "choice",
+              "title": {
+                "en": "Order"
+              },
+              "options": [
+                {
+                  "value": "newest",
+                  "title": {
+                    "en": "Newest first"
+                  }
+                },
+                {
+                  "value": "oldest",
+                  "title": {
+                    "en": "Oldest first"
+                  }
+                }
+              ],
+              "default": "newest"
+            },
+            {
+              "key": "tags",
+              "type": "multi_choice",
+              "title": {
+                "en": "Tags"
+              },
+              "options": "runtime"
+            },
+            {
+              "key": "sources",
+              "type": "ordered_multi_choice",
+              "title": {
+                "en": "Sources"
+              },
+              "options": [
+                {
+                  "value": "scanner",
+                  "title": {
+                    "en": "Scanner"
+                  }
+                },
+                {
+                  "value": "mail",
+                  "title": {
+                    "en": "Mail"
+                  }
+                }
+              ],
+              "default": [
+                "scanner"
+              ]
+            },
+            {
+              "key": "page_size",
+              "type": "integer",
+              "title": {
+                "en": "Page size"
+              },
+              "min": 10,
+              "max": 100,
+              "default": 25
+            },
+            {
+              "key": "signature",
+              "type": "text",
+              "title": {
+                "en": "Signature"
+              },
+              "hint": {
+                "en": "Shown under your comments."
+              },
+              "max_length": 120,
+              "pattern": "^[^@]*$"
+            },
+            {
+              "key": "quiet",
+              "type": "time_range",
+              "title": {
+                "en": "Quiet time"
+              },
+              "default": {
+                "start": "18:00",
+                "end": "07:30"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shares",
+          "kind": "collection",
+          "title": {
+            "en": "Shares"
+          },
+          "data_class": "confidential",
+          "sensitive": true,
+          "item": {
+            "fields": [
+              {
+                "key": "with",
+                "type": "person",
+                "title": {
+                  "en": "With"
+                }
+              },
+              {
+                "key": "until",
+                "type": "date",
+                "title": {
+                  "en": "Until"
+                },
+                "max_days": 30
+              }
+            ]
+          },
+          "operations": [
+            "create",
+            "end"
+          ]
+        }
+      ],
+      "declared_by": "addon:docs@1.0.0"
+    },
+    {
+      "api": 1,
+      "module": "papaia-flow",
+      "title": {
+        "de": "Dokumente",
+        "en": "Documents"
+      },
+      "endpoint": {
+        "service": "flow-api",
+        "scheme": "https",
+        "port": 8444,
+        "base_path": "/api/v1/me/settings",
+        "audience": "flow"
+      },
+      "data": {
+        "summary": "/api/me/data/summary",
+        "export": "/api/me/data/export",
+        "erasure": "self"
+      },
+      "groups": [
+        {
+          "id": "inbox",
+          "kind": "settings",
+          "title": {
+            "de": "Eingang",
+            "en": "Inbox"
+          },
+          "description": {
+            "en": "How new documents reach you."
+          },
+          "data_class": "personal",
+          "sensitive": false,
+          "settings": [
+            {
+              "key": "notify",
+              "type": "boolean",
+              "title": {
+                "en": "Notify"
+              },
+              "default": true
+            },
+            {
+              "key": "sort",
+              "type": "choice",
+              "title": {
+                "en": "Order"
+              },
+              "options": [
+                {
+                  "value": "newest",
+                  "title": {
+                    "en": "Newest first"
+                  }
+                },
+                {
+                  "value": "oldest",
+                  "title": {
+                    "en": "Oldest first"
+                  }
+                }
+              ],
+              "default": "newest"
+            },
+            {
+              "key": "tags",
+              "type": "multi_choice",
+              "title": {
+                "en": "Tags"
+              },
+              "options": "runtime"
+            },
+            {
+              "key": "sources",
+              "type": "ordered_multi_choice",
+              "title": {
+                "en": "Sources"
+              },
+              "options": [
+                {
+                  "value": "scanner",
+                  "title": {
+                    "en": "Scanner"
+                  }
+                },
+                {
+                  "value": "mail",
+                  "title": {
+                    "en": "Mail"
+                  }
+                }
+              ],
+              "default": [
+                "scanner"
+              ]
+            },
+            {
+              "key": "page_size",
+              "type": "integer",
+              "title": {
+                "en": "Page size"
+              },
+              "min": 10,
+              "max": 100,
+              "default": 25
+            },
+            {
+              "key": "signature",
+              "type": "text",
+              "title": {
+                "en": "Signature"
+              },
+              "hint": {
+                "en": "Shown under your comments."
+              },
+              "max_length": 120,
+              "pattern": "^[^@]*$"
+            },
+            {
+              "key": "quiet",
+              "type": "time_range",
+              "title": {
+                "en": "Quiet time"
+              },
+              "default": {
+                "start": "18:00",
+                "end": "07:30"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shares",
+          "kind": "collection",
+          "title": {
+            "en": "Shares"
+          },
+          "data_class": "confidential",
+          "sensitive": true,
+          "item": {
+            "fields": [
+              {
+                "key": "with",
+                "type": "person",
+                "title": {
+                  "en": "With"
+                }
+              },
+              {
+                "key": "until",
+                "type": "date",
+                "title": {
+                  "en": "Until"
+                },
+                "max_days": 30
+              }
+            ]
+          },
+          "operations": [
+            "create",
+            "end"
+          ]
+        }
+      ],
+      "declared_by": "addon:papaia-flow@1.0.0"
+    }
+  ],
+  "not_connected": [
+    {
+      "id": "chat",
+      "title": {
+        "de": "Chat",
+        "en": "Chat"
+      },
+      "hint": {
+        "de": "Gespräche und hochgeladene Dateien im Chat. Auskunft und Löschung über die Datenschutzbeauftragten.",
+        "en": "Conversations and uploaded files in the chat. Information and erasure through the data protection officer."
+      }
+    },
+    {
+      "id": "model-gateway",
+      "title": {
+        "de": "Zugang zu den Sprachmodellen",
+        "en": "Language model gateway"
+      },
+      "hint": {
+        "de": "Nutzungsdaten je Anfrage an ein Sprachmodell. Auskunft über die Datenschutzbeauftragten.",
+        "en": "Usage data of every request to a language model. Information through the data protection officer."
+      }
+    },
+    {
+      "id": "identity",
+      "title": {
+        "de": "Anmeldung und Konto",
+        "en": "Sign-in and account"
+      },
+      "hint": {
+        "de": "Name, E-Mail-Adresse, Passwort, zweiter Faktor und Sitzungen. Einsicht und Änderung in der Kontoverwaltung der Anmeldung.",
+        "en": "Name, e-mail address, password, second factor and sessions. See and change them in the account console of the sign-in."
+      }
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "body": {
+    "categories": [
+      {
+        "count": 0,
+        "id": "runs",
+        "title": {
+          "de": "Gestartete Abläufe",
+          "en": "Workflows you started"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "notifications",
+        "title": {
+          "de": "Benachrichtigungen",
+          "en": "Notifications"
+        },
+        "truncated": false
+      },
+      {
+        "count": 1,
+        "id": "notification_settings",
+        "title": {
+          "de": "Einstellungen der Benachrichtigungen",
+          "en": "Notification settings"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "rate_limit",
+        "title": {
+          "de": "Zähler der Aufrufbegrenzung",
+          "en": "Counters of the rate limit"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "approval_tasks",
+        "title": {
+          "de": "Freigabeaufgaben",
+          "en": "Approval tasks"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "approval_votes",
+        "title": {
+          "de": "Abgegebene Freigaben",
+          "en": "Approval votes"
+        },
+        "truncated": false
+      },
+      {
+        "count": 2,
+        "id": "delegations",
+        "title": {
+          "de": "Vertretungen",
+          "en": "Deputies"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "handovers",
+        "title": {
+          "de": "Übergaben",
+          "en": "Hand-overs"
+        },
+        "truncated": false
+      },
+      {
+        "count": 1,
+        "id": "bindings",
+        "title": {
+          "de": "Berechtigungen",
+          "en": "Permissions"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "designations",
+        "title": {
+          "de": "Benennungen als Dateneigner oder Datenschutz",
+          "en": "Designations"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "access_log",
+        "title": {
+          "de": "Zugriffsprotokoll",
+          "en": "Access log"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "requests",
+        "title": {
+          "de": "Frühere Auskunftsanträge",
+          "en": "Earlier requests for information"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "id": "approval_evidence",
+        "title": {
+          "de": "Nachweise von Freigaben",
+          "en": "Evidence of approvals"
+        },
+        "truncated": false
+      }
+    ],
+    "contract": 1,
+    "erasure": "request",
+    "module": "papaia-flow",
+    "through_request": [
+      "run_payloads",
+      "state_entries",
+      "governance",
+      "approval_evidence_by_key"
+    ]
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/data/summary"
+  },
+  "status": 200
+}

@@ -111,7 +111,8 @@ def test_every_field_type_renders_its_control(world: World, client: TestClient) 
     order = doc.find_all("input", attrs={"name": "notifications.channels.order"})
     assert [o["value"] for o in order] == ["mail", "chat", "webhook"]
     doc = BeautifulSoup(client.get("/m/flow/deputies").text, "html.parser")
-    assert doc.find(id="deputies--delegate").name == "select"
+    assert doc.find(id="deputies--delegate").name == "fieldset"
+    assert doc.find(id="deputies--delegate-q")["type"] == "search"
     assert doc.find(id="deputies--folder").name == "select"
 
 

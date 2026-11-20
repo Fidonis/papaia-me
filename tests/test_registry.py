@@ -16,8 +16,12 @@ FIXTURE = Path(__file__).parent / "fixtures" / "registry.yaml"
 
 
 def flow_section() -> dict[str, Any]:
+    return module_raw("flow")
+
+
+def module_raw(name: str) -> dict[str, Any]:
     raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
-    return copy.deepcopy(raw["modules"][0])
+    return copy.deepcopy(next(m for m in raw["modules"] if m["module"] == name))
 
 
 @pytest.mark.concept("3.1")
@@ -206,5 +210,80 @@ def test_the_registry_as_the_core_writes_it_is_read(tmp_path: Path) -> None:
 def test_an_endpoint_scheme_other_than_http_or_https_is_refused() -> None:
     raw = flow_section()
     raw["endpoint"]["scheme"] = "file"
+    with pytest.raises(DeclarationError):
+        parse_module(raw)
+
+
+def _assist_with(field: dict[str, Any]) -> dict[str, Any]:
+    raw = copy.deepcopy(module_raw("assist"))
+    raw["groups"][0]["settings"].append(field)
+    return raw
+
+
+@pytest.mark.concept("3.1")
+def test_declared_options_may_be_integers_or_booleans_and_keep_their_type() -> None:
+    levels = [{"value": i, "title": {"de": f"Stufe {i}"}} for i in range(6)]
+    raw = _assist_with(
+        {
+            "key": "mail_mark",
+            "type": "choice",
+            "options": levels,
+            "default": 0,
+            "title": {"de": "M"},
+        }
+    )
+    field = parse_module(raw).groups[0].fields[-1]
+    assert field.wire == "int"
+    assert [o.value for o in field.options or ()] == ["0", "1", "2", "3", "4", "5"]
+    assert field.default == "0"
+    raw = _assist_with(
+        {
+            "key": "flag",
+            "type": "multi_choice",
+            "options": [{"value": False, "title": {"de": "Nein"}}],
+            "default": [False],
+            "title": {"de": "F"},
+        }
+    )
+    field = parse_module(raw).groups[0].fields[-1]
+    assert (field.wire, field.default) == ("bool", ["false"])
+
+
+@pytest.mark.concept("3.1")
+@pytest.mark.parametrize(
+    ("options", "default"),
+    [
+        ([{"value": 0, "title": {"de": "A"}}, {"value": "x", "title": {"de": "B"}}], None),
+        ([{"value": 0, "title": {"de": "A"}}], "0"),
+        ([{"value": 1.5, "title": {"de": "A"}}], None),
+    ],
+)
+def test_option_types_must_agree(options: list[dict[str, Any]], default: object) -> None:
+    field: dict[str, Any] = {"key": "x", "type": "choice", "options": options, "title": {"de": "X"}}
+    if default is not None:
+        field["default"] = default
+    with pytest.raises(DeclarationError):
+        parse_module(_assist_with(field))
+
+
+@pytest.mark.concept("3.1")
+def test_a_folder_may_be_an_option_value() -> None:
+    raw = _assist_with(
+        {
+            "key": "folder",
+            "type": "choice",
+            "options": [{"value": "/finance/invoices", "title": {"de": "Rechnungen"}}],
+            "title": {"de": "Bereich"},
+        }
+    )
+    field = parse_module(raw).groups[0].fields[-1]
+    assert [o.value for o in field.options or ()] == ["/finance/invoices"]
+
+
+@pytest.mark.concept("3.1")
+def test_operations_belong_to_the_group() -> None:
+    raw = copy.deepcopy(module_raw("flow"))
+    deputies = raw["groups"][1]
+    deputies["item"]["operations"] = deputies.pop("operations")
     with pytest.raises(DeclarationError):
         parse_module(raw)

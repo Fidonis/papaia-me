@@ -23,6 +23,14 @@ semantic versioning.
   person with what to do next (reload, or that the undo is over) instead of the
   general refusal.
 
+- Stack-agnostic suites in `tests/acceptance/` that take only addresses and
+  test persons: a conformance program for a module API (`make conformance`;
+  every declared group read, each operation with conflict, missing version,
+  field error and fresh sign-in; version 2 against the kit's schema) and a
+  suite that drives the area in a stack without scripts (`make acceptance`;
+  sign-in at the realm, overview, every group read and saved, export,
+  sign-out).
+
 ### Changed
 
 - A refused declaration is logged with file name and JSON Pointer; an

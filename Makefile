@@ -100,6 +100,17 @@ lint-docker: ## hadolint for every Dockerfile (container, no local install neede
 test: ## Unit, contract, rights and accessibility tests (stand-ins only, no stack)
 	$(UV_RUN) pytest
 
+# The suites of tests/acceptance take only addresses and test persons (see README).
+.PHONY: conformance
+conformance: ## Check a running module API against its declaration (URL=, DECLARATION=, tokens in the environment)
+	@test -n "$(URL)" && test -n "$(DECLARATION)" || { echo "usage: make conformance URL=<module api> DECLARATION=<file>"; exit 2; }
+	$(UV_RUN) python tests/acceptance/module_check.py --url "$(URL)" --declaration "$(DECLARATION)" $(if $(CA_FILE),--ca-file "$(CA_FILE)") $(if $(JUNIT),--junit "$(JUNIT)")
+
+.PHONY: acceptance
+acceptance: ## Drive the area in a running stack (ME=, PERSONS=, passwords in the environment)
+	@test -n "$(ME)" && test -n "$(PERSONS)" || { echo "usage: make acceptance ME=<address> PERSONS=\"anna ben\""; exit 2; }
+	$(UV_RUN) python tests/acceptance/me_suite.py --me "$(ME)" $(foreach p,$(PERSONS),--person "$(p)") $(if $(CA_FILE),--ca-file "$(CA_FILE)") $(if $(JUNIT),--junit "$(JUNIT)")
+
 .PHONY: requirements
 requirements: ## Export the hashed runtime requirements of the image
 	uv export --frozen --no-dev --no-emit-project --format requirements-txt -o docker/me/requirements.txt

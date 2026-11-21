@@ -35,3 +35,33 @@ class Network(httpx.AsyncBaseTransport):
         if host in self.down or host not in self.hosts:
             raise httpx.ConnectError(f"{host} is not reachable", request=request)
         return await self.hosts[host].handle_async_request(request)
+
+
+class Hosts(httpx.BaseTransport):
+    """A browser's view of the stub stack: requests are routed by host to test clients.
+
+    Each client runs one app (the area, the provider's login page); the browser
+    keeps the cookies, the clients keep none between requests.
+    """
+
+    def __init__(self, clients: dict[str, httpx.Client]) -> None:
+        self.clients = clients
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        client = self.clients.get(request.url.host)
+        if client is None:
+            raise httpx.ConnectError(f"{request.url.host} is not reachable", request=request)
+        answer = client.request(
+            request.method,
+            str(request.url),
+            headers=request.headers,
+            content=request.read(),
+            follow_redirects=False,
+        )
+        client.cookies.clear()
+        kept = [
+            (k, v)
+            for k, v in answer.headers.multi_items()
+            if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+        ]
+        return httpx.Response(answer.status_code, headers=kept, content=answer.content)

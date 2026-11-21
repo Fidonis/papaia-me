@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Confirm that it is you") }}{% endblock %}
+{% block content %}
+<h1 class="font-brand text-2xl font-bold">{{ _("Confirm that it is you") }}</h1>
+<p class="mt-2">{{ _("For “%(action)s” please sign in again for security. Your entries are kept.") % {"action": _(action_label)} }}</p>
+<div class="mt-4 flex flex-wrap gap-3">
+  <a class="btn btn-primary" href="{{ step_up }}">{{ _("Sign in again") }}</a>
+  <a class="btn" href="{{ cancel }}">{{ _("Cancel") }}</a>
+</div>
+{% endblock %}

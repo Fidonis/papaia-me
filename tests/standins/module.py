@@ -102,6 +102,11 @@ class StandInModule:
     # Status and contract code every item create answers with instead of creating.
     create_refusal: tuple[int, str] | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
+    # Version 2 shapes (kit `contract/me-contract.md`): `status` in every error,
+    # an `operation_id` in every write result and `Cache-Control: no-store`.
+    v2_shapes: bool = False
+    # Declared item fields per collection; a create with another key answers 422.
+    item_keys: dict[str, set[str]] = field(default_factory=dict)
     # Person searches allowed per person before 429 (contract 3.3).
     search_bound: int = 30
     searches: dict[str, int] = field(default_factory=dict)
@@ -139,6 +144,8 @@ class StandInModule:
         elif self.style == "assist":
             own = ASSIST_CODES.get(code, f"ASSIST-{code.upper()}")
             body = {"code": own, "contract_code": code, "message": "Bitte prüfen.", **extra}
+        elif self.v2_shapes:
+            body = {"status": status, "code": code, **extra}
         else:
             body = {"code": code, **extra}
         return JSONResponse(body, status)
@@ -183,6 +190,14 @@ class StandInModule:
         app = FastAPI()
         base = self.base_path
 
+        if self.v2_shapes:
+
+            @app.middleware("http")
+            async def no_store(request: Request, call_next: Any) -> Response:
+                response: Response = await call_next(request)
+                response.headers["Cache-Control"] = "no-store"
+                return response
+
         async def person(request: Request) -> str | Response:
             body = await request.body()
             auth = request.headers.get("authorization", "")
@@ -199,7 +214,11 @@ class StandInModule:
                 Seen(request.method, request.url.path, request.url.query, headers, body, sub)
             )
             if sub is None:
-                return JSONResponse({"code": "unauthorized"}, 401)
+                return (
+                    self.error(401, "unauthorized")
+                    if self.v2_shapes
+                    else JSONResponse({"code": "unauthorized"}, 401)
+                )
             if self.forbidden:
                 return JSONResponse({"code": "forbidden"}, 403)
             return sub
@@ -263,7 +282,10 @@ class StandInModule:
                 return self.invalid(errors)
             self.set(sub, group, values)
             tag = self.etag(sub, group)
-            return JSONResponse({"values": values, "etag": tag}, headers={"ETag": tag})
+            result: dict[str, Any] = {"values": values, "etag": tag}
+            if self.v2_shapes:
+                result["operation_id"] = f"op-{self.versions[(sub, group)]}"
+            return JSONResponse(result, headers={"ETag": tag})
 
         @app.get(base + "/{group}/items")
         async def list_items(group: str, request: Request) -> Response:
@@ -289,6 +311,12 @@ class StandInModule:
             if key and key in self.idempotent:
                 return JSONResponse(self.shown_item(self.idempotent[key]), 201)
             fields = json.loads(await request.body())
+            if not isinstance(fields, dict):
+                return self.error(400, "malformed_request")
+            known = self.item_keys.get(group)
+            unknown = [(k, "unknown_key") for k in fields if known is not None and k not in known]
+            if unknown:
+                return self.invalid(unknown)
             items = self.items.setdefault((sub, group), [])
             item = {"id": f"i{len(items) + 1}", "state": "active", "fields": fields}
             items.append(item)
@@ -356,6 +384,21 @@ class StandInModule:
                 return sub
             count = sum(1 for (s, _g) in self.values if s == sub)
             items = sum(len(v) for (s, _g), v in self.items.items() if s == sub)
+            if self.v2_shapes:
+                return JSONResponse(
+                    {
+                        "contract": 2,
+                        "categories": [
+                            {
+                                "id": "settings",
+                                "title": {"de": "Einstellungen", "en": "Settings"},
+                                "count": count,
+                                "purpose": {"de": "Ihre Einstellungen.", "en": "Your settings."},
+                                "retention": {"de": "Bis Sie sie ändern.", "en": "Until changed."},
+                            }
+                        ],
+                    }
+                )
             return JSONResponse(
                 {
                     "contract": 1,

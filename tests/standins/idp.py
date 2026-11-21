@@ -12,17 +12,19 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
+import html
 import secrets
 import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, Form, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 ISSUER = "http://idp.test/realms/papaia"
 CLIENT_ID = "papaia-me"
@@ -43,6 +45,10 @@ PEOPLE = {
     "anna": Person("0f1e2d3c-0000-4000-8000-00000000000a", "anna", "Anna Beispiel"),
     "ben": Person("0f1e2d3c-0000-4000-8000-00000000000b", "ben", "Ben Muster"),
 }
+
+
+# Passwords of the stand-in persons at the stand-in's login page; test values only.
+PASSWORDS = {"anna": "stand-in-password-anna", "ben": "stand-in-password-ben"}
 
 
 @dataclass
@@ -303,6 +309,36 @@ class IdP:
                     answer["access_token"] = self.sign(claims)
                 return JSONResponse(answer)
             return JSONResponse({"error": "unsupported_grant_type"}, 400)
+
+        def login_page(query: str, failed: bool) -> HTMLResponse:
+            action = html.escape(f"{base}/login-actions/authenticate?{query}")
+            note = '<p role="alert">Invalid username or password.</p>' if failed else ""
+            return HTMLResponse(
+                f"<!doctype html><title>Sign in</title>{note}"
+                f'<form id="kc-form-login" method="post" action="{action}">'
+                '<input name="username" autocomplete="username">'
+                '<input type="password" name="password" autocomplete="current-password">'
+                '<input type="hidden" name="credentialId" value="">'
+                '<button name="login" value="Sign In">Sign In</button></form>',
+                401 if failed else 200,
+            )
+
+        # The login page a browser sees (the realm's form, without scripts).
+        @app.get(base + "/auth")
+        async def auth(request: Request) -> Response:
+            return login_page(request.url.query, failed=False)
+
+        @app.post(base + "/login-actions/authenticate")
+        async def authenticate(
+            request: Request, username: str = Form(""), password: str = Form("")
+        ) -> Response:
+            known = PASSWORDS.get(username)
+            if known is None or not hmac.compare_digest(known, password):
+                return login_page(request.url.query, failed=True)
+            query = request.url.query
+            code, state = self.authorize(f"{ISSUER}/protocol/openid-connect/auth?{query}", username)
+            redirect = parse_qs(query)["redirect_uri"][0]
+            return RedirectResponse(f"{redirect}?{urlencode({'code': code, 'state': state})}", 302)
 
         @app.post(base + "/logout")
         async def logout(refresh_token: str = Form("")) -> Response:

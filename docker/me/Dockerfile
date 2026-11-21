@@ -4,6 +4,19 @@
 # capability and reads the registry read-only from /registry (core profile `me`).
 FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
 
+# The version comes from pyproject.toml (make image, release workflow); a build
+# without it fails, so no image carries an empty or made-up version label.
+ARG VERSION
+ARG REVISION=unknown
+RUN test -n "${VERSION}" || { echo "build argument VERSION is required" >&2; exit 1; }
+LABEL org.opencontainers.image.title="papaia-me" \
+      org.opencontainers.image.description="Personal settings area of the Fidonis AI Plattform" \
+      org.opencontainers.image.vendor="Fidonis GmbH" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/Fidonis/papaia-me" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \

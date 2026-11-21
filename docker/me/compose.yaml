@@ -9,6 +9,9 @@ services:
     build:
       context: ../..
       dockerfile: docker/me/Dockerfile
+      # Same version as the tag above (scripts/check_release.py).
+      args:
+        VERSION: "0.1.0"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

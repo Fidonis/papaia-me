@@ -132,6 +132,22 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
   (`PREFS_AUDIT_*`).
 
+## Data protection and codetermination
+
+[`docs/privacy/mein-bereich.md`](docs/privacy/mein-bereich.md) (German) is the
+area's file of the platform's data protection package: what the area shows,
+who can see what, what is logged and what is locked, each statement with the
+acceptance criterion that proves it, plus the records of processing of `prefs`,
+the ways to exercise the rights of Art. 15 to 21 GDPR and the statement for
+codetermination. The core ships it as `mein-bereich.md` in its package;
+this repository keeps no package of its own. The review sheet
+[`docs/privacy/pruefbogen.md`](docs/privacy/pruefbogen.md) is filled in by the
+two named reviewers (works council and data protection officer) at the
+operator. `tests/test_privacy_docs.py` checks the links and compares the
+logged operations, the fields and readers of `prefs`, the volume and the
+fresh sign-in window with the code, so the document fails the build when it
+falls behind.
+
 ## Glossary
 
 | Term | Meaning |

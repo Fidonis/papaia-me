@@ -1,0 +1,189 @@
+# Mein Bereich: Unterlage für Betriebsrat und Datenschutz
+
+Stand: papaia Me 0.1.0. Diese Datei ist der Beitrag von „Mein Bereich“ zum Datenschutzpaket
+der Plattform (Datei `mein-bereich.md` im Paket `docs/de/datenschutz/` des Kerns). Sie
+beschreibt in Alltagssprache, was Mein Bereich zeigt, wer was sehen kann, was protokolliert
+wird und welche Sperren gelten (ME-39-A1). Jede Aussage nennt in der letzten Spalte das
+Abnahmekriterium, das sie belegt. Die Prüfung durch Betriebsrat und Datenschutz hält der
+[Prüfbogen](pruefbogen.md) fest.
+
+Die Unterlage liefert Tatsachen. Die rechtliche Prüfung und die Entscheidung über die
+Rechtsgrundlagen bleiben Sache des Verantwortlichen. Rechtsquelle: Verordnung (EU) 2016/679
+(Datenschutz-Grundverordnung, DSGVO), <https://eur-lex.europa.eu/eli/reg/2016/679/oj>.
+
+**Kurz gesagt:** Mein Bereich ist die Seite, auf der jede angemeldete Person ihre eigenen
+Einstellungen und Daten aus allen Modulen an einer Stelle sieht und ändert. Mein Bereich
+speichert diese Werte nicht selbst; jedes Modul hält und prüft seine Daten. Eigene Daten hat
+nur der Dienst `prefs` (Vorlieben für Benachrichtigung, Sprache, Erscheinungsbild und
+Zeitzone).
+
+## 1 Was Mein Bereich zeigt
+
+Jede Seite zeigt nur Daten der angemeldeten Person. Mein Bereich fragt jedes Modul mit einem
+Ausweis (Token), der nur für dieses eine Modul und höchstens 300 Sekunden gilt; das Modul
+entnimmt die Person allein dem Ausweis (ME-30-A1).
+
+<!-- abgleich: zeigt -->
+| Seite | Inhalt | Kriterium |
+|---|---|---|
+| Übersicht `/` | je Modul ein Abschnitt mit den Gruppen der Person und einem Satz mit ihren aktuellen Werten | ME-01-A1 |
+| Gruppe `/m/{module_name}/{group_id}` | die Einstellungen der Person in einem Modul, z. B. Kanäle, Ruhezeiten, Vertretungen; Ändern und Speichern | ME-02-A1, ME-02-A2 |
+| Suche `/search` | Treffer in den Titeln der Gruppen und Einstellungen, die die Person sehen darf | ME-01-A3 |
+| Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste, die nicht angeschlossen sind, mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
+| Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul und einer Inhaltsübersicht | ME-10-A1, ME-10-A2 |
+| Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
+<!-- ende abgleich -->
+
+Ein Modul, das nicht antwortet, erscheint als „derzeit nicht erreichbar“; die Auskunft gilt
+dann ausdrücklich als unvollständig (ME-09-A3).
+
+## 2 Wer was sehen kann
+
+<!-- abgleich: sicht -->
+| Wer | Was | Kriterium |
+|---|---|---|
+| die angemeldete Person | nur die eigenen Werte, Datensätze und Exporte; eine fremde Kennung ergibt „nicht gefunden“ | ME-32-A1, ME-32-A2, ME-32-A3 |
+| Verwaltung (Rolle Administration) | in Mein Bereich nur die eigenen Daten; es gibt kein Bedienelement und keine Adresse, um eine andere Person zu wählen | ME-34-A1 |
+| andere Module und Dienste | keine Daten aus Mein Bereich; jeder Ausweis gilt für genau ein Modul, ein für ein Modul getauschter Ausweis wird von einem anderen abgelehnt | ME-30-A1, ME-30-A3 |
+| Dienste für Benachrichtigungen | aus `prefs` nur die Benachrichtigungsfelder und die Zeitzone einer Person, lesend, mit eigener Rolle (siehe [Verarbeitung](#5-verarbeitung)) | PLT-84-A1, PLT-84-A3 |
+| Rolle Audit-Prüfung | die Protokollzeilen nach [Abschnitt 3](#3-was-protokolliert-wird) im zentralen Audit, nach den Regeln des Kerns | PLT-64-A1, PLT-64-A2 |
+| Personen mit Zugriff auf Host, Datenbank oder Sicherung | technisch die Rohdaten von `prefs` und die Protokolle (Restwege, siehe [Mitbestimmung](#7-mitbestimmung)) | ME-34-A4, ME-36-A1 |
+<!-- ende abgleich -->
+
+Mein Bereich zeigt Seiten mit Personendaten mit dem Kopf `Cache-Control: no-store`; nach dem
+Abmelden zeigt „Zurück“ im Browser keine Inhalte der vorigen Person (ME-32-A4, ME-36-A3).
+
+## 3 Was protokolliert wird
+
+Mein Bereich und `prefs` schreiben je Vorgang eine Zeile im Format `papaia.audit/1` an das
+zentrale Audit der Plattform. Eine Zeile enthält Zeitpunkt, Vorgangskennung, schreibenden
+Dienst, Ergebnis (erlaubt, abgelehnt, Fehler), die Kennung der Person (`sub`), die Art der
+Kennung, den anfragenden Dienst, den Vorgang und gegebenenfalls einen Fehlercode oder eine
+Anzahl. Sie enthält **keine** Inhalte: keine Werte, keine Texte, keine Suchbegriffe, keine
+Ausweise (ME-35-A1, PLT-19-A4). Bei `prefs` stehen nur die Namen der geänderten Felder in der
+Zeile, nie ihre Werte (PLT-84-A1).
+
+Lesen ohne Ablehnung wird nicht protokolliert; protokolliert werden Abmeldungen, Exporte,
+jeder Schreibvorgang und jede Ablehnung.
+
+<!-- abgleich: protokoll -->
+| Vorgang | Wann eine Zeile entsteht | Kriterium |
+|---|---|---|
+| `logout` | die Person meldet sich ab | ME-35-A2 |
+| `backchannel_logout` | der Anmeldedienst beendet die Sitzung, oder Mein Bereich lehnt diesen Aufruf ab | ME-35-A2 |
+| `request` | ein schreibender Aufruf von einer fremden Seite wird abgelehnt (Fehlercode `foreign_origin`) | ME-35-A2 |
+| `exchange_rejected` | der Tausch des Ausweises für ein Modul wird abgelehnt, oder der erhaltene Ausweis besteht die Prüfung nicht | ME-30-A2 |
+| `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |
+| `write_other` | jemand versucht, die Vorlieben einer anderen Person zu schreiben; immer abgelehnt | PLT-84-A4 |
+| `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |
+| `read_notifications` | ein Dienst für Benachrichtigungen liest Felder einer Person und wird abgelehnt | PLT-84-A3 |
+<!-- ende abgleich -->
+
+Wer diese Zeilen lesen darf und wie lange sie aufbewahrt werden, regelt das zentrale Audit
+des Kerns (Datei `protokollierung.md` im Datenschutzpaket): nur die Rolle Audit-Prüfung, Namen
+nur mit Begründung und zweiter Person (PLT-64-A1, PLT-64-A2).
+
+Stand dieser Fassung: Die Seite „Aktivität“, auf der die Person sieht, wann jemand mit
+Personenfilter ins Audit gesehen hat (governance GV-31), ist in Version 0.1.0 noch nicht
+enthalten; sie wird mit dem Abnahmekriterium PLT-68-A6 nachgewiesen.
+
+## 4 Was technisch gesperrt ist
+
+<!-- abgleich: gesperrt -->
+| Sperre | Wie | Kriterium |
+|---|---|---|
+| Daten anderer Personen | jede Adresse und jeder Export gilt nur für die angemeldete Person; eine Person über Parameter oder Kopfzeilen zu wählen ist nicht möglich | ME-32-A2, ME-32-A3, ME-34-A1 |
+| Auswertung „Nutzung je Person“ | Mein Bereich und `prefs` haben keinen Endpunkt für Kennzahlen (`/metrics`) und keinen Abruf von Nutzung, Statistik oder Berichten; eine Aufschlüsselung nach Person ist nicht möglich | ME-35-A3 |
+| Inhalte im Protokoll | jede Protokollzeile wird vor dem Schreiben gegen das Schema `papaia.audit/1` geprüft; Werte und Texte haben darin keinen Platz | ME-35-A1, PLT-19-A4 |
+| Eigene Speicherung | der Dienst `me-web` läuft mit schreibgeschütztem Dateisystem und ohne eigenes Volume | ME-36-A1, ME-36-A2 |
+| Schreiben für andere | `prefs` kennt zum Schreiben nur `/api/v1/preferences/me`; ein Schreibversuch für eine andere Person wird technisch gesperrt und protokolliert | PLT-84-A4 |
+| Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
+| Exporte ohne frische Anmeldung | Gesamtexport `/data/export` und Export des Gedächtnisses `/memory/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
+| Ausweis für mehrere Module | ein Tausch mit zwei Zielgruppen wird abgelehnt; ein Ausweis gilt für genau ein Modul | ME-30-A2, ME-30-A3 |
+| Fremde Seiten | schreibende Aufrufe von einer anderen Seite werden abgelehnt | ME-35-A2 |
+<!-- ende abgleich -->
+
+## 5 Verarbeitung
+
+Entwurf für den Eintrag im Verzeichnis der Verarbeitungstätigkeiten (Art. 30 DSGVO). Die
+Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
+`vvt/mein-bereich.md` im Datenschutzpaket).
+
+- **Zweck von `me-web`:** Bedienung. Mein Bereich zeigt und ändert Werte, die die Module
+  halten, und reicht sie an das jeweilige Modul weiter. **Keine eigene Speicherung**; Sitzungen
+  liegen nur im Arbeitsspeicher und enden mit Abmeldung oder Neustart (ME-36-A1, ME-37-A3).
+- **Zweck von `prefs`:** Vorlieben der Person für Benachrichtigung, Sprache, Erscheinungsbild,
+  Zeitzone und gesehene Begrüßungshinweise; Benachrichtigungen der Module richten sich danach
+  (PLT-84-A1, PLT-84-A5).
+- **Betroffene Personen:** angemeldete Beschäftigte und andere Nutzende der Plattform.
+- **Rechtsgrundlage:** Vorschlag Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des
+  Arbeitsmittels); vom Verantwortlichen zu prüfen und festzulegen.
+- **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Protokollzeilen nach der Frist
+  des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
+- **Empfänger:** intern die Module der Plattform; extern niemand.
+
+Speicherort:
+
+<!-- abgleich: speicher -->
+| Ort | Inhalt | Kriterium |
+|---|---|---|
+| Volume `prefs-db` | Datenbank des Dienstes prefs: je Person ein Datensatz mit den Feldern unten und die noch nicht zugestellten Protokollzeilen | PLT-84-A2 |
+<!-- ende abgleich -->
+
+Felder von `prefs` und wer sie außer der Person lesen darf:
+
+<!-- abgleich: prefs -->
+| Feld | Lesbar für Dienste für Benachrichtigungen | Inhalt |
+|---|---|---|
+| `preferred_channel` | ja | bevorzugter Kanal (Mail oder Chatfenster) |
+| `fallback_channel` | ja | Ausweichkanal oder keiner |
+| `fallback_after` | ja | Wartezeit in Minuten bis zum Ausweichen |
+| `quiet_hours` | ja | Ruhezeiten mit Tagen und Uhrzeiten |
+| `time_zone` | ja | Zeitzone |
+| `locale` | nein | Sprache der Oberfläche |
+| `appearance` | nein | hell, dunkel oder wie das System |
+| `welcome_seen` | nein | Zeitpunkt, zu dem ein Begrüßungshinweis gesehen wurde, je Oberfläche |
+<!-- ende abgleich -->
+
+<!-- abgleich: leser -->
+Lesen dürfen außer der Person nur die Dienstkonten `svc-assist-notify`, `svc-flow-notify`
+und `svc-studio-notify` mit der Rolle `prefs-read`; sie halten die Werte höchstens 300
+Sekunden (PLT-84-A2, PLT-84-A3).
+<!-- ende abgleich -->
+
+## 6 Betroffenenrechte
+
+Wie die Person ihre Rechte nach Art. 15 bis 21 DSGVO wahrnimmt. Die Zuordnung je Modul und
+Datenkategorie zeigt Mein Bereich auf der Seite „Meine Daten“ (ME-11-A1, ME-37-A1).
+
+<!-- abgleich: rechte -->
+| Recht | Weg in Mein Bereich oder Antragsweg | Kriterium |
+|---|---|---|
+| Art. 15 Auskunft | Seite „Meine Daten“; Gesamtexport | ME-09-A1, ME-10-A1 |
+| Art. 16 Berichtigung | Einstellungen auf der Seite der Gruppe ändern; Vorlieben über `prefs` | ME-02-A1, PLT-84-A1 |
+| Art. 17 Löschung | je Kategorie selbst löschen, wo das Modul es anbietet; sonst Antrag mit vorbereitetem Text an den hinterlegten Kontakt; Vorlieben werden mit dem Konto gelöscht | ME-11-A2, ME-11-A3 |
+| Art. 18 Einschränkung der Verarbeitung | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
+| Art. 19 Mitteilung an Empfänger | Pflicht des Verantwortlichen; Empfänger sind nur die Module der Plattform (siehe [Verarbeitung](#5-verarbeitung)) | ME-37-A1 |
+| Art. 20 Datenübertragbarkeit | Gesamtexport als ZIP mit JSON-Dateien und Formatbeschreibung je Modul | ME-10-A1, ME-10-A5 |
+| Art. 21 Widerspruch | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
+<!-- ende abgleich -->
+
+## 7 Mitbestimmung
+
+Mein Bereich bietet keine Auswertung über einzelne Personen an und sperrt sie in
+Oberflächen und Schnittstellen; mit Zugriff auf Host oder Datenbanken bleiben Rohdaten
+technisch lesbar (Restwege nach governance GV-27).
+
+- Die protokollierten Vorgänge stehen vollständig in [Abschnitt 3](#3-was-protokolliert-wird),
+  ohne Inhalte (ME-35-A1, ME-35-A3).
+- Restwege: Personen mit Zugriff auf den Host, auf die Datenbank `prefs-db` oder auf die
+  Sicherung können Vorlieben und noch nicht zugestellte Protokollzeilen lesen; die Verwaltung
+  des Anmeldedienstes kann Kennwörter zurücksetzen. Organisatorische Maßnahmen dafür
+  (Zahl der Personen, Protokoll der Zugriffe, Regel in der Betriebsvereinbarung) legt der
+  Betreiber fest (ME-34-A4).
+- Ob die Plattform zur Überwachung geeignet ist im Sinne des § 87 Abs. 1 Nr. 6 BetrVG,
+  beurteilen Arbeitgeber und Betriebsrat
+  (<https://www.gesetze-im-internet.de/betrvg/__87.html>); diese Unterlage liefert dafür die
+  Tatsachen zu Mein Bereich.

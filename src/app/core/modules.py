@@ -423,6 +423,15 @@ class ModuleClient:
         except (TimeoutError, httpx.HTTPError) as exc:
             raise Unreachable(exc.__class__.__name__) from exc
 
+    @staticmethod
+    def _step_up(raw: bytes) -> bool:
+        """A 403 that names `step_up_required` (contract 3.6)."""
+        try:
+            body = parse_json(raw) if raw else None
+        except Malformed:
+            return False
+        return isinstance(body, dict) and contract_code(body) == "step_up_required"
+
     def _log(self, session: Session, module: Module, op: str, result: str) -> None:
         # Who, which module, read or write, result; never a value (concept 3.6).
         access_log.info("sub=%s module=%s op=%s result=%s", session.sub, module.module, op, result)
@@ -888,6 +897,11 @@ class ModuleClient:
             result = "too_large" if str(exc) == "answer too large" else "unreachable"
             self._log(session, module, "export", result)
             return result, None
+        if status == 403 and self._step_up(raw):  # noqa: PLR2004
+            # The module's own check of `auth_time` (ME-33-A2); never "forbidden",
+            # which would hide the module from the person.
+            self._log(session, module, "export", "step_up_required")
+            return "step_up_required", None
         if status in (401, 403):
             self._log(session, module, "export", "forbidden")
             return "forbidden", None

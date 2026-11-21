@@ -91,6 +91,11 @@ class StandInModule:
     reject: dict[str, str] = field(default_factory=dict)  # key -> error code on PUT
     step_up_window: int = 300
     export_padding: int = 0
+    # Memory entries per person; a module with this set holds the category
+    # `memory_entries` in its summary and export (tables keyed by category).
+    memory: dict[str, list[dict[str, Any]]] | None = None
+    # The export answers `step_up_required` to a token whose sign-in is too old.
+    fresh_export: bool = False
     raw_body: bytes | None = None
     # An answer to every write, sent as it is (to test answers beyond the contract).
     raw_write: bytes | None = None
@@ -357,6 +362,17 @@ class StandInModule:
                             "count": count,
                         },
                         {"id": "records", "title": {"de": "Einträge"}, "count": items},
+                        *(
+                            [
+                                {
+                                    "id": "memory_entries",
+                                    "title": {"de": "Gedächtnis", "en": "Memory"},
+                                    "count": len(self.memory.get(sub, [])),
+                                }
+                            ]
+                            if self.memory is not None
+                            else []
+                        ),
                     ],
                 }
             )
@@ -366,12 +382,19 @@ class StandInModule:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
-            data = {
+            if self.fresh_export and not fresh(request):
+                return self.error(403, "step_up_required")
+            data: dict[str, Any] = {
                 "contract": 1,
                 "subject": sub,
                 "data": {g: self.get(sub, g) for g in self.groups if g not in self.collections},
                 "padding": "x" * self.export_padding,
             }
+            if self.memory is not None:
+                data["tables"] = {
+                    "memory_entries": self.memory.get(sub, []),
+                    "person_settings": [{"subject": sub, **self.get(sub, g)} for g in self.groups],
+                }
             return JSONResponse(data)
 
         return app

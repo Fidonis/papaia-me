@@ -62,7 +62,17 @@ module only.
    read-only and is logged as `me.declaration_mismatch`. Sensitive groups may ask for a
    fresh sign-in, which the module checks. A writing request whose `Origin` or
    `Sec-Fetch-Site` names another site is refused, in addition to the form token.
-8. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
+8. **Sensitive operations.** The full export (`/data/export`) and the export
+   of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
+   start from a confirmation form, never from a plain link. With an older
+   sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
+   a fresh sign-in (`prompt=login`, `max_age=300`); back from it the person
+   confirms the same operation once more, and one confirmation runs it once.
+   Cancelling, here or at the sign-in service, changes nothing and returns to
+   the page the operation started from. The module's own check of `auth_time`
+   in the exchanged token stays the control: its `step_up_required` leads
+   through the same fresh sign-in.
+9. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
    and ends the session at the sign-in service. The sign-in service ends
    sessions here through `POST /auth/backchannel-logout` (OpenID Connect
    Back-Channel Logout 1.0); the realm client `papaia-me` names
@@ -96,10 +106,25 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   the key of the writing surface (client `papaia-<surface>`); other keys stay.
 - `PUT /api/v1/preferences/{sub}` is always refused (`403`): a person writes
   only their own record.
-- Every request needs a person's token with exactly the audience
-  `papaia-prefs`, whose `azp` the allow list of the realm sync
-  (`PREFS_AZP_ALLOWLIST_FILE`) releases for the effect. Errors use the shared
-  error envelope; answers are never cached.
+- `GET /api/v1/preferences/{sub}` answers only the service accounts
+  `svc-assist-notify`, `svc-flow-notify` and `svc-studio-notify`, and only
+  with the realm role `prefs-read`. The answer holds exactly
+  `preferred_channel`, `fallback_channel`, `fallback_after`, `quiet_hours`
+  and `time_zone` (defaults for a person who never saved), with
+  `Cache-Control: private, max-age=300`: readers keep the values at most
+  300 s. `fields=<name>,<name>` narrows the answer to some of these fields;
+  any other name, including `locale`, `appearance` and `welcome_seen`, is
+  refused with `403` (`forbidden_or_not_found`). A malformed `sub`, another
+  query parameter or a repeated name gives `400`. A service account never
+  reads `/me` and never writes.
+- `/me` and every write need a person's token; the read above needs a service
+  account's token. Every token must carry exactly the audience
+  `papaia-prefs`, and its `azp` must be released for the effect by the allow
+  list of the realm sync (`PREFS_AZP_ALLOWLIST_FILE`). Errors use the shared
+  error envelope; answers to persons are never cached.
+- Every refusal after the token check (also of a read) leaves one
+  `papaia.audit/1` row with the caller's identity and the correlation id; the
+  `sub` named in the path is not recorded. Allowed reads leave no row.
 - Every write attempt leaves one `papaia.audit/1` row with the correlation id,
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
@@ -116,7 +141,7 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
 | runtime offer | options and bounds a module sends with its values; may only narrow |
 | group | settings saved together, with one version (`etag`) |
 | collection | a group of entries with create, end and renew (e.g. deputies) |
-| fresh sign-in | sign-in with `max_age=0`, asked for by a module before a sensitive write |
+| fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | summary of categories per module and the ZIP export |
 
 ## Development

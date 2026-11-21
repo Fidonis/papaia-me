@@ -28,6 +28,13 @@ semantic versioning.
 
 ### Security
 
+- Fresh sign-in for sensitive operations (ME-33): the full export and the new
+  export of the memory need a sign-in of at most 300 seconds, start from a
+  confirmation form (`POST`, form token) and run once per confirmation after
+  the fresh sign-in; cancelling changes nothing. The step-up asks the sign-in
+  service for `max_age=300`. A module's `step_up_required` on the export is
+  honoured. Each export and each refusal is written as a `papaia.audit/1` line.
+
 - Token exchange goes through the platform kit (`papaia_kit.exchange` 0.1.1,
   vendored with its digest in `kit.lock`): one audience per request, refused
   locally otherwise; the answer is checked against the exchange contract and
@@ -78,6 +85,12 @@ semantic versioning.
   per surface, read and written by the person only through
   `/api/v1/preferences/me` with `If-Match`; every write audited with field
   names only.
+- `GET /api/v1/preferences/{sub}` in `prefs` for the notify service accounts
+  with the realm role `prefs-read`: only `preferred_channel`,
+  `fallback_channel`, `fallback_after`, `quiet_hours` and `time_zone`
+  (optionally narrowed with `fields=`); `locale`, `appearance`, `welcome_seen`,
+  any other attribute and every write by a service account are refused with
+  `forbidden_or_not_found` and audited.
 - papaia-kit 0.1.1, vendored with its digest (`kit.lock`).
 
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF

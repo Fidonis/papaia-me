@@ -6,7 +6,39 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Personal-area contract version 2 next to version 1: declarations are checked
+  against the kit's schema `me-contract.v2` (kit 0.1.2, vendored with its
+  digest in `kit.lock`); modules of version 2 are taken from the platform
+  catalog `platform/services.json` (entry of kind `me`, kit catalog reader,
+  `ME_CATALOG_FILE`). A declaration without its catalog entry, or an entry
+  without a declaration, does not appear; a new module appears without a
+  restart.
+- Module client of version 2: `Idempotency-Key` on every write,
+  `X-Papaia-Correlation-Id` on every call, stale with the current ETag,
+  `conflict` and `undo_expired`, operation id, undo token and receipt,
+  `delete_all` and `undo`; one `papaia.audit/1` caller row per write.
+- Pages: a version 2 module's `conflict` and `undo_expired` are told to the
+  person with what to do next (reload, or that the undo is over) instead of the
+  general refusal.
+
+### Changed
+
+- A refused declaration is logged with file name and JSON Pointer; an
+  unreadable registry keeps its last valid state. A module whose answer names
+  another contract generation than its declaration is shown read-only.
+- The create form's own key is a UUID, so a version 2 module takes it as its
+  `Idempotency-Key`; a key it cannot take is replaced by a fresh one instead of
+  failing the request.
+- `jsonschema` is declared as a direct dependency (the v2 check uses it).
+
 ### Security
+
+- A version 2 declaration whose `exposes` entry belongs to another add-on
+  (catalog `provider`), or names an entry an earlier declaration already
+  took, is refused at `/exposes`; Me never writes to another module under a
+  declaration's title.
 
 - Fresh sign-in for sensitive operations (ME-33): the full export and the new
   export of the memory need a sign-in of at most 300 seconds, start from a

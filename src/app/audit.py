@@ -70,8 +70,10 @@ class AuditLog:
         correlation_id: str | None = None,
         error_code: str | None = None,
         count: int | None = None,
+        catalog_id: str = CATALOG,
     ) -> None:
-        """One operation of a person on the area's sessions.
+        """One operation of a person on the area's sessions, or, with `catalog_id`
+        of a module's entry, one write the area made in that module for the person.
 
         `azp` is the area's client: the session belongs to it, whichever side
         (browser or provider) asked for the operation.
@@ -84,7 +86,7 @@ class AuditLog:
                 "identity_kind": "person",
                 "service_account": None,
                 "azp": self.client_id,
-                "catalog_id": CATALOG,
+                "catalog_id": catalog_id,
                 "operation": operation,
                 "effect": effect,
             }

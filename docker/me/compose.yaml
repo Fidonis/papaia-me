@@ -30,8 +30,10 @@ services:
       ME_SESSION_SECRET: ${ME_SESSION_SECRET:?set ME_SESSION_SECRET}
       ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:8130}
       ME_REGISTRY_FILE: /registry/registry.yaml
+      ME_CATALOG_FILE: /platform/services.json
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro
+      - ${PAPAIA_CONFIG_DIR:-./config}/platform:/platform:ro
     ports:
       - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"
     labels:

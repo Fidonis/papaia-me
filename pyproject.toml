@@ -17,9 +17,11 @@ dependencies = [
     "fastapi>=0.116",
     "httpx>=0.28",
     "jinja2>=3.1.6",
+    # Checks version 2 declarations against the kit's schema (registry.py).
+    "jsonschema>=4.23",
     # Shared contract package: token exchange client, audit event check,
     # check chain, audit writer, error envelope.
-    "papaia-kit==0.1.1",
+    "papaia-kit==0.1.2",
     # Driver of prefs-db (PostgreSQL), pure Python, BSD-3-Clause.
     "pg8000>=1.31",
     "pyjwt>=2.10",
@@ -36,7 +38,7 @@ package = false
 [tool.uv.sources]
 # The kit is vendored with its SHA-256 in kit.lock; it is never resolved from
 # a package index.
-papaia-kit = { path = "vendor/papaia-kit/0.1.1/papaia_kit-0.1.1-py3-none-any.whl" }
+papaia-kit = { path = "vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl" }
 
 [dependency-groups]
 dev = [

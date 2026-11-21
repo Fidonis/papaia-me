@@ -407,3 +407,39 @@ msgstr "Nach Namen suchen (mindestens 2 Zeichen)"
 
 msgid "Choose a person"
 msgstr "Person auswählen"
+
+msgid "Export everything"
+msgstr "Alles exportieren"
+
+msgid "Export the memory"
+msgstr "Gedächtnis exportieren"
+
+msgid "Confirm that it is you"
+msgstr "Bestätigen Sie, dass Sie es sind"
+
+msgid "For “%(action)s” please sign in again for security. Your entries are kept."
+msgstr "Für „%(action)s“ melden Sie sich zur Sicherheit erneut an. Ihre Eingaben bleiben erhalten."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "The fresh sign-in was cancelled. Nothing was carried out."
+msgstr "Die erneute Anmeldung wurde abgebrochen. Es wurde nichts ausgeführt."
+
+msgid "This was already carried out or has expired. Nothing was carried out again."
+msgstr "Dieser Vorgang wurde bereits ausgeführt oder ist abgelaufen. Es wurde nichts erneut ausgeführt."
+
+msgid "The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored."
+msgstr "Die Datei enthält alle Einträge, die die Assistenz in ihrem Gedächtnis über Sie führt, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
+
+msgid "The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored."
+msgstr "Die Datei enthält alles, was die angeschlossenen Module über Sie gespeichert haben, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
+
+msgid "You signed in again. The export starts only when you confirm it."
+msgstr "Sie haben sich erneut angemeldet. Der Export startet erst, wenn Sie ihn bestätigen."
+
+msgid "An export needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first."
+msgstr "Ein Export braucht eine Anmeldung, die höchstens fünf Minuten zurückliegt; sonst werden Sie zuerst um eine erneute Anmeldung gebeten."
+
+msgid "Create the export"
+msgstr "Export erstellen"

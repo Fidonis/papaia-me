@@ -108,6 +108,7 @@ def world(tmp_path: Path) -> World:
                 "holiday": None,
             }
         },
+        memory={},
     )
     files = StandInModule(
         idp=idp,
@@ -155,6 +156,11 @@ def hidden(page: str, name: str) -> str:
 def csrf(client: TestClient, path: str = "/") -> str:
     """The CSRF token from the hidden field of a rendered page."""
     return hidden(client.get(path).text, "csrf_token")
+
+
+def export_zip(client: TestClient) -> Any:
+    """'Alles exportieren' as the confirmation form sends it."""
+    return client.post("/data/export.zip", data={"csrf_token": csrf(client, "/data/export")})
 
 
 def query(location: str) -> dict[str, str]:

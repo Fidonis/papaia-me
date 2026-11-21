@@ -63,6 +63,8 @@ class Session:
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)
+    # Sensitive operations waiting for a fresh sign-in: ticket -> (operation, start).
+    fresh_tickets: dict[str, tuple[str, float]] = field(default_factory=dict, repr=False)
 
 
 @dataclass
@@ -75,6 +77,8 @@ class PendingLogin:
     # Set for a step-up: whose session asked, and its previous sign-in time.
     step_up_session: str | None = field(default=None, repr=False)
     previous_auth_time: int = 0
+    # Where a cancelled step-up returns to: the page the operation started from.
+    cancel: str = "/"
 
 
 def login_cookie(state: str) -> str:

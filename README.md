@@ -36,6 +36,16 @@ module only.
    reported and the current version reloaded. Sensitive groups may ask for a
    fresh sign-in, which the module checks. A writing request whose `Origin` or
    `Sec-Fetch-Site` names another site is refused, in addition to the form token.
+8. **Sensitive operations.** The full export (`/data/export`) and the export
+   of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
+   start from a confirmation form, never from a plain link. With an older
+   sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
+   a fresh sign-in (`prompt=login`, `max_age=300`); back from it the person
+   confirms the same operation once more, and one confirmation runs it once.
+   Cancelling, here or at the sign-in service, changes nothing and returns to
+   the page the operation started from. The module's own check of `auth_time`
+   in the exchanged token stays the control: its `step_up_required` leads
+   through the same fresh sign-in.
 7. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
    and ends the session at the sign-in service. The sign-in service ends
    sessions here through `POST /auth/backchannel-logout` (OpenID Connect
@@ -105,7 +115,7 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
 | runtime offer | options and bounds a module sends with its values; may only narrow |
 | group | settings saved together, with one version (`etag`) |
 | collection | a group of entries with create, end and renew (e.g. deputies) |
-| fresh sign-in | sign-in with `max_age=0`, asked for by a module before a sensitive write |
+| fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | summary of categories per module and the ZIP export |
 
 ## Development

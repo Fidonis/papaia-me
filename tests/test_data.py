@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, make_settings, sign_in
+from conftest import PUBLIC_URL, World, export_zip, make_settings, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -51,7 +51,7 @@ def test_completeness_is_never_claimed(anna: TestClient) -> None:
 
 @pytest.mark.concept("3.5")
 def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, world: World) -> None:
-    r = anna.get("/data/export.zip")
+    r = export_zip(anna)
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
     assert "attachment" in r.headers["content-disposition"]
@@ -73,7 +73,7 @@ def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, wor
 
 @pytest.mark.concept("3.5")
 def test_nothing_of_the_export_is_stored(anna: TestClient, world: World) -> None:
-    anna.get("/data/export.zip")
+    export_zip(anna)
     assert list(world.config_dir.rglob("*")) == [
         world.config_dir / "personal-settings",
         world.config_dir / "personal-settings" / "registry.yaml",
@@ -88,7 +88,7 @@ def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
         create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
     ) as c:
         sign_in(c, world.idp, "anna")
-        archive = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+        archive = zipfile.ZipFile(io.BytesIO(export_zip(c).content))
     index = json.loads(archive.read("index.json"))
     assert {m["module"]: m["status"] for m in index["modules"]}["flow"] == "too_large"
     assert "flow.json" not in archive.namelist()
@@ -96,7 +96,7 @@ def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
 
 @pytest.mark.concept("3.5")
 def test_export_needs_a_session(client: TestClient) -> None:
-    assert client.get("/data/export.zip").status_code == 303
+    assert client.post("/data/export.zip", data={"csrf_token": "x"}).status_code == 303
 
 
 DEEP = b"[" * 100_000 + b"]" * 100_000
@@ -126,7 +126,7 @@ def test_a_deeply_nested_export_marks_that_module_invalid_and_the_rest_is_kept(
         raise_server_exceptions=True,
     ) as c:
         sign_in(c, world.idp, "anna")
-        archive = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+        archive = zipfile.ZipFile(io.BytesIO(export_zip(c).content))
         index = json.loads(archive.read("index.json"))
         assert {m["module"]: m["status"] for m in index["modules"]} == {
             "flow": "included",

@@ -4,8 +4,13 @@
 <h1 class="font-brand text-2xl font-bold">{{ _("What the platform knows about me") }}</h1>
 <p class="mt-1">{{ _("This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area.") }}</p>
 
+{% if notice %}
+<div role="status" class="alert alert-info mt-4"><p>{{ notice }}</p></div>
+{% endif %}
+
 <div class="mt-4 flex flex-wrap gap-3">
-  <a class="btn btn-primary" href="/data/export.zip">{{ _("Export everything (ZIP)") }}</a>
+  <a class="btn btn-primary" href="/data/export">{{ _("Export everything (ZIP)") }}</a>
+  <a class="btn" href="/memory/export">{{ _("Export the memory") }}</a>
 </div>
 <p class="mt-1 text-sm">{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 

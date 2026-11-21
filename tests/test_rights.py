@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, csrf, sign_in
+from conftest import PUBLIC_URL, World, csrf, export_zip, sign_in
 from standins.idp import PEOPLE
 
 ANNA, BEN = PEOPLE["anna"].sub, PEOPLE["ben"].sub
@@ -43,7 +43,7 @@ def test_no_request_to_a_module_carries_a_person_id(
         c.get("/m/flow/notifications")
         c.get("/m/flow/deputies")
         c.get("/data")
-        c.get("/data/export.zip")
+        export_zip(c)
         token = csrf(c, "/m/assist/assistant")
         c.post(
             "/m/assist/assistant",
@@ -102,7 +102,7 @@ def test_export_contains_only_the_own_data(
 ) -> None:
     a, b = two
     for client, own, other in ((a, ANNA, BEN), (b, BEN, ANNA)):
-        archive = zipfile.ZipFile(io.BytesIO(client.get("/data/export.zip").content))
+        archive = zipfile.ZipFile(io.BytesIO(export_zip(client).content))
         for name in archive.namelist():
             text = archive.read(name).decode()
             assert other not in text

@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
+from app.auth.fresh import CANCELLED
 from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, pkce_pair
 from app.auth.session import (
     COOKIE,
@@ -47,7 +48,12 @@ MAX_BACKCHANNEL_BODY = 32 * 1024
 
 
 def _start(
-    request: Request, next_path: str, *, step_up_session: str | None, previous: int
+    request: Request,
+    next_path: str,
+    *,
+    step_up_session: str | None,
+    previous: int,
+    cancel: str = "/",
 ) -> Response:
     settings: Settings = request.app.state.settings
     oidc: OIDCClient = request.app.state.oidc
@@ -63,6 +69,7 @@ def _start(
             created=time.time(),
             step_up_session=step_up_session,
             previous_auth_time=previous,
+            cancel=safe_next(cancel),
         )
     )
     url = oidc.authorize_url(state, challenge, nonce, step_up=step_up_session is not None)
@@ -89,12 +96,35 @@ async def login(request: Request, next: str = "/") -> Response:  # noqa: A002
 
 
 @router.get("/step-up")
-async def step_up(request: Request, next: str = "/") -> Response:  # noqa: A002
-    """A fresh sign-in, asked for when a module answers `step_up_required`."""
+async def step_up(request: Request, next: str = "/", cancel: str = "/") -> Response:  # noqa: A002
+    """A fresh sign-in, asked for when a module answers `step_up_required` or a
+    sensitive operation finds the session's sign-in too old (MF-20)."""
     session = current_session(request)
     if session is None:
         return login_redirect(safe_next(next))
-    return _start(request, next, step_up_session=session.id, previous=session.auth_time)
+    return _start(
+        request, next, step_up_session=session.id, previous=session.auth_time, cancel=cancel
+    )
+
+
+def _step_up_cancelled(request: Request, seal: PendingSeal, state: str) -> Response | None:
+    """The person cancelled a fresh sign-in at the provider (ME-33-A3).
+
+    Nothing changes: the session stays as it was, the sign-in in progress is
+    dropped and the page the operation started from is shown again.
+    """
+    cookie = login_cookie(state)
+    sealed = request.cookies.get(cookie, "")
+    pending = seal.open(state, sealed) if sealed else None
+    if pending is None or pending.step_up_session is None:
+        return None
+    session = current_session(request)
+    if session is None or session.id != pending.step_up_session:
+        return None
+    session.flash[pending.cancel] = CANCELLED
+    response = RedirectResponse(pending.cancel, 303)
+    response.delete_cookie(cookie, path="/auth")
+    return response
 
 
 @router.get("/callback")
@@ -106,11 +136,12 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     sessions: SessionStore = request.app.state.sessions
     oidc: OIDCClient = request.app.state.oidc
     failed = _("The sign-in could not be completed. Please start again.")
+    seal: PendingSeal = request.app.state.pending
     if error:
         # The provider's text is not shown: it is input from the address bar.
         log.info("sign-in ended by the provider")
-        return error_page(request, 400, _("Sign-in failed"), failed)
-    seal: PendingSeal = request.app.state.pending
+        cancelled = _step_up_cancelled(request, seal, state) if state else None
+        return cancelled or error_page(request, 400, _("Sign-in failed"), failed)
     cookie = login_cookie(state) if state else ""
     sealed = request.cookies.get(cookie, "") if cookie else ""
     pending = seal.open(state, sealed) if sealed else None

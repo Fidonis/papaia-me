@@ -179,7 +179,7 @@ def test_step_up_asks_the_provider_for_a_fresh_sign_in(client: TestClient, world
     r = client.get("/auth/step-up", params={"next": "/m/flow/deputies"})
     assert r.status_code == 302
     q = query(r.headers["location"])
-    assert q["prompt"] == "login" and q["max_age"] == "0"
+    assert q["prompt"] == "login" and q["max_age"] == "300"
 
 
 @pytest.mark.concept("3.6")

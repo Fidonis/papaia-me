@@ -41,6 +41,13 @@ EXTERNAL_HOSTS = frozenset({"eur-lex.europa.eu", "www.gesetze-im-internet.de"})
 
 # Same patterns as the core's package check (governance GV-23).
 CLAIM = re.compile(r"technisch gesperrt|nicht möglich", re.IGNORECASE)
+_IMPOSSIBLE = re.compile(r"nicht möglich|unmöglich|ausgeschlossen", re.IGNORECASE)
+_EVALUATION = re.compile(
+    r"auswert|aufschlüssel|kontroll|überwach|verhalten|leistung|statistik|nutzung|"
+    r"(?:nach|je|über) (?:einzelne[rn]? )?Person",
+    re.IGNORECASE,
+)
+_CLAUSE = re.compile(r"[.;|]\s")
 CRITERION = re.compile(r"\b(?:[A-Z]{2,4}-)+[A-Z]?\d+(?:-[A-Z]?\d+)*\b")
 
 # Wording of the sentence on codetermination (modul-me MF-33, RE-17).
@@ -224,6 +231,25 @@ def test_every_claim_of_a_technical_lock_names_a_criterion() -> None:
         if CLAIM.search(line) and not CRITERION.search(line) and not line.startswith("#")
     ]
     assert bare == []
+
+
+def test_no_claim_of_impossibility_about_evaluating_persons() -> None:
+    # RE-17 / governance GV-27: a lock on evaluating or monitoring persons is
+    # worded as "nicht angeboten und gesperrt", never as "nicht möglich".
+    offending = [
+        clause.strip()
+        for path in (DOCUMENT, REVIEW)
+        for clause in _CLAUSE.split(" ".join(_text(path).split()))
+        if _IMPOSSIBLE.search(clause) and _EVALUATION.search(clause)
+    ]
+    assert offending == []
+
+
+def test_no_bare_protokoll_where_the_audit_log_is_meant() -> None:
+    # Glossary RE-18: "Audit-Log", not "Protokoll"; the verb "protokollieren"
+    # and the core's file name `protokollierung.md` stay.
+    text = re.sub(r"`[^`]*`", "", _text(DOCUMENT) + _text(REVIEW))
+    assert re.findall(r"\bProtokoll\w*", text) == []
 
 
 @pytest.mark.parametrize("block", ["zeigt", "sicht", "protokoll", "gesperrt", "rechte"])

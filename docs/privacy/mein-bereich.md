@@ -46,8 +46,8 @@ dann ausdrücklich als unvollständig (ME-09-A3).
 | Verwaltung (Rolle Administration) | in Mein Bereich nur die eigenen Daten; es gibt kein Bedienelement und keine Adresse, um eine andere Person zu wählen | ME-34-A1 |
 | andere Module und Dienste | keine Daten aus Mein Bereich; jeder Ausweis gilt für genau ein Modul, ein für ein Modul getauschter Ausweis wird von einem anderen abgelehnt | ME-30-A1, ME-30-A3 |
 | Dienste für Benachrichtigungen | aus `prefs` nur die Benachrichtigungsfelder und die Zeitzone einer Person, lesend, mit eigener Rolle (siehe [Verarbeitung](#5-verarbeitung)) | PLT-84-A1, PLT-84-A3 |
-| Rolle Audit-Prüfung | die Protokollzeilen nach [Abschnitt 3](#3-was-protokolliert-wird) im zentralen Audit, nach den Regeln des Kerns | PLT-64-A1, PLT-64-A2 |
-| Personen mit Zugriff auf Host, Datenbank oder Sicherung | technisch die Rohdaten von `prefs` und die Protokolle (Restwege, siehe [Mitbestimmung](#7-mitbestimmung)) | ME-34-A4, ME-36-A1 |
+| Rolle Audit-Prüfung | die Zeilen im Audit-Log nach [Abschnitt 3](#3-was-protokolliert-wird) im zentralen Audit, nach den Regeln des Kerns | PLT-64-A1, PLT-64-A2 |
+| Personen mit Zugriff auf Host, Datenbank oder Sicherung | technisch die Rohdaten von `prefs` und die Zeilen im Audit-Log (Restwege, siehe [Mitbestimmung](#7-mitbestimmung)) | ME-34-A4, ME-36-A1 |
 <!-- ende abgleich -->
 
 Mein Bereich zeigt Seiten mit Personendaten mit dem Kopf `Cache-Control: no-store`; nach dem
@@ -95,8 +95,8 @@ enthalten; sie wird mit dem Abnahmekriterium PLT-68-A6 nachgewiesen.
 | Sperre | Wie | Kriterium |
 |---|---|---|
 | Daten anderer Personen | jede Adresse und jeder Export gilt nur für die angemeldete Person; eine Person über Parameter oder Kopfzeilen zu wählen ist nicht möglich | ME-32-A2, ME-32-A3, ME-34-A1 |
-| Auswertung „Nutzung je Person“ | Mein Bereich und `prefs` haben keinen Endpunkt für Kennzahlen (`/metrics`) und keinen Abruf von Nutzung, Statistik oder Berichten; eine Aufschlüsselung nach Person ist nicht möglich | ME-35-A3 |
-| Inhalte im Protokoll | jede Protokollzeile wird vor dem Schreiben gegen das Schema `papaia.audit/1` geprüft; Werte und Texte haben darin keinen Platz | ME-35-A1, PLT-19-A4 |
+| Auswertung „Nutzung je Person“ | Mein Bereich und `prefs` haben keinen Endpunkt für Kennzahlen (`/metrics`) und keinen Abruf von Nutzung, Statistik oder Berichten; eine Auswertung nach Person wird in Oberflächen und Schnittstellen von Mein Bereich und `prefs` nicht angeboten und ist dort gesperrt; mit Zugriff auf Host oder Datenbanken bleiben Rohdaten lesbar (siehe [Mitbestimmung](#7-mitbestimmung)) | ME-35-A3 |
+| Inhalte im Audit-Log | jede Zeile im Audit-Log wird vor dem Schreiben gegen das Schema `papaia.audit/1` geprüft; Werte und Texte haben darin keinen Platz | ME-35-A1, PLT-19-A4 |
 | Eigene Speicherung | der Dienst `me-web` läuft mit schreibgeschütztem Dateisystem und ohne eigenes Volume | ME-36-A1, ME-36-A2 |
 | Schreiben für andere | `prefs` kennt zum Schreiben nur `/api/v1/preferences/me`; ein Schreibversuch für eine andere Person wird technisch gesperrt und protokolliert | PLT-84-A4 |
 | Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
@@ -120,7 +120,7 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
 - **Betroffene Personen:** angemeldete Beschäftigte und andere Nutzende der Plattform.
 - **Rechtsgrundlage:** Vorschlag Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des
   Arbeitsmittels); vom Verantwortlichen zu prüfen und festzulegen.
-- **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Protokollzeilen nach der Frist
+- **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
 - **Empfänger:** intern die Module der Plattform; extern niemand.
 
@@ -129,7 +129,7 @@ Speicherort:
 <!-- abgleich: speicher -->
 | Ort | Inhalt | Kriterium |
 |---|---|---|
-| Volume `prefs-db` | Datenbank des Dienstes prefs: je Person ein Datensatz mit den Feldern unten und die noch nicht zugestellten Protokollzeilen | PLT-84-A2 |
+| Volume `prefs-db` | Datenbank des Dienstes prefs: je Person ein Datensatz mit den Feldern unten und die noch nicht zugestellten Zeilen für das Audit-Log | PLT-84-A2 |
 <!-- ende abgleich -->
 
 Felder von `prefs` und wer sie außer der Person lesen darf:
@@ -179,9 +179,9 @@ technisch lesbar (Restwege nach governance GV-27).
 - Die protokollierten Vorgänge stehen vollständig in [Abschnitt 3](#3-was-protokolliert-wird),
   ohne Inhalte (ME-35-A1, ME-35-A3).
 - Restwege: Personen mit Zugriff auf den Host, auf die Datenbank `prefs-db` oder auf die
-  Sicherung können Vorlieben und noch nicht zugestellte Protokollzeilen lesen; die Verwaltung
+  Sicherung können Vorlieben und noch nicht zugestellte Zeilen für das Audit-Log lesen; die Verwaltung
   des Anmeldedienstes kann Kennwörter zurücksetzen. Organisatorische Maßnahmen dafür
-  (Zahl der Personen, Protokoll der Zugriffe, Regel in der Betriebsvereinbarung) legt der
+  (Zahl der Personen, Audit-Log der Zugriffe, Regel in der Betriebsvereinbarung) legt der
   Betreiber fest (ME-34-A4).
 - Ob die Plattform zur Überwachung geeignet ist im Sinne des § 87 Abs. 1 Nr. 6 BetrVG,
   beurteilen Arbeitgeber und Betriebsrat

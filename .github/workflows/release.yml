@@ -1,0 +1,111 @@
+name: Release
+
+# Publishes the image only for a version tag vX.Y.Z; a branch, a pull request or
+# a manual run publishes nothing (docs/release.md).
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  image:
+    name: Signed multi-arch image with SBOM
+    # Second guard besides the trigger: never publish from anything but a tag.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/fidonis/papaia-me
+      # The repository the core reads image signatures from
+      # (compat/image-signatures.yaml of the core).
+      COSIGN_REPOSITORY: ghcr.io/fidonis/papaia-signatures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install
+        run: uv sync --locked
+      # Tag = project version, dated CHANGELOG section, license list.
+      - name: Check the tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run --locked python scripts/check_release.py --tag "${TAG}"
+          echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/me/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=min
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+      # cosign 2 writes the signature under the tag sha256-<hex>.sig, the
+      # format the core verifies; the test fixture was made with this version.
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+        with:
+          cosign-release: v2.4.1
+      - name: Sign by digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "unexpected digest" >&2; exit 1; }
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${IMAGE}@${DIGEST}"
+          cosign public-key --key env://COSIGN_PRIVATE_KEY > cosign.pub
+      - name: Verify signature and SBOM
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign verify --key cosign.pub "${IMAGE}@${DIGEST}" > /dev/null
+          cosign download signature "${IMAGE}@${DIGEST}" > signatures.jsonl
+          uv run --locked python scripts/verify_signature.py --key cosign.pub \
+            --digest "${DIGEST}" --reference "${IMAGE}" --download signatures.jsonl
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}" \
+            --format '{{ json .SBOM }}' > sbom.json
+          jq -e '."linux/amd64".SPDX and ."linux/arm64".SPDX' sbom.json > /dev/null
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          fingerprint="$(openssl pkey -pubin -in cosign.pub -outform DER | sha256sum | cut -d' ' -f1)"
+          {
+            echo "### ${IMAGE}:${VERSION}"
+            echo
+            echo "- Digest: \`${DIGEST}\`"
+            echo "- Pin: \`${IMAGE}:${VERSION}@${DIGEST}\`"
+            echo "- Key fingerprint (SHA-256 of the DER public key): \`${fingerprint}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

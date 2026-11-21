@@ -23,7 +23,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-assets check-golden lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-assets check-golden lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -44,6 +44,10 @@ check-licenses: ## License allowlist for the locked Python environment
 .PHONY: check-base-images
 check-base-images: ## Base images pinned by version and digest and listed in THIRD_PARTY_LICENSES.md
 	$(UV_RUN) python scripts/check_base_images.py
+
+.PHONY: check-release
+check-release: ## One version in pyproject.toml, Makefile, Dockerfile label and compose file
+	$(UV_RUN) python scripts/check_release.py
 
 .PHONY: check-assets
 check-assets: ## Vendored front end assets match their SHA-256 sums
@@ -104,8 +108,11 @@ requirements: ## Export the hashed runtime requirements of the image
 assets: ## Rebuild the front end assets into src/app/static (needs Docker)
 	scripts/build_assets.sh
 
-IMAGE ?= ghcr.io/fidonis/papaia-me:0.1.0
+# The version lives in pyproject.toml only (scripts/check_release.py).
+VERSION := $(shell sed -n 's/^version = "\([^"]*\)"$$/\1/p' pyproject.toml)
+IMAGE ?= ghcr.io/fidonis/papaia-me:$(VERSION)
 
 .PHONY: image
-image: ## Build the image ghcr.io/fidonis/papaia-me:0.1.0 (local only, never pushed)
-	docker build -f docker/me/Dockerfile -t $(IMAGE) .
+image: ## Build the image ghcr.io/fidonis/papaia-me:<version> (local only, never pushed)
+	docker build -f docker/me/Dockerfile --build-arg VERSION=$(VERSION) \
+		--build-arg REVISION=$$(git rev-parse HEAD) -t $(IMAGE) .

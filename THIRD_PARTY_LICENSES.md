@@ -36,6 +36,7 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | types-pyyaml | Apache-2.0 | Type stubs |
 | yamllint | GPL-3.0-or-later | Standalone tool, runs only in development and CI; not imported, not shipped |
 | gitleaks | MIT | Secret scan in CI; release binary pinned by version and sha256 in the workflow |
+| cosign | Apache-2.0 | Signs and verifies the image in the release workflow; release 2.4.1 installed by the pinned installer action |
 | osv-scanner | Apache-2.0 | Vulnerability scan of `uv.lock` in CI; release binary pinned by version and sha256 |
 
 ## Container images

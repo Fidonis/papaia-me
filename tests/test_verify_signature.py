@@ -9,10 +9,9 @@ import sys
 from pathlib import Path
 
 import pytest
+import verify_signature as vs
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
-
-import verify_signature as vs
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "scripts/verify_signature.py"

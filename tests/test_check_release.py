@@ -9,10 +9,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import check_release as cr
 import pytest
 import yaml
-
-import check_release as cr
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "scripts/check_release.py"
@@ -73,6 +72,13 @@ def test_a_compose_image_with_another_version_fails(tmp_path: Path) -> None:
     assert any("compose" in e for e in cr.check(root, tag=None))
 
 
+def test_a_compose_build_argument_with_another_version_fails(tmp_path: Path) -> None:
+    root = copy_repo(tmp_path)
+    compose = root / "docker/me/compose.yaml"
+    compose.write_text(compose.read_text().replace('VERSION: "0.1.0"', 'VERSION: "0.0.9"'))
+    assert any("build argument" in e for e in cr.check(root, tag=None))
+
+
 @pytest.mark.parametrize("image", ["papaia-me:latest", "papaia-me:main", "papaia-me"])
 def test_a_floating_compose_image_fails(tmp_path: Path, image: str) -> None:
     root = copy_repo(tmp_path)
@@ -94,9 +100,7 @@ def test_a_dockerfile_without_the_version_label_fails(tmp_path: Path) -> None:
 def test_a_makefile_with_a_fixed_image_version_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     makefile = root / "Makefile"
-    makefile.write_text(
-        makefile.read_text().replace("papaia-me:$(VERSION)", "papaia-me:0.1.0", 1)
-    )
+    makefile.write_text(makefile.read_text().replace("papaia-me:$(VERSION)", "papaia-me:0.1.0", 1))
     assert any("Makefile" in e for e in cr.check(root, tag=None))
 
 
@@ -172,7 +176,8 @@ def load(path: Path) -> dict[str, Any]:
 
 def triggers(workflow: dict[str, Any]) -> Any:
     # PyYAML reads the bare key `on` as the boolean True.
-    return workflow.get("on", workflow.get(True))
+    keys: dict[Any, Any] = workflow
+    return keys.get("on", keys.get(True))
 
 
 def steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:

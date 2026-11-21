@@ -32,6 +32,15 @@ semantic versioning.
 
 ### Added
 
+- Release workflow for tags `vX.Y.Z` only: multi-arch image (`linux/amd64`,
+  `linux/arm64`) with SBOM, signed by digest with the release key into
+  `ghcr.io/fidonis/papaia-signatures`, verified after signing
+  (`docs/release.md`). `scripts/verify_signature.py` checks a downloaded
+  signature without cosign.
+- One version in `pyproject.toml`; the image carries it in the label
+  `org.opencontainers.image.version`, and `make check-release` fails when the
+  Makefile, the Dockerfile or the compose file name another one.
+
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF
   protection, sign-out at the sign-in service.
 - Token exchange with exactly one audience per module and a check of every

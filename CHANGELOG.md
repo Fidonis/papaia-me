@@ -6,6 +6,26 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Personal-area contract version 2 next to version 1: declarations are checked
+  against the kit's schema `me-contract.v2` (kit 0.1.2, vendored with its
+  digest in `kit.lock`); modules of version 2 are taken from the platform
+  catalog `platform/services.json` (entry of kind `me`, kit catalog reader,
+  `ME_CATALOG_FILE`). A declaration without its catalog entry, or an entry
+  without a declaration, does not appear; a new module appears without a
+  restart.
+- Module client of version 2: `Idempotency-Key` on every write,
+  `X-Papaia-Correlation-Id` on every call, stale with the current ETag,
+  `conflict` and `undo_expired`, operation id, undo token and receipt,
+  `delete_all` and `undo`; one `papaia.audit/1` caller row per write.
+
+### Changed
+
+- A refused declaration is logged with file name and JSON Pointer; an
+  unreadable registry keeps its last valid state. A module whose answer names
+  another contract generation than its declaration is shown read-only.
+
 ### Security
 
 - Token exchange goes through the platform kit (`papaia_kit.exchange` 0.1.1,

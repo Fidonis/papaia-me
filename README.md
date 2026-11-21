@@ -21,22 +21,48 @@ module only.
    the modules, their groups and fields; the area mounts it read-only and
    re-reads it when it changes. Field types form a closed set: `boolean`, `choice`, `multi_choice`,
    `ordered_multi_choice`, `integer`, `text`, `time_range`, `date`, `person`.
-3. **One token per module.** For each call the area exchanges its token
+   Contract version 1 and version 2 run side by side (`API_MIN = 1`,
+   `API_CURRENT = 2`). A version 2 declaration is checked against the schema
+   `me-contract.v2.schema.json` of the vendored platform kit (no copy in this
+   repository); it adds `multiline_text`, `datetime`, `recurrence` and
+   `provenance` (shown as text here and changed in the module for now),
+   `editable` and `content` per field, group roles, the operations `update`,
+   `delete` and `delete_all`, and data categories. A refused declaration is
+   logged with the file name and the JSON Pointer of the place; the other
+   modules stay, and an unreadable registry keeps its last valid state. A
+   declaration of a newer version is shown read-only.
+3. **Catalog.** Which modules of version 2 exist comes from the platform
+   catalog `platform/services.json` (`ME_CATALOG_FILE`, default
+   `$PAPAIA_CONFIG_DIR/platform/services.json`), read with the kit's catalog
+   reader (schema, `content_hash`, last valid state, checked at most every
+   30 s). A declaration names its catalog entry of kind `me` in `exposes`;
+   address, base path and audience come from that entry only. A declaration
+   without that entry does not appear, nor does an entry without a
+   declaration; a new module appears within 60 s without a restart. A stopped
+   module is listed and shown as not reachable.
+4. **One token per module.** For each call the area exchanges its token
    through the platform kit's exchange client (`audience` and
    `scope=aud-<audience>`, never two audiences) for a token with exactly the
    module's audience (at most 300 s) and checks the issued token (signature,
    issuer, audience, `azp`, `sub`, `sid`, lifetime) before it is used. The
    module takes the person from `sub`.
-4. **Forms.** A module may narrow the declared options and bounds at runtime;
+5. **Forms.** A module may narrow the declared options and bounds at runtime;
    an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
-5. **Partial operation.** A module that does not answer within two seconds is
+6. **Partial operation.** A module that does not answer within two seconds is
    shown as "derzeit nicht erreichbar"; nothing can be saved there, the other
    modules work as usual.
-6. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
-   reported and the current version reloaded. Sensitive groups may ask for a
+7. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
+   reported and the current version reloaded. Version 2 writes also carry an
+   `Idempotency-Key` (a UUID as a structured-field string) and every call an
+   `X-Papaia-Correlation-Id`; the answer tells apart stale (with the current
+   ETag), a reused key (`conflict`) and an expired undo, and carries the
+   operation id, the undo token or the deletion receipt. Each write leaves one
+   `papaia.audit/1` row of the caller with that correlation id and without
+   values. A runtime entry beyond a version 2 declaration leaves the group
+   read-only and is logged as `me.declaration_mismatch`. Sensitive groups may ask for a
    fresh sign-in, which the module checks. A writing request whose `Origin` or
    `Sec-Fetch-Site` names another site is refused, in addition to the form token.
-7. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
+8. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
    and ends the session at the sign-in service. The sign-in service ends
    sessions here through `POST /auth/backchannel-logout` (OpenID Connect
    Back-Channel Logout 1.0); the realm client `papaia-me` names

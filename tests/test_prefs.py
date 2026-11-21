@@ -124,6 +124,9 @@ def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Store]:
             "papaia-me": ["read", "write"],
             "papaia-flow": ["read", "write"],
             "svc-assist-notify": ["read"],
+            "svc-flow-notify": ["read"],
+            # Released for reading but no reader of preferences (D-02 route table).
+            "svc-flow-events": ["read"],
         },
     )
     settings = PrefsSettings(
@@ -462,3 +465,165 @@ def test_the_outbox_is_delivered_while_the_service_runs(store: Store) -> None:
     assert store.audit_rows() == []
     delivered = [json.loads(line) for b in store.transport.bodies for line in b.splitlines()]
     assert [row["effect"] for row in delivered] == ["write"]
+
+
+# -- PLT-84-A1/A3 (wording Ä-13): service accounts read notification fields only --------
+
+NOTIFY_READERS = ("svc-assist-notify", "svc-flow-notify")
+NOTIFICATION_FIELDS = ("preferred_channel", "fallback_channel", "fallback_after", "quiet_hours")
+SERVICE_SUB = "5e1f0c2d-0000-4000-8000-0000000000c1"
+
+
+def _of(sub: str) -> str:
+    return f"/api/v1/preferences/{sub}"
+
+
+def _service(store: Store, azp: str = "svc-assist-notify", **kw: Any) -> dict[str, str]:
+    kw.setdefault("roles", ["prefs-read"])
+    return store.auth(SERVICE_SUB, azp=azp, person=False, **kw)
+
+
+@pytest.mark.parametrize("azp", NOTIFY_READERS)
+def test_notify_accounts_read_exactly_the_notification_fields_and_time_zone(
+    store: Store, azp: str
+) -> None:
+    assert store.write(ANNA, ANNA_NOTIFICATIONS).status_code == 200
+    assert store.write(ANNA, {"locale": "en", "appearance": "dark"}).status_code == 200
+    r = store.client.get(_of(ANNA), headers=_service(store, azp, correlation="c-read-1"))
+    assert r.status_code == 200, r.text
+    # Exactly these values and no further field (Ä-13 A1).
+    assert r.json() == ANNA_NOTIFICATIONS
+    assert r.headers[CORRELATION] == "c-read-1"
+    # Readers keep the values at most 300 s (D-02).
+    assert r.headers["Cache-Control"] == "private, max-age=300"
+    assert "ETag" not in r.headers
+
+
+def test_a_person_who_never_saved_is_read_with_the_defaults(store: Store) -> None:
+    r = store.client.get(_of(BEN), headers=_service(store))
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {*NOTIFICATION_FIELDS, "time_zone"}
+    assert (body["preferred_channel"], body["time_zone"]) == ("mail", "Europe/Berlin")
+
+
+def test_a_reader_may_ask_for_some_of_the_fields(store: Store) -> None:
+    store.write(ANNA, ANNA_NOTIFICATIONS)
+    r = store.client.get(
+        _of(ANNA), params={"fields": "time_zone,quiet_hours"}, headers=_service(store)
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "quiet_hours": ANNA_NOTIFICATIONS["quiet_hours"],
+        "time_zone": "Europe/Berlin",
+    }
+
+
+@pytest.mark.parametrize("azp", NOTIFY_READERS)
+def test_a3_a_notify_accounts_cannot_write_annas_preferences(store: Store, azp: str) -> None:
+    before = store.read(ANNA)
+    for path in (_of(ANNA), ME):
+        r = store.client.put(
+            path,
+            json={"preferred_channel": "chat_window", "fallback_channel": "mail"},
+            headers=_service(store, azp, if_match=f'"{before["etag"]}"', correlation="c-a3a"),
+        )
+        assert r.status_code == 403, (path, r.text)
+        assert r.json()["class"] == "forbidden_or_not_found"
+    assert store.read(ANNA) == before
+    denied = [row for row in store.audit_rows() if row["result"] == "denied"]
+    assert len(denied) == 2
+    for row in denied:
+        assert (row["effect"], row["correlation_id"]) == ("write", "c-a3a")
+        assert (row["identity_kind"], row["service_account"]) == ("service", azp)
+
+
+@pytest.mark.parametrize(
+    "fields", ["email", "name", "sub", "etag", "updated_at", "time_zone,email", "", ","]
+)
+def test_a3_b_notify_accounts_cannot_read_another_attribute(store: Store, fields: str) -> None:
+    r = store.client.get(_of(ANNA), params={"fields": fields}, headers=_service(store))
+    assert r.status_code == 403, r.text
+    assert r.json()["class"] == "forbidden_or_not_found"
+
+
+def test_a3_b_notify_accounts_cannot_read_the_whole_record(store: Store) -> None:
+    r = store.client.get(ME, headers=_service(store))
+    assert r.status_code == 403
+    assert r.json()["class"] == "forbidden_or_not_found"
+
+
+@pytest.mark.parametrize("field", ["locale", "appearance", "welcome_seen"])
+def test_a3_c_notify_accounts_cannot_read_language_appearance_or_welcome(
+    store: Store, field: str
+) -> None:
+    store.write(ANNA, {"locale": "en", "appearance": "dark"})
+    store.write(ANNA, {"welcome_seen": {"me": "2026-11-21T09:30:00Z"}})
+    for fields in (field, f"preferred_channel,{field}"):
+        r = store.client.get(
+            _of(ANNA), params={"fields": fields}, headers=_service(store, correlation="c-a3c")
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["class"] == "forbidden_or_not_found"
+        for value in ('"en"', '"dark"', "2026-11-21"):
+            assert value not in r.text
+    denied = [row for row in store.audit_rows() if row["result"] == "denied"]
+    assert len(denied) == 2
+    for row in denied:
+        assert (row["effect"], row["operation"]) == ("read", "read_notifications")
+        assert row["error_code"] == "PK-ACCESS-001"
+        assert row["correlation_id"] == "c-a3c"
+        # The reader's own identity; the person named in the path is not recorded.
+        assert (row["sub"], row["service_account"]) == (SERVICE_SUB, "svc-assist-notify")
+        assert ANNA not in json.dumps(row)
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({"azp": "svc-flow-events", "person": False, "roles": ["prefs-read"]}, 403),
+        ({"azp": "svc-assist-notify", "person": False}, 403),
+        ({"azp": "svc-assist-notify", "person": False, "roles": ["prefs-write"]}, 403),
+        ({"azp": "papaia-me", "roles": ["prefs-read"]}, 403),
+        ({"azp": "papaia-studio", "person": False, "roles": ["prefs-read"]}, 401),
+    ],
+    ids=["not-a-reader", "no-role", "other-role", "person", "not-released"],
+)
+def test_only_notify_accounts_with_the_read_role_read(
+    store: Store, headers: dict[str, Any], status: int
+) -> None:
+    store.write(ANNA, ANNA_NOTIFICATIONS)
+    sub = ANNA if headers.get("person", True) else SERVICE_SUB
+    r = store.client.get(_of(ANNA), headers=store.auth(sub, **headers))
+    assert r.status_code == status, r.text
+    assert "quiet_hours" not in r.text
+    reads = [row["result"] for row in store.audit_rows() if row["effect"] == "read"]
+    # A refusal before the identity is known goes to the service log (kit KIT-005).
+    assert reads == (["denied"] if status == 403 else [])
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/v1/preferences/" + "a" * 256, {}),
+        ("/api/v1/preferences/-anna", {}),
+        ("/api/v1/preferences/an%20na", {}),
+        (f"/api/v1/preferences/{ANNA}", {"fields": "time_zone", "x": "1"}),
+        (f"/api/v1/preferences/{ANNA}", {"field": "time_zone"}),
+        (f"/api/v1/preferences/{ANNA}?fields=time_zone&fields=quiet_hours", None),
+        (f"/api/v1/preferences/{ANNA}", {"fields": "time_zone,time_zone"}),
+    ],
+    ids=["too-long", "bad-start", "space", "extra-param", "unknown-param", "twice", "repeated"],
+)
+def test_malformed_reads_are_refused(
+    store: Store, path: str, params: dict[str, str] | None
+) -> None:
+    r = store.client.get(path, params=params, headers=_service(store))
+    assert r.status_code == 400, r.text
+    assert r.json()["class"] == "invalid_input"
+    assert [row["error_code"] for row in store.audit_rows()] == ["PK-INPUT-001"]
+
+
+def test_allowed_service_reads_leave_no_audit_row(store: Store) -> None:
+    store.client.get(_of(ANNA), headers=_service(store))
+    assert store.audit_rows() == []

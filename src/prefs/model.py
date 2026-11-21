@@ -34,6 +34,16 @@ FIELDS = (
     "appearance",
     "welcome_seen",
 )
+# What a service account with `prefs-read` may read (D-02, RE-09, change Ä-13):
+# the notification fields and the time zone, never locale, appearance or welcome_seen.
+NOTIFICATION_FIELDS = (
+    "preferred_channel",
+    "fallback_channel",
+    "fallback_after",
+    "quiet_hours",
+    "time_zone",
+)
+MAX_SELECTION_LENGTH = 256
 QUIET_HOURS_KEYS = frozenset({"enabled", "start", "end", "days"})
 MAX_TIME_ZONE_LENGTH = 64
 MAX_WELCOME_KEYS = 32
@@ -57,6 +67,10 @@ class InvalidPreferencesError(ValueError):
 
 class ForeignWelcomeKeyError(PermissionError):
     """A surface tried to set the welcome hint of another surface (RE-44)."""
+
+
+class FieldNotReadableError(PermissionError):
+    """A reader asked for a field outside the notification fields (PLT-84-A3 (b), (c))."""
 
 
 @cache
@@ -175,6 +189,25 @@ def merge(current: Preferences, change: Preferences) -> Preferences:
     if merged["fallback_channel"] == merged["preferred_channel"]:
         raise InvalidPreferencesError(["fallback_channel"])
     return merged
+
+
+def notification_selection(raw: str | None) -> tuple[str, ...]:
+    """The fields a reader asks for with `fields=<a>,<b>`; all of them without it.
+
+    A name outside the notification fields, known or not, is refused alike, so
+    the answer never tells which other attributes exist. A repeated name or an
+    over-long list is malformed input.
+    """
+    if raw is None:
+        return NOTIFICATION_FIELDS
+    if len(raw) > MAX_SELECTION_LENGTH:
+        raise InvalidPreferencesError(["fields"])
+    names = raw.split(",")
+    if any(name not in NOTIFICATION_FIELDS for name in names):
+        raise FieldNotReadableError("only notification fields and the time zone are readable")
+    if len(set(names)) != len(names):
+        raise InvalidPreferencesError(["fields"])
+    return tuple(name for name in NOTIFICATION_FIELDS if name in names)
 
 
 def changed_fields(before: Preferences, after: Preferences) -> list[str]:

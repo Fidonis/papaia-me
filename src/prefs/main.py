@@ -6,17 +6,23 @@
   attempt names the changed fields, never their values.
 - `PUT /api/v1/preferences/{sub}`: there is no way to write for someone else;
   every call is refused (403) and audited (PLT-84-A4).
+- `GET /api/v1/preferences/{sub}`: the notification fields and the time zone
+  of a person, only for the notify service accounts with the realm role
+  `prefs-read` (D-02, RE-09, PLT-84-A3); `locale`, `appearance`,
+  `welcome_seen` and any other attribute are refused (403).
 
 Every request passes the check chain of the kit first: signature, issuer,
-audience `papaia-prefs` alone, `azp` released in the allow list, a person
-(not a service account), revocation and effect. The person comes only from the
-token's `sub`.
+audience `papaia-prefs` alone, `azp` released in the allow list, the identity
+kind of the route (a person on `/me` and on writes, a service account on the
+read for others), revocation, module role and effect. The person comes only
+from the token's `sub` or, for a service account's read, from the path.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import threading
 import time
@@ -37,6 +43,7 @@ from papaia_kit.authz import (
     AzpAllowList,
     CheckChain,
     Effect,
+    IdentityKind,
     JwksCache,
     Principal,
     ServerConfig,
@@ -59,6 +66,16 @@ WRITER = AUDIENCE
 MAX_BODY_BYTES = 16 * 1024
 JWKS_TIMEOUT = 3.0
 ME = "/api/v1/preferences/me"
+OF_PERSON = "/api/v1/preferences/{sub}"
+READ_ROLE = "prefs-read"
+# The service accounts that read notification preferences (D-02 route table,
+# RE-09, RE-74). The realm role alone is not enough: an account outside this
+# set is refused even when the realm grants it the role.
+NOTIFY_READERS = frozenset({"svc-assist-notify", "svc-flow-notify", "svc-studio-notify"})
+# Readers keep the values at most 300 s (D-02).
+READER_CACHE = "private, max-age=300"
+# The subject character set of papaia.audit/1 (kit check chain).
+_SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@|+-]{0,254}")
 
 _INPUT = "PK-INPUT-001"
 _CONFLICT = "PK-CONFLICT-001"
@@ -189,7 +206,15 @@ class Service:
         return row
 
     # -- check chain -------------------------------------------------------------
-    def check(self, request: Request, operation: str, effect: Effect) -> Principal:
+    def check(
+        self,
+        request: Request,
+        operation: str,
+        effect: Effect,
+        *,
+        kind: IdentityKind = IdentityKind.PERSON,
+        role: str | None = None,
+    ) -> Principal:
         config = ServerConfig(
             audience=AUDIENCE,
             issuer=self.settings.issuer,
@@ -216,18 +241,26 @@ class Service:
                 effect=effect,
                 correlation_id=request.headers.get(CORRELATION_HEADER),
                 origin_header=request.headers.get("x-papaia-origin-azp"),
-                no_role_required=True,
-                roles=frozenset(),
+                identity_kinds=frozenset({kind}),
+                no_role_required=role is None,
+                roles=frozenset() if role is None else frozenset({role}),
             ),
         )
 
-    def record_alone(self, principal: Principal, *, operation: str, error_code: str) -> None:
-        """A refused write after the chain, recorded in a transaction of its own."""
+    def record_alone(
+        self,
+        principal: Principal,
+        *,
+        operation: str,
+        error_code: str,
+        effect: Effect = Effect.WRITE,
+    ) -> None:
+        """A refusal after the chain, recorded in a transaction of its own."""
         self._audit_alone(
             self._row(
                 principal,
                 operation=operation,
-                effect=Effect.WRITE,
+                effect=effect,
                 result="denied",
                 error_code=error_code,
             )
@@ -237,6 +270,11 @@ class Service:
         with self.database.transaction() as conn:
             stored = self.database.get(conn, sub)
         return self.view(stored)
+
+    def read_notifications(self, sub: str, fields: tuple[str, ...]) -> dict[str, Any]:
+        """The named notification fields of `sub`; defaults for a person who never saved."""
+        current = self.read(sub)
+        return {name: current[name] for name in fields}
 
     # -- records -------------------------------------------------------------------
     def store(
@@ -396,7 +434,7 @@ def _routes(app: FastAPI, service: Service) -> None:
             return refused(*outcome)
         return _answer(outcome, principal.correlation_id)
 
-    @app.put("/api/v1/preferences/{sub}")
+    @app.put(OF_PERSON)
     def write_other(request: Request, sub: str) -> Response:
         # The path names someone; nobody writes for someone else, the person
         # writes only through /me. The path value is neither used nor recorded.
@@ -406,6 +444,44 @@ def _routes(app: FastAPI, service: Service) -> None:
             return _problem(error.envelope)
         service.record_alone(principal, operation="write_other", error_code=_ACCESS)
         return _refuse(_ACCESS, 403, principal.correlation_id, lang)
+
+    @app.get(OF_PERSON)
+    def read_notifications(request: Request, sub: str) -> Response:
+        # Declared after /me, so a service account never reaches the full record.
+        try:
+            principal = service.check(
+                request,
+                "read_notifications",
+                Effect.READ,
+                kind=IdentityKind.SERVICE,
+                role=READ_ROLE,
+            )
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+
+        def refused(code: str, status: int) -> JSONResponse:
+            # The path value is neither recorded nor echoed.
+            service.record_alone(
+                principal, operation="read_notifications", error_code=code, effect=Effect.READ
+            )
+            return _refuse(code, status, principal.correlation_id, lang)
+
+        if principal.azp not in NOTIFY_READERS:
+            return refused(_ACCESS, 403)
+        query = request.query_params
+        only_fields = set(query) <= {"fields"} and len(query.getlist("fields")) <= 1
+        if not (_SUBJECT.fullmatch(sub) and only_fields):
+            return refused(_INPUT, 400)
+        try:
+            fields = model.notification_selection(query.get("fields"))
+        except model.FieldNotReadableError:
+            return refused(_ACCESS, 403)
+        except model.InvalidPreferencesError:
+            return refused(_INPUT, 400)
+        return JSONResponse(
+            service.read_notifications(sub, fields),
+            headers={"Cache-Control": READER_CACHE, CORRELATION_HEADER: principal.correlation_id},
+        )
 
     @app.exception_handler(Exception)
     async def on_error(request: Request, error: Exception) -> JSONResponse:

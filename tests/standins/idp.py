@@ -39,11 +39,20 @@ class Person:
     username: str
     name: str
     locale: str | None = None
+    # Realm roles in `realm_access.roles`, as Keycloak puts them into every token.
+    roles: tuple[str, ...] = ()
 
 
 PEOPLE = {
     "anna": Person("0f1e2d3c-0000-4000-8000-00000000000a", "anna", "Anna Beispiel"),
     "ben": Person("0f1e2d3c-0000-4000-8000-00000000000b", "ben", "Ben Muster"),
+    # An administrator of the realm; the area treats her like every other person.
+    "dora": Person(
+        "0f1e2d3c-0000-4000-8000-00000000000d",
+        "dora",
+        "Dora Verwaltung",
+        roles=("admin", "realm-admin"),
+    ),
 }
 
 
@@ -60,6 +69,10 @@ class Grant:
     auth_time: int
     # The provider's session; Keycloak names it in every token as `sid`.
     sid: str = field(default_factory=lambda: str(uuid.uuid4()))
+    # Claims a session taken over by an administrator carries: Keycloak's
+    # impersonator mappers (`impersonator.id`, `impersonator.username`) or the
+    # actor claim of RFC 8693 (`act.sub`).
+    acting: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -81,9 +94,12 @@ class IdP:
         return int(time.time()) + self.clock_offset
 
     # -- what the browser would do at the provider's login page -------------
-    def authorize(self, location: str, username: str) -> tuple[str, str]:
+    def authorize(
+        self, location: str, username: str, *, acting: dict[str, Any] | None = None
+    ) -> tuple[str, str]:
         """Sign `username` in for the authorisation request in `location`.
 
+        `acting` adds the claims of a session another identity took over.
         Returns (code, state) as the provider would put them on the redirect.
         """
         query = {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
@@ -106,6 +122,7 @@ class IdP:
             nonce=query.get("nonce", ""),
             redirect_uri=query["redirect_uri"],
             auth_time=auth_time,
+            acting=dict(acting or {}),
         )
         return code, query["state"]
 
@@ -129,6 +146,9 @@ class IdP:
         }
         if grant.person.locale:
             claims["locale"] = grant.person.locale
+        if grant.person.roles:
+            claims["realm_access"] = {"roles": list(grant.person.roles)}
+        claims.update(grant.acting)
         return claims
 
     def _token_set(self, grant: Grant) -> dict[str, Any]:

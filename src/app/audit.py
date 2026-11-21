@@ -1,7 +1,8 @@
 """Audit rows of the area in the format `papaia.audit/1` (V-07, MF-43).
 
 The area writes one row per sign-out, per back-channel sign-out, per refused
-exchange and per refused request from another origin. Each row is checked
+exchange, per refused request from another origin and per refused sign-in into
+a session another identity took over. Each row is checked
 against the kit's schema before it is written, so it can never carry a token,
 a value or a text the schema has no place for. Rows go to the logger
 `papaia.audit` as one compact JSON line each; the area has no database and no
@@ -95,6 +96,31 @@ class AuditLog:
             row["error_code"] = error_code
         if count is not None:
             row["detail"] = {"count": count}
+        self._write(row)
+
+    def session_taken_over(
+        self, *, actor: str | None, person: str, correlation_id: str | None = None
+    ) -> None:
+        """A sign-in into a session another identity took over, refused (ME-34-A2).
+
+        `sub` is the acting identity, `object_ref` the person whose session it was;
+        when the token does not name the actor in a usable form, `sub` is the person.
+        """
+        row = self._base(correlation_id, "denied", "login_failed")
+        row.update(
+            {
+                "role": "server",
+                "sub": actor or person,
+                "identity_kind": "person",
+                "service_account": None,
+                "azp": self.client_id,
+                "catalog_id": CATALOG,
+                "operation": "login",
+                "effect": "check",
+                "object_ref": {"type": "person", "id": person},
+                "error_code": "impersonated_session",
+            }
+        )
         self._write(row)
 
     def exchange_rejected(

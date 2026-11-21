@@ -28,6 +28,7 @@ from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.fresh import CANCELLED
 from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, pkce_pair
+from app.auth.separation import taken_over
 from app.auth.session import (
     COOKIE,
     LOGIN_PER_BROWSER,
@@ -45,6 +46,10 @@ router = APIRouter(prefix="/auth")
 BACKCHANNEL_PATH = "/auth/backchannel-logout"
 # A form with one logout token of at most 16 KiB, URL-encoded.
 MAX_BACKCHANNEL_BODY = 32 * 1024
+# When one person leaves this browser or the next one arrives, the browser drops
+# what it kept of this origin, so "Back" shows no page of the one before (ME-32-A4).
+CLEAR_ON_SIGN_OUT = '"cache", "cookies", "storage"'
+CLEAR_ON_SIGN_IN = '"cache", "storage"'
 
 
 def _start(
@@ -157,6 +162,24 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         return error_page(request, 400, _("Sign-in failed"), failed)
 
     claims = tokens.claims
+    acting = taken_over(claims)
+    if acting is not None:
+        # The administration took this session over at the provider: the area is
+        # the person's own only (ME-34-A2). Nothing of the tokens is kept.
+        log.warning("sign-in refused: the session was taken over")
+        audit: AuditLog = request.app.state.audit
+        audit.session_taken_over(actor=acting.actor, person=str(claims["sub"]))
+        taken: Response = error_page(
+            request,
+            403,
+            _("Access refused"),
+            _(
+                "My area is open only to the signed-in person. A session taken over by "
+                "someone else is not accepted; the attempt has been recorded."
+            ),
+        )
+        taken.delete_cookie(cookie, path="/auth")
+        return taken
     auth_time = int(claims.get("auth_time") or 0)
     if pending.step_up_session is not None:
         session = sessions.get(pending.step_up_session)
@@ -202,6 +225,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         token_locale=locale if isinstance(locale, str) else None,
     )
     response = RedirectResponse(pending.next, 302)
+    response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN
     response.delete_cookie(cookie, path="/auth")
     response.set_cookie(
         COOKIE,
@@ -239,6 +263,7 @@ async def logout(request: Request, csrf_token: Annotated[str, Form()] = "") -> R
         operation="logout", effect="delete", result="allowed", sub=session.sub, role="server"
     )
     response = RedirectResponse("/auth/signed-out", 303)
+    response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_OUT
     response.delete_cookie(COOKIE, path="/")
     return response
 

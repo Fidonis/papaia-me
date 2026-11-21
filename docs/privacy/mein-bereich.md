@@ -72,6 +72,7 @@ jeder Schreibvorgang und jede Ablehnung.
 | `logout` | die Person meldet sich ab | ME-35-A2 |
 | `backchannel_logout` | der Anmeldedienst beendet die Sitzung, oder Mein Bereich lehnt diesen Aufruf ab | ME-35-A2 |
 | `request` | ein schreibender Aufruf von einer fremden Seite wird abgelehnt (Fehlercode `foreign_origin`) | ME-35-A2 |
+| `login_failed` | eine Anmeldung in eine Sitzung, die jemand anderes übernommen hat, wird abgelehnt (Fehlercode `impersonated_session`; die handelnde Kennung als `sub`, die Person als Objekt) | ME-34-A2 |
 | `exchange_rejected` | der Tausch des Ausweises für ein Modul wird abgelehnt, oder der erhaltene Ausweis besteht die Prüfung nicht | ME-30-A2 |
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |

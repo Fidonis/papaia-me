@@ -22,6 +22,12 @@ semantic versioning.
 - Pages: a version 2 module's `conflict` and `undo_expired` are told to the
   person with what to do next (reload, or that the undo is over) instead of the
   general refusal.
+- Separation per person: a sign-in into a session another identity took over
+  (`impersonator` or `act` in the token) is refused with a message and one
+  `papaia.audit/1` row naming both identities; a refresh into such a session
+  ends it. Sign-out and a new sign-in send `Clear-Site-Data`; every page also
+  carries `Pragma: no-cache` and `Expires: 0`. The operations guide
+  `docs/betrieb-trennung.md` names the remaining ways and their measures.
 
 - Stack-agnostic suites in `tests/acceptance/` that take only addresses and
   test persons: a conformance program for a module API (`make conformance`;
@@ -32,6 +38,9 @@ semantic versioning.
   sign-out).
 
 ### Changed
+
+- `me-web` in `docker/me/compose.yaml` mounts `/tmp` as a 16 MiB `tmpfs` with
+  `noexec`, `nosuid` and `nodev`.
 
 - A refused declaration is logged with file name and JSON Pointer; an
   unreadable registry keeps its last valid state. A module whose answer names

@@ -18,7 +18,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    tmpfs: [/tmp]
+    # No volume: me-web keeps nothing; /tmp lives in memory and is small (MF-02).
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
     environment:
       # Same names as the core profile `me` (src/infra/me/docker-compose.yml).
       OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.example.test/realms/papaia}

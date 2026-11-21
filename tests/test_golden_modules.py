@@ -1,10 +1,11 @@
 """Replay of the answers Flow and Assist recorded on their own routes (contract 3).
 
 tests/golden/<module>/ holds copies of the modules' recorded exchanges and of
-their declarations; scripts/check_golden.py compares the copies with the
-sources. Each test lets the area's module client meet one recorded exchange:
-the request the area sends must be the one the module recorded, and the
-area must understand the recorded answer. Recorded by the modules over their
+their declarations; scripts/check_golden.py checks the copies against the
+digests and source states pinned in tests/golden/<module>/PIN. Each test
+lets the area's module client meet one recorded exchange: the request the
+area sends must be the one the module recorded, and the area must understand
+the recorded answer. Recorded by the modules over their
 own test apps, not on a live system.
 """
 

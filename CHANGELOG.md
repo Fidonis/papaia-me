@@ -6,6 +6,16 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Security
+
+- CI scans the full history for secrets and the lock file for known
+  vulnerabilities, and checks the sign-off of every commit and the title of
+  every pull request.
+- The copies of the other modules' recorded answers are pinned by digest and
+  source commit (`tests/golden/<module>/PIN`); an altered copy fails `make
+  lint`. Base images are pinned by version and digest and listed with their
+  license.
+
 ### Changed
 
 - Aligned with contract v1 of the core: registry in the rendered JSON shape

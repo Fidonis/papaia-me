@@ -16,8 +16,18 @@ concurrency:
 env:
   UV_VERSION: "0.11.28"
   PYTHON_VERSION: "3.12"
+  GITLEAKS_VERSION: "8.30.1"
+  # sha256 of gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz; change it together with the version.
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  OSV_SCANNER_VERSION: "2.7.0"
+  # sha256 of osv-scanner_linux_amd64 of that release; change it together with the version.
+  OSV_SCANNER_SHA256: "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
 
 jobs:
+  # make lint holds the wording check, the license check of the locked
+  # environment and of the base images, and check-golden: the copies of the
+  # other modules' recorded answers must match the digests pinned in
+  # tests/golden/<module>/PIN, so an altered copy fails this job.
   lint:
     name: Lint and repository checks
     runs-on: ubuntu-latest
@@ -64,3 +74,76 @@ jobs:
           persist-credentials: false
       - name: make image
         run: make image
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: a secret removed in a later commit is still leaked.
+          fetch-depth: 0
+          persist-credentials: false
+      # The archive is verified against the sha256 pinned in this workflow, so a
+      # replaced release asset fails the job instead of running.
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "${base}/${asset}"
+          echo "${GITLEAKS_SHA256}  ${asset}" | sha256sum -c -
+          tar -xzf "${asset}" gitleaks
+          mkdir -p "${RUNNER_TEMP}/bin"
+          install -m 0755 gitleaks "${RUNNER_TEMP}/bin/gitleaks"
+          rm -f gitleaks "${asset}"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: Scan repository history
+        run: make secrets
+
+  vulnerabilities:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same pinning as gitleaks: exact version and sha256 in this workflow.
+      - name: Install osv-scanner
+        run: |
+          base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          asset="osv-scanner_linux_amd64"
+          curl -fsSLO "${base}/${asset}"
+          echo "${OSV_SCANNER_SHA256}  ${asset}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          install -m 0755 "${asset}" "${RUNNER_TEMP}/bin/osv-scanner"
+          rm -f "${asset}"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: Known vulnerabilities in the lock file
+        run: make vulns
+
+  commits:
+    name: DCO, Conventional Commits and PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Check every commit of the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: uv run --locked python scripts/check_commits.py "${BASE}..${HEAD}"
+      # The title becomes the squash commit on the target branch.
+      - name: Check the pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: uv run --locked python scripts/check_commits.py --title "${TITLE}"

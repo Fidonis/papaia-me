@@ -1,110 +1,294 @@
-"""Compare the copies under tests/golden/ with their sources in the module checkouts.
+"""Check the copies under tests/golden/ against their pins.
 
-The answers of Flow and Assist and their declarations are recorded in their own
-repositories; this repository replays copies of them (tests/test_golden_modules.py).
-This check fails when a copy differs from its source, so a change of shape on
-either side is seen. A checkout that is not present is skipped and named.
+The answers of Flow and Assist and the declarations of the modules are recorded
+in the modules' own repositories; this repository replays copies of them
+(tests/test_golden_modules.py). Each directory tests/golden/<module>/ holds the
+copies and a file PIN. A line of PIN names one copy, the SHA-256 digest of its
+bytes and the fixed state of the module it was taken from:
+
+    sha256:<64 hex>  <file>  <repository>@<40 hex commit>:<path in the repository>
+
+Lines starting with `#` and empty lines are comments.
+
+Without options the check reads only this repository: every copy is pinned,
+every pinned copy is present and its digest equals the pin. An altered copy
+fails the run. No checkout of another module is looked for.
+
+With --flow, --assist or --core DIR (a git checkout of that module) the check
+also reads every file pinned to that repository at its pinned commit and
+compares it with the pin, so a pin that does not belong to the state it names
+fails too. The working tree and the checked-out branch of DIR play no part.
+
+With --update the files pinned to the given checkouts are taken from their HEAD
+commit: the copies are written anew and their PIN lines name that commit.
 
     python scripts/check_golden.py [--update] [--flow DIR] [--assist DIR] [--core DIR]
 
-Defaults: the sibling checkouts ../papaia-flow, ../papaia-assist and ../papaia,
-or the variables PAPAIA_FLOW_DIR, PAPAIA_ASSIST_DIR and PAPAIA_CORE_DIR.
-`--update` copies the sources over the copies instead of comparing.
+Exit code 0: all pins hold; 1: a pin does not hold; 2: wrong usage.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
+import hashlib
+import re
+import subprocess
 import sys
-from dataclasses import dataclass
-from pathlib import Path
+from dataclasses import dataclass, replace
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "tests" / "golden"
+PIN = "PIN"
 
+# Option name -> repository a pin may name.
+REPOSITORIES = {
+    "flow": "Fidonis/papaia-flow",
+    "assist": "Fidonis/papaia-assist",
+    "core": "Fidonis/papaia",
+}
+MAX_PIN_BYTES = 64 * 1024
+MAX_COPY_BYTES = 16 * 1024 * 1024
 
-@dataclass(frozen=True)
-class Source:
-    name: str  # option and variable name
-    default: str  # sibling checkout
-    # (directory or file in the checkout, pattern or None for a file, copy directory)
-    parts: tuple[tuple[str, str | None, str], ...]
-
-
-SOURCES = (
-    Source(
-        "flow",
-        "papaia-flow",
-        (
-            ("packages/flow-services/tests/golden/personal-settings", "*.json", "flow"),
-            ("deploy/papaia-addon/papaia-app.yaml", None, "flow"),
-        ),
-    ),
-    Source("assist", "papaia-assist", (("tests/golden/personal-settings", "*.json", "assist"),)),
-    Source(
-        "core",
-        "papaia",
-        (
-            ("src/ai/assist/personal-settings.yaml", None, "assist"),
-            ("tools/tests/golden/personal-settings/registry.yaml", None, "core"),
-        ),
-    ),
+_LINE = re.compile(
+    r"sha256:(?P<digest>[0-9a-f]{64})  (?P<name>[A-Za-z0-9][A-Za-z0-9._-]{0,127})  "
+    r"(?P<repository>[A-Za-z0-9-]+/[A-Za-z0-9._-]+)@(?P<commit>[0-9a-f]{40})"
+    r":(?P<path>[A-Za-z0-9._/-]{1,512})"
 )
 
 
-def pairs(source: Source, checkout: Path) -> list[tuple[Path, Path]]:
-    """(source file, copy) for every file the copy directory holds of this source."""
-    out: list[tuple[Path, Path]] = []
-    for rel, pattern, target in source.parts:
-        found = checkout / rel
-        files = sorted(found.glob(pattern)) if pattern else [found]
-        out += [(f, GOLDEN / target / f.name) for f in files if f.is_file()]
-    return out
+@dataclass(frozen=True)
+class Pin:
+    digest: str  # hex, without the prefix
+    name: str
+    repository: str
+    commit: str
+    path: str
+    line: int
+
+    def text(self) -> str:
+        return f"sha256:{self.digest}  {self.name}  {self.repository}@{self.commit}:{self.path}"
+
+    def source(self) -> str:
+        return f"{self.repository}@{self.commit[:12]}:{self.path}"
 
 
-def expected_copies(source: Source) -> set[Path]:
-    """The copies already in this repository that belong to `source`."""
-    out: set[Path] = set()
-    for rel, pattern, target in source.parts:
-        directory = GOLDEN / target
-        out |= set(directory.glob(pattern)) if pattern else {directory / Path(rel).name}
-    return out
+@dataclass
+class Module:
+    directory: Path
+    lines: list[str]  # the PIN file, line by line, for --update
+    pins: list[Pin]
+
+    @property
+    def name(self) -> str:
+        return self.directory.name
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def shown(path: Path) -> str:
+    return str(path.relative_to(ROOT))
+
+
+def parse_line(text: str, number: int, where: str) -> tuple[Pin | None, str | None]:
+    """The pin of one line, or the reason it is not one."""
+    found = _LINE.fullmatch(text)
+    if found is None:
+        return None, f"{where}:{number}: not a pin line"
+    pin = Pin(line=number, **found.groupdict())
+    if pin.name == PIN:
+        return None, f"{where}:{number}: file name {PIN} is reserved"
+    if pin.repository not in REPOSITORIES.values():
+        return None, f"{where}:{number}: unknown repository {pin.repository}"
+    parts = PurePosixPath(pin.path).parts
+    if pin.path.startswith("/") or any(p in {".", ".."} for p in parts) or "//" in pin.path:
+        return None, f"{where}:{number}: path must be relative, without . or .."
+    return pin, None
+
+
+def read_module(directory: Path, problems: list[str]) -> Module | None:
+    pin_file = directory / PIN
+    where = shown(pin_file)
+    if pin_file.is_symlink() or not pin_file.is_file():
+        problems.append(f"{directory.name}: {where} missing")
+        return None
+    data = pin_file.read_bytes()
+    if len(data) > MAX_PIN_BYTES:
+        problems.append(f"{directory.name}: {where} larger than {MAX_PIN_BYTES} bytes")
+        return None
+    try:
+        lines = data.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        problems.append(f"{directory.name}: {where} is not UTF-8")
+        return None
+    pins: list[Pin] = []
+    seen: set[str] = set()
+    for number, text in enumerate(lines, start=1):
+        if not text.strip() or text.startswith("#"):
+            continue
+        pin, problem = parse_line(text, number, where)
+        if pin is None:
+            problems.append(f"{directory.name}: {problem}")
+        elif pin.name in seen:
+            problems.append(f"{directory.name}: {where}:{number}: {pin.name} is pinned twice")
+        else:
+            seen.add(pin.name)
+            pins.append(pin)
+    return Module(directory, lines, pins)
+
+
+def modules(problems: list[str]) -> list[Module]:
+    found: list[Module] = []
+    if not GOLDEN.is_dir():
+        problems.append(f"{shown(GOLDEN)} missing")
+        return found
+    for entry in sorted(GOLDEN.iterdir()):
+        if entry.is_dir() and not entry.is_symlink():
+            module = read_module(entry, problems)
+            if module is not None:
+                found.append(module)
+        else:
+            problems.append(f"{shown(entry)} is not in a module directory")
+    return found
+
+
+def check_copies(module: Module, problems: list[str]) -> None:
+    """Every copy pinned, every pinned copy present and equal to its digest."""
+    pinned = {pin.name for pin in module.pins}
+    for entry in sorted(module.directory.iterdir()):
+        if entry.name != PIN and entry.name not in pinned:
+            problems.append(f"{module.name}: {shown(entry)} is not pinned")
+    for pin in module.pins:
+        copy = module.directory / pin.name
+        if copy.is_symlink() or (copy.exists() and not copy.is_file()):
+            problems.append(f"{module.name}: {shown(copy)} is not a regular file")
+        elif not copy.exists():
+            problems.append(f"{module.name}: {shown(copy)} is pinned but missing")
+        elif copy.stat().st_size > MAX_COPY_BYTES:
+            problems.append(f"{module.name}: {shown(copy)} larger than {MAX_COPY_BYTES} bytes")
+        elif sha256(copy.read_bytes()) != pin.digest:
+            problems.append(f"{module.name}: {shown(copy)} does not match its pin")
+
+
+def git_blob(checkout: Path, revision: str, path: str) -> bytes | None:
+    """The file `path` at `revision` of the checkout, or None if it is not there."""
+    done = subprocess.run(
+        ["git", "-C", str(checkout), "cat-file", "blob", f"{revision}:{path}"],
+        capture_output=True,
+        check=False,
+    )
+    return done.stdout if done.returncode == 0 else None
+
+
+def head(checkout: Path) -> str | None:
+    done = subprocess.run(
+        ["git", "-C", str(checkout), "rev-parse", "--verify", "HEAD^{commit}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    commit = done.stdout.strip()
+    return commit if done.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", commit) else None
+
+
+def check_sources(module: Module, repository: str, checkout: Path, problems: list[str]) -> int:
+    """Pins of `repository` against their commits in the checkout; returns how many."""
+    count = 0
+    for pin in module.pins:
+        if pin.repository != repository:
+            continue
+        count += 1
+        data = git_blob(checkout, pin.commit, pin.path)
+        if data is None:
+            problems.append(
+                f"{module.name}: {pin.path} not found at {pin.commit[:12]} in {checkout}"
+            )
+        elif sha256(data) != pin.digest:
+            problems.append(f"{module.name}: {pin.name} differs from {pin.source()}")
+    return count
+
+
+def take(
+    module: Module, repository: str, checkout: Path, commit: str, problems: list[str]
+) -> list[tuple[Pin, bytes]]:
+    """New pins and contents of the files of `repository` at `commit` of the checkout."""
+    taken: list[tuple[Pin, bytes]] = []
+    for pin in module.pins:
+        if pin.repository != repository:
+            continue
+        copy = module.directory / pin.name
+        if copy.is_symlink() or (copy.exists() and not copy.is_file()):
+            problems.append(f"{module.name}: {shown(copy)} is not a regular file")
+            continue
+        data = git_blob(checkout, commit, pin.path)
+        if data is None:
+            problems.append(f"{module.name}: {pin.path} not found at {commit[:12]} in {checkout}")
+        else:
+            taken.append((replace(pin, digest=sha256(data), commit=commit), data))
+    return taken
+
+
+def update(found: list[Module], checkouts: dict[str, Path], problems: list[str]) -> None:
+    """Take the pinned files from the HEAD commits; nothing is written if one is missing."""
+    plan: list[tuple[Module, list[tuple[Pin, bytes]], Path]] = []
+    for repository, checkout in checkouts.items():
+        commit = head(checkout)
+        if commit is None:
+            problems.append(f"{repository}: {checkout} is not a git checkout with a commit")
+            continue
+        plan += [(m, take(m, repository, checkout, commit, problems), checkout) for m in found]
+    if problems:
+        return
+    for module, taken, checkout in plan:
+        if not taken:
+            continue
+        for new, data in taken:
+            (module.directory / new.name).write_bytes(data)
+            module.lines[new.line - 1] = new.text()
+        lines = {new.line: new for new, _data in taken}
+        module.pins = [lines.get(pin.line, pin) for pin in module.pins]
+        text = "\n".join(module.lines) + "\n"
+        (module.directory / PIN).write_text(text, encoding="utf-8", newline="\n")
+        print(f"check_golden: {module.name}: {len(taken)} files taken from {checkout}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--update", action="store_true", help="copy the sources over the copies")
-    for source in SOURCES:
-        parser.add_argument(f"--{source.name}", type=Path, default=None, metavar="DIR")
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--update", action="store_true", help="take the files from HEAD")
+    for option, repository in REPOSITORIES.items():
+        parser.add_argument(
+            f"--{option}", type=Path, metavar="DIR", help=f"git checkout of {repository}"
+        )
     args = parser.parse_args(argv)
+    checkouts = {
+        REPOSITORIES[option]: getattr(args, option)
+        for option in REPOSITORIES
+        if getattr(args, option) is not None
+    }
+    if args.update and not checkouts:
+        parser.error("--update needs --flow, --assist or --core")
+
     problems: list[str] = []
-    for source in SOURCES:
-        given = getattr(args, source.name) or os.environ.get(f"PAPAIA_{source.name.upper()}_DIR")
-        checkout = Path(given) if given else ROOT.parent / source.default
+    found = modules(problems)
+    for repository, checkout in checkouts.items():
         if not checkout.is_dir():
-            print(f"check_golden: {source.name}: no checkout at {checkout}, skipped")
-            continue
-        found = pairs(source, checkout)
-        if not found:
-            problems.append(f"{source.name}: no recorded answers in {checkout}")
-            continue
-        for original, copy in found:
-            if args.update:
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(original, copy)
-            elif not copy.is_file():
-                problems.append(f"{source.name}: {copy.relative_to(ROOT)} missing")
-            elif copy.read_bytes() != original.read_bytes():
-                problems.append(f"{source.name}: {copy.relative_to(ROOT)} differs from {original}")
-        stale = expected_copies(source) - {c for _o, c in found}
-        for copy in sorted(stale):
-            if args.update:
-                copy.unlink()
-            else:
-                problems.append(f"{source.name}: {copy.relative_to(ROOT)} has no source any more")
-        print(f"check_golden: {source.name}: {len(found)} files from {checkout}")
+            problems.append(f"{repository}: no checkout at {checkout}")
+    if args.update and not problems:
+        update(found, checkouts, problems)
+    for module in found:
+        before = len(problems)
+        check_copies(module, problems)
+        if len(problems) == before:
+            print(f"check_golden: {module.name}: {len(module.pins)} copies match their pins")
+        for repository, checkout in checkouts.items():
+            if not checkout.is_dir():
+                continue
+            before = len(problems)
+            count = check_sources(module, repository, checkout, problems)
+            if count and len(problems) == before:
+                print(f"check_golden: {module.name}: {count} pins of {repository} found")
     for problem in problems:
         print(f"check_golden: {problem}", file=sys.stderr)
     return 1 if problems else 0

@@ -1,0 +1,23 @@
+# Recorded answers of papaia Flow on its own routes and its add-on manifest,
+# pinned to the state of Flow they were taken from.
+# Checked by scripts/check_golden.py on every run; take new states with
+# `scripts/check_golden.py --update --<module> DIR`, never by hand.
+#
+# sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
+
+sha256:596b9e707c0359c05b0771b8a31646222c620ac93a5e3e06b83700c17c3bd8e7  get-401.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/get-401.json
+sha256:18af50689999a09d351ce5830a199a48c1cd2a86706dace887db5a1469f7959a  get.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/get.json
+sha256:474763243f01ccfbd4c2c6e7089716e69430d4c66f4a2b62a71a337bc44902c2  item-create-201.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/item-create-201.json
+sha256:c5f41098b2892f3998104478b8976908c720ccec1cd3348c1891d3f0a3d7fa4f  item-create-403-step-up.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/item-create-403-step-up.json
+sha256:3014cf501fac10bf10d076a00196f914d6605c5f46351c2d19a8cb166a57899e  item-create-409-conflict.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/item-create-409-conflict.json
+sha256:e101148d7a6bd03f3e309928bcc5f97f1bcb2bb1d50c68655710f9098f641eba  item-end-200.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/item-end-200.json
+sha256:0a483aadbe27a6681a37d62072a47322e26ce82daba129da6a238b0ecbd2699f  item-renew-201.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/item-renew-201.json
+sha256:b1661755e94db53f4b3b5ce0a03e26788d4ab4b82182988c5e6062d465b0ecfe  items.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/items.json
+sha256:3d98a25b08b96287054d483815cfbad354abdceb8dae6c2f9097487e02816661  papaia-app.yaml  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:deploy/papaia-addon/papaia-app.yaml
+sha256:aa7d52881d2d19b870379af2a3a7d440dbec30998ab99665e4a451ace332e356  persons-400.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/persons-400.json
+sha256:dbd8a80524f6dc625bc8d69902dde502c67e5a4cbac05d9964a4cb544a6cec34  persons.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/persons.json
+sha256:8796b4e4294f2a5b312409f248013d7095dc4825cfd17f37af1e4c75e93aeb92  put-200.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/put-200.json
+sha256:a66fda58e647f1dbdf3aa763f80f48fd1c525e67474c7f4294050b4d4f00ee4e  put-412.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/put-412.json
+sha256:6e145a408947f1ac82fa679c5f5ca9d2586d485d1996d7a129872f054d58b826  put-422.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/put-422.json
+sha256:b4db3f6807f62b3140129af0c001ecd17a081e5a3603cb0d7554361dc08c234e  put-428.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/put-428.json
+sha256:2a43b95ed990b5b77956fffa3377de0baad564f17e1a57983c18e2c1db4215ec  summary.json  Fidonis/papaia-flow@b49084baf5048370d108027fed211f7a5f3ded95:packages/flow-services/tests/golden/personal-settings/summary.json

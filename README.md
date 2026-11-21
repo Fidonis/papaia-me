@@ -53,8 +53,12 @@ module only.
 make bootstrap   # uv sync --locked
 make lint test   # every check; tests run against stand-ins only
 make assets      # rebuild CSS and fonts (Docker)
-make image       # ghcr.io/fidonis/papaia-me:0.1.0, local only; listens on 8000
+make image       # ghcr.io/fidonis/papaia-me:<version>, local only; listens on 8000
 ```
+
+The version is set in `pyproject.toml` only. A tag `vX.Y.Z` publishes the
+signed multi-arch image with SBOM; nothing else publishes. Release steps and
+how to check a published image: [docs/release.md](docs/release.md).
 
 The tests use a stand-in sign-in service and stand-in modules in process
 (`tests/standins/`); no stack is needed. The recorded answers of the other
@@ -62,7 +66,7 @@ modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
 from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).
 
-CI runs `make lint` (wording, licenses, base images, pinned recordings, ruff,
+CI runs `make lint` (wording, licenses, base images, one version, pinned recordings, ruff,
 mypy, yamllint, shellcheck, hadolint), `make test`, the image build, a secret
 scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
 (`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the

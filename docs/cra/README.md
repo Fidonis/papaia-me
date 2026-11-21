@@ -10,7 +10,7 @@ operates it as the core profile `me`. To be confirmed by counsel.
 | Risk assessment | see below; tests in `tests/test_rights.py`, `tests/test_exchange.py`, `tests/test_render.py` | draft |
 | Vulnerability handling | [SECURITY.md](../../SECURITY.md) | draft |
 | Reporting obligations | [reporting.md](reporting.md) | draft; roles and authority channel open |
-| SBOM | per image and release | open (first release candidate) |
+| SBOM | SPDX per architecture, attached to every released image ([release.md](../release.md)) | in place from the first tag |
 | Support period | `SUPPORT.md` with end dates | open (first release candidate) |
 | Conformity assessment and declaration | Annex II and VII checklists | open (needs counsel) |
 

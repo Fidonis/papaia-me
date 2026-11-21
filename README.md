@@ -70,10 +70,25 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   the key of the writing surface (client `papaia-<surface>`); other keys stay.
 - `PUT /api/v1/preferences/{sub}` is always refused (`403`): a person writes
   only their own record.
-- Every request needs a person's token with exactly the audience
-  `papaia-prefs`, whose `azp` the allow list of the realm sync
-  (`PREFS_AZP_ALLOWLIST_FILE`) releases for the effect. Errors use the shared
-  error envelope; answers are never cached.
+- `GET /api/v1/preferences/{sub}` answers only the service accounts
+  `svc-assist-notify`, `svc-flow-notify` and `svc-studio-notify`, and only
+  with the realm role `prefs-read`. The answer holds exactly
+  `preferred_channel`, `fallback_channel`, `fallback_after`, `quiet_hours`
+  and `time_zone` (defaults for a person who never saved), with
+  `Cache-Control: private, max-age=300`: readers keep the values at most
+  300 s. `fields=<name>,<name>` narrows the answer to some of these fields;
+  any other name, including `locale`, `appearance` and `welcome_seen`, is
+  refused with `403` (`forbidden_or_not_found`). A malformed `sub`, another
+  query parameter or a repeated name gives `400`. A service account never
+  reads `/me` and never writes.
+- `/me` and every write need a person's token; the read above needs a service
+  account's token. Every token must carry exactly the audience
+  `papaia-prefs`, and its `azp` must be released for the effect by the allow
+  list of the realm sync (`PREFS_AZP_ALLOWLIST_FILE`). Errors use the shared
+  error envelope; answers to persons are never cached.
+- Every refusal after the token check (also of a read) leaves one
+  `papaia.audit/1` row with the caller's identity and the correlation id; the
+  `sub` named in the path is not recorded. Allowed reads leave no row.
 - Every write attempt leaves one `papaia.audit/1` row with the correlation id,
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS

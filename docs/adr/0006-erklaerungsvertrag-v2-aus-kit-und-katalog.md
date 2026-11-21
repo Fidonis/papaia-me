@@ -30,6 +30,9 @@ Erklärung selbst. Welche Module es gibt, steht im Plattformkatalog
 - Ab Version 2 nennt die Erklärung in `exposes` ihren Katalogeintrag der Art
   `me`; Adresse, Basispfad und Audience kommen nur von dort. Ohne Eintrag
   erscheint das Modul nicht, ein Eintrag ohne Erklärung ebenso wenig. Der
+  Eintrag muss dem erklärenden Add-on gehören (`provider`, außer bei einem
+  Kernprofil `core:<profil>`), und zwei Erklärungen dürfen nicht denselben
+  Eintrag nennen; sonst wird die spätere bei `/exposes` abgelehnt. Der
   Katalog wird mit dem Leser des Kits gelesen (Schema, `content_hash`, letzter
   gültiger Stand).
 - Eine abgelehnte Erklärung wird mit Dateiname und JSON Pointer protokolliert;

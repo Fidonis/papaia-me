@@ -22,6 +22,7 @@ import httpx
 import papaia_kit
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 from papaia_kit.audit import validate_event
 from papaia_kit.catalog import Catalog, content_hash, parse_services
 
@@ -40,8 +41,10 @@ from app.core.registry import (
     parse_module,
     parse_registry,
 )
+from app.main import create_app
 from app.web import data_class_title
-from conftest import World
+from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
+from standins.module import StandInModule
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = Path(__file__).parent / "fixtures" / "registry.yaml"
@@ -53,9 +56,11 @@ UUID_SF = re.compile(r'^"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 
 def me_entry(entry_id: str, address: str, audience: str, **extra: object) -> dict[str, Any]:
+    # The provider of an add-on's entry is the add-on's name, which is the
+    # declaration's `module`; in these tests that is also the audience.
     entry: dict[str, Any] = {
         "id": entry_id,
-        "provider": entry_id.split(".", 1)[0],
+        "provider": audience,
         "version": "1.0.0",
         "kind": "me",
         "title": {"de": "Mein Bereich", "en": "My area"},
@@ -241,6 +246,39 @@ def test_a_declaration_without_its_me_entry_does_not_appear(
     reg = parse_registry({"modules": [declaration()]}, catalog(*entries))
     assert reg.modules == ()
     assert reg.rejected == ("papaia-probe",)
+
+
+@pytest.mark.concept("ME-17")
+def test_an_entry_of_another_module_is_refused() -> None:
+    foreign = me_entry("probe.me", "http://other:8080/api/me", "papaia-other")
+    with pytest.raises(DeclarationError) as caught:
+        parse_module(declaration(), catalog(foreign))
+    assert caught.value.pointers == ("/exposes",)
+    reg = parse_registry({"modules": [declaration()]}, catalog(foreign))
+    assert reg.modules == ()
+    assert reg.rejected == ("papaia-probe",)
+
+
+@pytest.mark.concept("ME-17")
+def test_an_entry_of_a_core_profile_is_taken_as_declared() -> None:
+    core = me_entry(
+        "probe.me", "http://probe-api:8443/api/me", "papaia-probe", provider="core:base"
+    )
+    assert parse_module(declaration(), catalog(core)).exposes == "probe.me"
+
+
+@pytest.mark.concept("ME-17")
+def test_two_declarations_cannot_name_the_same_entry(caplog: pytest.LogCaptureFixture) -> None:
+    core = me_entry(
+        "probe.me", "http://probe-api:8443/api/me", "papaia-probe", provider="core:base"
+    )
+    second = declaration()
+    second["module"] = "papaia-second"
+    with caplog.at_level(logging.WARNING):
+        reg = parse_registry({"modules": [declaration(), second]}, catalog(core))
+    assert [m.module for m in reg.modules] == ["papaia-probe"]
+    assert reg.rejected == ("papaia-second",)
+    assert "/exposes" in caplog.text
 
 
 @pytest.mark.concept("ME-17")
@@ -558,3 +596,115 @@ def test_the_eight_level_scale_has_a_title_from_the_kit(data_class: str) -> None
     title = data_class_title(data_class)
     assert title["de"] and title["en"]
     assert title["en"] != data_class
+
+
+# -- the pages with a version 2 module -------------------------------------------------
+
+
+def _tasks_declaration() -> dict[str, Any]:
+    """A writable collection whose item fields are all form fields."""
+    raw = declaration()
+    raw["groups"] = [
+        {
+            "id": "tasks",
+            "kind": "collection",
+            "title": {"de": "Aufgaben", "en": "Tasks"},
+            "data_class": "personal",
+            "item": {
+                "fields": [
+                    {
+                        "key": "label",
+                        "type": "text",
+                        "max_length": 80,
+                        "title": {"de": "Bezeichnung", "en": "Label"},
+                    },
+                    {
+                        "key": "until",
+                        "type": "date",
+                        "max_days": 90,
+                        "title": {"de": "Bis", "en": "Until"},
+                    },
+                ]
+            },
+            "operations": ["create", "update", "delete"],
+        }
+    ]
+    return raw
+
+
+def _probe_pages(world: World) -> StandInModule:
+    """The probe module of version 2 with the tasks collection, wired into the pages."""
+    probe_api = StandInModule(
+        idp=world.idp,
+        audience="papaia-probe",
+        base_path="/api/me",
+        groups={"tasks": {}},
+        collections={"tasks"},
+        contract=2,
+    )
+    world.net.add("probe-api", probe_api.app())
+    path = world.config_dir / "personal-settings" / "registry.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["modules"].append(_tasks_declaration())
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    (world.config_dir / "platform").mkdir()
+    (world.config_dir / "platform" / "services.json").write_text(
+        json.dumps(catalog_doc(PROBE)), encoding="utf-8"
+    )
+    return probe_api
+
+
+def _create_task(world: World, form_key: str | None) -> tuple[httpx.Response, str]:
+    """Sign in, open the tasks page and send its create form; the answer and the key sent."""
+    until = (dt.date.today() + dt.timedelta(days=7)).isoformat()
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        page = client.get("/m/papaia-probe/tasks")
+        assert page.status_code == 200
+        assert 'action="/m/papaia-probe/tasks/items"' in page.text
+        key = form_key or hidden(page.text, "_idempotency")
+        answer = client.post(
+            "/m/papaia-probe/tasks/items",
+            data={
+                "csrf_token": csrf(client, "/m/papaia-probe/tasks"),
+                "_idempotency": key,
+                "tasks.label": "Bericht",
+                "tasks.until": until,
+            },
+        )
+    return answer, key
+
+
+@pytest.mark.concept("ME-18-A3")
+@pytest.mark.parametrize("older_key", [None, "tok3n_0f_an-older-form"], ids=["page", "older"])
+def test_an_item_is_created_in_a_v2_collection_from_its_page(
+    world: World, older_key: str | None
+) -> None:
+    probe_api = _probe_pages(world)
+    # A form rendered before the key became a UUID still saves, with a fresh key.
+    r, form_key = _create_task(world, older_key)
+    assert r.status_code == 303, r.text
+    (post,) = [s for s in probe_api.seen if s.method == "POST"]
+    assert post.path == "/api/me/tasks/items"
+    assert json.loads(post.body)["label"] == "Bericht"
+    assert UUID_SF.match(post.headers["idempotency-key"])
+    # The page's own key is sent: a second submission of the same form is the same request.
+    assert (post.headers["idempotency-key"] == f'"{form_key}"') is (older_key is None)
+
+
+@pytest.mark.concept("MF-41")
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [
+        ("conflict", "Laden Sie die Seite neu"),
+        ("undo_expired", "nicht mehr rückgängig"),
+    ],
+)
+def test_a_refused_v2_write_tells_what_to_do(world: World, code: str, text: str) -> None:
+    probe_api = _probe_pages(world)
+    probe_api.create_refusal = (409, code)
+    r, _key = _create_task(world, None)
+    assert r.status_code == 409  # noqa: PLR2004
+    assert text in r.text
+    assert "abgelehnt" not in r.text

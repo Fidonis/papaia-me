@@ -221,6 +221,17 @@ def _ref(raw: object) -> str | None:
     return raw if isinstance(raw, str) and REF.match(raw) else None
 
 
+def form_key_fits(module: Module, given: str) -> bool:
+    """Whether a form's own key can be sent to `module` as it is: a canonical UUID
+    for version 2; the plain token of version 1 forms otherwise."""
+    if module.api >= 2:  # noqa: PLR2004 - contract generation
+        try:
+            return str(uuid.UUID(given)) == given
+        except (ValueError, TypeError, AttributeError):
+            return False
+    return True
+
+
 def new_idempotency_key(given: str | None = None) -> str:
     """The `Idempotency-Key` of a version 2 write: a UUID as a structured-field string.
 

@@ -19,14 +19,26 @@ semantic versioning.
   `X-Papaia-Correlation-Id` on every call, stale with the current ETag,
   `conflict` and `undo_expired`, operation id, undo token and receipt,
   `delete_all` and `undo`; one `papaia.audit/1` caller row per write.
+- Pages: a version 2 module's `conflict` and `undo_expired` are told to the
+  person with what to do next (reload, or that the undo is over) instead of the
+  general refusal.
 
 ### Changed
 
 - A refused declaration is logged with file name and JSON Pointer; an
   unreadable registry keeps its last valid state. A module whose answer names
   another contract generation than its declaration is shown read-only.
+- The create form's own key is a UUID, so a version 2 module takes it as its
+  `Idempotency-Key`; a key it cannot take is replaced by a fresh one instead of
+  failing the request.
+- `jsonschema` is declared as a direct dependency (the v2 check uses it).
 
 ### Security
+
+- A version 2 declaration whose `exposes` entry belongs to another add-on
+  (catalog `provider`), or names an entry an earlier declaration already
+  took, is refused at `/exposes`; Me never writes to another module under a
+  declaration's title.
 
 - Fresh sign-in for sensitive operations (ME-33): the full export and the new
   export of the memory need a sign-in of at most 300 seconds, start from a

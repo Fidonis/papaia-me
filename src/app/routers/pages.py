@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
-import secrets
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -22,7 +22,15 @@ from starlette.datastructures import FormData
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core.fields import editable, form_name, parse_form
-from app.core.modules import ITEM_ID, GroupView, Item, ModuleClient, ModuleView, WriteResult
+from app.core.modules import (
+    ITEM_ID,
+    GroupView,
+    Item,
+    ModuleClient,
+    ModuleView,
+    WriteResult,
+    form_key_fits,
+)
 from app.core.registry import Module, Registry
 from app.core.summary import sentence
 from app.core.text import pick
@@ -249,7 +257,8 @@ def _group_page(
             else ""
         ),
         form_etag=form_etag or gv.etag or "",
-        idempotency_key=secrets.token_urlsafe(18),
+        # A UUID: version 2 modules take nothing else (Idempotency-Key, D-08).
+        idempotency_key=str(uuid.uuid4()),
     )
 
 
@@ -388,6 +397,28 @@ def _after_write(
             notice_kind="warning",
             notice=result.messages.get("")
             or _("This step does not fit the entry's current state. Nothing was changed."),
+        )
+    if result.status == "conflict":
+        # Version 2: the same key came with other content; a fresh form gets a fresh key.
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=409,
+            notice_kind="warning",
+            notice=_(
+                "This change was already sent with other content. Nothing was saved. "
+                "Reload the page and try again."
+            ),
+        )
+    if result.status == "undo_expired":
+        return _group_page(
+            request,
+            session,
+            gv,
+            status_code=409,
+            notice_kind="warning",
+            notice=_("The change can no longer be undone. Nothing was changed."),
         )
     if result.status == "unreachable":
         return _group_page(
@@ -603,7 +634,8 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         g,
         values,
         fields=gv.fields,
-        idempotency_key=key if IDEMPOTENCY.match(key) else None,
+        # A key the module cannot take is not sent; the client makes a fresh one.
+        idempotency_key=key if IDEMPOTENCY.match(key) and form_key_fits(gv.module, key) else None,
     )
     again = (
         await _search_persons(request, session, gv, form) if result.status == "invalid" else None

@@ -36,7 +36,9 @@ module only.
    `$PAPAIA_CONFIG_DIR/platform/services.json`), read with the kit's catalog
    reader (schema, `content_hash`, last valid state, checked at most every
    30 s). A declaration names its catalog entry of kind `me` in `exposes`;
-   address, base path and audience come from that entry only. A declaration
+   address, base path and audience come from that entry only. The entry must
+   belong to the declaring add-on (its `provider`, unless a core profile
+   provides it), and no two declarations may name the same entry. A declaration
    without that entry does not appear, nor does an entry without a
    declaration; a new module appears within 60 s without a restart. A stopped
    module is listed and shown as not reachable.

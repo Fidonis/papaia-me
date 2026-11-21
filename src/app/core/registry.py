@@ -508,6 +508,12 @@ def _catalog_endpoint(exposes: object, catalog: Catalog | None, name: str) -> tu
         raise DeclarationError(
             f"{name}: no catalog entry of kind me named {exposes!r}", ("/exposes",)
         )
+    # An add-on's entry is provided under its own name, which is the declaration's
+    # `module`; a core profile (`core:<profile>`) names its modules otherwise.
+    if not entry.provider.startswith("core:") and entry.provider != name:
+        raise DeclarationError(
+            f"{name}: catalog entry {exposes!r} belongs to another module", ("/exposes",)
+        )
     address, audience = entry.data.get("address"), entry.data.get("audience")
     if (
         not isinstance(address, str)
@@ -636,6 +642,17 @@ def parse_registry(
             where = ", ".join(exc.pointers[:5]) or "-"
             log.warning("%s: personal settings of %r left out at %s: %s", source, name, where, exc)
             rejected.append(name if isinstance(name, str) and MODULE.match(name) else "?")
+            continue
+        if module.exposes is not None and any(m.exposes == module.exposes for m in modules):
+            # One `me` entry, one module: a second declaration would be shown under
+            # its own title while the area writes to the first one's module.
+            log.warning(
+                "%s: personal settings of %r left out at /exposes: entry %r is taken",
+                source,
+                name,
+                module.exposes,
+            )
+            rejected.append(module.module)
             continue
         if any(m.module == module.module for m in modules):
             log.warning(

@@ -99,6 +99,8 @@ class StandInModule:
     raw_body: bytes | None = None
     # An answer to every write, sent as it is (to test answers beyond the contract).
     raw_write: bytes | None = None
+    # Status and contract code every item create answers with instead of creating.
+    create_refusal: tuple[int, str] | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
     # Person searches allowed per person before 429 (contract 3.3).
     search_bound: int = 30
@@ -282,6 +284,8 @@ class StandInModule:
                 return self.error(400, "malformed_request")
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
+            if self.create_refusal is not None:
+                return self.error(*self.create_refusal)
             if key and key in self.idempotent:
                 return JSONResponse(self.shown_item(self.idempotent[key]), 201)
             fields = json.loads(await request.body())

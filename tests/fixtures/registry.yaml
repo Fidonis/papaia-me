@@ -106,7 +106,7 @@ modules:
       service: docs-api
       port: 8080
       base_path: /api/v1/me/settings
-      audience: docs
+      audience: papaia-docs
     data:
       summary: /api/v1/me/data/summary
       export: /api/v1/me/data/export
@@ -127,7 +127,7 @@ modules:
       service: files-api
       port: 8080
       base_path: /api/v1/me/settings
-      audience: files
+      audience: papaia-files
     data:
       summary: /api/v1/me/data/summary
       export: /api/v1/me/data/export

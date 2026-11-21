@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
 PROFILES = ("standard", "kritis")
+MIN_SESSION_SECRET = 32
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,8 @@ class Settings:
     issuer: str
     client_id: str
     client_secret: str = field(repr=False)
+    # Key of the session cookie's signature (MF-42, ISB-B20); at least 32 bytes.
+    session_secret: str = field(repr=False)
     # Where the browser reaches the area; the callback is `<public_url>/auth/callback`.
     public_url: str
     config_dir: Path
@@ -120,6 +123,10 @@ class Settings:
         profile = "kritis" if "kritis" in profiles else "standard"
         ca_file = opt("ME_MODULE_CA_FILE", "SSL_CERT_FILE")
         ca_dir = opt("ME_MODULE_CA_DIR")
+        session_secret = req("ME_SESSION_SECRET")
+        if len(session_secret.encode()) < MIN_SESSION_SECRET:
+            # The line names the setting, never its value (ME-26-A2).
+            raise SystemExit(f"setting ME_SESSION_SECRET needs at least {MIN_SESSION_SECRET} bytes")
         return cls(
             issuer=issuer,
             auth_url=opt("ME_OIDC_AUTH_URL", "OIDC_AUTH_URL"),
@@ -129,6 +136,7 @@ class Settings:
             registry_file=Path(registry_file) if registry_file else None,
             client_id=e.get("ME_OIDC_CLIENT_ID", "papaia-me"),
             client_secret=req("ME_OIDC_CLIENT_SECRET"),
+            session_secret=session_secret,
             public_url=req("ME_PUBLIC_URL"),
             config_dir=Path(e.get("PAPAIA_CONFIG_DIR", "/config")),
             internal_issuer=e.get("ME_OIDC_INTERNAL_ISSUER") or None,

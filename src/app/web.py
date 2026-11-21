@@ -64,7 +64,7 @@ def login_redirect(path: str) -> RedirectResponse:
 
 
 def current_session(request: Request) -> Session | None:
-    session: Session | None = request.app.state.sessions.get(request.cookies.get(COOKIE))
+    session: Session | None = request.app.state.sessions.from_cookie(request.cookies.get(COOKIE))
     return session
 
 

@@ -1,10 +1,11 @@
-"""OIDC client of the area: code flow with PKCE (S256) and nonce, refresh,
-token exchange per module, and the end of the provider's session when a person
-signs out here.
+"""OIDC client of the area: code flow with PKCE (S256) and nonce, refresh, the
+check of exchanged module tokens, the end of the provider's session when a
+person signs out here, and the check of the provider's logout tokens.
 
-The area does not receive the provider's back-channel logout: a session ended
-elsewhere ends here when its refresh is refused, at the latest after the access
-token's lifetime (concept 3.3, ADR 0004).
+The exchange request itself is built by the platform's exchange client
+(`app.auth.tokens`). A session ended elsewhere ends here when the provider posts
+its logout token to `/auth/backchannel-logout` (OpenID Connect Back-Channel
+Logout 1.0, MF-42), and at the latest when its refresh is refused.
 
 The area is the confidential client `papaia-me` and works as backend for the
 page (concept 3.3), following the manager's pattern (`app/auth/oidc.py`,
@@ -34,17 +35,37 @@ from app.config import Settings
 
 log = logging.getLogger(__name__)
 
-EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"
-ACCESS = "urn:ietf:params:oauth:token-type:access_token"
 # Only asymmetric algorithms; HS* and `none` are never accepted.
 ALLOWED_ALGS = frozenset({"RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256"})
 MODULE_TOKEN_MAX_LIFETIME = 300
 LEEWAY = 30
 JWKS_TTL = 300
+# Back-Channel Logout 1.0, section 2.4.
+BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
+MAX_LOGOUT_TOKEN = 16 * 1024
+# A logout token older than this is refused, whatever its `exp` says.
+LOGOUT_TOKEN_MAX_AGE = 300
+MAX_ID = 255
+MAX_SEEN_JTI = 10_000
 
 
 class OIDCError(Exception):
     """A step of the sign-in or of a token request failed; the text carries no token."""
+
+
+class LogoutTokenError(OIDCError):
+    """A logout token that fails a check; `reason` is a fixed word, `sub` set once known."""
+
+    def __init__(self, reason: str, sub: str | None = None) -> None:
+        super().__init__(f"logout token refused: {reason}")
+        self.reason = reason
+        self.sub = sub
+
+
+@dataclass(frozen=True)
+class LogoutRequest:
+    sub: str | None
+    sid: str | None
 
 
 class ModuleTokenError(OIDCError):
@@ -120,6 +141,8 @@ class OIDCClient:
         self._jwks: dict[str, Any] | None = None
         self._jwks_at = 0.0
         self._lock = asyncio.Lock()
+        # jti of taken logout tokens until their expiry: each one counts once.
+        self._seen_jti: dict[str, float] = {}
 
     # -- browser redirect -----------------------------------------------------------
     def authorize_url(self, state: str, challenge: str, nonce: str, *, step_up: bool) -> str:
@@ -198,37 +221,6 @@ class OIDCClient:
         body.setdefault("refresh_token", refresh_token)
         return await self._token_set(body, nonce=None)
 
-    async def exchange(self, subject_token: str, audience: str, sub: str) -> tuple[str, float]:
-        """A checked token for exactly one module; (raw token, expiry)."""
-        body = await self._token(
-            {
-                "grant_type": EXCHANGE,
-                "subject_token": subject_token,
-                "subject_token_type": ACCESS,
-                "requested_token_type": ACCESS,
-                # Both are needed (contract 2): the optional scope makes the audience
-                # available, the parameter keeps the realm's default audiences out.
-                "audience": audience,
-                "scope": f"aud-{audience}",
-            }
-        )
-        raw = body.get("access_token")
-        if not isinstance(raw, str) or not raw:
-            raise ModuleTokenError("exchange answered without a token", "token_missing")
-        try:
-            claims = await self.verify(raw, audience=audience)
-        except OIDCError as exc:
-            raise ModuleTokenError(str(exc), "token_invalid") from exc
-        check_module_token(
-            claims,
-            issuer=self.s.issuer,
-            audience=audience,
-            client_id=self.s.client_id,
-            sub=sub,
-            now=time.time(),
-        )
-        return raw, float(claims["exp"])
-
     async def end_session(self, refresh_token: str) -> None:
         data = {
             "client_id": self.s.client_id,
@@ -290,6 +282,67 @@ class OIDCClient:
         except jwt.PyJWTError as exc:
             raise OIDCError(f"token rejected: {exc.__class__.__name__}") from exc
         return claims
+
+    # -- back-channel sign-out -------------------------------------------------------------
+    async def logout_request(self, token: str) -> LogoutRequest:
+        """Check a logout token (Back-Channel Logout 1.0, 2.6) and name what it ends.
+
+        Signature, `iss`, `aud` (exactly this client), `iat` within 300 s, `exp`,
+        `jti` not seen before, the back-channel event, no `nonce`, and `sub` or `sid`.
+        """
+        if not 0 < len(token) <= MAX_LOGOUT_TOKEN:
+            raise LogoutTokenError("malformed")
+        try:
+            header = jwt.get_unverified_header(token)
+        except jwt.PyJWTError as exc:
+            raise LogoutTokenError("malformed") from exc
+        kid = header.get("kid")
+        if not isinstance(kid, str):
+            raise LogoutTokenError("malformed")
+        try:
+            key = await self._key_for(kid)
+            claims: dict[str, Any] = jwt.decode(
+                token,
+                key.key,
+                algorithms=[key.algorithm_name],
+                audience=self.s.client_id,
+                issuer=self.s.issuer,
+                leeway=LEEWAY,
+                options={"require": ["iss", "aud", "iat", "exp", "jti"]},
+            )
+        except (OIDCError, jwt.PyJWTError) as exc:
+            raise LogoutTokenError("not_verified") from exc
+        sub, sid = claims.get("sub"), claims.get("sid")
+        known = sub if isinstance(sub, str) and 0 < len(sub) <= MAX_ID else None
+        # From here on the token is the provider's and addressed to this client.
+        if _audiences(claims.get("aud")) != [self.s.client_id]:
+            raise LogoutTokenError("audience", known)
+        now = time.time()
+        iat, exp, jti = claims["iat"], claims["exp"], claims["jti"]
+        if not isinstance(iat, int | float) or not now - LOGOUT_TOKEN_MAX_AGE <= iat:
+            raise LogoutTokenError("too_old", known)
+        events = claims.get("events")
+        if not isinstance(events, dict) or not isinstance(events.get(BACKCHANNEL_EVENT), dict):
+            raise LogoutTokenError("event", known)
+        if "nonce" in claims:
+            raise LogoutTokenError("nonce", known)
+        for value in (sub, sid):
+            if value is not None and (not isinstance(value, str) or not 0 < len(value) <= MAX_ID):
+                raise LogoutTokenError("identifier", known)
+        if sub is None and sid is None:
+            raise LogoutTokenError("no_subject")
+        if not isinstance(jti, str) or not 0 < len(jti) <= MAX_ID:
+            raise LogoutTokenError("jti", known)
+        for seen, until in list(self._seen_jti.items()):
+            if until < now:
+                del self._seen_jti[seen]
+        if jti in self._seen_jti:
+            raise LogoutTokenError("replayed", known)
+        if len(self._seen_jti) >= MAX_SEEN_JTI:
+            # Bounded memory: the oldest go first; they are past their age anyway soon.
+            del self._seen_jti[next(iter(self._seen_jti))]
+        self._seen_jti[jti] = float(exp) + LEEWAY
+        return LogoutRequest(sub=sub, sid=sid)
 
     async def ready(self) -> bool:
         try:

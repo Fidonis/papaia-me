@@ -1,7 +1,8 @@
 # Image of the service `me-web` of the core profile `me` (concept section 4).
 # The base image is pinned by digest; dependencies install only with their
-# hashes from the lockfile. The service runs as an unprivileged user, needs no
-# capability and reads the registry read-only from /registry (core profile `me`).
+# hashes from the lockfile, the kit from its vendored wheel. The service runs
+# as an unprivileged user, needs no capability and reads the registry read-only
+# from /registry (core profile `me`).
 FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
 
 # The version comes from pyproject.toml (make image, release workflow); a build
@@ -27,8 +28,11 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin me
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
-RUN pip install --require-hashes --no-deps -r /srv/requirements.txt
+COPY vendor/papaia-kit/0.1.1 /srv/vendor/papaia-kit/0.1.1
+RUN pip install --require-hashes --no-deps -r /srv/requirements.txt && rm -rf /srv/vendor
 COPY src/app /srv/app
+
+LABEL de.fidonis.platform-kit="0.1.1"
 
 USER 10001
 # The core profile `me` publishes it as ${ME_EXT_PORT:-8130}:8000.

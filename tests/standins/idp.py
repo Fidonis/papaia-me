@@ -2,7 +2,8 @@
 
 It implements what the area uses: the authorisation code flow with PKCE (S256)
 and nonce, refresh, standard token exchange with one requested audience, the
-signing keys and the back-channel sign-out. `exchange_mode` makes it misbehave
+signing keys, the sign-out and logout tokens for the back-channel sign-out
+(OpenID Connect Back-Channel Logout 1.0). `exchange_mode` makes it misbehave
 on purpose so that the area's check of every issued token can be tested.
 Nothing here talks to a real provider.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
+import uuid
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -19,13 +21,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi import FastAPI, Form, Response
+from fastapi import FastAPI, Form, Request, Response
 from fastapi.responses import JSONResponse
 
 ISSUER = "http://idp.test/realms/papaia"
 CLIENT_ID = "papaia-me"
 CLIENT_SECRET = "stand-in-client-secret"
 EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"
+BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
 @dataclass
@@ -49,6 +52,8 @@ class Grant:
     nonce: str
     redirect_uri: str
     auth_time: int
+    # The provider's session; Keycloak names it in every token as `sid`.
+    sid: str = field(default_factory=lambda: str(uuid.uuid4()))
 
 
 @dataclass
@@ -112,6 +117,7 @@ class IdP:
             "iat": now,
             "exp": now + self.access_lifetime,
             "auth_time": grant.auth_time,
+            "sid": grant.sid,
             "preferred_username": grant.person.username,
             "name": grant.person.name,
         }
@@ -149,17 +155,54 @@ class IdP:
             claims["sub"] = PEOPLE["ben"].sub if claims["sub"] != PEOPLE["ben"].sub else "x"
         elif mode == "wrong_issuer":
             claims["iss"] = "http://elsewhere.test/realms/papaia"
+        elif mode == "other_sid":
+            claims["sid"] = str(uuid.uuid4())
         if mode == "bad_signature":
             other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
             token = jwt.encode(claims, other, algorithm="RS256", headers={"kid": self.kid})
         else:
             token = self.sign(claims)
-        return {
+        answer: dict[str, Any] = {
             "access_token": token,
             "expires_in": claims["exp"] - claims["iat"],
             "token_type": "Bearer",
             "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
         }
+        if mode == "with_refresh_token":
+            answer["refresh_token"] = secrets.token_urlsafe(24)
+        elif mode == "unknown_member":
+            answer["granted_roles"] = ["admin"]
+        return answer
+
+    def logout_token(self, sub: str | None = None, sid: str | None = None, **change: Any) -> str:
+        """A logout token as the provider posts it to the back-channel sign-out URL.
+
+        `change` replaces or (with the value None) removes single claims; the key
+        `signing_key` signs with another key."""
+        now = self.now()
+        claims: dict[str, Any] = {
+            "iss": ISSUER,
+            "aud": CLIENT_ID,
+            "iat": now,
+            "exp": now + 120,
+            "jti": str(uuid.uuid4()),
+            "events": {BACKCHANNEL_EVENT: {}},
+        }
+        if sub is not None:
+            claims["sub"] = sub
+        if sid is not None:
+            claims["sid"] = sid
+        key = change.pop("signing_key", self.key)
+        for name, value in change.items():
+            if value is None:
+                claims.pop(name, None)
+            else:
+                claims[name] = value
+        return jwt.encode(claims, key, algorithm="RS256", headers={"kid": self.kid})
+
+    def sid_of(self, sub: str) -> str:
+        """The provider session of the latest sign-in of `sub`."""
+        return [g for g in self.refresh.values() if g.person.sub == sub][-1].sid
 
     def jwks(self) -> dict[str, Any]:
         public = jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key(), as_dict=True)
@@ -187,6 +230,7 @@ class IdP:
 
         @app.post(base + "/token")
         async def token(  # noqa: PLR0911, PLR0917 - the form fields of the token endpoint
+            request: Request,
             grant_type: str = Form(...),
             client_id: str = Form(""),
             client_secret: str = Form(""),
@@ -198,6 +242,11 @@ class IdP:
             audience: list[str] | None = Form(None),  # noqa: B008 - FastAPI form list
             scope: str = Form(""),
         ) -> Response:
+            basic = request.headers.get("authorization", "")
+            if basic.startswith("Basic "):
+                # client_secret_basic (RFC 6749 2.3.1), as the exchange client sends it.
+                pair = base64.b64decode(basic[6:]).decode()
+                client_id, _, client_secret = pair.partition(":")
             if client_id != CLIENT_ID or client_secret != CLIENT_SECRET:
                 return JSONResponse({"error": "invalid_client"}, 401)
             if grant_type == "authorization_code":
@@ -217,7 +266,14 @@ class IdP:
             if grant_type == EXCHANGE:
                 audiences = audience or []
                 scopes = [s for s in scope.split() if s.startswith("aud-")]
-                self.exchanges.append({"audience": ",".join(audiences), "scope": scope})
+                self.exchanges.append(
+                    {
+                        "audience": ",".join(audiences),
+                        "scope": scope,
+                        "auth": "basic" if basic.startswith("Basic ") else "form",
+                        "correlation_id": request.headers.get("x-papaia-correlation-id", ""),
+                    }
+                )
                 if self.exchange_mode == "refuse":
                     return JSONResponse({"error": "access_denied"}, 403)
                 # Realm policies papaia-one-audience-*: two managed audience scopes are refused.

@@ -8,10 +8,12 @@ a live system.
 from __future__ import annotations
 
 import html
+import json
 import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -25,6 +27,8 @@ from standins.net import Network
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PUBLIC_URL = "https://me.test"
+# Key of the session cookie's signature in the tests only (ME_SESSION_SECRET).
+SESSION_SECRET = "stand-in-session-key-of-at-least-32-bytes"
 
 CHANNELS = [
     {"value": "mail", "title": {"de": "E-Mail", "en": "Mail"}},
@@ -49,6 +53,7 @@ def make_settings(config_dir: Path, **overrides: object) -> Settings:
         "issuer": ISSUER,
         "client_id": CLIENT_ID,
         "client_secret": CLIENT_SECRET,
+        "session_secret": SESSION_SECRET,
         "public_url": PUBLIC_URL,
         "config_dir": config_dir,
     }
@@ -106,7 +111,7 @@ def world(tmp_path: Path) -> World:
     )
     files = StandInModule(
         idp=idp,
-        audience="files",
+        audience="papaia-files",
         base_path="/api/v1/me/settings",
         groups={"sharing": {"public_links": False}},
         forbidden=True,
@@ -154,3 +159,8 @@ def csrf(client: TestClient, path: str = "/") -> str:
 
 def query(location: str) -> dict[str, str]:
     return {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
+
+
+def audit_rows(caplog: pytest.LogCaptureFixture) -> list[dict[str, Any]]:
+    """The `papaia.audit/1` rows the area wrote to its audit log."""
+    return [json.loads(r.getMessage()) for r in caplog.records if r.name == "papaia.audit"]

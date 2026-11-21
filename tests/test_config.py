@@ -15,6 +15,7 @@ CORE_ENV = {
     "OIDC_JWKS_URL": "http://keycloak:8080/realms/papaia/protocol/openid-connect/certs",
     "ME_OIDC_CLIENT_ID": "papaia-me",
     "ME_OIDC_CLIENT_SECRET": "x",
+    "ME_SESSION_SECRET": "s" * 32,
     "ME_PUBLIC_URL": "https://papaia.example.test:8130",
     "ME_REGISTRY_FILE": "/registry/registry.yaml",
 }

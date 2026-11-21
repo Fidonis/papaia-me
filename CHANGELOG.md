@@ -58,6 +58,12 @@ semantic versioning.
   per surface, read and written by the person only through
   `/api/v1/preferences/me` with `If-Match`; every write audited with field
   names only.
+- `GET /api/v1/preferences/{sub}` in `prefs` for the notify service accounts
+  with the realm role `prefs-read`: only `preferred_channel`,
+  `fallback_channel`, `fallback_after`, `quiet_hours` and `time_zone`
+  (optionally narrowed with `fields=`); `locale`, `appearance`, `welcome_seen`,
+  any other attribute and every write by a service account are refused with
+  `forbidden_or_not_found` and audited.
 - papaia-kit 0.1.1, vendored with its digest (`kit.lock`).
 
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF

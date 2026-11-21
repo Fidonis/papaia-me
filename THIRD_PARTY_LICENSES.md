@@ -35,13 +35,15 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | mypy, mypy_extensions, librt, ast_serialize, pathspec | MIT, MPL-2.0 (pathspec, unmodified) | Type checks |
 | types-pyyaml | Apache-2.0 | Type stubs |
 | yamllint | GPL-3.0-or-later | Standalone tool, runs only in development and CI; not imported, not shipped |
+| gitleaks | MIT | Secret scan in CI; release binary pinned by version and sha256 in the workflow |
+| osv-scanner | Apache-2.0 | Vulnerability scan of `uv.lock` in CI; release binary pinned by version and sha256 |
 
 ## Container images
 
 | Image | Version | License | Reason |
 | --- | --- | --- | --- |
 | `python` | 3.12.12-slim-bookworm, pinned by digest in `docker/me/Dockerfile` | PSF-2.0 (interpreter); Debian base with GPL system programs (aggregation, not linked by the module) | Runtime of `me-web`, same base as papaia Assist |
-| `node` | 20.19.5-slim | MIT (Node.js) | Asset build only (`docker/assets/Dockerfile`); nothing of it is shipped |
+| `node` | 20.19.5-slim, pinned by digest in `docker/assets/Dockerfile` | MIT (Node.js) | Asset build only (`docker/assets/Dockerfile`); nothing of it is shipped |
 | `hadolint/hadolint` | v2.15.1, pinned by digest in the Makefile | GPL-3.0 | Lint tool, runs only in development and CI |
 
 ## Front end assets (vendored)

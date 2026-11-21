@@ -38,7 +38,8 @@ dem Bereich alle wählbaren Personen ausgeliefert.
    angeboten bleibt.
 4. Die Antworten der Module werden als Kopien ihrer eigenen Aufzeichnungen
    abgespielt (`tests/test_golden_modules.py`); `scripts/check_golden.py`
-   vergleicht die Kopien mit den Quellen.
+   prüft die Kopien gegen die in `tests/golden/<modul>/PIN` festgelegten
+   Digests und Stände der Quellen.
 
 ## Folgen
 

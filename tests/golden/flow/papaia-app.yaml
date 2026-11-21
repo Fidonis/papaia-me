@@ -58,6 +58,26 @@ networks:
   # token for the audience flow only (ADR 0124).
   attach: [nginx-proxy-manager, keycloak, librechat, me-web]
 
+# Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
+# ADR 0128; later add-on generation, cores without it ignore the key). Used only
+# while PAPAIA_PKI_DIR is set; Flow issues none of them itself. flow-db is the
+# TLS server of the database links; control, API and ingress verify it with the
+# CA bundle; the relay for other modules presents its server certificate.
+pki:
+  services:
+    - name: flow-db
+      uid: 999
+      server: {dns: [flow-db]}
+    - name: flow-control
+      uid: 10001
+    - name: flow-api
+      uid: 10001
+    - name: flow-ingress
+      uid: 10001
+    - name: flow-module-relay
+      uid: 10001
+      server: {dns: [papaia-flow-api]}
+
 local_ca_env:
   flow-control: [SSL_CERT_FILE]
   flow-api: [SSL_CERT_FILE]
@@ -193,6 +213,25 @@ env_prompts:
     type: text
     pattern: "^(https://[^\\s]+)?$"
 
+# Offer to the platform services catalogue (papaia.platform-services/1, later
+# add-on generation; cores without it ignore the key): other modules start runs
+# and send signals as the person through the relay flow-module-relay (profile
+# flow-modules, ADR 0127) with a token exchanged for the audience flow.
+exposes:
+  - id: flow.runs
+    kind: flow_provider
+    title: {de: "Abläufe starten (Flow)", en: "Start workflows (Flow)"}
+    description:
+      de: "Startet Abläufe und sendet Signale im Namen der angemeldeten Person."
+      en: "Starts workflows and sends signals as the signed-in person."
+    url: "http://papaia-flow-api:8080"
+    auth: oidc_bearer
+    audience: flow
+    token_exchange: true
+    max_class: confidential
+    data_owner_group: flow-admin
+    consumable: true
+
 # Knowledge map: one delegating entry for all workflows (ADR 0070). Which
 # workflows exist is answered live by find_workflows on the MCP surface "use"
 # with the asking person's own rights; the map never lists workflows.
@@ -295,7 +334,9 @@ personal_settings:
         fields:
           - {key: delegate, type: person, title: {de: "Vertreten durch", en: "Deputy"}}
           - {key: folder, type: choice, options: runtime, title: {de: "Bereich", en: "Area"}}
-          - {key: until, type: date, max_days: 90, title: {de: "Bis", en: "Until"}}
+          # The widest bound (ADR 0126); the runtime bound of flow-api narrows it
+          # to PAPAIA_DEPUTY_MAX_DAYS of the installation (default 90).
+          - {key: until, type: date, max_days: 1095, title: {de: "Bis", en: "Until"}}
           - key: reason
             type: text
             max_length: 500

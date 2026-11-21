@@ -23,7 +23,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-assets lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-assets check-golden lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -41,18 +41,32 @@ check-root-markdown: ## Only the listed Markdown files at the repository root
 check-licenses: ## License allowlist for the locked Python environment
 	$(UV_RUN) python scripts/check_licenses.py --project . --ignore papaia-me
 
+.PHONY: check-base-images
+check-base-images: ## Base images pinned by version and digest and listed in THIRD_PARTY_LICENSES.md
+	$(UV_RUN) python scripts/check_base_images.py
+
 .PHONY: check-assets
 check-assets: ## Vendored front end assets match their SHA-256 sums
 	cd src/app/static && shasum -a 256 -c --quiet SHA256SUMS
 
 .PHONY: check-golden
-check-golden: ## Copies of the modules' recorded answers match their checkouts (FLOW=, ASSIST=, CORE= dirs)
+# Without FLOW=, ASSIST= or CORE= only the copies are checked against their
+# pins; with a checkout of that module the pins are also read at their commits.
+check-golden: ## Copies of the modules' recorded answers match their pinned digests
 	$(UV_RUN) python scripts/check_golden.py $(if $(FLOW),--flow "$(FLOW)") $(if $(ASSIST),--assist "$(ASSIST)") $(if $(CORE),--core "$(CORE)")
 
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head
 	@test -n "$(RANGE)" || { echo "usage: make check-commits RANGE=<base>..HEAD"; exit 2; }
 	$(UV_RUN) python scripts/check_commits.py "$(RANGE)"
+
+.PHONY: secrets
+secrets: ## Secret scan over the full git history (needs gitleaks on PATH)
+	gitleaks git --redact --verbose --exit-code 1 .
+
+.PHONY: vulns
+vulns: ## Known vulnerabilities of the locked dependencies (needs osv-scanner on PATH)
+	osv-scanner scan source --lockfile uv.lock
 
 .PHONY: lint-py
 lint-py: ## ruff (lint + format check) and mypy --strict

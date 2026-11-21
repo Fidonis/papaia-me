@@ -5,8 +5,12 @@
   lowercase start, no trailing period;
 * no commit carries a co-author trailer.
 
+With ``--title`` the title of a pull request is checked against the same
+subject rule; it becomes the squash commit on the target branch.
+
 Usage:
     uv run python scripts/check_commits.py BASE..HEAD
+    uv run python scripts/check_commits.py --title "<pull request title>"
 """
 
 from __future__ import annotations
@@ -62,6 +66,7 @@ def check_dco(commit: Commit) -> str | None:
     return None
 
 
+MAX_TITLE = 200
 SUBJECT = re.compile(
     r"^(feat|fix|docs|refactor|perf|style|test|ci|build|chore|revert)"
     r"(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$"
@@ -69,9 +74,17 @@ SUBJECT = re.compile(
 
 
 def check_subject(commit: Commit) -> str | None:
-    if not SUBJECT.match(commit.subject):
+    if not SUBJECT.fullmatch(commit.subject):
         return f"subject is not a Conventional Commit: {commit.subject!r}"
     return None
+
+
+def check_title(title: str) -> int:
+    if len(title) > MAX_TITLE or not SUBJECT.fullmatch(title):
+        print(f"title is not a Conventional Commit: {title[:MAX_TITLE]!r}", file=sys.stderr)
+        return 1
+    print("check-commits: title passed.")
+    return 0
 
 
 def check_coauthor(commit: Commit) -> str | None:
@@ -80,9 +93,14 @@ def check_coauthor(commit: Commit) -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DCO and Conventional Commits")
-    parser.add_argument("rev_range")
+    parser.add_argument("rev_range", nargs="?")
     parser.add_argument("--repo", type=Path, default=REPO_ROOT)
+    parser.add_argument("--title", help="check this pull request title instead of a range")
     args = parser.parse_args(argv)
+    if args.title is not None:
+        return check_title(args.title)
+    if args.rev_range is None:
+        parser.error("a revision range or --title is needed")
 
     failures = []
     found = commits(args.rev_range, args.repo)

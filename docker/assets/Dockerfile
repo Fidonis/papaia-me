@@ -6,7 +6,7 @@
 # Build and export into src/app/static/ (scripts/build_assets.sh):
 #   docker build -f docker/assets/Dockerfile --output type=local,dest=src/app/static .
 
-FROM node:20.19.5-slim AS build
+FROM node:20.19.5-slim@sha256:9e70124bd00f47dd023e349cd587132ae61892acc0e47ed641416c3e18f401c3 AS build
 WORKDIR /build
 
 ARG TAILWIND_VERSION=3.4.17

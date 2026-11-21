@@ -83,6 +83,13 @@ semantic versioning.
 
 ### Added
 
+- Documents for the works council and the data protection officer (ME-39,
+  MF-33): `docs/privacy/mein-bereich.md`, the area's file of the platform's
+  data protection package, and the review sheet `docs/privacy/pruefbogen.md`
+  for two named reviewers. A test keeps links, criteria and the logged
+  operations, fields, readers, volume and fresh sign-in window in step with
+  the code.
+
 - Release workflow for tags `vX.Y.Z` only: multi-arch image (`linux/amd64`,
   `linux/arm64`) with SBOM, signed by digest with the release key into
   `ghcr.io/fidonis/papaia-signatures`, verified after signing

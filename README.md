@@ -190,6 +190,36 @@ scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
 (`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the
 environment, see [`.env.example`](.env.example).
 
+### Suites against a running stack
+
+`tests/acceptance/` holds two suites that take only addresses and test persons,
+so they run against any stack; `make test` runs them against stand-ins only.
+Both end with passed or failed (exit code 0 or 1, `JUNIT=<file>` writes JUnit
+XML) and print no token, password or value.
+
+- **Module conformance** (also for module authors): checks one running module
+  API against its declaration. It reads every declared group and checks each
+  operation in its contract form, including the refusal of an old version
+  (412) and of a missing one (428), the field error (422) and the fresh
+  sign-in (403 `step_up_required`); version 2 answers are held to the kit's
+  schema. The test person needs one active entry in every collection with item
+  operations.
+
+  ```
+  PAPAIA_ME_TOKEN=<token for the module, sign-in under 300 s> \
+  PAPAIA_ME_STALE_TOKEN=<token of the same person, sign-in older than 300 s> \
+  make conformance URL=https://flow-api:8444/api/v1/me/settings DECLARATION=papaia-app.yaml
+  ```
+
+- **The area in a stack:** signs each test person in at the realm's sign-in
+  page, opens the overview and every group it links to, saves each settings
+  group with the values shown, exports all data and signs out, using only the
+  links and forms of the pages (no scripts).
+
+  ```
+  PAPAIA_ME_PASSWORD_ANNA=<password> make acceptance ME=https://me.papaia.localhost PERSONS="anna"
+  ```
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Names and marks: [TRADEMARK.md](TRADEMARK.md).

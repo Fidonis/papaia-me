@@ -582,7 +582,22 @@ def _data(raw: Mapping[str, Any], name: str, api: int) -> DataLinks:
     )
 
 
-def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
+@dataclass(frozen=True)
+class Declaration:
+    """A module's own declaration without its address: what the conformance
+    program checks a running module API against (ME-19)."""
+
+    api: int
+    module: str
+    title: dict[str, str]
+    data: DataLinks
+    groups: tuple[Group, ...]
+    raw: Mapping[str, Any]
+
+
+def parse_declaration(raw: object) -> Declaration:
+    """The declaration (`personal_settings:` or a registry entry) checked as the
+    render step checks it, version 2 against the kit's schema."""
     if not isinstance(raw, Mapping):
         raise DeclarationError("section must be a mapping")
     if "personal_settings" in raw and isinstance(raw["personal_settings"], Mapping):
@@ -595,11 +610,6 @@ def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
     name = raw.get("module")
     if not isinstance(name, str) or not MODULE.match(name):
         raise DeclarationError("module name does not match the name rule")
-    running = True
-    if api >= 2:  # noqa: PLR2004 - from version 2 the catalog names the endpoint
-        endpoint, running = _catalog_endpoint(raw.get("exposes"), catalog, name)
-    else:
-        endpoint = _inline_endpoint(raw, name)
     supported = API_MIN <= api <= API_CURRENT
     raw_groups = raw.get("groups")
     if not isinstance(raw_groups, list) or len(raw_groups) > MAX_GROUPS:
@@ -607,13 +617,31 @@ def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
     groups = tuple(parse_group(g, name, supported, api) for g in raw_groups)
     if len({g.id for g in groups}) != len(groups):
         raise DeclarationError(f"{name}: duplicate group ids")
-    return Module(
+    return Declaration(
         api=api,
         module=name,
         title=_text(raw.get("title"), TITLE_MAX, f"{name}.title"),
-        endpoint=endpoint,
         data=_data(raw, name, api),
         groups=groups,
+        raw=raw,
+    )
+
+
+def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
+    declaration = parse_declaration(raw)
+    raw, api, name = declaration.raw, declaration.api, declaration.module
+    running = True
+    if api >= 2:  # noqa: PLR2004 - from version 2 the catalog names the endpoint
+        endpoint, running = _catalog_endpoint(raw.get("exposes"), catalog, name)
+    else:
+        endpoint = _inline_endpoint(raw, name)
+    return Module(
+        api=api,
+        module=name,
+        title=declaration.title,
+        endpoint=endpoint,
+        data=declaration.data,
+        groups=declaration.groups,
         exposes=raw.get("exposes") if api >= 2 else None,  # noqa: PLR2004
         running=running,
     )

@@ -31,6 +31,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
+from app.auth.fresh import FRESH_SECONDS
 from app.config import Settings
 
 log = logging.getLogger(__name__)
@@ -157,9 +158,10 @@ class OIDCClient:
             "code_challenge_method": "S256",
         }
         if step_up:
-            # A real sign-in even while the provider's session is open (concept 3.6).
+            # A real sign-in even while the provider's session is open (concept 3.6),
+            # at most as old as a sensitive operation allows (ME-33, MF-20).
             params["prompt"] = "login"
-            params["max_age"] = "0"
+            params["max_age"] = str(FRESH_SECONDS)
         return f"{self.auth_endpoint}?{urlencode(params)}"
 
     # -- token endpoint ------------------------------------------------------------------

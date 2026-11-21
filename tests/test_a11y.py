@@ -26,6 +26,8 @@ PAGES = [
     "/m/assist/assistant",
     "/m/docs/inbox",
     "/data",
+    "/data/export",
+    "/memory/export",
     "/search?q=e",
 ]
 

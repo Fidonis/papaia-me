@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _(action_label) }}{% endblock %}
+{% block content %}
+<h1 class="font-brand text-2xl font-bold">{{ _(action_label) }}</h1>
+{% if memory %}
+<p class="mt-1">{{ _("The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored.") }}</p>
+{% else %}
+<p class="mt-1">{{ _("The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored.") }}</p>
+{% endif %}
+{% if ticket %}
+<div role="status" class="alert alert-info mt-4"><p>{{ _("You signed in again. The export starts only when you confirm it.") }}</p></div>
+{% endif %}
+<p class="mt-2 text-sm">{{ _("An export needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first.") }}</p>
+<form method="post" action="{{ run }}" class="mt-4 flex flex-wrap gap-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if ticket %}
+  <input type="hidden" name="ticket" value="{{ ticket }}">
+  {% endif %}
+  <button class="btn btn-primary">{{ _("Create the export") }}</button>
+  <a class="btn" href="{{ cancel }}">{{ _("Cancel") }}</a>
+</form>
+{% endblock %}

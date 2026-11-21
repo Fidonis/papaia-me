@@ -50,7 +50,8 @@ Stand: 20.11.2026.
   der `message` des Moduls als reiner Text. `module_code` wird nicht gebraucht.
   `412 stale` und `428 precondition_required` laden neu; `405`/`409
   not_allowed_now` meldet, dass der Schritt nicht zum Stand passt;
-  `403 step_up_required` führt durch eine frische Anmeldung (`max_age=0`).
+  `403 step_up_required` führt durch eine frische Anmeldung (`max_age=300`);
+  beim Export gilt die Antwort ebenso (Status `step_up_required` in `index.json`).
 - **Sammlungen** (Vertrag 3.3): Die Gruppenantwort trägt `{etag, count,
   runtime}`, die Einträge kommen aus `GET …/{group}/items`. Ein Eintrag hat
   `id` (Zeichenkette, `^[A-Za-z0-9_-]{1,64}$`), `state` (`active`, `ended`,

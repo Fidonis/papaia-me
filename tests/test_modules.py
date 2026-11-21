@@ -238,7 +238,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     assert r.headers["location"] == "/auth/step-up?next=/m/flow/deputies"
     r = client.get(r.headers["location"])
     q = query(r.headers["location"])
-    assert q["prompt"] == "login" and q["max_age"] == "0"
+    assert q["prompt"] == "login" and q["max_age"] == "300"
     world.flow.step_up_window = 300
     code, state = world.idp.authorize(r.headers["location"], "anna")
     r = client.get("/auth/callback", params={"code": code, "state": state})

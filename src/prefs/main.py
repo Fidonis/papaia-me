@@ -1,0 +1,457 @@
+"""HTTP interface of `prefs` (architecture D-02, routes for the person).
+
+- `GET /api/v1/preferences/me`: all fields of the caller, with `ETag`.
+- `PUT /api/v1/preferences/me`: change some fields of the caller; `If-Match`
+  is required, a stale etag gives 412. One `papaia.audit/1` row per write
+  attempt names the changed fields, never their values.
+- `PUT /api/v1/preferences/{sub}`: there is no way to write for someone else;
+  every call is refused (403) and audited (PLT-84-A4).
+
+Every request passes the check chain of the kit first: signature, issuer,
+audience `papaia-prefs` alone, `azp` released in the allow list, a person
+(not a service account), revocation and effect. The person comes only from the
+token's `sub`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import secrets
+import threading
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from papaia_kit.audit import event_names
+from papaia_kit.audit.transport import HttpsIngestTransport, IngestTransport
+from papaia_kit.audit.writer import AuditWriter
+from papaia_kit.authz import (
+    AuthzDenied,
+    AzpAllowList,
+    CheckChain,
+    Effect,
+    JwksCache,
+    Principal,
+    ServerConfig,
+    Trust,
+    bearer_token,
+)
+from papaia_kit.authz import Request as AuthzRequest
+from papaia_kit.correlation import CORRELATION_HEADER
+from papaia_kit.errors import ErrorEnvelope, build_envelope, normalize_correlation_id
+from starlette.concurrency import run_in_threadpool
+
+from prefs import model
+from prefs.config import AUDIENCE, PrefsSettings
+from prefs.store import INITIAL_ETAG, Database, Stored
+
+log = logging.getLogger("prefs")
+
+CATALOG_ID = "prefs"
+WRITER = AUDIENCE
+MAX_BODY_BYTES = 16 * 1024
+JWKS_TIMEOUT = 3.0
+ME = "/api/v1/preferences/me"
+
+_INPUT = "PK-INPUT-001"
+_CONFLICT = "PK-CONFLICT-001"
+_ACCESS = "PK-ACCESS-001"
+
+
+def _timestamp(now: float) -> str:
+    moment = datetime.fromtimestamp(now, UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(name: str) -> Any:
+    raise ValueError("non-standard JSON constant")
+
+
+class _Allowlist:
+    """The mounted `azp-allowlist.json`, re-read when the realm sync replaces it."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        self._stamp: tuple[int, int] | None = None
+        self._current = AzpAllowList.from_dict({"version": 1, "audiences": {}})
+
+    def current(self) -> AzpAllowList:
+        with self._lock:
+            try:
+                stat = self._path.stat()
+                stamp = (stat.st_mtime_ns, stat.st_size)
+                if stamp != self._stamp:
+                    self._current = AzpAllowList.from_file(self._path)
+                    self._stamp = stamp
+            except (OSError, ValueError) as error:
+                # Fail closed: an unreadable list releases nobody.
+                log.error("allow list unusable, refusing every token: %s", type(error).__name__)
+                self._current = AzpAllowList.from_dict({"version": 1, "audiences": {}})
+                self._stamp = None
+            return self._current
+
+
+_IDENTITY = ("sub", "identity_kind", "azp")
+
+
+def _storable(row: dict[str, Any]) -> bool:
+    if row.get("event") not in event_names():
+        return False
+    return row.get("event") != "operation" or all(row.get(k) is not None for k in _IDENTITY)
+
+
+def _fetch_jwks(url: str) -> Callable[[], object]:
+    def fetch() -> object:
+        response = httpx.get(url, timeout=JWKS_TIMEOUT)
+        response.raise_for_status()
+        return response.json()
+
+    return fetch
+
+
+class Service:
+    def __init__(
+        self,
+        settings: PrefsSettings,
+        database: Database,
+        writer: AuditWriter,
+        jwks: Callable[[], object],
+        clock: Callable[[], float],
+    ) -> None:
+        self.settings = settings
+        self.database = database
+        self.writer = writer
+        self.clock = clock
+        self.keys = JwksCache(jwks)
+        self.allowlist = _Allowlist(settings.allowlist_file)
+        self._defaults = model.defaults(
+            channel=settings.default_channel, time_zone=settings.default_time_zone
+        )
+
+    # -- audit -----------------------------------------------------------------
+    def _audit_alone(self, row: dict[str, Any]) -> None:
+        """Sink of the check chain: a refusal is recorded in a transaction of its own.
+
+        Rows the audit format has no place for yet (a refusal before the token's
+        identity is verified, the origin header event; kit contract/authz.md,
+        KIT-005) go to the service log instead. They never carry the token.
+        """
+        if not _storable(row):
+            log.warning("audit row kept in the log: %s", json.dumps(row, sort_keys=True))
+            return
+        with self.database.transaction() as conn:
+            self.writer.write(conn, row)
+
+    def _row(
+        self,
+        principal: Principal,
+        *,
+        operation: str,
+        effect: Effect,
+        result: str,
+        error_code: str | None = None,
+        fields: list[str] | None = None,
+    ) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "format": "papaia.audit/1",
+            "time": _timestamp(self.clock()),
+            "writer": WRITER,
+            "result": result,
+            "event": "operation",
+            **principal.audit_fields(),
+            "catalog_id": CATALOG_ID,
+            "operation": operation,
+            "effect": effect.value,
+            "error_code": error_code,
+        }
+        if fields is not None:
+            row["detail"] = {
+                "objects": [f"preferences.{name}" for name in fields],
+                "count": len(fields),
+            }
+        return row
+
+    # -- check chain -------------------------------------------------------------
+    def check(self, request: Request, operation: str, effect: Effect) -> Principal:
+        config = ServerConfig(
+            audience=AUDIENCE,
+            issuer=self.settings.issuer,
+            trust=Trust.PLATFORM,
+            writer=WRITER,
+            allowlist=self.allowlist.current(),
+        )
+        chain = CheckChain(
+            config,
+            self.keys,
+            audit=self._audit_alone,
+            # The signed revocation list has no loader in the kit yet; step 5 is
+            # off until it has one.
+            revocations=None,
+            clock=self.clock,
+            lang=self.settings.lang,
+        )
+        token = bearer_token(request.headers.get("authorization")) or ""
+        return chain.check(
+            token,
+            AuthzRequest(
+                catalog_id=CATALOG_ID,
+                operation=operation,
+                effect=effect,
+                correlation_id=request.headers.get(CORRELATION_HEADER),
+                origin_header=request.headers.get("x-papaia-origin-azp"),
+                no_role_required=True,
+                roles=frozenset(),
+            ),
+        )
+
+    def record_alone(self, principal: Principal, *, operation: str, error_code: str) -> None:
+        """A refused write after the chain, recorded in a transaction of its own."""
+        self._audit_alone(
+            self._row(
+                principal,
+                operation=operation,
+                effect=Effect.WRITE,
+                result="denied",
+                error_code=error_code,
+            )
+        )
+
+    def read(self, sub: str) -> dict[str, Any]:
+        with self.database.transaction() as conn:
+            stored = self.database.get(conn, sub)
+        return self.view(stored)
+
+    # -- records -------------------------------------------------------------------
+    def store(
+        self, principal: Principal, change: dict[str, Any], expected: str
+    ) -> dict[str, Any] | tuple[str, int]:
+        """Apply `change` if the record is still at `expected`; else (code, status).
+
+        The record and its audit row are written in one transaction; a refusal
+        writes nothing here and is recorded by the caller.
+        """
+        with self.database.transaction() as conn:
+            stored = self.database.get(conn, principal.sub)
+            current = self.view(stored)
+            if current["etag"] != expected:
+                return _CONFLICT, 412
+            before = model.load(current, current)
+            try:
+                after = model.merge(before, change)
+            except model.InvalidPreferencesError:
+                return _INPUT, 400
+            fields = model.changed_fields(before, after)
+            etag, updated = current["etag"], current["updated_at"]
+            if fields or stored is None:
+                etag, updated = secrets.token_urlsafe(16), _timestamp(self.clock())
+                written = self.database.put(
+                    conn,
+                    principal.sub,
+                    after,
+                    expected_etag=expected,
+                    etag=etag,
+                    updated_at=updated,
+                )
+                if not written:
+                    return _CONFLICT, 412
+            self.writer.write(
+                conn,
+                self._row(
+                    principal,
+                    operation="write_own",
+                    effect=Effect.WRITE,
+                    result="allowed",
+                    fields=fields,
+                ),
+            )
+        return {**after, "etag": etag, "updated_at": updated}
+
+    def view(self, stored: Stored | None) -> dict[str, Any]:
+        if stored is None:
+            values = model.load({}, self._defaults)
+            return {**values, "etag": INITIAL_ETAG, "updated_at": None}
+        values = model.load(stored.document, self._defaults)
+        return {**values, "etag": stored.etag, "updated_at": stored.updated_at}
+
+
+def _if_match(value: str | None) -> str | None:
+    """The one strong etag of `If-Match`; lists, `*` and weak etags are not accepted."""
+    if value is None:
+        return None
+    value = value.strip()
+    if len(value) > 2 and value.startswith('"') and value.endswith('"'):  # noqa: PLR2004
+        inner = value[1:-1]
+        if inner and '"' not in inner and "," not in inner:
+            return inner
+    return ""
+
+
+async def _bounded_body(request: Request) -> bytes | None:
+    """The request body, or None when it is larger than MAX_BODY_BYTES."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        return None
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _answer(body: dict[str, Any], correlation_id: str) -> JSONResponse:
+    return JSONResponse(
+        body,
+        headers={
+            "ETag": f'"{body["etag"]}"',
+            "Cache-Control": "no-store",
+            CORRELATION_HEADER: correlation_id,
+        },
+    )
+
+
+def _problem(envelope: ErrorEnvelope) -> JSONResponse:
+    return JSONResponse(
+        envelope.to_dict(),
+        status_code=envelope.status,
+        headers={
+            **envelope.http_headers(),
+            "Cache-Control": "no-store",
+            CORRELATION_HEADER: envelope.correlation_id,
+        },
+    )
+
+
+def _refuse(code: str, status: int, correlation_id: object, lang: str) -> JSONResponse:
+    return _problem(build_envelope(code, correlation_id=correlation_id, lang=lang, status=status))
+
+
+def _parse_body(raw: bytes) -> object:
+    return json.loads(
+        raw.decode("utf-8"), object_pairs_hook=_reject_duplicates, parse_constant=_reject_constant
+    )
+
+
+def _routes(app: FastAPI, service: Service) -> None:
+    lang = service.settings.lang
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get(ME)
+    def read_own(request: Request) -> Response:
+        try:
+            principal = service.check(request, "read_own", Effect.READ)
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+        return _answer(service.read(principal.sub), principal.correlation_id)
+
+    @app.put(ME)
+    async def write_own(request: Request) -> Response:
+        raw = await _bounded_body(request)
+        return await run_in_threadpool(_write_own, request, raw)
+
+    def _write_own(request: Request, raw: bytes | None) -> Response:
+        try:
+            principal = service.check(request, "write_own", Effect.WRITE)
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+
+        def refused(code: str, status: int) -> JSONResponse:
+            service.record_alone(principal, operation="write_own", error_code=code)
+            return _refuse(code, status, principal.correlation_id, lang)
+
+        expected = _if_match(request.headers.get("if-match"))
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if not expected or raw is None or content_type != "application/json":
+            return refused(_INPUT, 400)
+        try:
+            change = model.parse_change(_parse_body(raw), azp=principal.azp)
+        except model.ForeignWelcomeKeyError:
+            return refused(_ACCESS, 403)
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            return refused(_INPUT, 400)
+        outcome = service.store(principal, change, expected)
+        if isinstance(outcome, tuple):
+            return refused(*outcome)
+        return _answer(outcome, principal.correlation_id)
+
+    @app.put("/api/v1/preferences/{sub}")
+    def write_other(request: Request, sub: str) -> Response:
+        # The path names someone; nobody writes for someone else, the person
+        # writes only through /me. The path value is neither used nor recorded.
+        try:
+            principal = service.check(request, "write_other", Effect.WRITE)
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+        service.record_alone(principal, operation="write_other", error_code=_ACCESS)
+        return _refuse(_ACCESS, 403, principal.correlation_id, lang)
+
+    @app.exception_handler(Exception)
+    async def on_error(request: Request, error: Exception) -> JSONResponse:
+        log.error("unexpected error: %s", type(error).__name__)
+        cid = normalize_correlation_id(request.headers.get(CORRELATION_HEADER))
+        return _refuse("PK-INTERNAL-001", 500, cid, lang)
+
+
+def create_app(
+    settings: PrefsSettings | None = None,
+    *,
+    jwks: Callable[[], object] | None = None,
+    transport: IngestTransport | None = None,
+    database: Database | None = None,
+    clock: Callable[[], float] = time.time,
+) -> FastAPI:
+    """The `prefs` service; arguments left out are built from the settings."""
+    settings = settings or PrefsSettings.from_env()
+    database = database or Database(settings.database)
+    database.ensure_schema()
+    if transport is None:
+        if settings.audit is None:
+            raise ValueError("prefs needs the audit client certificate (PREFS_AUDIT_*)")
+        transport = HttpsIngestTransport(
+            cert_file=settings.audit.cert_file,
+            key_file=settings.audit.key_file,
+            ca_file=settings.audit.ca_file,
+            url=settings.audit.url,
+        )
+    writer = AuditWriter(database.connector(), transport, dialect=database.dialect)
+    service = Service(settings, database, writer, jwks or _fetch_jwks(settings.jwks), clock)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # One delivery loop per source (kit audit writer).
+        stop = threading.Event()
+        delivery = threading.Thread(target=writer.run, args=(stop,), daemon=True)
+        delivery.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            delivery.join(timeout=5)
+
+    app = FastAPI(
+        title="papaia prefs", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    _routes(app, service)
+    return app

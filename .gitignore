@@ -22,6 +22,8 @@ node_modules/
 *.pem
 *.key
 .secrets/
+# Secret files of the local check (docker/me/compose.yaml).
+docker/me/secrets/
 
 # --- Editors and OS -------------------------------------------------------
 .idea/

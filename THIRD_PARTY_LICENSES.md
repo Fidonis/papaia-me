@@ -24,8 +24,10 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | typing_extensions, typing-inspection, annotated-types, annotated-doc | 4.16.0, 0.4.5, 0.8.0, 0.0.7 | PSF-2.0, MIT | Transitive (fastapi, pydantic) |
 | click | 8.5.1 | BSD-3-Clause | Transitive (uvicorn) |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Transitive (fastapi) |
-| papaia-kit | 0.1.1 | Apache-2.0 | Shared contract package of the platform: token exchange client, audit event check; vendored with its digest in `kit.lock` |
+| papaia-kit | 0.1.1 | Apache-2.0 | Shared contract package of the platform: token exchange client, audit event check, check chain, audit writer, error envelope (`prefs`); vendored with its digest in `kit.lock` |
 | jsonschema, jsonschema-specifications, referencing, rpds-py, attrs | 4.26.0, 2025.9.1, 0.37.0, 2026.9.1, 26.1.0 | MIT | Transitive (papaia-kit: audit and envelope schemas) |
+| pg8000, scramp, asn1crypto, python-dateutil | 1.31.6, 1.5.0, 1.5.1, 4.0.0 | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause | Driver of `prefs-db` (PostgreSQL), pure Python, no weak-copyleft driver needed |
+| tzdata | 2026.6 | Apache-2.0 | IANA time zone names for the check of `time_zone`, independent of the base image |
 
 ## Development and CI only (never in an artefact)
 
@@ -45,7 +47,8 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 
 | Image | Version | License | Reason |
 | --- | --- | --- | --- |
-| `python` | 3.12.12-slim-bookworm, pinned by digest in `docker/me/Dockerfile` | PSF-2.0 (interpreter); Debian base with GPL system programs (aggregation, not linked by the module) | Runtime of `me-web`, same base as papaia Assist |
+| `python` | 3.12.12-slim-bookworm, pinned by digest in `docker/me/Dockerfile` | PSF-2.0 (interpreter); Debian base with GPL system programs (aggregation, not linked by the module) | Runtime of `me-web` and `prefs`, same base as papaia Assist |
+| `postgres` | 18.3, pinned by digest in `docker/me/compose.yaml` | PostgreSQL License | Database `prefs-db` of the local check; the core profile `me` brings its own pin |
 | `node` | 20.19.5-slim, pinned by digest in `docker/assets/Dockerfile` | MIT (Node.js) | Asset build only (`docker/assets/Dockerfile`); nothing of it is shipped |
 | `hadolint/hadolint` | v2.15.1, pinned by digest in the Makefile | GPL-3.0 | Lint tool, runs only in development and CI |
 

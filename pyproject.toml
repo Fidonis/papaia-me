@@ -1,7 +1,9 @@
 # papaia Me uv project.
 #
-# One service, `me-web`: the personal settings area of the Fidonis AI Plattform.
-# It stores no values; every module keeps and checks its own (concept 3.2).
+# Two services from one image: `me-web`, the personal settings area of the
+# Fidonis AI Plattform, which stores no values of the modules (concept 3.2), and
+# `prefs`, the core preference store (notification, language, appearance, time
+# zone) with its own database `prefs-db`.
 
 [project]
 name = "papaia-me"
@@ -15,11 +17,16 @@ dependencies = [
     "fastapi>=0.116",
     "httpx>=0.28",
     "jinja2>=3.1.6",
-    # Shared contract package: token exchange client, audit event check.
+    # Shared contract package: token exchange client, audit event check,
+    # check chain, audit writer, error envelope.
     "papaia-kit==0.1.1",
+    # Driver of prefs-db (PostgreSQL), pure Python, BSD-3-Clause.
+    "pg8000>=1.31",
     "pyjwt>=2.10",
     "python-multipart>=0.0.20",
     "pyyaml>=6.0.2",
+    # IANA time zone names independent of the base image.
+    "tzdata>=2025.2",
     "uvicorn>=0.35",
 ]
 
@@ -54,7 +61,7 @@ ignore = ["PLR0913", "PLR0911", "PLR0912"]
 "scripts/*.py" = ["S603", "S607"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "conftest", "standins"]
+known-first-party = ["app", "conftest", "prefs", "standins"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -67,10 +74,10 @@ warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 explicit_package_bases = true
 mypy_path = ["src", "scripts", "tests"]
-files = ["src/app", "scripts", "tests"]
+files = ["src/app", "src/prefs", "scripts", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["babel", "babel.*", "bs4", "bs4.*"]
+module = ["babel", "babel.*", "bs4", "bs4.*", "pg8000", "pg8000.*"]
 ignore_missing_imports = true
 
 # The page checks walk parsed HTML; a missing element fails the test anyway.

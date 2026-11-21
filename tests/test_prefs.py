@@ -1,0 +1,464 @@
+"""Preference store `prefs` (architecture D-02, RE-08, RE-44; PLT-84, PLT-28, ME-07).
+
+The store is the one source of notification, language, appearance and time
+zone preferences. A person reads and writes only their own record through
+`/api/v1/preferences/me` with a token of the audience `papaia-prefs`; every
+write leaves one `papaia.audit/1` row with field names, never values.
+
+Runs against a stand-in realm and SQLite; with `PREFS_TEST_POSTGRES=<host>:<port>`
+(and `PREFS_TEST_POSTGRES_PASSWORD`) every test also runs against PostgreSQL.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from prefs.config import DatabaseSettings, PrefsSettings
+from prefs.main import create_app
+from prefs.store import Database
+from standins.realm import ANNA, BEN, ISSUER, Realm, write_allowlist
+
+ME = "/api/v1/preferences/me"
+CORRELATION = "X-Papaia-Correlation-Id"
+
+# PLT-84-A1 in the wording of change Ä-13.
+ANNA_NOTIFICATIONS: dict[str, Any] = {
+    "preferred_channel": "mail",
+    "fallback_channel": "chat_window",
+    "fallback_after": 10,
+    "quiet_hours": {
+        "enabled": True,
+        "start": "20:00",
+        "end": "07:00",
+        "days": ["mo", "di", "mi", "do", "fr"],
+    },
+    "time_zone": "Europe/Berlin",
+}
+
+
+class RecordingTransport:
+    """Audit ingest stand-in; the delivery loop only runs inside the app's lifespan."""
+
+    def __init__(self) -> None:
+        self.bodies: list[bytes] = []
+
+    def send(self, body: bytes) -> bytes:
+        self.bodies.append(body)
+        rows = [json.loads(line) for line in body.decode().splitlines()]
+        acks = [{"source_seq": r["source_seq"], "seq": r["source_seq"]} for r in rows]
+        return json.dumps({"acknowledged": acks}).encode()
+
+
+@dataclass
+class Store:
+    client: TestClient
+    realm: Realm
+    database: Database
+    transport: RecordingTransport
+
+    def auth(
+        self, sub: str, *, if_match: str | None = None, correlation: str | None = None, **kw: Any
+    ) -> dict[str, str]:
+        headers = {"Authorization": f"Bearer {self.realm.token(sub, **kw)}"}
+        if if_match is not None:
+            headers["If-Match"] = if_match
+        if correlation is not None:
+            headers[CORRELATION] = correlation
+        return headers
+
+    def read(self, sub: str, **kw: Any) -> dict[str, Any]:
+        r = self.client.get(ME, headers=self.auth(sub, **kw))
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        assert r.headers["ETag"] == f'"{body["etag"]}"'
+        return body
+
+    def write(self, sub: str, changes: dict[str, Any], **kw: Any) -> Any:
+        etag = self.read(sub)["etag"]
+        return self.client.put(ME, json=changes, headers=self.auth(sub, if_match=f'"{etag}"', **kw))
+
+    def audit_rows(self) -> list[dict[str, Any]]:
+        with self.database.transaction() as conn:
+            rows, _ = Database.run(conn, "SELECT body FROM audit_outbox ORDER BY source_seq")
+        return [json.loads(row[0]) for row in rows]
+
+    def raw_audit(self) -> str:
+        return "\n".join(json.dumps(row) for row in self.audit_rows())
+
+
+def _database(kind: str, tmp_path: Path) -> DatabaseSettings:
+    if kind == "sqlite":
+        return DatabaseSettings(dialect="sqlite", sqlite_file=tmp_path / "prefs.sqlite3")
+    target = os.environ.get("PREFS_TEST_POSTGRES")
+    if not target:
+        pytest.skip("PREFS_TEST_POSTGRES not set; PostgreSQL runs only in the live check")
+    host, _, port = target.rpartition(":")
+    password_file = tmp_path / "db-password"
+    password_file.write_text(os.environ["PREFS_TEST_POSTGRES_PASSWORD"], encoding="utf-8")
+    return DatabaseSettings(
+        dialect="postgres",
+        host=host,
+        port=int(port),
+        name="prefs",
+        user="prefs",
+        password_file=password_file,
+    )
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Store]:
+    database_settings = _database(request.param, tmp_path)
+    realm = Realm()
+    allowlist = write_allowlist(
+        tmp_path / "azp-allowlist.json",
+        {
+            "papaia-me": ["read", "write"],
+            "papaia-flow": ["read", "write"],
+            "svc-assist-notify": ["read"],
+        },
+    )
+    settings = PrefsSettings(
+        issuer=ISSUER,
+        allowlist_file=allowlist,
+        database=database_settings,
+        default_time_zone="Europe/Berlin",
+    )
+    database = Database(settings.database)
+    database.ensure_schema()
+    if request.param == "postgres":
+        database.clear()
+    transport = RecordingTransport()
+    app = create_app(settings, jwks=realm.jwks, transport=transport, database=database)
+    yield Store(TestClient(app, raise_server_exceptions=True), realm, database, transport)
+
+
+# -- PLT-84-A4 (frozen wording) and the ticket's first test ----------------------
+
+
+def test_anna_writes_and_reads_back_her_notification_preferences(store: Store) -> None:
+    before = store.read(ANNA)
+    r = store.write(ANNA, ANNA_NOTIFICATIONS)
+    assert r.status_code == 200, r.text
+    after = store.read(ANNA)
+    for name, value in ANNA_NOTIFICATIONS.items():
+        assert after[name] == value
+    assert after["etag"] != before["etag"]
+    assert r.json() == after
+    # A second person is untouched.
+    assert store.read(BEN)["preferred_channel"] == before["preferred_channel"]
+
+
+def test_ben_cannot_write_for_anna(store: Store) -> None:
+    anna_before = store.read(ANNA)
+    r = store.client.put(
+        f"/api/v1/preferences/{ANNA}",
+        json={"preferred_channel": "chat_window"},
+        headers=store.auth(BEN, if_match=f'"{anna_before["etag"]}"', correlation="c-ben-1"),
+    )
+    assert r.status_code == 403
+    assert r.json()["class"] == "forbidden_or_not_found"
+    assert store.read(ANNA) == anna_before
+    denied = [row for row in store.audit_rows() if row["result"] == "denied"]
+    assert len(denied) == 1
+    assert denied[0]["sub"] == BEN
+    assert denied[0]["correlation_id"] == "c-ben-1"
+    assert denied[0]["effect"] == "write"
+    assert ANNA not in store.raw_audit()
+
+
+def test_ben_cannot_name_anna_in_his_own_write(store: Store) -> None:
+    anna_before = store.read(ANNA)
+    ben_before = store.read(BEN)
+    r = store.write(BEN, {"sub": ANNA, "preferred_channel": "chat_window"})
+    assert r.status_code == 400
+    assert r.json()["class"] == "invalid_input"
+    assert store.read(ANNA) == anna_before
+    assert store.read(BEN) == ben_before
+
+
+def test_another_persons_token_never_reaches_the_record(store: Store) -> None:
+    store.write(ANNA, ANNA_NOTIFICATIONS)
+    ben = store.read(BEN)
+    assert ben["time_zone"] == "Europe/Berlin"
+    assert ben["quiet_hours"]["enabled"] is False
+
+
+# -- PLT-84-A1: audit with sub, field names without values, correlation id -------
+
+
+def test_write_leaves_one_audit_row_with_field_names_and_no_values(store: Store) -> None:
+    r = store.write(ANNA, ANNA_NOTIFICATIONS, correlation="c-anna-1")
+    assert r.status_code == 200
+    assert r.headers[CORRELATION] == "c-anna-1"
+    rows = [row for row in store.audit_rows() if row["effect"] == "write"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["format"] == "papaia.audit/1"
+    assert row["event"] == "operation"
+    assert row["result"] == "allowed"
+    assert row["sub"] == ANNA
+    assert row["identity_kind"] == "person"
+    assert row["azp"] == "papaia-me"
+    assert row["aud"] == "papaia-prefs"
+    assert row["correlation_id"] == "c-anna-1"
+    # Channels, waiting time and time zone equal the defaults; only the quiet
+    # hours changed (MF-40: the changed field names).
+    assert row["detail"] == {"objects": ["preferences.quiet_hours"], "count": 1}
+
+    swap = {"preferred_channel": "chat_window", "fallback_channel": "mail", "time_zone": "UTC"}
+    assert store.write(ANNA, swap).status_code == 200
+    second = [row for row in store.audit_rows() if row["effect"] == "write"][1]
+    assert second["detail"]["objects"] == [f"preferences.{name}" for name in swap]
+    raw = store.raw_audit()
+    for value in ("Europe/Berlin", "UTC", "20:00", "07:00", "chat_window", '"mo"'):
+        assert value not in raw
+    assert "Bearer" not in raw and "eyJ" not in raw
+
+
+def test_reads_leave_no_audit_row(store: Store) -> None:
+    store.read(ANNA)
+    assert store.audit_rows() == []
+
+
+# -- defaults, If-Match and etag ---------------------------------------------------
+
+
+def test_a_new_person_reads_the_defaults(store: Store) -> None:
+    body = store.read(ANNA)
+    assert body == {
+        "preferred_channel": "mail",
+        "fallback_channel": "chat_window",
+        "fallback_after": 10,
+        "quiet_hours": {
+            "enabled": False,
+            "start": "20:00",
+            "end": "07:00",
+            "days": ["mo", "di", "mi", "do", "fr", "sa", "so"],
+        },
+        "time_zone": "Europe/Berlin",
+        "locale": "browser",
+        "appearance": "system",
+        "welcome_seen": {},
+        "etag": body["etag"],
+        "updated_at": None,
+    }
+
+
+def test_write_without_if_match_is_refused(store: Store) -> None:
+    r = store.client.put(ME, json={"appearance": "dark"}, headers=store.auth(ANNA))
+    # D-02 names 428; the shared error classes (V-06) admit only 400 and 422 for
+    # invalid input, and every refusal carries the shared envelope.
+    assert r.status_code == 400
+    assert r.json()["class"] == "invalid_input"
+    assert store.read(ANNA)["appearance"] == "system"
+
+
+def test_write_with_a_stale_etag_is_refused_and_audited(store: Store) -> None:
+    stale = store.read(ANNA)["etag"]
+    assert store.write(ANNA, {"appearance": "dark"}).status_code == 200
+    r = store.client.put(
+        ME, json={"appearance": "light"}, headers=store.auth(ANNA, if_match=f'"{stale}"')
+    )
+    assert r.status_code == 412
+    assert r.json()["class"] == "conflict"
+    assert store.read(ANNA)["appearance"] == "dark"
+    denied = [row for row in store.audit_rows() if row["result"] == "denied"]
+    assert [row["error_code"] for row in denied] == ["PK-CONFLICT-001"]
+
+
+def test_the_first_write_of_two_with_the_same_etag_wins(store: Store) -> None:
+    etag = store.read(ANNA)["etag"]
+    first = store.client.put(
+        ME, json={"locale": "en"}, headers=store.auth(ANNA, if_match=f'"{etag}"')
+    )
+    second = store.client.put(
+        ME, json={"locale": "de"}, headers=store.auth(ANNA, if_match=f'"{etag}"')
+    )
+    assert (first.status_code, second.status_code) == (200, 412)
+    assert store.read(ANNA)["locale"] == "en"
+
+
+def test_partial_writes_keep_the_other_fields(store: Store) -> None:
+    store.write(ANNA, ANNA_NOTIFICATIONS)
+    assert store.write(ANNA, {"appearance": "dark", "locale": "en"}).status_code == 200
+    body = store.read(ANNA)
+    assert (body["appearance"], body["locale"]) == ("dark", "en")
+    for name, value in ANNA_NOTIFICATIONS.items():
+        assert body[name] == value
+
+
+# -- PLT-28: language and appearance through the forms of any module (W-17) --------
+
+
+def test_a_module_form_writes_language_and_appearance_with_the_persons_token(
+    store: Store,
+) -> None:
+    r = store.write(ANNA, {"appearance": "dark", "locale": "en"}, azp="papaia-flow")
+    assert r.status_code == 200, r.text
+    body = store.read(ANNA)
+    assert (body["appearance"], body["locale"]) == ("dark", "en")
+
+
+# -- RE-44: welcome_seen per surface, each module writes only its own key -----------
+
+
+def test_each_surface_writes_only_its_own_welcome_key(store: Store) -> None:
+    seen = "2026-11-21T09:30:00Z"
+    assert store.write(ANNA, {"welcome_seen": {"me": seen}}).status_code == 200
+    r = store.write(ANNA, {"welcome_seen": {"flow": seen}}, azp="papaia-flow")
+    assert r.status_code == 200
+    assert store.read(ANNA)["welcome_seen"] == {"me": seen, "flow": seen}
+
+    r = store.write(ANNA, {"welcome_seen": {"flow": "2026-11-22T09:30:00Z"}})
+    assert r.status_code == 403
+    assert r.json()["class"] == "forbidden_or_not_found"
+    assert store.read(ANNA)["welcome_seen"]["flow"] == seen
+
+
+# -- the check chain (security 2.1) in front of every route --------------------------
+
+
+@pytest.mark.parametrize(
+    ("claims", "status"),
+    [
+        ({"aud": "papaia-me"}, 401),
+        ({"azp": "papaia-studio"}, 401),
+        ({"azp": "svc-assist-notify", "person": False}, 403),
+        ({"lifetime": -120}, 401),
+    ],
+    ids=["foreign-audience", "azp-not-released", "service-account", "expired"],
+)
+def test_tokens_outside_the_rules_are_refused_and_audited(
+    store: Store, claims: dict[str, Any], status: int
+) -> None:
+    for method in ("get", "put"):
+        r = store.client.request(
+            method,
+            ME,
+            json={"appearance": "dark"},
+            headers=store.auth(ANNA, if_match="*", **claims),
+        )
+        assert r.status_code == status, r.text
+    rows = store.audit_rows()
+    assert len(rows) == 2
+    assert {row["result"] for row in rows} == {"denied"}
+    assert store.read(ANNA)["appearance"] == "system"
+
+
+def test_a_request_without_a_token_is_refused(store: Store) -> None:
+    r = store.client.get(ME)
+    assert r.status_code == 401
+    assert r.json()["class"] == "unauthenticated"
+
+
+def test_answers_are_not_cached(store: Store) -> None:
+    r = store.client.get(ME, headers=store.auth(ANNA))
+    assert r.headers["Cache-Control"] == "no-store"
+
+
+# -- input validation at the boundary (unknown fields, closed sets, bounds) ----------
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"etag": "x"},
+        {"updated_at": "2026-11-21T09:30:00Z"},
+        {"colour": "red"},
+        {"preferred_channel": "sms"},
+        {"preferred_channel": "chat_window"},  # equals the default fallback channel
+        {"fallback_channel": "mail"},  # equals the default preferred channel
+        {"fallback_after": 7},
+        {"fallback_after": True},
+        {"fallback_after": "10"},
+        {"quiet_hours": {"enabled": True, "start": "20:00", "end": "07:00"}},
+        {"quiet_hours": {"enabled": True, "start": "20:00", "end": "07:00", "days": []}},
+        {"quiet_hours": {"enabled": True, "start": "20:00", "end": "20:00", "days": ["mo"]}},
+        {"quiet_hours": {"enabled": True, "start": "24:00", "end": "07:00", "days": ["mo"]}},
+        {"quiet_hours": {"enabled": True, "start": "8:00", "end": "07:00", "days": ["mo"]}},
+        {"quiet_hours": {"enabled": True, "start": "20:00", "end": "07:00", "days": ["mon"]}},
+        {"quiet_hours": {"enabled": True, "start": "20:00", "end": "07:00", "days": ["mo", "mo"]}},
+        {"quiet_hours": {"enabled": 1, "start": "20:00", "end": "07:00", "days": ["mo"]}},
+        {
+            "quiet_hours": {
+                "enabled": True,
+                "start": "20:00",
+                "end": "07:00",
+                "days": ["mo"],
+                "note": "x",
+            }
+        },
+        {"time_zone": "Mars/Olympus"},
+        {"time_zone": "localtime"},
+        {"time_zone": "Europe/Berlin\n"},
+        {"locale": "fr"},
+        {"appearance": "blue"},
+        {"welcome_seen": {"me": "yesterday"}},
+        {"welcome_seen": {"me": "2026-11-21T09:30:00+01:00"}},
+        {"welcome_seen": ["me"]},
+        {"welcome_seen": {"Me Area": "2026-11-21T09:30:00Z"}},
+    ],
+)
+def test_invalid_writes_are_refused_without_change(store: Store, changes: dict[str, Any]) -> None:
+    before = store.read(ANNA)
+    r = store.write(ANNA, changes)
+    assert r.status_code == 400, r.text
+    assert r.json()["class"] == "invalid_input"
+    assert store.read(ANNA) == before
+
+
+@pytest.mark.parametrize(
+    ("content", "content_type"),
+    [
+        (b'["appearance"]', "application/json"),
+        (b'{"appearance": "dark", "appearance": "light"}', "application/json"),
+        (b"appearance=dark", "application/x-www-form-urlencoded"),
+        (b"{not json", "application/json"),
+        (b'{"appearance": "' + b"d" * 20000 + b'"}', "application/json"),
+    ],
+    ids=["array", "duplicate-key", "form", "broken", "too-large"],
+)
+def test_bodies_that_are_no_single_json_object_are_refused(
+    store: Store, content: bytes, content_type: str
+) -> None:
+    etag = store.read(ANNA)["etag"]
+    headers = store.auth(ANNA, if_match=f'"{etag}"') | {"Content-Type": content_type}
+    r = store.client.put(ME, content=content, headers=headers)
+    assert r.status_code == 400
+    assert store.read(ANNA)["appearance"] == "system"
+
+
+def test_quiet_hours_may_run_over_midnight_and_be_switched_off(store: Store) -> None:
+    off = {"enabled": False, "start": "22:30", "end": "06:15", "days": []}
+    assert store.write(ANNA, {"quiet_hours": off}).status_code == 200
+    assert store.read(ANNA)["quiet_hours"] == off
+
+
+def test_no_fallback_channel_is_allowed(store: Store) -> None:
+    assert store.write(ANNA, {"fallback_channel": "none"}).status_code == 200
+    assert store.read(ANNA)["fallback_channel"] == "none"
+
+
+# -- audit delivery --------------------------------------------------------------------
+
+
+def test_the_outbox_is_delivered_while_the_service_runs(store: Store) -> None:
+    store.write(ANNA, {"appearance": "dark"})
+    with store.client:
+        for _ in range(200):
+            if not store.audit_rows():
+                break
+            time.sleep(0.02)
+    assert store.audit_rows() == []
+    delivered = [json.loads(line) for b in store.transport.bodies for line in b.splitlines()]
+    assert [row["effect"] for row in delivered] == ["write"]

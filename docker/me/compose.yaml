@@ -1,6 +1,8 @@
 # Local check of the image as the core profile `me` would run it (the profile
 # itself and its realm client belong to the core repository, concept packages
-# 2 and 3). Needs a reachable realm; values below are placeholders.
+# 2 and 3). Needs a reachable realm, the allow list of the realm sync and an
+# audit client certificate; values below are placeholders. `prefs` and
+# `prefs-db` publish no host port.
 name: papaia-me-local
 
 services:
@@ -34,3 +36,64 @@ services:
       - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"
     labels:
       de.fidonis.module: papaia-me
+
+  prefs:
+    image: ghcr.io/fidonis/papaia-me:0.1.0
+    entrypoint: ["python", "-m", "prefs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    depends_on:
+      prefs-db:
+        condition: service_healthy
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.example.test/realms/papaia}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      PREFS_DB_HOST: prefs-db
+      PREFS_DB_PASSWORD_FILE: /run/secrets/prefs-db-password
+      PREFS_AZP_ALLOWLIST_FILE: /run/papaia/security/azp-allowlist.json
+      PREFS_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
+      PREFS_DEFAULT_CHANNEL: ${PREFS_DEFAULT_CHANNEL:-mail}
+    secrets: [prefs-db-password, audit-client.crt, audit-client.key, platform-ca.crt]
+    volumes:
+      - ${PAPAIA_CONFIG_DIR:-./config}/security/azp-allowlist.json:/run/papaia/security/azp-allowlist.json:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    labels:
+      de.fidonis.module: papaia-me
+
+  prefs-db:
+    image: docker.io/library/postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prefs
+      POSTGRES_USER: prefs
+      POSTGRES_PASSWORD_FILE: /run/secrets/prefs-db-password
+    secrets: [prefs-db-password]
+    volumes:
+      - prefs-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "prefs", "-d", "prefs"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    labels:
+      de.fidonis.module: papaia-me
+
+secrets:
+  prefs-db-password:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/prefs-db-password
+  audit-client.crt:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/audit-client.crt
+  audit-client.key:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/audit-client.key
+  platform-ca.crt:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/platform-ca.crt
+
+volumes:
+  prefs-db:

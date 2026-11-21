@@ -68,7 +68,7 @@ oder gegen andere Personen wenden konnten:
    begonnene Anmeldungen, ältere werden gelöscht. Damit kann niemand die Anmeldung
    einer anderen Person verdrängen. Gewählt statt Grenzen je Client-IP: hinter dem
    Proxy der Plattform sähe der Bereich alle Personen unter einer Adresse.
-8. **Kein Back-Channel-Logout.** Der Bereich beendet beim Abmelden die Sitzung beim
+8. **Kein Back-Channel-Logout** (aufgehoben durch ADR 0005). Der Bereich beendet beim Abmelden die Sitzung beim
    Anbieter, empfängt aber keine Abmeldung des Anbieters. Eine anderswo beendete
    Sitzung endet hier, sobald ihr Refresh abgelehnt wird, spätestens nach der
    Lebensdauer des Zugriffstokens (300 s). Die Zusage im Quelltext ist entfernt;

@@ -25,6 +25,7 @@ services:
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       ME_OIDC_CLIENT_ID: papaia-me
       ME_OIDC_CLIENT_SECRET: ${ME_OIDC_CLIENT_SECRET:?set ME_OIDC_CLIENT_SECRET}
+      ME_SESSION_SECRET: ${ME_SESSION_SECRET:?set ME_SESSION_SECRET}
       ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:8130}
       ME_REGISTRY_FILE: /registry/registry.yaml
     volumes:

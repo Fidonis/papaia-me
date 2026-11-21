@@ -1,4 +1,4 @@
-# The image needs only docker/me/requirements.txt and src/app.
+# The image needs only docker/me/requirements.txt, vendor/ (the kit wheel) and src/app.
 .git
 .github
 .venv

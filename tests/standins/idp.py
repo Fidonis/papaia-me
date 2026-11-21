@@ -13,8 +13,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
-import uuid
 import time
+import uuid
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -142,6 +142,8 @@ class IdP:
         grant = next(g for g in self.refresh.values() if g.person.sub == subject["sub"])
         claims = self._base(grant, aud=audience)
         claims["auth_time"] = subject.get("auth_time", grant.auth_time)
+        # The exchange keeps the provider session of the subject token.
+        claims["sid"] = subject.get("sid", grant.sid)
         mode = self.exchange_mode
         if mode == "two_audiences":
             claims["aud"] = [audience, "other-module"]

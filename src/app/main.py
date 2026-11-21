@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, Request
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.audit import AuditLog
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
@@ -24,6 +26,23 @@ from app.routers import auth, data, pages
 from app.web import NeedsLogin, current_session, error_page, login_redirect, translator
 
 STATIC = Path(__file__).resolve().parent / "static"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Fetch metadata of a request the browser made from this origin or by the person
+# (address bar, bookmark); anything else is another site.
+OWN_FETCH_SITES = frozenset({"same-origin", "none"})
+
+
+def foreign_origin(request: Request, own_origin: str) -> bool:
+    """A writing request a page of another origin set off (security 1.8, ISB-T54).
+
+    `Sec-Fetch-Site` and `Origin` are checked when the browser sends them; without
+    either the synchronizer token of the form stays the control (OWASP CSRF).
+    """
+    site = request.headers.get("sec-fetch-site")
+    if site is not None and site.lower() not in OWN_FETCH_SITES:
+        return True
+    origin = request.headers.get("origin")
+    return origin is not None and origin.lower() != own_origin
 
 
 def _csp(settings: Settings) -> str:
@@ -62,6 +81,41 @@ def _quiet_logs() -> None:
         access.addFilter(QueryFilter())
 
 
+def _refuse_foreign_writes(app: FastAPI, settings: Settings) -> None:
+    """Refuse every writing request from another origin, with one audit row."""
+    public = urlsplit(settings.public_url)
+    own_origin = f"{public.scheme}://{public.netloc}".lower()
+
+    @app.middleware("http")
+    async def same_origin_writes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # The provider's back-channel call carries no cookie; its logout token is the proof.
+        if (
+            request.method not in SAFE_METHODS
+            and request.url.path != auth.BACKCHANNEL_PATH
+            and foreign_origin(request, own_origin)
+        ):
+            session = current_session(request)
+            if session is not None:
+                app.state.audit.operation(
+                    operation="request",
+                    effect="write",
+                    result="denied",
+                    sub=session.sub,
+                    role="server",
+                    error_code="foreign_origin",
+                )
+            _ = translator(request)
+            return error_page(
+                request,
+                403,
+                _("Request refused"),
+                _("The form has expired. Please reload the page."),
+            )
+        return await call_next(request)
+
+
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
@@ -75,9 +129,10 @@ def create_app(
         # module's own CA file only.
         module_http = ModuleHttp(settings, transport)
         async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
-            oidc = OIDCClient(settings, http)
-            app.state.oidc = oidc
-            app.state.modules = ModuleClient(settings, module_http, TokenKeeper(oidc))
+            app.state.oidc = oidc = OIDCClient(settings, http)
+            app.state.modules = ModuleClient(
+                settings, module_http, TokenKeeper.create(oidc, http, app.state.audit)
+            )
             try:
                 yield
             finally:
@@ -87,10 +142,15 @@ def create_app(
         title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
     app.state.settings = settings
-    app.state.sessions = SessionStore(settings.session_idle_seconds, settings.session_max_seconds)
+    app.state.sessions = SessionStore(
+        settings.session_idle_seconds, settings.session_max_seconds, settings.session_secret
+    )
     app.state.pending = PendingSeal()
     app.state.registry = RegistryCache(settings.registry_path)
+    app.state.audit = AuditLog(settings.client_id)
     csp = _csp(settings)
+
+    _refuse_foreign_writes(app, settings)
 
     @app.middleware("http")
     async def headers(

@@ -24,6 +24,8 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | typing_extensions, typing-inspection, annotated-types, annotated-doc | 4.16.0, 0.4.5, 0.8.0, 0.0.7 | PSF-2.0, MIT | Transitive (fastapi, pydantic) |
 | click | 8.5.1 | BSD-3-Clause | Transitive (uvicorn) |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Transitive (fastapi) |
+| papaia-kit | 0.1.1 | Apache-2.0 | Shared contract package of the platform: token exchange client, audit event check; vendored with its digest in `kit.lock` |
+| jsonschema, jsonschema-specifications, referencing, rpds-py, attrs | 4.26.0, 2025.9.1, 0.37.0, 2026.9.1, 26.1.0 | MIT | Transitive (papaia-kit: audit and envelope schemas) |
 
 ## Development and CI only (never in an artefact)
 

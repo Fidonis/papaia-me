@@ -8,6 +8,10 @@ browser holds only an opaque session id; the tokens stay on the server.
 
 A step-up counts only with a sign-in made after it was asked for (`auth_time` not
 before the start of the step-up) by the same person.
+
+The provider ends sessions here through `/auth/backchannel-logout` (OpenID Connect
+Back-Channel Logout 1.0, MF-42); a sign-out here also drops the person's
+exchanged module tokens.
 """
 
 from __future__ import annotations
@@ -18,10 +22,11 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
+from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
-from app.auth.oidc import OIDCClient, OIDCError, pkce_pair
+from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, pkce_pair
 from app.auth.session import (
     COOKIE,
     LOGIN_PER_BROWSER,
@@ -36,6 +41,9 @@ from app.web import current_session, error_page, login_redirect, render, safe_ne
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth")
+BACKCHANNEL_PATH = "/auth/backchannel-logout"
+# A form with one logout token of at most 16 KiB, URL-encoded.
+MAX_BACKCHANNEL_BODY = 32 * 1024
 
 
 def _start(
@@ -147,14 +155,16 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         response.delete_cookie(cookie, path="/auth")
         return response
 
-    old = request.cookies.get(COOKIE)
-    if old:
-        sessions.drop(old)
+    old = sessions.from_cookie(request.cookies.get(COOKIE))
+    if old is not None:
+        sessions.drop(old.id)
     locale = claims.get("locale")
+    provider_sid = claims.get("sid")
     session = sessions.create(
         sub=str(claims["sub"]),
         name=str(claims.get("name") or claims.get("preferred_username") or ""),
         auth_time=auth_time,
+        provider_sid=provider_sid if isinstance(provider_sid, str) else None,
         refresh_token=tokens.refresh_token,
         access_token=tokens.access_token,
         access_expires_at=tokens.access_expires_at,
@@ -164,7 +174,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     response.delete_cookie(cookie, path="/auth")
     response.set_cookie(
         COOKIE,
-        session.id,
+        sessions.sign(session.id),
         max_age=settings.session_max_seconds,
         path="/",
         httponly=True,
@@ -192,6 +202,11 @@ async def logout(request: Request, csrf_token: Annotated[str, Form()] = "") -> R
         # An unreachable provider must not keep the person signed in here.
         log.warning("could not end the provider session: %s", exc)
     request.app.state.sessions.drop(session.id)
+    request.app.state.modules.keeper.forget(session.sub)
+    audit: AuditLog = request.app.state.audit
+    audit.operation(
+        operation="logout", effect="delete", result="allowed", sub=session.sub, role="server"
+    )
     response = RedirectResponse("/auth/signed-out", 303)
     response.delete_cookie(COOKIE, path="/")
     return response
@@ -200,3 +215,61 @@ async def logout(request: Request, csrf_token: Annotated[str, Form()] = "") -> R
 @router.get("/signed-out")
 async def signed_out(request: Request) -> Response:
     return render(request, "signed_out.html", None)
+
+
+def _backchannel_refused(audit: AuditLog, error: LogoutTokenError | None) -> Response:
+    if error is not None and error.sub is not None:
+        audit.operation(
+            operation="backchannel_logout",
+            effect="delete",
+            result="denied",
+            sub=error.sub,
+            role="server",
+            error_code=error.reason,
+        )
+    else:
+        # No verified person to name in an audit row; the reason word only.
+        log.warning("back-channel sign-out refused: %s", error.reason if error else "request")
+    return JSONResponse({"error": "invalid_request"}, 400)
+
+
+@router.post("/backchannel-logout", include_in_schema=False)
+async def backchannel_logout(request: Request) -> Response:
+    """The provider ends a session (OpenID Connect Back-Channel Logout 1.0, 2.5 to 2.8).
+
+    The request carries no cookie and comes from the provider, not a browser; the
+    logout token is its only proof. Every session of the named provider session (or,
+    with `sub` alone, of the person) ends, and the person's module tokens are dropped.
+    """
+    audit: AuditLog = request.app.state.audit
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    length = request.headers.get("content-length", "")
+    if content_type != "application/x-www-form-urlencoded" or (
+        not length.isdigit() or int(length) > MAX_BACKCHANNEL_BODY
+    ):
+        return _backchannel_refused(audit, None)
+    form = await request.form(max_files=0, max_fields=1)
+    token = form.get("logout_token")
+    if list(form.keys()) != ["logout_token"] or not isinstance(token, str) or not token:
+        return _backchannel_refused(audit, None)
+    oidc: OIDCClient = request.app.state.oidc
+    try:
+        ending = await oidc.logout_request(token)
+    except LogoutTokenError as exc:
+        return _backchannel_refused(audit, exc)
+    sessions: SessionStore = request.app.state.sessions
+    ended = sessions.end(sub=ending.sub, provider_sid=ending.sid)
+    subs = {s.sub for s in ended} | ({ending.sub} if ending.sub else set())
+    for sub in sorted(subs):
+        request.app.state.modules.keeper.forget(sub)
+        audit.operation(
+            operation="backchannel_logout",
+            effect="delete",
+            result="allowed",
+            sub=sub,
+            role="server",
+            count=sum(1 for s in ended if s.sub == sub),
+        )
+    if not subs:
+        log.info("back-channel sign-out for a provider session without a session here")
+    return Response(status_code=200)

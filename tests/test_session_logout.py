@@ -105,7 +105,8 @@ def test_session_cookie_is_httponly_secure_samesite_and_no_token_in_the_url(
 def backchannel(client: TestClient, token: str) -> int:
     r = client.post(BACKCHANNEL, data={"logout_token": token})
     assert r.headers["cache-control"] == "no-store"
-    return r.status_code
+    status: int = r.status_code
+    return status
 
 
 @pytest.mark.concept("3.3")
@@ -201,6 +202,9 @@ def _bad_tokens(world: World) -> dict[str, str]:
     }
 
 
+VERIFIED = {"two_audiences", "no_events", "other_event", "event_not_object", "nonce", "old"}
+
+
 @pytest.mark.concept("3.3")
 @pytest.mark.parametrize(
     "case",
@@ -232,8 +236,12 @@ def test_a_logout_token_that_fails_a_check_ends_nothing(
         assert backchannel(client, token) == 400
     assert client.get("/").status_code == 200
     rows = [r for r in audit_rows(caplog) if r.get("operation") == "backchannel_logout"]
-    assert [r["result"] for r in rows] == ["denied"]
-    validate_event(rows[0])
+    # A row names a person only when the provider's signature vouches for the token.
+    if case in VERIFIED:
+        assert [(r["result"], r["sub"]) for r in rows] == [("denied", ANNA)]
+        validate_event(rows[0])
+    else:
+        assert rows == []
     assert token not in caplog.text or case == "not_a_jwt"
 
 
@@ -339,7 +347,9 @@ def test_the_back_channel_is_not_bound_to_the_browser_origin(
 ) -> None:
     sign_in(client, world.idp, "anna")
     token = world.idp.logout_token(sub=ANNA, sid=world.idp.sid_of(ANNA))
-    r = client.post(BACKCHANNEL, data={"logout_token": token}, headers={"Origin": "http://idp.test"})
+    r = client.post(
+        BACKCHANNEL, data={"logout_token": token}, headers={"Origin": "http://idp.test"}
+    )
     assert r.status_code == 200
 
 

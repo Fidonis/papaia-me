@@ -5,12 +5,12 @@
 # uv.lock carries the same SHA-256. The wheel is the reproducible release build
 # of kit <version> at the commit below. tests/test_kit_lock.py checks that this
 # file, the folder and uv.lock agree. Check by hand with:
-#   shasum -a 256 vendor/papaia-kit/0.1.1/papaia_kit-0.1.1-py3-none-any.whl
+#   shasum -a 256 vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl
 
-version = "0.1.1"
-commit = "fb8225c710df4bf104d04116dcec4a9259e525e4"
-source_date_epoch = 1795256988
+version = "0.1.2"
+commit = "a8fa372abe8e43d3ce1817e2f47a414debdfe35d"
+source_date_epoch = 1795282538
 
 [[files]]
-path = "vendor/papaia-kit/0.1.1/papaia_kit-0.1.1-py3-none-any.whl"
-sha256 = "ebdcf13924f6dde300cfc36d5116fc695c5343b724ee5d7d71fae106195605ab"
+path = "vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl"
+sha256 = "573db13f7d633d448cef4b6e4917398d8d363e2cd568d5d0141a4f675c814267"

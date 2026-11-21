@@ -29,14 +29,14 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin me
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
-COPY vendor/papaia-kit/0.1.1 /srv/vendor/papaia-kit/0.1.1
+COPY vendor/papaia-kit/0.1.2 /srv/vendor/papaia-kit/0.1.2
 RUN pip install --require-hashes --no-deps -r /srv/requirements.txt && rm -rf /srv/vendor
 COPY src/app /srv/app
 COPY src/prefs /srv/prefs
 
-LABEL de.fidonis.platform-kit="0.1.1"
+LABEL de.fidonis.platform-kit="0.1.2"
 
-LABEL de.fidonis.platform-kit="0.1.1"
+LABEL de.fidonis.platform-kit="0.1.2"
 
 USER 10001
 # The core profile `me` publishes me-web as ${ME_EXT_PORT:-8130}:8000; prefs

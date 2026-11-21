@@ -41,6 +41,9 @@ class Settings:
     logout_url: str | None = None
     # The rendered registry; the profile mounts it at /registry/registry.yaml.
     registry_file: Path | None = None
+    # The platform catalog (`platform/services.json`), mounted read-only; which
+    # modules of contract version 2 exist and where their interface is (MF-41).
+    catalog_file: Path | None = None
     # Keycloak's account console; identity data stays there (concept 3.4).
     account_url: str | None = None
     scope: str = "openid profile"
@@ -67,6 +70,10 @@ class Settings:
     @property
     def registry_path(self) -> Path:
         return self.registry_file or self.config_dir / "personal-settings" / "registry.yaml"
+
+    @property
+    def catalog_path(self) -> Path:
+        return self.catalog_file or self.config_dir / "platform" / "services.json"
 
     @property
     def module_ca_folder(self) -> Path:
@@ -115,6 +122,7 @@ class Settings:
         if issuer is None:
             raise SystemExit("setting ME_OIDC_ISSUER or OIDC_ISSUER is required")
         registry_file = opt("ME_REGISTRY_FILE")
+        catalog_file = opt("ME_CATALOG_FILE")
         profiles = [opt("PAPAIA_SECURITY_PROFILE") or "standard", opt("ME_SECURITY_PROFILE")]
         for value in profiles:
             if value not in (None, *PROFILES):
@@ -134,6 +142,7 @@ class Settings:
             jwks_url=opt("ME_OIDC_JWKS_URL", "OIDC_JWKS_URL"),
             logout_url=opt("ME_OIDC_LOGOUT_URL", "OIDC_LOGOUT_URL"),
             registry_file=Path(registry_file) if registry_file else None,
+            catalog_file=Path(catalog_file) if catalog_file else None,
             client_id=e.get("ME_OIDC_CLIENT_ID", "papaia-me"),
             client_secret=req("ME_OIDC_CLIENT_SECRET"),
             session_secret=session_secret,

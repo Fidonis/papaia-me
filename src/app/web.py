@@ -16,6 +16,8 @@ from urllib.parse import quote, urlsplit
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from papaia_kit.data_classes import UnknownDataClassError
+from papaia_kit.data_classes import parse as parse_data_class
 
 from app.auth.session import COOKIE, Session
 from app.config import Settings
@@ -93,6 +95,15 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
     return out
 
 
+def data_class_title(data_class: str) -> dict[str, str]:
+    """Title of a class of the platform's eight-level scale (contract version 2), from
+    the kit; the area's own wording covers the five names of version 1."""
+    try:
+        return dict(parse_data_class(data_class).title)
+    except UnknownDataClassError:
+        return {"de": data_class, "en": data_class}
+
+
 def render(
     request: Request,
     template: str,
@@ -107,6 +118,7 @@ def render(
         "lang": lang,
         "_": gettext_for(lang),
         "t": lambda text: pick(text, lang),
+        "data_class_title": data_class_title,
         "session": session,
         "user_name": session.name if session else "",
         "csrf_token": session.csrf if session else "",

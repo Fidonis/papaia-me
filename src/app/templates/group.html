@@ -9,7 +9,8 @@
   <p class="text-sm">{{ _("Module:") }} {{ t(module.title) }}</p>
 </div>
 {% if group.description %}<p class="mt-1">{{ t(group.description) }}</p>{% endif %}
-<p class="mt-1 text-sm">{{ _("Data class:") }} {{ {"public": _("public"), "internal": _("internal"), "confidential": _("confidential"), "personal": _("personal data"), "special": _("special categories of personal data")}[group.data_class] }}</p>
+{% set own_words = {"public": _("public"), "internal": _("internal"), "confidential": _("confidential"), "personal": _("personal data"), "special": _("special categories of personal data")} %}
+<p class="mt-1 text-sm">{{ _("Data class:") }} {{ own_words[group.data_class] if group.data_class in own_words else t(data_class_title(group.data_class)) }}</p>
 {% if group.sensitive and writable %}
 <p class="mt-1 text-sm">{{ _("Before a change is saved you may be asked to sign in again.") }}</p>
 {% endif %}

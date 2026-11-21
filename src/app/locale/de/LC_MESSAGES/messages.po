@@ -254,6 +254,12 @@ msgstr "Das Modul hat nicht geantwortet. Es wurde nichts gespeichert; bitte spä
 msgid "The module offered more than it declared at installation. That part is not offered here."
 msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Dieser Teil wird hier nicht angeboten."
 
+msgid "This change was already sent with other content. Nothing was saved. Reload the page and try again."
+msgstr "Diese Änderung wurde schon mit anderem Inhalt gesendet. Es wurde nichts gespeichert. Laden Sie die Seite neu und versuchen Sie es noch einmal."
+
+msgid "The change can no longer be undone. Nothing was changed."
+msgstr "Die Änderung lässt sich nicht mehr rückgängig machen. Es wurde nichts geändert."
+
 msgid "The module refused the change. Nothing was saved."
 msgstr "Das Modul hat die Änderung abgelehnt. Es wurde nichts gespeichert."
 

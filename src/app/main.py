@@ -131,7 +131,10 @@ def create_app(
         async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
             app.state.oidc = oidc = OIDCClient(settings, http)
             app.state.modules = ModuleClient(
-                settings, module_http, TokenKeeper.create(oidc, http, app.state.audit)
+                settings,
+                module_http,
+                TokenKeeper.create(oidc, http, app.state.audit),
+                audit=app.state.audit,
             )
             try:
                 yield
@@ -146,7 +149,7 @@ def create_app(
         settings.session_idle_seconds, settings.session_max_seconds, settings.session_secret
     )
     app.state.pending = PendingSeal()
-    app.state.registry = RegistryCache(settings.registry_path)
+    app.state.registry = RegistryCache(settings.registry_path, settings.catalog_path)
     app.state.audit = AuditLog(settings.client_id)
     csp = _csp(settings)
 

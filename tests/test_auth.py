@@ -44,8 +44,9 @@ def test_sign_in_sets_only_an_opaque_session_cookie(client: TestClient, world: W
     cookies = dict(client.cookies.items())
     assert set(cookies) == {"papaia_me_session"}
     value = cookies["papaia_me_session"]
-    # 32 random bytes, nothing that decodes to a token or claims.
-    assert len(value) == 43 and "." not in value
+    # 32 random bytes and their HMAC-SHA-256, nothing that decodes to a token or claims.
+    sid, mac = value.split(".")
+    assert len(sid) == 43 and len(mac) == 43
     page = client.get("/").text
     for token in world.idp.refresh:
         assert token not in page and token not in value

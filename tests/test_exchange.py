@@ -7,12 +7,18 @@ against the stand-in identity provider, not on a live system.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from papaia_kit.audit import validate_event
 
-from conftest import World, sign_in
-from standins.idp import CLIENT_ID
+from app.auth.oidc import ModuleTokenError
+from app.auth.tokens import TokenKeeper
+from conftest import World, audit_rows, sign_in
+from standins.idp import CLIENT_ID, CLIENT_SECRET, PEOPLE
 
 
 def bearer_audiences(world: World) -> dict[str, set[str]]:
@@ -39,11 +45,16 @@ def test_each_module_gets_a_token_with_exactly_its_own_audience(
     assert bearer_audiences(world) == {
         "flow-api": {"flow"},
         "assist-api": {"assist-api"},
-        "files-api": {"files"},
-        "docs-api": {"docs"},  # attempted; the module is down
+        "files-api": {"papaia-files"},
+        "docs-api": {"papaia-docs"},  # attempted; the module is down
     }
     # Every exchange asked for exactly one audience, with its scope (contract 2).
-    assert {e["audience"] for e in world.idp.exchanges} == {"flow", "assist-api", "files", "docs"}
+    assert {e["audience"] for e in world.idp.exchanges} == {
+        "flow",
+        "assist-api",
+        "papaia-files",
+        "papaia-docs",
+    }
     assert all(e["scope"] == "aud-" + e["audience"] for e in world.idp.exchanges)
 
 
@@ -82,6 +93,9 @@ def test_exchanged_tokens_are_reused_while_valid(client: TestClient, world: Worl
         "wrong_sub",
         "wrong_issuer",
         "bad_signature",
+        "other_sid",
+        "with_refresh_token",
+        "unknown_member",
     ],
 )
 def test_an_issued_token_that_fails_the_check_is_never_used(
@@ -106,3 +120,92 @@ def test_refused_exchange_shows_the_module_as_unavailable(client: TestClient, wo
     assert r.status_code == 200
     assert world.flow.seen == []
     assert "derzeit nicht erreichbar" in r.text
+
+
+# -- the shared exchange of the platform (ME-30, MF-42) -----------------------------------
+
+
+@pytest.mark.concept("3.3")
+def test_the_exchange_goes_through_the_shared_client_with_a_correlation_id(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    client.get("/")
+    assert world.idp.exchanges
+    # The kit's client authenticates with client_secret_basic and names the call.
+    assert {e["auth"] for e in world.idp.exchanges} == {"basic"}
+    assert all(e["correlation_id"] for e in world.idp.exchanges)
+
+
+@pytest.mark.concept("3.3")
+def test_each_issued_token_has_one_audience_lives_at_most_300_s_and_names_me(
+    client: TestClient, world: World
+) -> None:
+    """ME-30-A1 against the stand-in: one audience, at most 300 s, `azp` papaia-me."""
+    sign_in(client, world.idp, "anna")
+    client.get("/")
+    tokens = [
+        q.headers["authorization"][7:]
+        for q in world.net.seen
+        if q.url.host != "idp.test" and "authorization" in q.headers
+    ]
+    assert tokens
+    for raw in tokens:
+        claims = jwt.decode(raw, options={"verify_signature": False})
+        assert isinstance(claims["aud"], str)
+        assert claims["exp"] - claims["iat"] <= 300
+        assert claims["azp"] == CLIENT_ID
+        assert claims["sub"] == PEOPLE["anna"].sub
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize("audience", [["flow", "assist-api"], "flow assist-api", "files"])
+def test_two_audiences_or_an_unregistered_one_are_refused_before_any_request(
+    client: TestClient, world: World, audience: object
+) -> None:
+    """ME-30-A2: Me never asks for two audiences in one exchange."""
+    sign_in(client, world.idp, "anna")
+    app = client.app
+    sessions = app.state.sessions  # type: ignore[attr-defined]
+    session = next(iter(sessions.all()))
+    keeper: TokenKeeper = app.state.modules.keeper  # type: ignore[attr-defined]
+    before = len(world.idp.exchanges)
+    with pytest.raises(ModuleTokenError):
+        asyncio.run(keeper.module_token(session, audience))  # type: ignore[arg-type]
+    assert len(world.idp.exchanges) == before
+
+
+@pytest.mark.concept("3.3")
+def test_the_realm_stand_in_refuses_a_request_with_two_audiences(world: World) -> None:
+    """The second line of ME-30-A2: the realm itself refuses two `aud-*` scopes."""
+    http = TestClient(world.idp.app(), base_url="http://idp.test")
+    r = http.post(
+        "/realms/papaia/protocol/openid-connect/token",
+        data={
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "subject_token": "x",
+            "audience": ["flow", "assist-api"],
+            "scope": "aud-flow aud-assist-api",
+        },
+    )
+    assert r.status_code == 400
+    assert r.json()["error"] == "invalid_request"
+
+
+@pytest.mark.concept("3.3")
+def test_a_refused_exchange_is_audited_without_a_token(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.idp.exchange_mode = "refuse"
+    with caplog.at_level(logging.INFO, logger="papaia.audit"):
+        client.get("/")
+    rows = audit_rows(caplog)
+    refused = [r for r in rows if r["event"] == "exchange_rejected"]
+    assert refused and all(r["result"] == "denied" for r in refused)
+    for row in refused:
+        validate_event(row)
+        assert row["sub"] == PEOPLE["anna"].sub
+    assert "eyJ" not in caplog.text

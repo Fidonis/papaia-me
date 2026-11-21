@@ -1,15 +1,18 @@
 """Server-side sessions: the browser holds an opaque id, never a token.
 
 The concept (3.3) asks that no token reaches the browser. The cookie therefore
-carries 32 random bytes and nothing else; refresh token, access token and the
-exchanged module tokens stay in this process. The store is in memory: the
-image runs one worker, and a restart only means signing in again. Sessions
-end after an idle time and after a hard maximum.
+carries 32 random bytes and their HMAC-SHA-256 under `ME_SESSION_SECRET` (MF-42,
+ISB-B20) and nothing else; an id without a valid signature is no session.
+Refresh token, access token and the exchanged module tokens stay in this process.
+The store is in memory: the image runs one worker, and a restart only means
+signing in again. Sessions end after an idle time and after a hard maximum.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import secrets
 import time
@@ -26,6 +29,8 @@ LOGIN_TTL = 600
 # Sign-ins one browser may have in progress at once; older ones are dropped.
 LOGIN_PER_BROWSER = 4
 MAX_SESSIONS = 10_000
+# Bounds of a cookie value: 43 characters of id, a dot, 43 of signature.
+MAX_COOKIE = 128
 
 
 @dataclass
@@ -46,6 +51,8 @@ class Session:
     refresh_token: str = field(repr=False)
     access_token: str = field(repr=False)
     access_expires_at: float
+    # The provider's session (`sid` of the ID token); the back-channel sign-out names it.
+    provider_sid: str | None = field(default=None, repr=False)
     token_locale: str | None = None
     lang: str | None = None
     csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
@@ -119,10 +126,29 @@ class PendingSeal:
 
 
 class SessionStore:
-    def __init__(self, idle: int, maximum: int) -> None:
+    def __init__(self, idle: int, maximum: int, secret: str) -> None:
         self.idle = idle
         self.maximum = maximum
+        self._key = hashlib.sha256(b"papaia-me session cookie\0" + secret.encode()).digest()
         self._sessions: dict[str, Session] = {}
+
+    # -- cookie ----------------------------------------------------------------------
+    def _mac(self, sid: str) -> str:
+        digest = hmac.new(self._key, sid.encode(), hashlib.sha256).digest()
+        return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+    def sign(self, sid: str) -> str:
+        """The cookie value of a session: its id and the id's signature."""
+        return f"{sid}.{self._mac(sid)}"
+
+    def from_cookie(self, value: str | None) -> Session | None:
+        """The session a cookie names, or None when its signature does not match."""
+        if not value or len(value) > MAX_COOKIE:
+            return None
+        sid, dot, mac = value.partition(".")
+        if not dot or not hmac.compare_digest(mac.encode(), self._mac(sid).encode()):
+            return None
+        return self.get(sid)
 
     # -- sessions --------------------------------------------------------------------
     def create(self, **values: Any) -> Session:
@@ -147,6 +173,22 @@ class SessionStore:
 
     def drop(self, sid: str) -> Session | None:
         return self._sessions.pop(sid, None)
+
+    def end(self, *, sub: str | None, provider_sid: str | None) -> list[Session]:
+        """End the sessions of a provider session, or of a person when only `sub` is named.
+
+        With both named, a session must match both (Back-Channel Logout 1.0, 2.6)."""
+        ended = []
+        for session in list(self._sessions.values()):
+            if sub is not None and session.sub != sub:
+                continue
+            if provider_sid is not None and session.provider_sid != provider_sid:
+                continue
+            if sub is None and provider_sid is None:
+                continue
+            self._sessions.pop(session.id, None)
+            ended.append(session)
+        return ended
 
     def all(self) -> Iterator[Session]:
         return iter(list(self._sessions.values()))

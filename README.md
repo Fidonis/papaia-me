@@ -15,15 +15,18 @@ module only.
 
 1. **Sign-in.** Authorisation code flow with PKCE against the platform's
    sign-in service, confidential client `papaia-me`. Tokens stay on the server;
-   the browser holds one random session cookie.
+   the browser holds one random session cookie, signed with `ME_SESSION_SECRET`
+   (at least 32 bytes; `me-web` does not start without it).
 2. **Registry.** The core renders `personal-settings/registry.yaml` (JSON) with
    the modules, their groups and fields; the area mounts it read-only and
    re-reads it when it changes. Field types form a closed set: `boolean`, `choice`, `multi_choice`,
    `ordered_multi_choice`, `integer`, `text`, `time_range`, `date`, `person`.
 3. **One token per module.** For each call the area exchanges its token
-   (`audience` and `scope=aud-<audience>`) for a token with exactly the
-   module's audience (at most 300 s) and checks the
-   issued token before it is used. The module takes the person from `sub`.
+   through the platform kit's exchange client (`audience` and
+   `scope=aud-<audience>`, never two audiences) for a token with exactly the
+   module's audience (at most 300 s) and checks the issued token (signature,
+   issuer, audience, `azp`, `sub`, `sid`, lifetime) before it is used. The
+   module takes the person from `sub`.
 4. **Forms.** A module may narrow the declared options and bounds at runtime;
    an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
 5. **Partial operation.** A module that does not answer within two seconds is
@@ -31,7 +34,15 @@ module only.
    modules work as usual.
 6. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
    reported and the current version reloaded. Sensitive groups may ask for a
-   fresh sign-in, which the module checks.
+   fresh sign-in, which the module checks. A writing request whose `Origin` or
+   `Sec-Fetch-Site` names another site is refused, in addition to the form token.
+7. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
+   and ends the session at the sign-in service. The sign-in service ends
+   sessions here through `POST /auth/backchannel-logout` (OpenID Connect
+   Back-Channel Logout 1.0); the realm client `papaia-me` names
+   `http://me-web:8000/auth/backchannel-logout` as its back-channel logout URL.
+   Sign-outs and refusals are written as `papaia.audit/1` lines to the log
+   `papaia.audit`.
 
 ## Glossary
 

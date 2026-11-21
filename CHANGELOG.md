@@ -8,6 +8,18 @@ semantic versioning.
 
 ### Security
 
+- Token exchange goes through the platform kit (`papaia_kit.exchange` 0.1.1,
+  vendored with its digest in `kit.lock`): one audience per request, refused
+  locally otherwise; the answer is checked against the exchange contract and
+  then by the area (signature, issuer, lifetime).
+- The session cookie is signed with `ME_SESSION_SECRET` (HMAC-SHA-256, at least
+  32 bytes, required).
+- Back-channel sign-out at `POST /auth/backchannel-logout` (OpenID Connect
+  Back-Channel Logout 1.0): ends every session of the provider session or person
+  and drops the exchanged tokens.
+- Writing requests from another origin (`Origin`, `Sec-Fetch-Site`) are refused.
+- Sign-outs and refusals are written as `papaia.audit/1` lines (log `papaia.audit`).
+
 - CI scans the full history for secrets and the lock file for known
   vulnerabilities, and checks the sign-off of every commit and the title of
   every pull request.

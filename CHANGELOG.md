@@ -52,6 +52,13 @@ semantic versioning.
 - One version in `pyproject.toml`; the image carries it in the label
   `org.opencontainers.image.version`, and `make check-release` fails when the
   Makefile, the Dockerfile or the compose file name another one.
+- Preference store `prefs` (`python -m prefs`, port 8080, database
+  `prefs-db`): notification channels, waiting time of the fallback channel,
+  quiet hours with days, time zone, language, appearance and the welcome hint
+  per surface, read and written by the person only through
+  `/api/v1/preferences/me` with `If-Match`; every write audited with field
+  names only.
+- papaia-kit 0.1.1, vendored with its digest (`kit.lock`).
 
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF
   protection, sign-out at the sign-in service.

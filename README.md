@@ -57,7 +57,15 @@ make image       # ghcr.io/fidonis/papaia-me:0.1.0, local only; listens on 8000
 ```
 
 The tests use a stand-in sign-in service and stand-in modules in process
-(`tests/standins/`); no stack is needed. Settings are read from the
+(`tests/standins/`); no stack is needed. The recorded answers of the other
+modules are copies under `tests/golden/<module>/`, each pinned by digest and
+source commit in the file `PIN` there; `make lint` fails when a copy differs
+from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).
+
+CI runs `make lint` (wording, licenses, base images, pinned recordings, ruff,
+mypy, yamllint, shellcheck, hadolint), `make test`, the image build, a secret
+scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
+(`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the
 environment, see [`.env.example`](.env.example).
 
 ## License

@@ -1,0 +1,15 @@
+# Recorded answers of papaia Assist on its own routes and its declaration as
+# rendered by the core, pinned to the states they were taken from.
+# Checked by scripts/check_golden.py on every run; take new states with
+# `scripts/check_golden.py --update --<module> DIR`, never by hand.
+#
+# sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
+
+sha256:35895d5475e4cd9f90419b63f61ade6192339a92fc4a290a7c2d315ad3a57d62  get.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/get.json
+sha256:533836f5dd57617a89e0d8ca8d9cb2e2711dc7ca77f71b894b40da2d1820d861  personal-settings.yaml  Fidonis/papaia@0412bc239e1655e922f508fc388b4dcc01c73395:src/ai/assist/personal-settings.yaml
+sha256:8fb86f84930b5fa5f9c1598c330166140762f9207d22020adb488690233ee184  put-200.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/put-200.json
+sha256:1746a5d167c405da55fd129aa094dcd5b8c411d02fd1f6a5820f5bf1870a9e22  put-403-step-up.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/put-403-step-up.json
+sha256:07e5ab1fe05a4fd421ca013349a3ab2076c7271285819033ad6aa42b3ef70692  put-412.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/put-412.json
+sha256:1df96b0257b02831bc876b63b8eeea93ebd8d6901ff49e35638cea5789bc8026  put-422.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/put-422.json
+sha256:816de6d872a50a00a29a3e717612f93c6abeecd46ebc2a10d6c775dff1e976ab  put-428.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/put-428.json
+sha256:bca4fc7a96fa13cac678aaf65496cdac5667af5c104bacbc6440e9cae5ba5f1e  summary.json  Fidonis/papaia-assist@22563aedd231e7e9dbde99961522c64fb0705e17:tests/golden/personal-settings/summary.json

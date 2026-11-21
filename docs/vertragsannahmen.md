@@ -92,11 +92,18 @@ Erklärungen (`deploy/papaia-addon/papaia-app.yaml` von Flow,
 `src/ai/assist/personal-settings.yaml` des Kerns) und die gerenderte Registry
 des Kerns. `tests/test_golden_modules.py` spielt sie gegen den Modul-Client ab:
 Der Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort
-verstehen. `make check-golden FLOW=… ASSIST=… CORE=…` vergleicht die Kopien mit
-den Quellen (ohne Angabe die Nachbarverzeichnisse `../papaia-flow`,
-`../papaia-assist`, `../papaia`; fehlt ein Checkout, wird er übersprungen);
-`python scripts/check_golden.py --update` übernimmt sie. Die Aufzeichnungen
-entstanden über die Test-Apps der Module, nicht auf einem laufenden System.
+verstehen. Jedes Verzeichnis `tests/golden/<modul>/` trägt eine Datei `PIN`:
+je Kopie eine Zeile mit SHA-256 der Kopie, Dateiname und festgelegtem Stand der
+Quelle (`<repository>@<commit>:<pfad>`). `make check-golden` (Teil von
+`make lint` und damit Pflichtschritt der CI) prüft ohne Nachbar-Checkout, dass
+jede Kopie gepinnt ist und ihrem Digest entspricht; eine veränderte Kopie lässt
+den Lauf scheitern. Mit `FLOW=…`, `ASSIST=…` oder `CORE=…` (Git-Checkout des
+Moduls) liest die Prüfung zusätzlich jede gepinnte Datei am gepinnten Commit und
+vergleicht sie mit dem Pin; Arbeitsbaum und ausgecheckter Zweig des Checkouts
+spielen keine Rolle. `python scripts/check_golden.py --update --flow DIR`
+übernimmt die Dateien vom `HEAD`-Commit des Checkouts und schreibt Kopien und
+Pins neu. Die Aufzeichnungen entstanden über die Test-Apps der Module, nicht auf
+einem laufenden System.
 
 ## Eigene Ergänzungen
 

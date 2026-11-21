@@ -44,6 +44,41 @@ module only.
    Sign-outs and refusals are written as `papaia.audit/1` lines to the log
    `papaia.audit`.
 
+## Preference store `prefs`
+
+The same image also runs the core service `prefs` (`python -m prefs`, port
+8080, database `prefs-db`). It is the one source of a person's notification
+channels, quiet hours, time zone, language, appearance and the welcome hints
+seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
+
+| Field | Values | Default |
+|---|---|---|
+| `preferred_channel` | `chat_window`, `mail` | `PREFS_DEFAULT_CHANNEL` (`mail`) |
+| `fallback_channel` | the other channel or `none`; never the preferred one | the other channel |
+| `fallback_after` | minutes: 2, 5, 10, 30, 60 | 10 |
+| `quiet_hours` | `{enabled, start: "HH:MM", end: "HH:MM", days: [mo, di, mi, do, fr, sa, so]}`; may run over midnight; start differs from end; at least one day when enabled | off, 20:00 to 07:00, every day |
+| `time_zone` | IANA name | `PREFS_DEFAULT_TIME_ZONE` (`Europe/Berlin`) |
+| `locale` | `de`, `en`, `browser` | `browser` |
+| `appearance` | `light`, `dark`, `system` | `system` |
+| `welcome_seen` | `{<surface>: "YYYY-MM-DDTHH:MM:SSZ"}` | `{}` |
+
+- `GET /api/v1/preferences/me` returns every field of the caller with `etag`
+  (also as `ETag`) and `updated_at`.
+- `PUT /api/v1/preferences/me` takes a JSON object with some of the fields and
+  `If-Match: "<etag>"`. Unknown fields, `sub`, `etag` and invalid values are
+  refused with `400`; a changed record gives `412`. `welcome_seen` takes only
+  the key of the writing surface (client `papaia-<surface>`); other keys stay.
+- `PUT /api/v1/preferences/{sub}` is always refused (`403`): a person writes
+  only their own record.
+- Every request needs a person's token with exactly the audience
+  `papaia-prefs`, whose `azp` the allow list of the realm sync
+  (`PREFS_AZP_ALLOWLIST_FILE`) releases for the effect. Errors use the shared
+  error envelope; answers are never cached.
+- Every write attempt leaves one `papaia.audit/1` row with the correlation id,
+  `sub` and the names of the changed fields, never their values. The rows go
+  through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
+  (`PREFS_AUDIT_*`).
+
 ## Glossary
 
 | Term | Meaning |
@@ -72,7 +107,10 @@ signed multi-arch image with SBOM; nothing else publishes. Release steps and
 how to check a published image: [docs/release.md](docs/release.md).
 
 The tests use a stand-in sign-in service and stand-in modules in process
-(`tests/standins/`); no stack is needed. The recorded answers of the other
+(`tests/standins/`); no stack is needed. The tests of `prefs` run on SQLite;
+with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
+(database and user `prefs`) they also run against PostgreSQL. The kit is
+vendored under `vendor/papaia-kit/` with its digest in `kit.lock`. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
 from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).

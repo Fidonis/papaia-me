@@ -449,3 +449,9 @@ msgstr "Ein Export braucht eine Anmeldung, die höchstens fünf Minuten zurückl
 
 msgid "Create the export"
 msgstr "Export erstellen"
+
+msgid "Access refused"
+msgstr "Zugang verweigert"
+
+msgid "My area is open only to the signed-in person. A session taken over by someone else is not accepted; the attempt has been recorded."
+msgstr "Mein Bereich steht nur der angemeldeten Person selbst offen. Eine von jemand anderem übernommene Sitzung wird nicht angenommen; der Versuch ist protokolliert."

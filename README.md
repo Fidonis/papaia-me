@@ -81,6 +81,20 @@ module only.
    `http://me-web:8000/auth/backchannel-logout` as its back-channel logout URL.
    Sign-outs and refusals are written as `papaia.audit/1` lines to the log
    `papaia.audit`.
+10. **Separation per person, no insight for the administration.** The area has
+   no address and no control to choose another person, and no administration
+   view; realm roles change nothing here. A parameter or header naming another
+   person is ignored, and an entry id of another person answers "not found"
+   exactly like an unknown id. A sign-in whose tokens name an acting identity
+   (`impersonator` or `act`) is refused with a message and one audit row that
+   names the acting identity and the person; a refresh that turns into such a
+   session ends it. Every page is sent with `Cache-Control: no-store`,
+   `Pragma: no-cache` and `Expires: 0`; signing out sends `Clear-Site-Data`, as
+   does a new sign-in in the same browser. `me-web` keeps no content: no volume,
+   a read-only file system and a 16 MiB `/tmp` in memory. The ways that remain
+   (password reset by the administration, database and backup of the modules)
+   and their measures are described in German in
+   [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
 
 ## Preference store `prefs`
 

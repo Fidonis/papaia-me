@@ -321,9 +321,9 @@ def test_a_session_the_administration_took_over_is_refused_and_audited(
     assert row["result"] == "denied"
     assert row["operation"] == "login"
     assert row["object_ref"] == {"type": "person", "id": ANNA}
+    assert row["event"] == "login_failed"
+    # The acting identity is the one that signed in; without its id the person's stands.
     assert row["sub"] == (actor or ANNA)
-    if actor is None:
-        assert row["detail"] == {"reason": "actor_unknown"}
 
 
 @pytest.mark.concept("3.3")
@@ -426,7 +426,8 @@ def test_the_container_runs_read_only_without_a_volume() -> None:
         source, _, rest = str(mount).partition(":")
         assert source.startswith(("${", "./", "/")), mount
         assert rest.endswith(":ro"), mount
-    assert web["tmpfs"] == ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
+    # The container's own /tmp in memory, not a path on this machine.
+    assert web["tmpfs"] == ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]  # noqa: S108
     dockerfile = (ROOT / "docker" / "me" / "Dockerfile").read_text()
     users = [line.split()[1] for line in dockerfile.splitlines() if line.startswith("USER ")]
     assert users and users[-1] not in ("0", "root")

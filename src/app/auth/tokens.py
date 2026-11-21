@@ -24,6 +24,7 @@ from papaia_kit.exchange import ClientSecret, ExchangeClient, ExchangeError
 
 from app.audit import AuditLog
 from app.auth.oidc import ModuleTokenError, OIDCClient, OIDCError, check_module_token
+from app.auth.separation import taken_over
 from app.auth.session import ModuleToken, Session
 
 SKEW = 30.0
@@ -122,6 +123,9 @@ class TokenKeeper:
                 raise SessionEnded(str(exc)) from exc
             if tokens.claims.get("sub") != session.sub:
                 raise SessionEnded("the provider answered for another person")
+            if taken_over(tokens.claims) is not None:
+                # Another identity acts in this session now (ME-34-A2).
+                raise SessionEnded("the session was taken over")
             session.access_token = tokens.access_token
             session.refresh_token = tokens.refresh_token
             session.access_expires_at = tokens.access_expires_at

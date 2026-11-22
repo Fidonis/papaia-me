@@ -90,7 +90,7 @@ def test_module_down_page_shows_partial_state_others_work(client: TestClient, wo
     started = time.monotonic()
     page = visible(client.get("/").text)
     assert time.monotonic() - started < 5  # noqa: PLR2004
-    for name in ("Dokumente", "Assistenz"):
+    for name in ("Dokumente", "Assistant"):
         assert f"{name} ist gerade nicht erreichbar. Es werden keine Werte angezeigt." in page
     assert "Zora" not in page
     assert "Benachrichtigungen" in page and "Einzeln" in page
@@ -131,7 +131,7 @@ def test_an_invalid_answer_is_an_error_without_partial_content(
     with caplog.at_level(logging.INFO):
         page = client.get("/m/assist/assistant").text
     shown = visible(page)
-    assert "Assistenz ist gerade nicht erreichbar. Es werden keine Werte angezeigt." in shown
+    assert "Assistant ist gerade nicht erreichbar. Es werden keine Werte angezeigt." in shown
     assert "Zora" not in shown and "<fieldset disabled" in page
     events = [r.getMessage() for r in caplog.records if "me.module_invalid" in r.getMessage()]
     assert events == ["me.module_invalid module=assist"]

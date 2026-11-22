@@ -96,7 +96,7 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 def test_the_copies_of_this_repository_match_their_pins() -> None:
     result = run(ROOT)
     assert result.code == 0, result.err
-    for module in ("flow", "assist", "core"):
+    for module in ("flow", "assist"):
         assert f"check_golden: {module}:" in result.out
 
 
@@ -121,21 +121,21 @@ def test_an_altered_copy_fails_the_run(tmp_path: Path) -> None:
 
 def test_a_changed_declaration_fails_the_run(tmp_path: Path) -> None:
     repo = this_repository(tmp_path)
-    with (repo / "tests/golden/core/registry.yaml").open("a", encoding="utf-8") as fh:
+    with (repo / "tests/golden/assist/papaia-app.yaml").open("a", encoding="utf-8") as fh:
         fh.write("# edited by hand\n")
     result = run(repo)
     assert result.code == 1
-    assert "core: tests/golden/core/registry.yaml does not match its pin" in result.err
+    assert "assist: tests/golden/assist/papaia-app.yaml does not match its pin" in result.err
 
 
 def test_a_copy_without_pin_and_a_pin_without_copy_fail(tmp_path: Path) -> None:
     repo = this_repository(tmp_path)
     (repo / "tests/golden/flow/new.json").write_text("{}\n", encoding="utf-8")
-    (repo / "tests/golden/assist/summary.json").unlink()
+    (repo / "tests/golden/assist/papaia-app.yaml").unlink()
     result = run(repo)
     assert result.code == 1
     assert "flow: tests/golden/flow/new.json is not pinned" in result.err
-    assert "assist: tests/golden/assist/summary.json is pinned but missing" in result.err
+    assert "assist: tests/golden/assist/papaia-app.yaml is pinned but missing" in result.err
 
 
 def test_a_module_directory_without_pin_fails(tmp_path: Path) -> None:

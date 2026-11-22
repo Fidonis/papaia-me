@@ -66,7 +66,7 @@ def test_summary_shows_categories_with_counts_purpose_and_retention(
     assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"][3]
     # A category without purpose or retention (contract 1) says so, never a blank cell.
     assert rows["Einträge"][1:3] == ["nicht angegeben", "nicht angegeben"]
-    assist = _near(page, "Assistenz", "table")
+    assist = _near(page, "Assistant", "table")
     assert "Sie können diese Daten selbst löschen." in assist.get_text()
 
 
@@ -260,7 +260,7 @@ def test_build_archive_is_complete_only_when_every_part_arrived() -> None:
 
     archive = _built(
         Part("flow", {"de": "Abläufe", "en": "Workflows"}, 2, "ok", b"{}"),
-        Part("assist", {"de": "Assistenz", "en": "Assistant"}, 2, "truncated", None, "too_large"),
+        Part("assist", {"de": "Assistant", "en": "Assistant"}, 2, "truncated", None, "too_large"),
         Part("data", {"de": "Data", "en": "Data"}, 2, "ok", None),
     )
     index = _index(archive)
@@ -273,7 +273,7 @@ def test_build_archive_is_complete_only_when_every_part_arrived() -> None:
     assert sorted(archive.namelist()) == ["LIESMICH.txt", "flow.json", "index.json"]
     readme = archive.read("LIESMICH.txt").decode()
     assert (
-        "Der Export von Assistenz war größer als 100 MiB. "
+        "Der Export von Assistant war größer als 100 MiB. "
         "Fordern Sie ihn über Datenschutz Musterfirma an."
     ) in readme
     assert "The export of Assistant was larger than 100 MiB." in readme

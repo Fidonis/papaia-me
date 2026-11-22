@@ -1,7 +1,7 @@
 """One sentence per group for the start page (concept 3.4, sketch in section 11).
 
 The sentence is built from the declaration and the module's values only:
-"E-Mail, dann Chat der Assistenz. Ruhezeiten einhalten: an. Einmal täglich
+"E-Mail, dann Gespräch mit Assistant. Ruhezeiten einhalten: an. Einmal täglich
 gesammelt." Free text values are shortened; values of the data class
 `special` are never repeated here.
 """

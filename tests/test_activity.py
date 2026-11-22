@@ -387,7 +387,7 @@ def test_the_period_and_module_filters_narrow_the_list(
 def test_modules_without_activity_are_named(area: TestClient, world: World) -> None:
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))
-    assert "Für Assistenz, Dokumente, Dateien ist keine Aktivität verfügbar." in text
+    assert "Für Assistant, Dokumente, Dateien ist keine Aktivität verfügbar." in text
     assert "In diesem Zeitraum gibt es keine Aktivität." in text
 
 

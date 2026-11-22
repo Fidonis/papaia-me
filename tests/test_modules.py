@@ -63,7 +63,7 @@ def test_start_page_summarises_every_group_in_a_sentence(client: TestClient, wor
     assert r.status_code == 200
     page = r.text
     assert "Benachrichtigungen" in page
-    assert "E-Mail, dann Chat der Assistenz" in page
+    assert "E-Mail, dann Gespräch mit Assistant" in page
     assert "Ruhezeiten einhalten: an" in page
     assert "Einmal täglich gesammelt" in page
     assert "Keine Einträge" in page  # deputies collection is empty

@@ -185,6 +185,9 @@ msgstr "Geplant"
 msgid "Search"
 msgstr "Suchen"
 
+msgid "Search term"
+msgstr "Suchbegriff"
+
 
 
 msgid "Set up"
@@ -488,3 +491,6 @@ msgstr "fällig"
 
 msgid "in %(module)s"
 msgstr "in %(module)s"
+
+msgid "required"
+msgstr "Pflicht"

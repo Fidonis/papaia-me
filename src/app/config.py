@@ -75,6 +75,18 @@ class Settings:
     audit_url: str | None = None
     # client.crt, client.key and ca.crt as `papaia-ctl audit cert papaia-me` writes them.
     audit_client_dir: Path | None = None
+    # The core preference store `prefs` (D-02) inside the platform network; under
+    # kritis only an https address is called.
+    prefs_url: str = "http://prefs:8080"
+
+    def __post_init__(self) -> None:
+        parts = urlsplit(self.prefs_url)
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.path not in ("", "/")
+        ):
+            raise ValueError("setting ME_PREFS_URL must be an http(s) address without a path")
 
     @property
     def registry_path(self) -> Path:
@@ -183,6 +195,7 @@ class Settings:
             installation_name=(e.get("ME_INSTALLATION_NAME") or "Fidonis AI Plattform")[:60],
             audit_url=audit_url,
             audit_client_dir=Path(audit_dir) if audit_dir else None,
+            prefs_url=opt("ME_PREFS_URL") or "http://prefs:8080",
         )
 
 

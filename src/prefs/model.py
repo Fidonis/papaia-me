@@ -87,6 +87,11 @@ def valid_time_zone(value: object) -> bool:
     )
 
 
+def valid_time(value: object) -> bool:
+    """A wall-clock time `HH:MM` of quiet hours."""
+    return isinstance(value, str) and _TIME.fullmatch(value) is not None
+
+
 def defaults(*, channel: str, time_zone: str) -> Preferences:
     """Values of a person who never saved anything (modul-me MF-12 table)."""
     other = next(c for c in CHANNELS if c != channel)
@@ -118,7 +123,7 @@ def _quiet_hours(value: object) -> bool:
     days = value["days"]
     return (
         isinstance(value["enabled"], bool)
-        and all(isinstance(value[k], str) and _TIME.fullmatch(value[k]) for k in ("start", "end"))
+        and all(valid_time(value[k]) for k in ("start", "end"))
         and value["start"] != value["end"]
         and isinstance(days, list)
         and all(isinstance(d, str) and d in DAYS for d in days)

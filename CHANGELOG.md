@@ -34,6 +34,13 @@ semantic versioning.
   period; never the auditor's name). New settings `ME_AUDIT_URL` and
   `ME_AUDIT_CLIENT_DIR`; answers outside the contract are not shown.
 
+- Page "Benachrichtigungen" (`/notifications`, MF-12, ME-07, PLT-84-A1):
+  preferred channel, fallback channel, fallback delay, quiet hours with days
+  and time zone as one group of `prefs`, read and written with the person's
+  token of the audience `papaia-prefs` (`ME_PREFS_URL`). The form is checked
+  with the store's rules first, unknown fields are refused, a save sends
+  `If-Match` and offers "Rückgängig"; one `me.write` audit row per write.
+
 - Accessibility baseline (ME-42, PLT-75): after saving or after an error the
   focus is on the message, errors are alerts; the search page has its own
   search field; a required person field says "(Pflicht)" and carries

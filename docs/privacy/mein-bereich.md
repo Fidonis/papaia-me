@@ -28,6 +28,7 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 |---|---|---|
 | Übersicht `/` | je Modul ein Abschnitt mit den Gruppen der Person und einem Satz mit ihren aktuellen Werten | ME-01-A1 |
 | Gruppe `/m/{module_name}/{group_id}` | die Einstellungen der Person in einem Modul, z. B. Kanäle, Ruhezeiten, Vertretungen; Ändern und Speichern | ME-02-A1, ME-02-A2 |
+| Benachrichtigungen `/notifications` | Vorzugskanal, Ausweichkanal, Frist bis zum Ausweichen, Ruhezeiten mit Wochentagen und Zeitzone der Person aus `prefs`; Ändern und Speichern | ME-07-A1, PLT-84-A1 |
 | Suche `/search` | Treffer in den Titeln der Gruppen und Einstellungen, die die Person sehen darf | ME-01-A3 |
 | Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste ohne Übersicht unter „Ohne Einzelanzeige“ mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
 | Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul, der Inhaltsübersicht `index.json` und `LIESMICH.txt`; nichts davon wird gespeichert | ME-10-A1, ME-10-A2, ME-10-A4 |
@@ -77,6 +78,7 @@ jeder Schreibvorgang und jede Ablehnung.
 | `exchange_rejected` | der Tausch des Ausweises für ein Modul wird abgelehnt, oder der erhaltene Ausweis besteht die Prüfung nicht | ME-30-A2 |
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `me.write` | Mein Bereich speichert für die Person in `prefs` (Seite „Benachrichtigungen“): erlaubt, abgelehnt oder Fehler, mit der Vorgangskennung des Aufrufs, ohne Werte | PLT-84-A1 |
 | `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |
 | `write_other` | jemand versucht, die Vorlieben einer anderen Person zu schreiben; immer abgelehnt | PLT-84-A4 |
 | `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |

@@ -5,7 +5,7 @@
 # through tests/test_shell_pages.py. Every path is a page of this repository;
 # the specimen page /_kit/specimen is required in every part and comes with
 # the kit's interface conformance. Pages of later work (memory, reminders,
-# notifications, delegations) join this list with their pages.
+# delegations) join this list with their pages.
 #
 # signed_off_by: the product owner of Mein Bereich replaces this entry with
 # name and date when signing the list off; until then it names the open
@@ -32,6 +32,14 @@ pages:
     path: "/m/{module}/{group}/items/{item}/{operation}"
     title_key: me.item_confirm
     kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /notifications
+    target: notifications
+    title_key: me.notifications
+    nav_group: me.settings
+    kinds: [formular]
     needs_neighbours: true
     person: anna
   - module: me

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Memory") }}{% endblock %}
+{% block content %}
+{# MF-14: the entries of the assistant's memory as plain text. Every value is escaped;
+   line breaks are kept as lines, nothing is rendered as markup (ME-03-A3). #}
+{% if not source %}
+<div class="pk-empty"><p>{{ _("No connected module keeps a memory for you.") }}</p></div>
+{% else %}
+<p>{{ _("What %(module)s remembered about you, where it came from and until when it is kept.") | format(module=module_title) }}</p>
+
+{% if notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+{% include "_outcome.html" %}
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+<div class="pk-actions">
+  <a class="pk-btn" data-pk-variant="secondary" href="/memory/export">{{ _("Export all") }}</a>
+  {% if can_delete_all %}
+  <a class="pk-btn" data-pk-variant="danger" href="/memory/delete-all">{{ _("Delete all") }}</a>
+  {% endif %}
+</div>
+
+<form method="get" action="/memory" role="search">
+  <div class="pk-field">
+    <label class="pk-label" for="memory-q">{{ _("Search the memory") }}</label>
+    <input id="memory-q" name="q" type="search" value="{{ q }}" minlength="2" maxlength="64"{% if query_error %} aria-invalid="true" aria-describedby="memory-q-error"{% endif %}>
+    {% if query_error %}
+    <p class="pk-field-error" id="memory-q-error">{{ _("Please enter at least 2 and at most 64 characters.") }}</p>
+    {% endif %}
+  </div>
+  <button type="submit" class="pk-btn" data-pk-variant="secondary">{{ _("Search") }}</button>
+</form>
+
+<section aria-labelledby="entries-heading">
+  <h2 id="entries-heading">{{ _("Entries") }}</h2>
+  {% if loaded and not cards %}
+  <div class="pk-empty">
+    {% if q %}
+    <p>{{ _("No entry contains “%(q)s”.") | format(q=q) }}</p>
+    {% else %}
+    <p>{{ hint or _("Nothing remembered yet.") }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if cards %}
+  <ul>
+    {% for c in cards %}
+    {% set e = c.entry %}
+    <li data-entry="{{ e.id }}" id="entry-{{ e.id }}"{% if e.id == first %} tabindex="-1" autofocus{% endif %}>
+      {% if edit and e.id == first %}
+      <form method="post" action="/memory/{{ e.id }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="_etag" value="{{ form_etag }}">
+        <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
+        <div class="pk-field">
+          <label class="pk-label" for="entry-text">{{ _("What the assistant remembers") }}</label>
+          <textarea id="entry-text" name="text" rows="4" maxlength="{{ text_max }}"{% if error %} aria-invalid="true" aria-describedby="entry-text-error"{% endif %}>{{ typed }}</textarea>
+          {% if error %}
+          <p class="pk-field-error" id="entry-text-error" role="alert">{{ error }}</p>
+          {% endif %}
+        </div>
+        <div class="pk-form-actions">
+          <button type="submit" class="pk-btn" data-pk-variant="primary">{{ _("Save") }}</button>
+          <a class="pk-btn" data-pk-variant="secondary" href="/memory/{{ e.id }}">{{ cancel_label }}</a>
+        </div>
+      </form>
+      {% else %}
+      <p data-entry-text>{% for line in e.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+      {% endif %}
+      <ul>
+        {% if c.label %}<li{% if e.locked %} data-pk-tone="warning"{% endif %}>{% if e.locked %}<strong>{{ c.label }}</strong>{% else %}{{ c.label }}{% endif %}</li>{% endif %}
+        {% for line in c.origin %}<li>{{ line }}</li>{% endfor %}
+        {% if c.expires %}<li>{{ _("Expires on %(date)s") | format(date=c.expires) }}</li>{% endif %}
+      </ul>
+      {% if not (edit and e.id == first) %}
+      <div class="pk-actions">
+        {% if e.can_update %}
+        <a class="pk-btn" data-pk-variant="secondary" href="/memory/{{ e.id }}?edit=1">{{ _("Change") }}<span class="pk-sr-only">: {{ e.name }}</span></a>
+        {% endif %}
+        {% if e.can_delete %}
+        <a class="pk-btn" data-pk-variant="danger" href="/memory/{{ e.id }}/delete">{{ _("Delete") }}<span class="pk-sr-only">: {{ e.name }}</span></a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if more %}
+  <p><a class="pk-btn" data-pk-variant="secondary" data-more href="{{ more }}">{{ _("Load more") }}</a></p>
+  {% endif %}
+  {% if first %}
+  <p><a href="/memory">{{ _("Show all entries") }}</a></p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

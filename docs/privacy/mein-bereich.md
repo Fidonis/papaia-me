@@ -37,6 +37,10 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Daten eines Moduls `/data/{module_name}` | je Datenkategorie Anzahl, Zweck, Aufbewahrung, Löschweg und Berichtigung; nach einer Löschung oder einem Antrag die Quittung mit der Kennung des Moduls | ME-11-A1, ME-11-A2, ME-11-A3 |
 | Löschen `/data/{module_name}/{category_id}/erase` | Bestätigung mit der Anzahl der Einträge, bevor eine Kategorie gelöscht wird, die die Person selbst löschen kann | ME-11-A2 |
 | Antrag `/data/{module_name}/{category_id}/request` | Antrag auf Löschung oder Berichtigung: beim Modul eingetragen, wo es das anbietet, sonst nur angeleitet; vorbereiteter Text mit Modul, Kategorie und Datum und der hinterlegte Datenschutzkontakt; Mein Bereich versendet nichts selbst | ME-11-A3, ME-11-A4 |
+| Gedächtnis `/memory` | die Einträge, die sich Assistant über die Person gemerkt hat: Wortlaut als reiner Text, Etikett als Satz, Herkunft und Ablauf; seitenweise und mit Suche im Modul; Ändern und Löschen | ME-03-A1, ME-03-A2, ME-03-A3, ME-03-A4 |
+| Eintrag `/memory/{entry_id}` | ein Eintrag oben in der Liste, mit `?edit=1` als Formular zum Berichtigen | ME-04-A1, ME-04-A2 |
+| Eintrag löschen `/memory/{entry_id}/delete` | Bestätigung, die den Eintrag mit seinen ersten 120 Zeichen nennt, bevor er gelöscht wird | ME-05-A1 |
+| Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
 | Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
 <!-- ende abgleich -->
@@ -89,11 +93,16 @@ jeder Schreibvorgang und jede Ablehnung.
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `me.write` | Mein Bereich speichert für die Person in `prefs` (Seite „Benachrichtigungen“): erlaubt, abgelehnt oder Fehler, mit der Vorgangskennung des Aufrufs, ohne Werte | PLT-84-A1 |
 | `data_erase` | die Löschung einer Kategorie verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-11-A2 |
+| `memory_delete_all` | das Löschen des ganzen Gedächtnisses verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-05-A2 |
 | `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |
 | `write_other` | jemand versucht, die Vorlieben einer anderen Person zu schreiben; immer abgelehnt | PLT-84-A4 |
 | `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |
 | `read_notifications` | ein Dienst für Benachrichtigungen liest Felder einer Person und wird abgelehnt | PLT-84-A3 |
 <!-- ende abgleich -->
+
+Jede Berichtigung oder Löschung eines Gedächtniseintrags ergibt eine Zeile mit dem Vorgang
+`me.update`, `me.delete` oder `me.delete_all` und der Kennung des Aufrufs, die auch das Modul
+erhält; der Wortlaut des Eintrags steht nie darin (ME-04-A3, ME-05-A1, ME-35-A1).
 
 Jede Löschung und jeder Antrag in einem Modul ergibt wie jeder andere Schreibvorgang eine Zeile
 mit dem Vorgang `me.erase`, `me.erasure_request` oder `me.rectification_request`, der Kennung des
@@ -123,6 +132,7 @@ zentrale Audit antwortet nur mit den Abfragen über die angemeldete Person (PLT-
 | Schreiben für andere | `prefs` kennt zum Schreiben nur `/api/v1/preferences/me`; ein Schreibversuch für eine andere Person wird technisch gesperrt und protokolliert | PLT-84-A4 |
 | Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
 | Löschen ohne frische Anmeldung | das Löschen einer Kategorie über `/data/{module_name}/{category_id}/erase` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die Bestätigung mit der Anzahl der Einträge; das Modul prüft selbst noch einmal; Gedächtnis und Erinnerungen werden nur auf ihren eigenen Seiten gelöscht | ME-11-A2, ME-33-A2 |
+| Gedächtnis ohne frische Anmeldung löschen | das Löschen aller Einträge über `/memory/delete-all` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die eingetippte Anzahl der Einträge; das Modul prüft selbst noch einmal; ein einzelner Eintrag wird nach Bestätigung ohne frische Anmeldung gelöscht | ME-05-A2, ME-33-A2 |
 | Exporte ohne frische Anmeldung | Gesamtexport `/data/export` und Export des Gedächtnisses `/memory/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
 | Ausweis für mehrere Module | ein Tausch mit zwei Zielgruppen wird abgelehnt; ein Ausweis gilt für genau ein Modul | ME-30-A2, ME-30-A3 |
 | Fremde Seiten | schreibende Aufrufe von einer anderen Seite werden abgelehnt | ME-35-A2 |

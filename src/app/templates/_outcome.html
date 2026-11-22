@@ -20,7 +20,7 @@
   {% endif %}
 </div>
 {% elif outcome.receipt %}
-<div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{{ outcome.receipt.before }}<time datetime="{{ outcome.receipt.iso }}">{{ outcome.receipt.stamp }}</time>{{ outcome.receipt.between }}<code>{{ outcome.receipt.correlation_id }}</code></div>
+<div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{% if outcome.text %}{{ outcome.text }} {% endif %}{{ outcome.receipt.before }}<time datetime="{{ outcome.receipt.iso }}">{{ outcome.receipt.stamp }}</time>{{ outcome.receipt.between }}<code>{{ outcome.receipt.correlation_id }}</code></div>
 {% elif outcome.text %}
 <div id="notice" role="status" tabindex="-1" autofocus><div class="pk-toast" data-pk-tone="success">{{ outcome.text }}</div></div>
 {% endif %}

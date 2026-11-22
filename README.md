@@ -123,8 +123,9 @@ module only.
    only from the dialog's form and ends with a receipt "Ausgeführt am <Zeit>.
    Kennung: <correlation id>", the id of its audit row.
 10. **Sensitive operations.** The full export (`/data/export`), the export
-   of the memory (`/memory/export`) and the deletion of a data category
-   (`/data/{module_name}/{category_id}/erase`) need a sign-in of at most 300 seconds. Both
+   of the memory (`/memory/export`), deleting the whole memory
+   (`/memory/delete-all`) and the deletion of a data category
+   (`/data/{module_name}/{category_id}/erase`) need a sign-in of at most 300 seconds. All
    start from a confirmation form, never from a plain link. With an older
    sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
    a fresh sign-in (`prompt=login`, `max_age=300`); back from it the person
@@ -254,6 +255,43 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
   (`PREFS_AUDIT_*`).
+
+### Page "Gedächtnis" (`/memory`)
+
+The memory is the collection with role `memory` of a module of contract
+version 2 (the assistant, collection `memory_entries`). The page reads it with
+the person's token for that module and keeps nothing (MF-14):
+
+- 50 entries per page from the module's pages (`limit`, `page_token`), "Weitere
+  laden" as a plain link, and "Im Gedächtnis suchen" through the module's
+  search (`q`, 2 to 64 characters; anything else is refused before the call).
+- Each entry shows its text as plain text (escaped, line breaks kept, never
+  rendered as markup), its label as the sentence of the display table ("Nur
+  für Sie", "Nur solange Sie die Quelle sehen dürfen", "Für alle im Raum",
+  "Darf überall verwendet werden"; an entry the module no longer lets change
+  reads "Wird nicht mehr verwendet, …" and offers only "Löschen"), where and
+  when it was remembered and its expiry. Pages carry `Cache-Control: no-store`.
+- `/memory/{entry_id}` puts the entry first with the focus on it; an unknown or
+  foreign id is "Nicht gefunden". `?edit=1` shows it as a form: the correction
+  goes to the module with `If-Match` of the version shown and the form's
+  `Idempotency-Key`. A change elsewhere in between writes nothing and shows the
+  current wording; a refusal of the module (for example
+  `ASSIST-MEMORY-BLOCKED-TOPIC`) is shown with its reason and the old wording
+  stays. Success reads "Geändert." with "Rückgängig" where the module hands an
+  `undo_token`.
+- "Löschen" opens a dialog that names the entry by its first 120 characters
+  with the focus on "Abbrechen"; it needs no fresh sign-in and ends with
+  "Gelöscht. Kennung: <correlation id>".
+- "Alles löschen" needs a sign-in of at most 300 seconds first, then the number
+  of entries typed into the dialog; the call `delete_all` carries the
+  collection's version, so an entry added in between asks again with the new
+  number. The receipt reads "<n> Einträge gelöscht." with the time and the
+  module's receipt id; the module's own `step_up_required` leads through the
+  fresh sign-in.
+- Each correction or deletion leaves one `papaia.audit/1` row (`me.update`,
+  `me.delete`, `me.delete_all`) with the correlation id the module received,
+  never the text. The navigation, the overview and "Meine Daten" lead here;
+  the generic group page of the collection forwards to this page.
 
 ### Page "Benachrichtigungen" (`/notifications`)
 

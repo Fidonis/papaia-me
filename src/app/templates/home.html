@@ -53,7 +53,7 @@
     <section aria-labelledby="tile-{{ g.view.key | replace('/', '-') }}">
       <div>
         <h2 id="tile-{{ g.view.key | replace('/', '-') }}">{{ t(g.view.group.title) }} <span>({{ t(tile.module.title) }})</span></h2>
-        <a class="pk-btn" data-pk-variant="secondary" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{% if g.empty %}{{ _("Set up") }}{% else %}{{ _("Change") }}{% endif %}<span class="pk-sr-only">: {{ t(g.view.group.title) }}</span></a>
+        <a class="pk-btn" data-pk-variant="secondary" href="{{ '/memory' if g.view.group.role == 'memory' else '/m/' ~ tile.module.module ~ '/' ~ g.view.group.id }}">{% if g.empty %}{{ _("Set up") }}{% else %}{{ _("Change") }}{% endif %}<span class="pk-sr-only">: {{ t(g.view.group.title) }}</span></a>
       </div>
       {% if g.view.state == "ok" %}
       <p>{{ g.sentence }}</p>
@@ -72,7 +72,7 @@
       {% endif %}
       <ul>
         {% for g in tile.groups %}
-        <li><a href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{{ t(g.view.group.title) }}</a></li>
+        <li><a href="{{ '/memory' if g.view.group.role == 'memory' else '/m/' ~ tile.module.module ~ '/' ~ g.view.group.id }}">{{ t(g.view.group.title) }}</a></li>
         {% endfor %}
       </ul>
     </section>

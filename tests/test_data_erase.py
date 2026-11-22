@@ -157,7 +157,7 @@ def test_the_module_page_shows_the_form_of_deletion_per_category(anna: TestClien
         h for h in links if "/usage/erase" in str(h) or "usage/request?kind=erasure" in str(h)
     ]
     # Memory is deleted on its own page, not by a second way (ME-11, KE-04).
-    assert "/m/papaia-probe/memory" in links
+    assert "/memory" in links
     assert "/data/papaia-probe/memory/erase" not in links
 
 

@@ -84,6 +84,8 @@ QUERY_MIN = 2
 QUERY_MAX = 64
 PERSONS_MAX = 20
 PERSON_ID = re.compile(r"^[!-~]{1,255}$")
+# The `next_page_token` of a page of items (contract 3.3).
+PAGE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 # Version 2: ids the module hands back (operation, receipt, undo token).
 REF = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 COUNT_MAX = 10**9
@@ -174,6 +176,29 @@ class WriteResult:
     correlation_id: str = ""
     # Seconds a refusal asks to wait (error envelope `retry_after`).
     retry_after: int | None = None
+    # The module's own code per field of a 422 (`module_code`), e.g. a blocked topic.
+    codes: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class ItemsPage:
+    """One page of a collection's items (contract 3.3, `items_page`)."""
+
+    # ok | unreachable | invalid | forbidden | refused
+    status: str
+    items: list[Any] = field(default_factory=list)
+    etag: str | None = None
+    next_page_token: str | None = None
+
+
+@dataclass
+class CollectionHead:
+    """What the group answer says about a collection: its version and its count."""
+
+    # ok | unreachable | invalid | forbidden | unsupported
+    status: str
+    etag: str | None = None
+    count: int | None = None
 
 
 @dataclass
@@ -603,6 +628,81 @@ class ModuleClient:
             raise Unreachable(f"HTTP {status}")
         return self._json(raw)
 
+    async def items_page(
+        self,
+        session: Session,
+        module: Module,
+        group: Group,
+        *,
+        limit: int,
+        page_token: str | None = None,
+        q: str | None = None,
+    ) -> ItemsPage:
+        """One page of a collection, with the module's search where `q` is given."""
+        params = {"limit": str(limit)}
+        if page_token is not None:
+            params["page_token"] = page_token
+        if q is not None:
+            params["q"] = q
+        path = f"{module.endpoint.base_path}/{group.id}/items?{urlencode(params)}"
+        page = await self._items_page(session, module, path)
+        self._log(session, module, "items", page.status)
+        return page
+
+    async def _items_page(self, session: Session, module: Module, path: str) -> ItemsPage:  # noqa: PLR0911
+        if not module.running:
+            return ItemsPage("unreachable")
+        try:
+            status, raw, _tag = await self._send(session, module, "GET", path)
+            if status in (401, 403):
+                return ItemsPage("forbidden")
+            if status in (400, 404, 422):
+                return ItemsPage("refused")
+            if status != 200:  # noqa: PLR2004
+                return ItemsPage("unreachable")
+            body = self._json(raw)
+        except Malformed:
+            return ItemsPage("invalid")
+        except Unreachable:
+            return ItemsPage("unreachable")
+        if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+            return ItemsPage("invalid")
+        token = body.get("next_page_token")
+        if token is not None and not (isinstance(token, str) and PAGE_TOKEN.match(token)):
+            return ItemsPage("invalid")
+        return ItemsPage("ok", body["items"][:MAX_ITEMS], _etag(body.get("etag")), token)
+
+    async def collection_head(
+        self, session: Session, module: Module, group: Group
+    ) -> CollectionHead:
+        """The version and the count of a collection from the module's group answer."""
+        if not module.running:
+            return CollectionHead("unreachable")
+        try:
+            status, raw, _tag = await self._send(session, module, "GET", module.endpoint.base_path)
+            if status in (401, 403):
+                return CollectionHead("forbidden")
+            if status != 200:  # noqa: PLR2004
+                return CollectionHead("unreachable")
+            body = self._json(raw)
+        except Malformed:
+            return CollectionHead("invalid")
+        except Unreachable:
+            return CollectionHead("unreachable")
+        groups = body.get("groups") if isinstance(body, dict) else None
+        if not isinstance(groups, dict):
+            return CollectionHead("invalid")
+        if body.get("contract") != module.api:
+            return CollectionHead("unsupported")
+        entry = groups.get(group.id)
+        count = entry.get("count") if isinstance(entry, dict) else None
+        etag = _etag(entry.get("etag")) if isinstance(entry, dict) else None
+        if etag is None or not isinstance(count, int) or isinstance(count, bool):
+            return CollectionHead("invalid")
+        if not 0 <= count <= COUNT_MAX:
+            return CollectionHead("invalid")
+        return CollectionHead("ok", etag, count)
+
     async def read_all(
         self, session: Session, modules: tuple[Module, ...], today: dt.date
     ) -> list[ModuleView]:
@@ -668,7 +768,9 @@ class ModuleClient:
             return WriteResult("unreachable")
         if status == 422 or code == "invalid":  # noqa: PLR2004
             errors, messages = self._errors(body)
-            return WriteResult("invalid", errors=errors, messages=messages)
+            return WriteResult(
+                "invalid", errors=errors, messages=messages, codes=self._module_codes(body)
+            )
         if status in (405, 409) or code == "not_allowed_now":  # noqa: PLR2004
             # not_allowed_now: the operation does not fit the item's state.
             return WriteResult("not_now", messages=_message(body))
@@ -693,6 +795,20 @@ class ModuleClient:
             if text and key not in messages:
                 messages[key] = text
         return (out or {"": "invalid"}), messages
+
+    @staticmethod
+    def _module_codes(body: dict[str, Any]) -> dict[str, str]:
+        """The module's own code of each field error (`module_code`), where it names one."""
+        out: dict[str, str] = {}
+        raw = body.get("errors")
+        for err in raw[:50] if isinstance(raw, list) else []:
+            if not isinstance(err, dict):
+                continue
+            pointer, code = err.get("pointer"), err.get("module_code")
+            match = POINTER.match(pointer) if isinstance(pointer, str) else None
+            if match and isinstance(code, str) and CODE.match(code):
+                out.setdefault(match.group(1), code)
+        return out
 
     async def _write(
         self,

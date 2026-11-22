@@ -21,7 +21,7 @@ from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
-from app.routers import auth, data, kit, pages
+from app.routers import auth, data, delegations, kit, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -238,6 +238,7 @@ def create_app(
 
     app.include_router(auth.router)
     app.include_router(data.router)
+    app.include_router(delegations.router)
     app.include_router(kit.router)
     app.include_router(pages.router)
     return app

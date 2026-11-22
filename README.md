@@ -137,6 +137,23 @@ module only.
    and their measures are described in German in
    [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
 
+12. **In meinem Namen (`/delegations`).** Flow and the assistant hold the
+   delegations a person granted them; the area holds none. It asks each holder
+   with the person's own token (`GET <api>/me/delegations`, beside the
+   holder's personal-settings base path) and shows one row per purpose with its
+   fixed sentence, "Erteilt am", "Zuletzt verwendet am" and "Gilt bis"; Flow's
+   rows also show "Läuft ab am <Datum>, wenn ungenutzt". Every date is computed
+   with the kit's `DelegationLifetime` from the installation's
+   `delegations.idle_days` / `delegations.max_days` in the platform catalog,
+   never from a number of the area or of the holder, so a changed setting
+   changes the page without a code change. "Entziehen" shows a dialog first
+   and then sends `DELETE <api>/me/delegations/<id>/<purpose>` to the holder,
+   without a fresh sign-in; the receipt names the correlation id of the audit
+   row, and the holder stops what runs in the person's name within 300 s.
+   "Vollmacht erteilen" and "Erneuern" lead to the holder's grant page
+   (`flow:delegation`, `assistant:delegation`) with
+   `return_to=me:delegations:-`; the password is asked there, once.
+
 ## Preference store `prefs`
 
 The same image also runs the core service `prefs` (`python -m prefs`, port
@@ -237,6 +254,7 @@ falls behind.
 | collection | a group of entries with create, end and renew (e.g. deputies) |
 | fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | summary of categories per module and the ZIP export |
+| In meinem Namen | the delegations Flow and the assistant hold for the person, with revocation |
 
 ## Development
 

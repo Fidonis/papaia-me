@@ -8,6 +8,13 @@ semantic versioning.
 
 ### Added
 
+- "In meinem Namen" (`/delegations`, ME-14, PLT-58, MF-17): the delegations
+  Flow and the assistant hold for the person, one row per purpose with grant,
+  last use and end dates computed from the installation's delegation lifetime
+  in the platform catalog (E-22); revocation at the holder after a pattern 4
+  dialog without a fresh sign-in, with a receipt and one audit row; links to
+  the holders' grant pages with `return_to=me:delegations:-`.
+
 - Accessibility baseline (ME-42, PLT-75): after saving or after an error the
   focus is on the message, errors are alerts; the search page has its own
   search field; a required person field says "(Pflicht)" and carries

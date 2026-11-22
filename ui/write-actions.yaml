@@ -71,6 +71,14 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: "no"
+  - id: delegation_revoke
+    method: POST
+    path: "/delegations/{module_name}/{delegation_id}/{purpose}/revoke"
+    operation: revoke
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
 exempt:
   - method: POST
     path: /undo

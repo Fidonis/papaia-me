@@ -500,3 +500,78 @@ msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
 
 msgid "“%(object)s” will be ended for good."
 msgstr "„%(object)s“ wird endgültig beendet."
+
+msgid "In my name"
+msgstr "In meinem Namen"
+
+msgid "Authorisations"
+msgstr "Vollmachten"
+
+msgid "Nobody acts in your name."
+msgstr "Niemand handelt in Ihrem Namen."
+
+msgid "You grant authorisations where you need them, for example when you create a reminder on arrival."
+msgstr "Vollmachten erteilen Sie dort, wo Sie sie brauchen, zum Beispiel beim Anlegen einer Erinnerung bei Eingang."
+
+msgid "Granted on %(date)s"
+msgstr "Erteilt am %(date)s"
+
+msgid "Last used on %(moment)s"
+msgstr "Zuletzt verwendet am %(moment)s"
+
+msgid "Not used yet"
+msgstr "Noch nicht verwendet"
+
+msgid "Valid until %(date)s"
+msgstr "Gilt bis %(date)s"
+
+msgid "Expires on %(date)s if unused"
+msgstr "Läuft ab am %(date)s, wenn ungenutzt"
+
+msgid "Revoke"
+msgstr "Entziehen"
+
+msgid "Grant authorisation"
+msgstr "Vollmacht erteilen"
+
+msgid "Revoked. Takes effect within 5 minutes."
+msgstr "Entzogen. Wirkt spätestens in 5 Minuten."
+
+msgid "Check reminders when something arrives"
+msgstr "Erinnerungen bei Eingang prüfen"
+
+msgid "Your reminders on arrival are paused."
+msgstr "Ihre Erinnerungen bei Eingang werden angehalten."
+
+msgid "Check links in reminders"
+msgstr "Verweise in Erinnerungen prüfen"
+
+msgid "Reminders arrive without checked links."
+msgstr "Erinnerungen kommen ohne geprüfte Verweise."
+
+msgid "Check in rooms what you may see"
+msgstr "in Räumen prüfen, was Sie sehen dürfen"
+
+msgid "In rooms, only what is public applies to you."
+msgstr "In Räumen gilt für Sie nur, was öffentlich ist."
+
+msgid "Run the steps of your workflows"
+msgstr "Schritte Ihrer Abläufe ausführen"
+
+msgid "Your workflows stop at the next step that runs in your name."
+msgstr "Ihre Abläufe halten beim nächsten Schritt an, der in Ihrem Namen läuft."
+
+msgid "Revoke the authorisation “%(purpose)s” for %(module)s?"
+msgstr "Vollmacht ‚%(purpose)s‘ für %(module)s entziehen?"
+
+msgid "Revoke authorisation"
+msgstr "Vollmacht entziehen"
+
+msgid "The authorisation was not revoked."
+msgstr "Die Vollmacht wurde nicht entzogen."
+
+msgid "Reload the page and try again."
+msgstr "Laden Sie die Seite neu und versuchen Sie es erneut."
+
+msgid "Renew the authorisation"
+msgstr "Erneuern"

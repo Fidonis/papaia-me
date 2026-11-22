@@ -115,6 +115,13 @@ class StandInModule:
     undo_tokens: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     # Seconds a refusal names in `retry_after` (error envelope, 429).
     retry_after: int | None = None
+    # Delegations the module holds per person (MF-17), the rows of
+    # `GET .../delegations`; None: the module holds none and has no such route.
+    held: dict[str, list[dict[str, Any]]] | None = None
+    # Runs waiting per person that act in her name; revoking `flow.run` halts them
+    # (the holder's revocation, D-09) and records when.
+    waiting_runs: dict[str, list[str]] = field(default_factory=dict)
+    halted: dict[str, float] = field(default_factory=dict)
 
     # -- state helpers ----------------------------------------------------------
     def get(self, sub: str, group: str) -> dict[str, Any]:
@@ -474,5 +481,41 @@ class StandInModule:
                     "person_settings": [{"subject": sub, **self.get(sub, g)} for g in self.groups],
                 }
             return JSONResponse(data)
+
+        if self.held is not None:
+            held = self.held
+            root = base.rstrip("/").rpartition("/")[0] + "/delegations"
+
+            @app.get(root)
+            async def held_list(request: Request) -> Response:
+                sub = await person(request)
+                if isinstance(sub, Response):
+                    return sub
+                return JSONResponse(held.get(sub, []))
+
+            @app.delete(root + "/{did}/{purpose}")
+            async def held_revoke(did: str, purpose: str, request: Request) -> Response:
+                sub = await person(request)
+                if isinstance(sub, Response):
+                    return sub
+                row = next(
+                    (
+                        r
+                        for r in held.get(sub, [])
+                        if r["id"] == did
+                        and purpose in r["purposes"]
+                        and r.get("state", "active") == "active"
+                    ),
+                    None,
+                )
+                if row is None:
+                    return self.error(404, "not_found")
+                row["purposes"] = [p for p in row["purposes"] if p != purpose]
+                if not row["purposes"]:
+                    row["state"] = "revoked"
+                if purpose == "flow.run":
+                    for run in self.waiting_runs.pop(sub, []):
+                        self.halted[run] = time.time()
+                return Response(status_code=204)
 
         return app

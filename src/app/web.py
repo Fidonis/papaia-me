@@ -118,7 +118,11 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     groups: list[dict[str, Any]] = []
     if rows:
         groups.append({"label": _("Settings"), "items": rows})
-    more = [{"label": _("My data"), "href": "/data"}, {"label": _("Search"), "href": "/search"}]
+    more = [
+        {"label": _("My data"), "href": "/data"},
+        {"label": _("In my name"), "href": "/delegations"},
+        {"label": _("Search"), "href": "/search"},
+    ]
     if settings.account_console.startswith("https://"):
         account, service = _("Account and security"), _("sign-in service")
         more.append({"label": f"{account} ({service})", "href": settings.account_console})

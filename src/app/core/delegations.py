@@ -1,0 +1,210 @@
+"""Delegations held for the person by Flow and the assistant ("In meinem Namen", MF-17).
+
+The area holds no delegation (D-09): it asks each holder with the person's own
+token which delegations it holds for her and asks it to revoke one. Only Flow
+(`flow.*`) and the assistant (`assist.*`) may hold delegations (kit
+`contract/exposes.md`, section Delegation), so the holders are a fixed table
+and a purpose of another holder in an answer is dropped.
+
+The holder's delegation surface sits next to its personal-settings base path
+(`{base}` = `/api/v1/me/settings` gives `/api/v1/me/delegations`):
+
+* `GET .../delegations`: a list (or `{"delegations": [...]}`) of
+  `{id, purposes[], granted_at, last_redeemed_at?, state?}`; times as RFC 3339
+  with offset or as seconds since the epoch.
+* `DELETE .../delegations/{id}/{purpose}`: revokes one purpose (RFC 7009 at the
+  holder), takes effect within 300 s (KE-12).
+
+Expiry dates come from the installation's delegation lifetime in the platform
+catalog with the kit's `DelegationLifetime`, never from a number of the area
+or of the holder (E-22, `contract/platform-services.md` 2.6): a changed setting
+changes the page without a code change.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import math
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from papaia_kit.catalog import Catalog
+from papaia_kit.catalog.delegations import DelegationLifetime, default_lifetime
+
+from app.core.registry import Module, Registry
+
+log = logging.getLogger(__name__)
+
+DELEGATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+MAX_ROWS = 100
+# Seconds since the epoch the area accepts: from 2000 to 2100.
+EPOCH_MIN, EPOCH_MAX = 946_684_800, 4_102_444_800
+TIME_MAX = 64
+
+
+@dataclass(frozen=True)
+class Holder:
+    """A module that may hold delegations: its surface in the catalog (grant page
+    `<surface>:delegation`) and the prefix of its purposes."""
+
+    surface: str
+    prefix: str
+    # The delegation ends after the idle period when unused, shown as its own line
+    # ("Läuft ab am <Datum>, wenn ungenutzt", UXA-S14).
+    shows_idle: bool
+
+
+# Registry module name (with or without the `papaia-` prefix) -> holder.
+HOLDERS: Mapping[str, Holder] = {
+    "flow": Holder("flow", "flow.", shows_idle=True),
+    "assist": Holder("assistant", "assist.", shows_idle=False),
+}
+
+# The purposes of the kit and their fixed sentences (MF-17, UXA-P08, SIC §1.10);
+# English is the source language, German comes from the catalogue.
+PURPOSES = ("assist.event", "assist.tools", "assist.room-check", "flow.run")
+
+
+def holder_of(module: Module) -> Holder | None:
+    name = module.module.removeprefix("papaia-")
+    return HOLDERS.get(name)
+
+
+def holders(registry: Registry) -> list[tuple[Module, Holder]]:
+    """The modules of the registry that hold delegations, in registry order."""
+    out: list[tuple[Module, Holder]] = []
+    for module in registry.modules:
+        holder = holder_of(module)
+        if holder is not None and module.supported:
+            out.append((module, holder))
+    return out
+
+
+def delegations_path(module: Module) -> str:
+    """The holder's delegation surface beside its personal-settings base path."""
+    parent = module.endpoint.base_path.rstrip("/").rpartition("/")[0]
+    return f"{parent}/delegations"
+
+
+def lifetime_of(catalog: Catalog | None, security_profile: str) -> DelegationLifetime:
+    """The lifetime in force: the catalog's, else the contract default of the profile."""
+    if catalog is not None:
+        return catalog.delegation_lifetime
+    return default_lifetime(security_profile)
+
+
+@dataclass(frozen=True)
+class Grant:
+    """One purpose of one delegation, as one row of the page."""
+
+    module: str
+    id: str
+    purpose: str
+    granted_at: dt.datetime
+    last_used_at: dt.datetime | None
+    # "Gilt bis": the end however often it is used.
+    valid_until: dt.datetime
+    # "Läuft ab am <Datum>, wenn ungenutzt": only where the holder shows it.
+    idle_until: dt.datetime | None
+
+
+@dataclass
+class HolderView:
+    module: Module
+    holder: Holder
+    # ok | unreachable | forbidden | invalid
+    state: str
+    grants: list[Grant] = field(default_factory=list)
+
+
+def moment(raw: object) -> dt.datetime | None:
+    """A time of the holder: RFC 3339 with offset, or seconds since the epoch."""
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int | float):
+        if not math.isfinite(raw) or not EPOCH_MIN <= raw <= EPOCH_MAX:
+            return None
+        return dt.datetime.fromtimestamp(raw, dt.UTC)
+    if isinstance(raw, str) and 0 < len(raw) <= TIME_MAX and raw.isascii():
+        try:
+            value = dt.datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+        return value if value.utcoffset() is not None else None
+    return None
+
+
+def parse_grants(
+    body: object, module: Module, holder: Holder, lifetime: DelegationLifetime
+) -> list[Grant] | None:
+    """The rows of a holder's answer; None when the answer is outside the shape.
+
+    A row the area cannot read is left out with a log line naming the module,
+    never a value; a purpose of another holder is dropped (one client per purpose).
+    """
+    rows = body.get("delegations") if isinstance(body, dict) else body
+    if not isinstance(rows, list):
+        return None
+    out: list[Grant] = []
+    skipped = 0
+    for raw in rows[:MAX_ROWS]:
+        grants = _row(raw, module, holder, lifetime)
+        if grants is None:
+            skipped += 1
+            continue
+        out.extend(grants)
+    if skipped:
+        log.warning("me.delegation_rows_skipped module=%s count=%d", module.module, skipped)
+    out.sort(key=lambda g: (g.granted_at, g.purpose))
+    return out
+
+
+def _row(
+    raw: object, module: Module, holder: Holder, lifetime: DelegationLifetime
+) -> list[Grant] | None:
+    if not isinstance(raw, dict):
+        return None
+    did, purposes = raw.get("id"), raw.get("purposes")
+    if not isinstance(did, str) or not DELEGATION_ID.match(did):
+        return None
+    if raw.get("state", "active") != "active":
+        return []
+    if not isinstance(purposes, list) or not purposes:
+        return None
+    granted, raw_used = moment(raw.get("granted_at")), raw.get("last_redeemed_at")
+    used = None if raw_used is None else moment(raw_used)
+    if granted is None or (raw_used is not None and used is None):
+        return None
+    if used is not None and used < granted:
+        return None
+    out: list[Grant] = []
+    for purpose in dict.fromkeys(purposes):
+        if purpose not in PURPOSES or not str(purpose).startswith(holder.prefix):
+            log.warning("me.delegation_foreign_purpose module=%s", module.module)
+            continue
+        out.append(
+            Grant(
+                module=module.module,
+                id=did,
+                purpose=purpose,
+                granted_at=granted,
+                last_used_at=used,
+                valid_until=(
+                    lifetime.max_expires_at(granted)
+                    if holder.shows_idle
+                    else lifetime.expires_at(granted, used)
+                ),
+                idle_until=lifetime.expires_at(granted, used) if holder.shows_idle else None,
+            )
+        )
+    return out
+
+
+def find(views: list[HolderView], module: str, did: str, purpose: str) -> Grant | None:
+    for view in views:
+        for grant in view.grants:
+            if (grant.module, grant.id, grant.purpose) == (module, did, purpose):
+                return grant
+    return None

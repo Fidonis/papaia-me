@@ -136,6 +136,22 @@ module only.
    (password reset by the administration, database and backup of the modules)
    and their measures are described in German in
    [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
+12. **Meine Anbindungen.** `/integrations` shows one card of the same build
+   per connection: every catalog entry of kind `mcp` that accepts persons, so
+   an add-on installed through the catalog appears without a change here and
+   disappears with its entry. A card names the connection, its kind (the
+   entry's description), its state ("Verbunden", "Derzeit nicht erreichbar",
+   "Kein Zugang") and "Was darf ich hier?": the area calls the connection's
+   standard operation `describe_access` with the person's token exchanged for
+   exactly that connection's audience (MCP `initialize`, then `tools/call`,
+   two seconds, 256 KiB) and shows only the summary ("Lesen und schreiben",
+   "Nur lesen", "Teils lesen und schreiben, teils nur lesen"). No id, pattern
+   or name from the answer reaches the page, and nothing is kept, so a
+   withdrawn right shows on the next load. An entry without `describe_access`,
+   an answer outside the contract or a refused call reads "Keine
+   Rechteauskunft verfügbar"; a refusal with `forbidden_or_not_found` or an
+   empty answer reads "Kein Zugang" with the installation's contact. The page
+   writes nothing; each connection checks rights on every request itself.
 
 ## Preference store `prefs`
 
@@ -237,6 +253,7 @@ falls behind.
 | collection | a group of entries with create, end and renew (e.g. deputies) |
 | fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | categories per module with count, purpose, retention and deletion route, and the ZIP export (`index.json`, one `<module>.json` per module, `LIESMICH.txt`) |
+| connection | a catalog entry of kind `mcp` for persons ("Anbindung"), shown under "Meine Anbindungen" |
 
 ## Development
 

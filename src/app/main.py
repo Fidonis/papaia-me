@@ -19,9 +19,10 @@ from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
+from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
-from app.routers import auth, data, kit, pages
+from app.routers import auth, connections, data, kit, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -171,12 +172,10 @@ def create_app(
         ):
             app.state.oidc = oidc = OIDCClient(settings, http)
             app.state.tasks_http = tasks_http
-            app.state.modules = ModuleClient(
-                settings,
-                module_http,
-                TokenKeeper.create(oidc, http, app.state.audit),
-                audit=app.state.audit,
-            )
+            keeper = TokenKeeper.create(oidc, http, app.state.audit)
+            app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
+            # Connections (MF-16): the same per-name clients, each trusting its own CA only.
+            app.state.connections = ConnectionReader(settings, module_http.client, keeper)
             try:
                 yield
             finally:
@@ -237,6 +236,7 @@ def create_app(
         return JSONResponse(body, status_code=200 if ok else 503)
 
     app.include_router(auth.router)
+    app.include_router(connections.router)
     app.include_router(data.router)
     app.include_router(kit.router)
     app.include_router(pages.router)

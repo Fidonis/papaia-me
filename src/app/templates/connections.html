@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ _("My connections") }}{% endblock %}
+{% block content %}
+<p>{{ _("Every connection checks your rights on each request. This page shows what it reports and changes nothing.") }}</p>
+{% if cards %}
+<ul>
+  {% for card in cards %}
+  {% set name = t(card.connection.title) %}
+  <li data-me-connection="{{ card.state }}">
+    <h2>{{ name }}</h2>
+    <dl>
+      <dt>{{ _("Kind") }}</dt>
+      <dd>{{ t(card.connection.kind) if card.connection.kind else _("Connection") }}</dd>
+      <dt>{{ _("State") }}</dt>
+      <dd>{{ {State.CONNECTED: _("Connected"), State.UNREACHABLE: _("Currently unreachable"), State.NO_ACCESS: _("No access")}[card.state] }}</dd>
+      <dt>{{ _("What may I do here?") }}</dt>
+      <dd>{{ {Access.READ_WRITE: _("Read and write"), Access.READ_ONLY: _("Read only"), Access.PARTLY: _("Read and write in part, read only in part"), Access.NONE: _("No rights"), Access.UNAVAILABLE: _("No rights information available")}[card.access] }}</dd>
+    </dl>
+    {% if card.state == State.NO_ACCESS %}
+    {% if contact %}
+    <p>{{ _("You have no access to %(connection)s. You get access through %(contact)s.") | format(connection=name, contact=contact) }}</p>
+    {% else %}
+    <p>{{ _("You have no access to %(connection)s. You get access through the administration of this installation.") | format(connection=name) }}</p>
+    {% endif %}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="pk-empty">{{ _("No connections are set up.") }}</p>
+{% endif %}
+{% endblock %}

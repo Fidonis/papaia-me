@@ -65,7 +65,14 @@ module only.
    list and the count of the kit's task collector (`papaia_kit.tasks.collect`,
    one exchanged token per source, CA `papaia-tasks.pem` in the module CA
    folder), with a hint line for a source that does not answer. `/help`
-   explains the area's terms from the kit's glossary. The pages are listed for
+   explains the area's terms from the kit's glossary. The overview, "Meine
+   Daten", the search and the help are built from the kit's macros (tiles,
+   section heads with count, list rows, cards, description lists, empty
+   states). On the first visit the overview shows the kit's welcome in three
+   steps; "Weiter" and "Überspringen" are plain forms (`/welcome/next`,
+   `/welcome/skip`), and the last step or a skip records `welcome_seen.me` in
+   `prefs` with the person's token and one audit row. The area keeps nothing
+   of it; the help page starts the welcome again (`/help/welcome`). The pages are listed for
    the platform's page list in `ui/pages.yaml` (`papaia.pages-part/1`).
    Without a catalog branding, titles end in `ME_INSTALLATION_NAME`.
 6. **Language, appearance and time zone.** `/groups/platform` shows the
@@ -494,8 +501,9 @@ empty.
 
 The design check of the kit (`pk-conform --design`: fonts, spacing scale,
 target gaps, primary actions, line length, reflow and axe) runs on the
-overview, the settings pages `/groups/platform` and `/notifications` and the
-entry lists `/delegations` and `/integrations` in both themes at 1440, 390
+overview, "Meine Daten" (`/data`), the search, the help, the settings pages
+`/groups/platform` and `/notifications` and the entry lists `/delegations` and
+`/integrations` in both themes at 1440, 390
 and 320 px. `make design KIT=<kit checkout>` serves the area with the
 stand-ins of the tests on `127.0.0.1` (`tests/design_serve.py`, Anna signed in),
 runs the kit's tool from a checkout of the kit at the commit in `kit.lock`

@@ -87,7 +87,9 @@ ignore_missing_imports = true
 module = [
   "test_a11y",
   "test_a11y_baseline",
+  "test_data",
   "test_kit_forms",
+  "test_kit_pages",
   "test_platform_settings",
   "test_render",
   "test_shell_pages",

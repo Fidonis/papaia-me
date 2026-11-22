@@ -35,6 +35,7 @@ from app.routers import (
     notifications,
     pages,
     reminders,
+    welcome,
 )
 from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
 from standins.idp import PEOPLE
@@ -101,7 +102,9 @@ def test_module_down_page_shows_partial_state_others_work(client: TestClient, wo
     page = visible(client.get("/").text)
     assert time.monotonic() - started < 5  # noqa: PLR2004
     for name in ("Dokumente", "Assistant"):
-        assert f"{name} ist gerade nicht erreichbar. Es werden keine Werte angezeigt." in page
+        # The kit's card says the module is not reachable, its body what that means.
+        assert f"{name} ist gerade nicht erreichbar." in page
+    assert page.count("Es werden keine Werte angezeigt.") == 2  # noqa: PLR2004
     assert "Zora" not in page
     assert "Benachrichtigungen" in page and "Einzeln" in page
     del world.net.delay["assist-api"]
@@ -194,6 +197,7 @@ def test_every_writing_route_is_classified() -> None:
             (delegations.router, ""),
             (memory.router, ""),
             (reminders.router, ""),
+            (welcome.router, ""),
         )
         for route in router.routes
         for method in getattr(route, "methods", ()) or ()

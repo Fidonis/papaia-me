@@ -8,6 +8,7 @@ language) and is escaped like any other value.
 from __future__ import annotations
 
 import logging
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,7 +19,7 @@ import papaia_kit
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from papaia_kit.catalog import ReturnTarget, resolve_from
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.data_classes import UnknownDataClassError
@@ -55,6 +56,41 @@ env = Environment(
 # The kit's macros (`{% import "pk/components.html" as pk with context %}`): the
 # kit's loader comes after the area's own, so an own template of the same name wins.
 extend_environment(env, sprite=KIT_SPRITE)
+
+# Attributes the area's tests and checks find its blocks by (`data-me-*`); a kit
+# macro has no place for them, so `hook` adds one to the first element it names.
+HOOKS = frozenset({"data-me-tile", "data-me-count"})
+# Characters a kit macro refuses in a shown text (control, format, private use,
+# surrogate, line and paragraph separators), and its longest text.
+HIDDEN = frozenset({"Cc", "Cf", "Co", "Cs", "Zl", "Zp"})
+SHOWN_MAX = 2000
+
+
+def hook(markup: object, tag: str, name: str, value: object) -> Markup:
+    """`markup` with `name="value"` on its first `<tag` element; the value is escaped."""
+    if name not in HOOKS or not tag.isalpha():
+        raise ValueError(f"unknown hook {name!r} on {tag!r}")
+    html = str(markup if isinstance(markup, Markup) else escape(markup))
+    start = html.find(f"<{tag}")
+    end = start + len(tag) + 1
+    if start < 0 or html[end : end + 1] not in (" ", ">"):
+        raise ValueError(f"no element {tag!r} to carry {name!r}")
+    return Markup(f'{html[:end]} {name}="{escape(str(value))}"{html[end:]}')  # noqa: S704
+
+
+def shown(value: object) -> str:
+    """A text of a module or the catalog as a kit macro takes it: without hidden
+    characters, at most SHOWN_MAX characters, never empty."""
+    text = "".join(
+        " " if unicodedata.category(ch) in HIDDEN else ch for ch in str(value or "")
+    ).strip()
+    if len(text) > SHOWN_MAX:
+        text = text[: SHOWN_MAX - 1] + "…"
+    return text or "–"
+
+
+env.filters["hook"] = hook
+env.filters["shown"] = shown
 
 
 class NeedsLogin(Exception):  # noqa: N818 - a redirect, not a failure
@@ -226,9 +262,10 @@ def render(
     context: dict[str, Any] = {
         "lang": lang,
         # The kit's macros (`import "pk/components.html" as pk with context`) read the
-        # language for their fixed texts; they get no form token, because the area's
-        # forms carry their own field `csrf_token`.
+        # language for their fixed texts and the token of their forms; the area's own
+        # forms carry their field `csrf_token`.
         "pk_lang": lang,
+        "pk_csrf": session.csrf if session else "",
         "_": _,
         "t": lambda text: pick(text, lang),
         "data_class_title": data_class_title,

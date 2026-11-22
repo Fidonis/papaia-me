@@ -98,6 +98,13 @@ def partial(lang: str, module: str) -> str:
     return " ".join(p for p in parts if p)
 
 
+def partial_consequence(lang: str) -> str:
+    """What a stopped module's card on the overview adds to the kit's line
+    "<Modul> ist gerade nicht erreichbar.": no values, nothing changed (MF-45)."""
+    parts = (_consequence(lang, "no_values"), _consequence(lang, "not_changed"))
+    return " ".join(p for p in parts if p)
+
+
 def not_found(lang: str) -> tuple[str, str, str]:
     """Title and the two sentences of "Nicht gefunden oder nicht erlaubt" (MF-08, ME-32)."""
     return (

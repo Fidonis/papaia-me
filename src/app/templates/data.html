@@ -1,74 +1,57 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My data") }}{% endblock %}
 {% block content %}
-<p>{{ _("What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it.")) }}
 <p>{{ _("This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area.") }}</p>
 
 {% if notice %}
-<div role="status"><p>{{ notice }}</p></div>
+{{ pk.alert(notice, tone="info") }}
 {% endif %}
 
-<div>
-  <a class="pk-btn" data-pk-variant="primary" href="/data/export">{{ _("Export all data") }}</a>
-  <a class="pk-btn" data-pk-variant="secondary" href="/memory/export">{{ _("Export the memory") }}</a>
-</div>
+{% call pk.cluster() %}
+{{ pk.button(_("Export all data"), variant="primary", href="/data/export", symbol="download") }}
+{{ pk.button(_("Export the memory"), href="/memory/export", symbol="download") }}
+{% endcall %}
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
-{% set erasure_text = {
-  "self": _("You can delete this data yourself."),
-  "request": _("The data protection contact deletes this data on request."),
-} %}
-{% for s in summaries %}
-<section>
-  <h2>{{ t(s.module.title) }}</h2>
-  {% if s.state == "ok" %}
-    {% if s.categories %}
-    <div class="pk-table-scroll" tabindex="0" aria-label="{{ _("%(module)s, scrolls horizontally") | format(module=t(s.module.title)) }}">
-    <table class="pk-table">
-      <thead>
-        <tr>
-          <th scope="col">{{ _("What") }}</th>
-          <th scope="col" class="pk-num">{{ _("Count") }}</th>
-          <th scope="col">{{ _("What for") }}</th>
-          <th scope="col">{{ _("How long") }}</th>
-          <th scope="col">{{ _("Deletion") }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for c in s.categories %}
-        {% set mode = erasure_of(s.module, c) %}
-        <tr>
-          <th scope="row">{{ t(c.title) }}</th>
-          <td class="pk-num">{{ c.count }}</td>
-          <td>{{ t(c.purpose) if c.purpose else _("not stated") }}</td>
-          <td>{{ t(c.retention) if c.retention else _("not stated") }}</td>
-          <td>{% if mode in erasure_text %}{{ erasure_text[mode] }}{% else %}{{ _("Kept as stated under “How long”; not deleted on request.") }}{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% else %}
-    <p>{{ _("No data recorded.") }}</p>
-    {% endif %}
-    <p><a href="/data/{{ s.module.module }}">{{ _("Correct or delete the data of %(module)s") | format(module=t(s.module.title)) }}</a></p>
-  {% elif s.state == "unreachable" %}
-    <p>{{ _("%(module)s is currently unreachable. The overview is therefore incomplete.") | format(module=t(s.module.title)) }}</p>
-  {% else %}
-    <p>{{ _("This module offers no overview.") }}</p>
-  {% endif %}
-</section>
+{% call pk.section(_("Modules"), "data-modules") %}
+{% call pk.grid() %}
+{% for card in cards %}
+{% set s = card.summary %}
+{% set title = t(s.module.title) | shown %}
+{% set id = "data-" ~ s.module.module %}
+{% if s.state == "ok" %}
+{% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}
+{% if card.rows %}
+{{ pk.dl(card.rows) }}
+{% else %}
+<p>{{ _("No data recorded.") }}</p>
+{% endif %}
+{% endcall %}
+{% elif s.state == "unreachable" %}
+{% call pk.card(title, id, unavailable=true) %}
+<p>{{ _("The overview is therefore incomplete.") }}</p>
+{% endcall %}
+{% else %}
+{% call pk.card(title, id) %}
+<p>{{ _("This module offers no overview.") }}</p>
+{% endcall %}
+{% endif %}
 {% endfor %}
+{% endcall %}
+{% endcall %}
 
-<section>
-  <h2>{{ _("Without single view") }}</h2>
-  <p>{{ _("These services also keep data about you but offer no overview to this area.") }}</p>
-  <ul>
-  {% for n in not_connected %}
-    <li><span>{{ t(n.title) }}</span>{% if n.hint %}: {{ t(n.hint) }}{% endif %} {{ _("My area cannot show this data. You get information through %(contact)s.") | format(contact=contact or _("Contact not set up, please ask the administration")) }}</li>
-  {% else %}
-    <li>{{ _("No list of further services was provided; the overview may still be incomplete.") }}</li>
-  {% endfor %}
-  </ul>
-</section>
+{% call pk.section(_("Without single view"), "data-others", description=_("These services also keep data about you but offer no overview to this area.")) %}
+{% set way = _("My area cannot show this data. You get information through %(contact)s.") | format(contact=contact or _("Contact not set up, please ask the administration")) %}
+{% if not_connected %}
+{% call pk.list(_("Without single view")) %}
+{% for n in not_connected %}
+{{ pk.list_row((t(n.title) | shown) ~ ((": " ~ (t(n.hint) | shown)) if n.hint else ""), symbol="lock", meta=way) }}
+{% endfor %}
+{% endcall %}
+{% else %}
+{{ pk.alert(_("No list of further services was provided; the overview may still be incomplete."), tone="warning") }}
+{% endif %}
+{% endcall %}
 {% endblock %}

@@ -40,9 +40,18 @@ MAX_REPORT = 16 * 1024 * 1024
 
 # The design checks of pk-conform --design in kit 0.2.0 (contract/design-review.md).
 CHECKS = frozenset({"font", "spacing-scale", "target-gap", "primary-action", "measure", "reflow"})
-# The overview, the settings pages and the entry lists of ui/pages.yaml that need no
-# path parameter (MEB-027, MEB-029).
-DESIGN_PAGES = ("/", "/groups/platform", "/notifications", "/delegations", "/integrations")
+# The overview, "Meine Daten", the search, the help, the settings pages and the entry
+# lists of ui/pages.yaml that need no path parameter (MEB-027, MEB-028, MEB-029).
+DESIGN_PAGES = (
+    "/",
+    "/data",
+    "/search",
+    "/help",
+    "/groups/platform",
+    "/notifications",
+    "/delegations",
+    "/integrations",
+)
 
 _FIELDS: dict[str, re.Pattern[str]] = {
     "check": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"),

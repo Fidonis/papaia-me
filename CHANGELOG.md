@@ -187,6 +187,15 @@ semantic versioning.
   Connections, delegations and activity use the same rows, cards and empty
   states. `make design` covers `/notifications`, `/delegations` and
   `/integrations` too; `ui/design-known.yaml` is empty.
+- The overview, "Meine Daten", the search and the help are built from the
+  macros of kit 0.2.0 (MF-06, MF-07, ME-01, PLT-71): module tiles with symbol,
+  purpose and lock, "Meine Aufgaben" as list rows with weekday and count,
+  groups as cards (`unavailable` for a module that does not answer), one card
+  per module on "Meine Daten", search hits as list rows with an empty state,
+  help sections as cards. The order of the blocks and the texts stay.
+- Welcome of the overview (UXA-P13): three steps of the kit's `pk-welcome`,
+  recorded as seen in `prefs` (`welcome_seen.me`), started again from the help.
+- The design check also runs on `/data`, `/search` and `/help`.
 
 - Kit 0.2.0 (design layer, component macros, design checks) replaces 0.1.5:
   wheel under `vendor/papaia-kit/0.2.0/`, `kit.lock`, `uv.lock`, the image's

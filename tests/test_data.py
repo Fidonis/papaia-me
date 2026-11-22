@@ -44,6 +44,15 @@ def _near(page: BeautifulSoup, heading: str, name: str, *, parent: bool = False)
     return found
 
 
+def _card(page: BeautifulSoup, title: str) -> Tag:
+    """The kit card of a module, by its title."""
+    h3 = page.find("h3", string=title)
+    assert isinstance(h3, Tag), title
+    card = h3.find_parent("article")
+    assert isinstance(card, Tag), title
+    return card
+
+
 @pytest.mark.concept("3.5")
 def test_summary_shows_categories_with_counts_purpose_and_retention(
     anna: TestClient, world: World
@@ -53,20 +62,19 @@ def test_summary_shows_categories_with_counts_purpose_and_retention(
         ANNA, "notifications", {"channels": ["mail"], "quiet_hours": True, "digest": "off"}
     )
     page = BeautifulSoup(anna.get("/data").text, "html.parser")
-    flow = _near(page, "Abläufe", "table")
-    head = [th.get_text(strip=True) for th in flow.select("thead th")]
-    assert head == ["Was", "Anzahl", "Wozu", "Wie lange", "Löschen"]
+    flow = _card(page, "Abläufe")
     rows = {
-        tr.select_one("th").get_text(strip=True): [  # type: ignore[union-attr]
-            td.get_text(" ", strip=True) for td in tr.select("td")
-        ]
-        for tr in flow.select("tbody tr")
+        dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(" ", strip=True).split(" · ")
+        for dt in flow.select("dl.pk-dl dt")
     }
-    assert rows["Einstellungen"][:3] == ["1", "Ihre Einstellungen.", "Bis Sie sie ändern."]
-    assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"][3]
-    # A category without purpose or retention (contract 1) says so, never a blank cell.
-    assert rows["Einträge"][1:3] == ["nicht angegeben", "nicht angegeben"]
-    assist = _near(page, "Assistant", "table")
+    labels = [part.split(": ", 1)[0] for part in rows["Einstellungen"]]
+    assert labels == ["Anzahl", "Wozu", "Wie lange", "Löschen"]
+    values = [part.split(": ", 1)[1] for part in rows["Einstellungen"]]
+    assert values[:3] == ["1", "Ihre Einstellungen.", "Bis Sie sie ändern."]
+    assert "Ansprechstelle für Datenschutz auf Antrag" in values[3]
+    # A category without purpose or retention (contract 1) says so, never a blank value.
+    assert rows["Einträge"][1:3] == ["Wozu: nicht angegeben", "Wie lange: nicht angegeben"]
+    assist = _card(page, "Assistant")
     assert "Sie können diese Daten selbst löschen." in assist.get_text()
 
 
@@ -74,9 +82,13 @@ def test_summary_shows_categories_with_counts_purpose_and_retention(
 def test_module_down_marks_the_overview_incomplete(anna: TestClient) -> None:
     """ME-09-A3: a stopped module is named, and the overview says it is incomplete."""
     page = BeautifulSoup(anna.get("/data").text, "html.parser")
-    docs = _near(page, "Dokumente", "p")
-    assert docs.get_text(" ", strip=True) == (
-        "Dokumente ist gerade nicht erreichbar. Die Übersicht ist deshalb unvollständig."
+    docs = _card(page, "Dokumente")
+    assert docs["data-pk-state"] == "unavailable"
+    assert docs.select_one(".pk-card-status").get_text(" ", strip=True) == (
+        "Dokumente ist gerade nicht erreichbar."
+    )
+    assert docs.select_one(".pk-card-body").get_text(" ", strip=True) == (
+        "Die Übersicht ist deshalb unvollständig."
     )
 
 
@@ -87,7 +99,7 @@ def test_services_without_overview_are_named_with_the_way_to_information(
     """ME-09-A2: every service holding personal data without an overview is named."""
     page = BeautifulSoup(anna.get("/data").text, "html.parser")
     section = _near(page, "Ohne Einzelanzeige", "section", parent=True)
-    items = [" ".join(li.get_text().split()) for li in section.select("li")]
+    items = [" ".join(li.get_text(" ").split()) for li in section.select("li")]
     assert len(items) == 2
     assert items[0].startswith("Chat-Oberfläche: Gespräche")
     assert items[1].startswith("Anmeldedienst: Name, Passwort, Sitzungen")

@@ -39,6 +39,7 @@ from app.routers import (
     notifications,
     pages,
     reminders,
+    welcome,
 )
 from app.web import (
     NeedsLogin,
@@ -310,6 +311,7 @@ def create_app(
         groups,
         pages,
         notifications,
+        welcome,
     )
     for module in routers:
         app.include_router(module.router)

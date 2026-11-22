@@ -211,6 +211,15 @@ exempt:
     path: /_kit/language
     reason: Display setting written to prefs (MF-13); no undo, changed back with the same switch in one click.
   - method: POST
+    path: /welcome/next
+    reason: Next step of the welcome (MF-06); the last step records in prefs that it was seen, as Überspringen does.
+  - method: POST
+    path: /welcome/skip
+    reason: Records in prefs that the welcome was seen (MF-06, RE-44); a hint without content, shown again from the help.
+  - method: POST
+    path: /help/welcome
+    reason: Shows the welcome again (MF-07); nothing is written.
+  - method: POST
     path: /auth/logout
     reason: Ends the own session; no content is written.
   - method: POST

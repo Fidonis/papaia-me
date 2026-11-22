@@ -24,7 +24,7 @@ from standins.idp import CLIENT_ID, CLIENT_SECRET, PEOPLE
 def bearer_audiences(world: World) -> dict[str, set[str]]:
     """Which audience each module's received tokens carried."""
     out: dict[str, set[str]] = {}
-    for host in ("flow-api", "assist-api", "files-api", "docs-api"):
+    for host in ("flow-api", "assist-api", "files-api", "docs-api", "prefs"):
         out[host] = set()
     for req in world.net.seen:
         auth = req.headers.get("authorization", "")
@@ -47,6 +47,8 @@ def test_each_module_gets_a_token_with_exactly_its_own_audience(
         "assist-api": {"assist-api"},
         "files-api": {"papaia-files"},
         "docs-api": {"papaia-docs"},  # attempted; the module is down
+        # The overview asks `prefs` whether the welcome was seen (MF-06).
+        "prefs": {"papaia-prefs"},
     }
     # Every exchange asked for exactly one audience, with its scope (contract 2).
     assert {e["audience"] for e in world.idp.exchanges} == {
@@ -54,6 +56,7 @@ def test_each_module_gets_a_token_with_exactly_its_own_audience(
         "assist-api",
         "papaia-files",
         "papaia-docs",
+        "papaia-prefs",
     }
     assert all(e["scope"] == "aud-" + e["audience"] for e in world.idp.exchanges)
 

@@ -7,6 +7,10 @@ token for the audience `papaia-prefs` (W-17), never with a token of its own, so
 was built from as `If-Match`; a stale one is a conflict (412). Every answer is
 bounded in time and size and checked against the closed sets of `prefs` before
 anything of it is shown. The values are never logged.
+
+The welcome of the overview (MF-06, UXA-P13) is recorded in the same record, in
+`welcome_seen` under the area's own key `me` (RE-44): the change comes from the
+kit (`papaia_kit.ui.prefs.welcome_change`), and the area keeps nothing of it.
 """
 
 from __future__ import annotations
@@ -15,11 +19,14 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal
 
 import httpx
 from papaia_kit.correlation import CORRELATION_HEADER
+from papaia_kit.ui.prefs import PreferencesError, welcome_change
 
 from app.auth.oidc import OIDCError
 from app.auth.session import Session
@@ -36,6 +43,11 @@ MAX_ANSWER = 16 * 1024
 # The etag as the frame's cookie `pk_ui` carries it (kit theme-sync).
 ETAG = re.compile(r"[A-Za-z0-9._~+/=-]{1,128}")
 UI_COOKIE = "pk_ui"
+# The area's key in `welcome_seen` (its client is `papaia-me`).
+WELCOME_KEY = "me"
+WELCOME_KEYS_MAX = 32
+_SURFACE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+_SEEN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 
 Status = Literal["ok", "stale", "invalid", "refused", "unreachable"]
 
@@ -46,6 +58,8 @@ class Platform:
     appearance: str
     time_zone: str
     etag: str
+    # Surfaces whose welcome the person has seen; only the keys, never the times.
+    welcome_seen: frozenset[str] = field(default_factory=frozenset)
 
     def values(self) -> dict[str, str]:
         return {"locale": self.locale, "appearance": self.appearance, "time_zone": self.time_zone}
@@ -79,6 +93,18 @@ def valid_value(name: str, value: object) -> bool:
     return False
 
 
+def _welcome_keys(value: object) -> frozenset[str] | None:
+    """The keys of `welcome_seen` when it has the shape of `prefs`, else None."""
+    if not isinstance(value, Mapping) or len(value) > WELCOME_KEYS_MAX:
+        return None
+    for key, seen in value.items():
+        if not (isinstance(key, str) and _SURFACE.fullmatch(key)):
+            return None
+        if not (isinstance(seen, str) and _SEEN.fullmatch(seen)):
+            return None
+    return frozenset(value)
+
+
 def _platform(raw: bytes, header_etag: str | None) -> Platform | None:
     try:
         body = json.loads(raw.decode("utf-8"))
@@ -93,7 +119,10 @@ def _platform(raw: bytes, header_etag: str | None) -> Platform | None:
         return None
     if not all(valid_value(name, body.get(name)) for name in FIELDS):
         return None
-    return Platform(body["locale"], body["appearance"], body["time_zone"], etag)
+    welcome = _welcome_keys(body.get("welcome_seen", {}))
+    if welcome is None:
+        return None
+    return Platform(body["locale"], body["appearance"], body["time_zone"], etag, welcome)
 
 
 class PrefsClient:
@@ -110,6 +139,18 @@ class PrefsClient:
     ) -> Answer:
         """Change some of the three fields; anything else is refused before any call."""
         if not change or any(not valid_value(k, v) for k, v in change.items()):
+            return Answer("invalid", correlation_id=correlation_id)
+        if not ETAG.fullmatch(etag):
+            return Answer("stale", correlation_id=correlation_id)
+        return await self._call(session, "PUT", change, etag, correlation_id)
+
+    async def write_welcome_seen(
+        self, session: Session, moment: datetime, etag: str, correlation_id: str
+    ) -> Answer:
+        """Mark the area's welcome as seen at `moment`; the change is the kit's."""
+        try:
+            change = welcome_change(WELCOME_KEY, moment)
+        except PreferencesError:
             return Answer("invalid", correlation_id=correlation_id)
         if not ETAG.fullmatch(etag):
             return Answer("stale", correlation_id=correlation_id)

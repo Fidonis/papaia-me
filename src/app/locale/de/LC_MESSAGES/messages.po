@@ -361,9 +361,6 @@ msgstr "Zugang verweigert"
 msgid "My area is open only to the signed-in person. A session taken over by someone else is not accepted; the attempt has been recorded."
 msgstr "Mein Bereich steht nur der angemeldeten Person selbst offen. Eine von jemand anderem übernommene Sitzung wird nicht angenommen; der Versuch ist protokolliert."
 
-msgid "(opens in new tab)"
-msgstr "(öffnet in neuem Tab)"
-
 msgid "Contact"
 msgstr "Ansprechstelle"
 
@@ -882,9 +879,6 @@ msgstr "Kategorie"
 msgid "Correct"
 msgstr "Berichtigen"
 
-msgid "Correct or delete the data of %(module)s"
-msgstr "Daten von %(module)s berichtigen oder löschen"
-
 msgid "Correction"
 msgstr "Berichtigung"
 
@@ -1338,3 +1332,30 @@ msgstr "Anlegen"
 
 msgid "Check the time"
 msgstr "Zeitpunkt prüfen"
+
+msgid "Correct or delete"
+msgstr "Korrigieren oder löschen"
+
+msgid "Each card sums up a group of your settings. “Change” opens the page where you set it."
+msgstr "Jede Karte fasst eine Gruppe Ihrer Einstellungen zusammen. „Ändern“ öffnet die Seite, auf der Sie sie einstellen."
+
+msgid "Help topics"
+msgstr "Hilfethemen"
+
+msgid "No results for “%(q)s”."
+msgstr "Keine Treffer für „%(q)s“."
+
+msgid "Open a module from its tile. A greyed tile names who gives you access."
+msgstr "Öffnen Sie ein Modul über seine Kachel. Eine ausgegraute Kachel nennt, wer Ihnen Zugang gibt."
+
+msgid "Opens %(module)s."
+msgstr "Öffnet %(module)s."
+
+msgid "The overview is therefore incomplete."
+msgstr "Die Übersicht ist deshalb unvollständig."
+
+msgid "The welcome walks you through the overview once more."
+msgstr "Die Begrüßung führt Sie noch einmal durch die Übersicht."
+
+msgid "What waits for you in the modules, with its due date. Each task opens in its module."
+msgstr "Was in den Modulen auf Sie wartet, mit Fälligkeit. Jede Aufgabe öffnet sich in ihrem Modul."

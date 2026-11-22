@@ -8,6 +8,7 @@ fresh sign-in and back to the filled form.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 import re
@@ -21,7 +22,8 @@ from fastapi.responses import RedirectResponse, Response
 from papaia_kit.catalog import Catalog, visible_modules
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.ui.glossary import load_glossary
-from papaia_kit.ui.messages import no_access_texts
+from papaia_kit.ui.macros import symbol_names
+from papaia_kit.ui.messages import text
 from starlette.datastructures import FormData
 
 from app.auth.csrf import csrf_ok
@@ -38,6 +40,9 @@ from app.core.modules import (
     WriteResult,
     form_key_fits,
 )
+from app.core.prefs import WELCOME_KEY
+from app.core.prefs import Answer as PrefsAnswer
+from app.core.prefs import PrefsClient as PlatformPrefs
 from app.core.registry import Module, Registry
 from app.core.reminders import is_reminders
 from app.core.states import Notice
@@ -52,6 +57,7 @@ from app.web import (
     not_found_page,
     render,
     require_session,
+    shown,
     translator,
 )
 
@@ -139,7 +145,13 @@ async def home(request: Request) -> Response:
     lang = lang_of(request, session)
     _ = translator(request)
     registry = registry_of(request)
-    views = await client_of(request).read_all(session, registry.modules, dt.date.today())
+    platform: PlatformPrefs = request.app.state.platform_prefs
+    # The modules and `prefs` are asked at once; each call is bounded by the
+    # module timeout, so a module that hangs keeps the page within 5 s (ME-43).
+    views, answer = await asyncio.gather(
+        client_of(request).read_all(session, registry.modules, dt.date.today()),
+        platform.read(session, new_correlation_id()),
+    )
     tiles: list[dict[str, Any]] = []
     for view in views:
         remember(session, view)
@@ -149,15 +161,8 @@ async def home(request: Request) -> Response:
             {
                 "module": view.module,
                 "state": view.state,
-                "partial": states.partial(lang, pick(view.module.title, lang)),
-                "groups": [
-                    {
-                        "view": g,
-                        "sentence": sentence(g, lang, _),
-                        "empty": g.group.collection and g.state == "ok" and not g.items,
-                    }
-                    for g in view.groups
-                ],
+                "consequence": states.partial_consequence(lang),
+                "groups": [_card(g, view.module, lang, _) for g in view.groups],
             }
         )
     connected = sum(1 for v in views if v.state != "forbidden")
@@ -174,13 +179,86 @@ async def home(request: Request) -> Response:
         request,
         "home.html",
         session,
-        modules=module_tiles(catalog, session.roles, lang),
-        tasks=tasks,
+        modules=module_tiles(catalog, session.roles, lang, _),
+        tasks={
+            "count": tasks.count,
+            "hints": tasks.hints,
+            "rows": [
+                {"title": i.title, "href": i.href, "source": i.source, "due": _due(i.due_at)}
+                for i in tasks.items
+            ],
+        },
         tiles=tiles,
         connected=connected,
         others=len(registry.not_connected),
         rejected=registry.rejected,
+        time_zone=states.TIME_ZONE,
+        welcome=welcome_step(request, answer, lang, _),
     )
+
+
+def _card(g: GroupView, module: Module, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+    """A group as a card of the overview: its page, its sentence and the one action."""
+    group = g.group
+    href = "/memory" if group.role == "memory" else f"/m/{module.module}/{group.id}"
+    if g.state != "ok":
+        action = _("View")
+    elif group.collection and not g.items:
+        action = _("Set up")
+    else:
+        action = _("Change")
+    return {"view": g, "href": href, "action": action, "sentence": sentence(g, lang, _)}
+
+
+def _due(raw: object) -> dt.datetime | None:
+    """A task's due time when it carries an offset; anything else is shown without one."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        moment = dt.datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return moment if moment.utcoffset() is not None else None
+
+
+# -- welcome (MF-06, UXA-P13) ----------------------------------------------------------
+
+# The three steps of the landing page, each with the block it marks; the titles
+# are the kit's (`welcome.landing.*`), the sentences the area's.
+WELCOME_STEPS = ("modules", "tasks", "settings")
+WELCOME_PARAM = "welcome"
+
+
+def welcome_step(
+    request: Request, answer: PrefsAnswer, lang: str, _: Callable[[str], str]
+) -> dict[str, Any] | None:
+    """The step of the welcome this overview shows, or None.
+
+    `?welcome=<n>` (from "Weiter" and from the help page) names the step; without
+    it the welcome starts while `prefs` has no entry `me` in `welcome_seen`. When
+    `prefs` does not answer, nothing is shown: a skip could not be recorded.
+    """
+    values = request.query_params.getlist(WELCOME_PARAM)
+    step = None
+    if len(values) == 1 and values[0] in ("1", "2", "3"):
+        step = int(values[0])
+    elif answer.platform is not None and WELCOME_KEY not in answer.platform.welcome_seen:
+        step = 1
+    if step is None:
+        return None
+    texts = (
+        _("Open a module from its tile. A greyed tile names who gives you access."),
+        _("What waits for you in the modules, with its due date. Each task opens in its module."),
+        _("Each card sums up a group of your settings. “Change” opens the page where you set it."),
+    )
+    target = WELCOME_STEPS[step - 1]
+    return {
+        "step": step,
+        "total": len(WELCOME_STEPS),
+        "title": text("welcome", lang, f"landing.{target}"),
+        "text": texts[step - 1],
+        "target": target,
+    }
 
 
 # Surfaces of the catalog that are modules for the person (glossary "Modul",
@@ -189,9 +267,9 @@ TILE_SURFACES = ("chat", "studio", "data", "flow", "assistant", "me")
 
 
 def module_tiles(
-    catalog: Catalog | None, roles: tuple[str, ...], lang: str
+    catalog: Catalog | None, roles: tuple[str, ...], lang: str, _: Callable[[str], str]
 ) -> list[dict[str, Any]]:
-    """One tile per module the person sees, then the others greyed (PLT-66, PLT-58).
+    """One kit tile per module the person sees, then the others greyed (PLT-66, PLT-58).
 
     Titles, symbols and sentences come from the catalog only. Showing or greying
     a tile grants nothing: each module checks rights on every request.
@@ -202,34 +280,34 @@ def module_tiles(
     seen = {s.id for s in visible}
     branding = catalog.branding or {}
     contact = (branding.get("contact") or {}).get("name") or None
-    tiles = []
+    symbols = symbol_names()
+    tiles: list[dict[str, Any]] = []
     for s in visible:
         if s.id not in TILE_SURFACES:
             continue
+        name = shown(s.title[lang])
+        purpose = (s.data.get("summary") or {}).get(lang)
+        example = (s.data.get("example") or {}).get(lang)
         tiles.append(
             {
                 "state": "open",
-                "title": s.title[lang],
-                "icon": s.icon,
+                "name": name,
+                "symbol": s.icon if s.icon in symbols else "go",
                 "href": s.public_url,
                 "new_tab": s.opens_in == "new_tab",
-                "summary": (s.data.get("summary") or {}).get(lang),
-                "example": (s.data.get("example") or {}).get(lang),
+                "purpose": shown(purpose) if purpose else _("Opens %(module)s.") % {"module": name},
+                "example": shown(example) if example else None,
             }
         )
     for s in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
         if s.id in seen or s.id not in TILE_SURFACES or not s.running:
             continue
-        _, text, todo = no_access_texts(lang, module=s.title[lang], contact=contact)
         tiles.append(
             {
                 "state": "no_access",
-                "title": s.title[lang],
-                "icon": s.icon,
-                "href": None,
-                "new_tab": False,
-                "summary": text,
-                "example": todo,
+                "name": shown(s.title[lang]),
+                "symbol": s.icon if s.icon in symbols else "lock",
+                "contact": shown(contact) if contact else None,
             }
         )
     return tiles
@@ -263,7 +341,10 @@ async def help_page(request: Request) -> Response:
     session = require_session(request)
     lang = lang_of(request, session)
     glossary = load_glossary()
-    terms = [glossary.by_id[term].lang(lang) for term in HELP_TERMS]
+    terms = [
+        (part.term, part.definition)
+        for part in (glossary.by_id[term].lang(lang) for term in HELP_TERMS)
+    ]
     cache = request.app.state.registry
     catalog = cache.catalog.get() if cache.catalog is not None else None
     branding = (catalog.branding if catalog is not None else None) or {}

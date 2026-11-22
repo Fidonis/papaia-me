@@ -338,7 +338,7 @@ def test_overview_shows_a_tile_per_visible_module_and_greys_the_others(
     sign_in(client, world.idp, "anna")
     doc = page(client, "/")
     assert doc.find("h1").get_text(strip=True) == "Übersicht"
-    modules = doc.select_one("section#modules")
+    modules = doc.select_one('section[aria-labelledby="modules"]')
     tiles = {
         next(t.select_one("h3").stripped_strings): t for t in modules.select("li[data-me-tile]")
     }
@@ -356,9 +356,15 @@ def test_overview_shows_a_tile_per_visible_module_and_greys_the_others(
         assert f"Zugang erhalten Sie über {CONTACT}." in tile.get_text()
     assert "Manager" not in tiles
     # Settings per module and "Meine Daten" stay below the tiles (ME-01-A1).
-    headings = [next(h.stripped_strings) for h in doc.select("main h2")]
-    assert headings[:2] == ["Module", "Meine Aufgaben"]
-    assert "Was die Plattform über mich weiß" in headings
+    # The welcome of the first visit stands above them with its own heading (MF-06).
+    headings = [
+        next(h.stripped_strings)
+        for h in doc.select("main h2")
+        if h.find_parent(class_="pk-welcome") is None
+    ]
+    assert headings == ["Module", "Meine Aufgaben", "Einstellungen"]
+    cards = [next(h.stripped_strings) for h in doc.select("main article.pk-card h3")]
+    assert "Was die Plattform über mich weiß" in cards
 
 
 def test_a_module_left_out_of_the_catalog_disappears_without_restart(
@@ -375,7 +381,9 @@ def test_a_module_left_out_of_the_catalog_disappears_without_restart(
     after = page(client, "/")
 
     def tiles(doc: BeautifulSoup) -> list[str]:
-        return [next(h.stripped_strings) for h in doc.select("section#modules h3")]
+        return [
+            next(h.stripped_strings) for h in doc.select('section[aria-labelledby="modules"] h3')
+        ]
 
     def switcher(doc: BeautifulSoup) -> list[str]:
         return [a.get_text(" ", strip=True) for a in doc.select("details.pk-switcher li a")]
@@ -390,7 +398,7 @@ def test_my_tasks_come_from_the_kit_collector_with_one_count(
 ) -> None:
     sign_in(client, world.idp, "anna")
     doc = page(client, "/")
-    block = doc.select_one("section#tasks")
+    block = doc.select_one('section[aria-labelledby="tasks"]')
     assert block.select_one("[data-me-count]").get_text(strip=True) == "2"
     links = [(a.get_text(strip=True), a["href"]) for a in block.select("li a")]
     assert links == [
@@ -410,7 +418,7 @@ def test_my_tasks_come_from_the_kit_collector_with_one_count(
 
 def test_without_task_sources_the_block_says_so(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    block = page(client, "/").select_one("section#tasks")
+    block = page(client, "/").select_one('section[aria-labelledby="tasks"]')
     assert block.select_one("[data-me-count]").get_text(strip=True) == "0"
     assert "Keine offenen Aufgaben." in block.get_text()
 

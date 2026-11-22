@@ -546,15 +546,15 @@ def test_studio_and_data_appear_with_their_settings_and_my_data(
         assert client.get(f"/m/{module}/general").status_code == 200
     page = BeautifulSoup(client.get("/data").text, "html.parser")
     for title in ("Studio", "Data"):
-        h2 = page.find("h2", string=title)
-        assert h2 is not None, title
-        table = h2.find_next("table")
-        assert table is not None
+        h3 = page.find("h3", string=title)
+        assert h3 is not None, title
+        card = h3.find_parent("article")
+        assert card is not None
         row = {
-            tr.select_one("th").get_text(strip=True): tr.select_one("td").get_text(strip=True)  # type: ignore[union-attr]
-            for tr in table.select("tbody tr")
+            dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(strip=True)  # type: ignore[union-attr]
+            for dt in card.select("dl.pk-dl dt")
         }
-        assert row["Einstellungen"] == "1"
+        assert row["Einstellungen"].startswith("Anzahl: 1 ·")
 
 
 def test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works(

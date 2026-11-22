@@ -53,7 +53,15 @@ from app.core.modules import (
 from app.core.registry import DataCategory, Group, Module, Registry
 from app.core.text import pick
 from app.i18n import gettext_for
-from app.web import error_page, lang_of, not_found_page, render, require_session, translator
+from app.web import (
+    error_page,
+    lang_of,
+    not_found_page,
+    render,
+    require_session,
+    shown,
+    translator,
+)
 
 router = APIRouter()
 # The confirmation form: its token and, after a fresh sign-in, the ticket.
@@ -131,6 +139,29 @@ def notice(request: Request, session: Session, origin: str) -> str:
     return gettext_for(lang_of(request, session))(msgid) if isinstance(msgid, str) else ""
 
 
+def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> list[tuple[str, str]]:
+    """The categories of a module as (title, count · purpose · retention · deletion)."""
+    if summary.state != "ok":
+        return []
+    erasure = {
+        "self": _("You can delete this data yourself."),
+        "request": _("The data protection contact deletes this data on request."),
+    }
+    rows = []
+    for c in summary.categories:
+        mode = erasure_of(summary.module, c)
+        parts = (
+            f"{_('Count')}: {c.count}",
+            f"{_('What for')}: {shown(pick(c.purpose, lang)) if c.purpose else _('not stated')}",
+            f"{_('How long')}: "
+            f"{shown(pick(c.retention, lang)) if c.retention else _('not stated')}",
+            f"{_('Deletion')}: "
+            + erasure.get(mode, _("Kept as stated under “How long”; not deleted on request.")),
+        )
+        rows.append((shown(pick(c.title, lang)), " · ".join(parts)))
+    return rows
+
+
 @router.get("/data")
 async def data(request: Request) -> Response:
     session = require_session(request)
@@ -142,14 +173,15 @@ async def data(request: Request) -> Response:
     for s in summaries:
         if s.state == "forbidden":
             session.hidden_modules.add(s.module.module)
-    shown = [s for s in summaries if s.state != "forbidden"]
+    visible = [s for s in summaries if s.state != "forbidden"]
     _installation, contact = _branding(request)
+    lang = lang_of(request, session)
+    _ = gettext_for(lang)
     return render(
         request,
         "data.html",
         session,
-        summaries=shown,
-        erasure_of=erasure_of,
+        cards=[{"summary": s, "rows": _categories(s, lang, _)} for s in visible],
         not_connected=registry.not_connected,
         contact=contact,
         notice=notice(request, session, "/data"),

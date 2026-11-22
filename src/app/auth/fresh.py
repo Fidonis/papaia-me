@@ -1,7 +1,10 @@
 """Fresh sign-in for sensitive operations (ME-33 in the wording of Ä-24, MF-20).
 
 Every export with content from data class 'personal' on (the full export and the
-partial export of the memory) needs a sign-in at most FRESH_SECONDS old. The area
+partial export of the memory) and every deletion of a category (MF-32) needs a
+sign-in at most FRESH_SECONDS old. An operation on one object (a category of a
+module) names it as its target: the ticket then holds for that object only, and
+the confirmation and start pages are the ones of that object. The area
 checks its own session first to spare the person a detour; the module's own check
 of `auth_time` in the exchanged token stays the control (security 1.8).
 
@@ -18,6 +21,7 @@ from __future__ import annotations
 import re
 import secrets
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -53,12 +57,24 @@ class SensitiveAction:
     id: str
     # Name of the operation on the interstitial page (catalogue id).
     label: str
-    # The confirmation page the person returns to after the fresh sign-in.
+    # The confirmation page the person returns to after the fresh sign-in; with a
+    # target, its `{name}` parts are filled from it.
     confirm: str
     # The page the person started from; shown again on cancel.
     origin: str
     # Operation name in the audit row.
     operation: str
+
+    def key(self, target: Mapping[str, str] | None) -> str:
+        """What a ticket is bound to: the operation, and its object where it has one."""
+        if not target:
+            return self.id
+        return self.id + ":" + "/".join(target[k] for k in sorted(target))
+
+    def pages(self, target: Mapping[str, str] | None) -> tuple[str, str]:
+        """(confirmation, origin) of the operation on its object."""
+        values = dict(target or {})
+        return self.confirm.format_map(values), self.origin.format_map(values)
 
 
 ACTIONS: dict[str, SensitiveAction] = {
@@ -69,6 +85,13 @@ ACTIONS: dict[str, SensitiveAction] = {
         ),
         SensitiveAction(
             "export_memory", _("Export the memory"), "/memory/export", "/data", "memory_export"
+        ),
+        SensitiveAction(
+            "erase_category",
+            _("Delete data"),
+            "/data/{module_name}/{category_id}/erase",
+            "/data/{module_name}",
+            "data_erase",
         ),
     )
 }
@@ -112,7 +135,11 @@ def waiting(session: Session, action: str, ticket: str) -> bool:
 
 
 def interstitial(
-    request: Request, session: Session, action: SensitiveAction, ticket: str
+    request: Request,
+    session: Session,
+    action: SensitiveAction,
+    ticket: str,
+    target: Mapping[str, str] | None = None,
 ) -> Response:
     """'Bestätigen Sie, dass Sie es sind' with 'Erneut anmelden' and 'Abbrechen'."""
     audit: AuditLog = request.app.state.audit
@@ -124,21 +151,26 @@ def interstitial(
         role="server",
         error_code="step_up_required",
     )
-    back = f"{action.confirm}?ticket={ticket}"
-    step_up = (
-        "/auth/step-up?next=" + quote(back, safe="/") + "&cancel=" + quote(action.origin, safe="/")
-    )
+    confirm, origin = action.pages(target)
+    back = f"{confirm}?ticket={ticket}"
+    step_up = "/auth/step-up?next=" + quote(back, safe="/") + "&cancel=" + quote(origin, safe="/")
     return render(
         request,
         "fresh_login.html",
         session,
         action_label=action.label,
         step_up=step_up,
-        cancel=action.origin,
+        cancel=origin,
     )
 
 
-def gate(request: Request, session: Session, action_id: str, ticket: str) -> Response | None:
+def gate(
+    request: Request,
+    session: Session,
+    action_id: str,
+    ticket: str,
+    target: Mapping[str, str] | None = None,
+) -> Response | None:
     """None when the operation may run now; else the answer that stands in for it.
 
     - a ticket that is not waiting (already run, expired, of another operation or
@@ -147,23 +179,30 @@ def gate(request: Request, session: Session, action_id: str, ticket: str) -> Res
     - otherwise the ticket is taken, so the same confirmation never runs twice.
     """
     action = ACTIONS[action_id]
-    if ticket and not waiting(session, action.id, ticket):
+    key = action.key(target)
+    _confirm, origin = action.pages(target)
+    if ticket and not waiting(session, key, ticket):
         # The start page shows the notice once, in the person's language.
-        session.flash[action.origin] = _(
+        session.flash[origin] = _(
             "This was already carried out or has expired. Nothing was carried out again."
         )
-        return RedirectResponse(action.origin, 303)
+        return RedirectResponse(origin, 303)
     if not is_fresh(session):
-        return interstitial(request, session, action, ticket or begin(session, action.id))
+        return interstitial(request, session, action, ticket or begin(session, key), target)
     if ticket:
         session.fresh_tickets.pop(ticket, None)
     return None
 
 
-def refused_by_module(request: Request, session: Session, action_id: str) -> Response:
+def refused_by_module(
+    request: Request,
+    session: Session,
+    action_id: str,
+    target: Mapping[str, str] | None = None,
+) -> Response:
     """The module answered `step_up_required`: its check is the control (ME-33-A2)."""
     action = ACTIONS[action_id]
-    return interstitial(request, session, action, begin(session, action.id))
+    return interstitial(request, session, action, begin(session, action.key(target)), target)
 
 
 def carried_out(request: Request, session: Session, action_id: str) -> None:

@@ -674,3 +674,102 @@ msgstr "Ihre Änderungen"
 
 msgid "Your changes, scrolls horizontally"
 msgstr "Ihre Änderungen, horizontal scrollbar"
+
+msgid "%(count)s %(category)s deleted. Reference: %(id)s"
+msgstr "%(count)s %(category)s gelöscht. Kennung: %(id)s"
+
+msgid "%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone."
+msgstr "%(count)s Einträge der Kategorie „%(category)s“ in %(module)s werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+
+msgid "%(module)s offers no request through this area. Send the prepared text to the data protection contact; this area sends nothing itself."
+msgstr "%(module)s nimmt keinen Antrag über Mein Bereich entgegen. Schicken Sie den vorbereiteten Text an die Ansprechstelle für Datenschutz; Mein Bereich versendet nichts selbst."
+
+msgid "%(module)s registers the request and hands it to the data protection contact. You then get a request id and a prepared text you can also send yourself."
+msgstr "%(module)s trägt den Antrag ein und gibt ihn an die Ansprechstelle für Datenschutz weiter. Sie erhalten danach eine Antragskennung und einen vorbereiteten Text, den Sie zusätzlich selbst schicken können."
+
+msgid "A deletion needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first."
+msgstr "Eine Löschung verlangt eine Anmeldung, die höchstens fünf Minuten zurückliegt; sonst werden Sie zuerst erneut angemeldet."
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Back to “My data”"
+msgstr "Zurück zu „Meine Daten“"
+
+msgid "Category"
+msgstr "Kategorie"
+
+msgid "Correct"
+msgstr "Berichtigen"
+
+msgid "Correct or delete the data of %(module)s"
+msgstr "Daten von %(module)s berichtigen oder löschen"
+
+msgid "Correction"
+msgstr "Berichtigung"
+
+msgid "Delete data"
+msgstr "Daten löschen"
+
+msgid "I request the %(what)s of my data of the category “%(category)s” in %(module)s. Date: %(date)s."
+msgstr "Ich beantrage die %(what)s meiner Daten der Kategorie „%(category)s“ in %(module)s. Datum: %(date)s."
+
+msgid "Module of the request"
+msgstr "Modul"
+
+msgid "Note (optional)"
+msgstr "Anmerkung (freiwillig)"
+
+msgid "Open in the mail program"
+msgstr "In E-Mail-Programm öffnen"
+
+msgid "Open “%(page)s”"
+msgstr "„%(page)s“ öffnen"
+
+msgid "Please check the note."
+msgstr "Bitte prüfen Sie die Anmerkung."
+
+msgid "Request correction"
+msgstr "Berichtigung beantragen"
+
+msgid "Request deletion"
+msgstr "Löschung beantragen"
+
+msgid "Request for correction: %(module)s"
+msgstr "Antrag auf Berichtigung: %(module)s"
+
+msgid "Request for deletion: %(module)s"
+msgstr "Antrag auf Löschung: %(module)s"
+
+msgid "Request id: %(id)s."
+msgstr "Antragskennung: %(id)s."
+
+msgid "Text of the request (select it to copy, you can change it)"
+msgstr "Text des Antrags (zum Kopieren markieren, Sie können ihn ändern)"
+
+msgid "The note may hold at most 2000 characters of plain text, without links or markup."
+msgstr "Die Anmerkung darf höchstens 2000 Zeichen reinen Text enthalten, ohne Links und Auszeichnungen."
+
+msgid "The request is registered with %(module)s. Request id: %(id)s"
+msgstr "Der Antrag ist bei %(module)s eingetragen. Antragskennung: %(id)s"
+
+msgid "This module offers no deletion through this area."
+msgstr "Dieses Modul bietet keine Löschung über Mein Bereich an."
+
+msgid "What %(module)s keeps about you, what for and how long, and how you correct or delete it."
+msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen oder löschen."
+
+msgid "You can also send it to %(contact)s:"
+msgstr "Zusätzlich können Sie ihn an %(contact)s schicken:"
+
+msgid "You delete these entries on their own page."
+msgstr "Diese Einträge löschen Sie auf ihrer eigenen Seite."
+
+msgid "You signed in again. The deletion runs only when you confirm it."
+msgstr "Sie haben sich erneut angemeldet. Die Löschung startet erst, wenn Sie sie bestätigen."
+
+msgid "correction"
+msgstr "Berichtigung"
+
+msgid "deletion"
+msgstr "Löschung"

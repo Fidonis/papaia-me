@@ -31,6 +31,9 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Suche `/search` | Treffer in den Titeln der Gruppen und Einstellungen, die die Person sehen darf | ME-01-A3 |
 | Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste ohne Übersicht unter „Ohne Einzelanzeige“ mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
 | Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul, der Inhaltsübersicht `index.json` und `LIESMICH.txt`; nichts davon wird gespeichert | ME-10-A1, ME-10-A2, ME-10-A4 |
+| Daten eines Moduls `/data/{module_name}` | je Datenkategorie Anzahl, Zweck, Aufbewahrung, Löschweg und Berichtigung; nach einer Löschung oder einem Antrag die Quittung mit der Kennung des Moduls | ME-11-A1, ME-11-A2, ME-11-A3 |
+| Löschen `/data/{module_name}/{category_id}/erase` | Bestätigung mit der Anzahl der Einträge, bevor eine Kategorie gelöscht wird, die die Person selbst löschen kann | ME-11-A2 |
+| Antrag `/data/{module_name}/{category_id}/request` | Antrag auf Löschung oder Berichtigung: beim Modul eingetragen, wo es das anbietet, sonst nur angeleitet; vorbereiteter Text mit Modul, Kategorie und Datum und der hinterlegte Datenschutzkontakt; Mein Bereich versendet nichts selbst | ME-11-A3, ME-11-A4 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
 | Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
 <!-- ende abgleich -->
@@ -77,11 +80,17 @@ jeder Schreibvorgang und jede Ablehnung.
 | `exchange_rejected` | der Tausch des Ausweises für ein Modul wird abgelehnt, oder der erhaltene Ausweis besteht die Prüfung nicht | ME-30-A2 |
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `data_erase` | die Löschung einer Kategorie verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-11-A2 |
 | `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |
 | `write_other` | jemand versucht, die Vorlieben einer anderen Person zu schreiben; immer abgelehnt | PLT-84-A4 |
 | `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |
 | `read_notifications` | ein Dienst für Benachrichtigungen liest Felder einer Person und wird abgelehnt | PLT-84-A3 |
 <!-- ende abgleich -->
+
+Jede Löschung und jeder Antrag in einem Modul ergibt wie jeder andere Schreibvorgang eine Zeile
+mit dem Vorgang `me.erase`, `me.erasure_request` oder `me.rectification_request`, der Kennung des
+Aufrufs, die auch das Modul erhält, und bei einer Löschung der Anzahl gelöschter Einträge; die
+Kategorie, ihr Inhalt und die Anmerkung der Person stehen nicht darin (ME-11-A2, ME-35-A1).
 
 Wer diese Zeilen lesen darf und wie lange sie aufbewahrt werden, regelt das zentrale Audit
 des Kerns (Datei `protokollierung.md` im Datenschutzpaket): nur die Rolle Audit-Prüfung, Namen
@@ -105,6 +114,7 @@ zentrale Audit antwortet nur mit den Abfragen über die angemeldete Person (PLT-
 | Eigene Speicherung | der Dienst `me-web` läuft mit schreibgeschütztem Dateisystem und ohne eigenes Volume | ME-36-A1, ME-36-A2 |
 | Schreiben für andere | `prefs` kennt zum Schreiben nur `/api/v1/preferences/me`; ein Schreibversuch für eine andere Person wird technisch gesperrt und protokolliert | PLT-84-A4 |
 | Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
+| Löschen ohne frische Anmeldung | das Löschen einer Kategorie über `/data/{module_name}/{category_id}/erase` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die Bestätigung mit der Anzahl der Einträge; das Modul prüft selbst noch einmal; Gedächtnis und Erinnerungen werden nur auf ihren eigenen Seiten gelöscht | ME-11-A2, ME-33-A2 |
 | Exporte ohne frische Anmeldung | Gesamtexport `/data/export` und Export des Gedächtnisses `/memory/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
 | Ausweis für mehrere Module | ein Tausch mit zwei Zielgruppen wird abgelehnt; ein Ausweis gilt für genau ein Modul | ME-30-A2, ME-30-A3 |
 | Fremde Seiten | schreibende Aufrufe von einer anderen Seite werden abgelehnt | ME-35-A2 |
@@ -167,8 +177,8 @@ Datenkategorie zeigt Mein Bereich auf der Seite „Meine Daten“ (ME-11-A1, ME-
 | Recht | Weg in Mein Bereich oder Antragsweg | Kriterium |
 |---|---|---|
 | Art. 15 Auskunft | Seite „Meine Daten“; Gesamtexport | ME-09-A1, ME-10-A1 |
-| Art. 16 Berichtigung | Einstellungen auf der Seite der Gruppe ändern; Vorlieben über `prefs` | ME-02-A1, PLT-84-A1 |
-| Art. 17 Löschung | je Kategorie selbst löschen, wo das Modul es anbietet; sonst Antrag mit vorbereitetem Text an den hinterlegten Kontakt; Vorlieben werden mit dem Konto gelöscht | ME-11-A2, ME-11-A3 |
+| Art. 16 Berichtigung | Einstellungen auf der Seite der Gruppe ändern; Vorlieben über `prefs`; sonst je Kategorie „Berichtigung beantragen“ in „Meine Daten“ | ME-02-A1, PLT-84-A1, ME-11-A3 |
+| Art. 17 Löschung | je Kategorie selbst löschen, wo das Modul es anbietet (frische Anmeldung, Quittung des Moduls); sonst Antrag, beim Modul eingetragen oder angeleitet, mit vorbereitetem Text an den hinterlegten Kontakt; Vorlieben werden mit dem Konto gelöscht | ME-11-A2, ME-11-A3 |
 | Art. 18 Einschränkung der Verarbeitung | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
 | Art. 19 Mitteilung an Empfänger | Pflicht des Verantwortlichen; Empfänger sind nur die Module der Plattform (siehe [Verarbeitung](#5-verarbeitung)) | ME-37-A1 |
 | Art. 20 Datenübertragbarkeit | Gesamtexport als ZIP mit JSON-Dateien und Formatbeschreibung je Modul | ME-10-A1, ME-10-A5 |
@@ -178,7 +188,10 @@ Datenkategorie zeigt Mein Bereich auf der Seite „Meine Daten“ (ME-11-A1, ME-
 Je Modul und Datenkategorie (ME-37-A1). „in Me“ nennt die Stelle in Mein Bereich, „Antrag“
 den Weg über den Datenschutzkontakt der Installation, den „Meine Daten“ und `LIESMICH.txt`
 im Export nennen. Welche Kategorien ein Modul tatsächlich führt, steht in seiner Zusammenfassung
-auf der Seite „Meine Daten“; die Spalte „Löschen“ dort zeigt den Löschweg jeder Kategorie.
+auf der Seite „Meine Daten“; die Seite des Moduls dort (`/data/{module_name}`) zeigt den
+Löschweg jeder Kategorie mit der Schaltfläche „Löschen“ oder „Löschung beantragen“ und für
+jede Kategorie „Berichtigung beantragen“. Die Angabe „Weg laut Spalte ‚Löschen‘“ in der Tabelle
+heißt: der Weg, den das Modul für die Kategorie erklärt.
 
 <!-- abgleich: rechte-module -->
 | Modul | Datenkategorie | Auskunft | Berichtigung | Löschung | Übertragbarkeit |

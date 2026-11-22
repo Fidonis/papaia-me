@@ -71,6 +71,22 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: "no"
+  - id: data_erase
+    method: POST
+    path: "/data/{module_name}/{category_id}/erase"
+    operation: erase
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: always (MF-32, ME-11-A2)
+  - id: data_request
+    method: POST
+    path: "/data/{module_name}/{category_id}/request"
+    operation: erasure_request
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
 exempt:
   - method: POST
     path: /undo

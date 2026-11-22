@@ -51,6 +51,7 @@
     {% else %}
     <p>{{ _("No data recorded.") }}</p>
     {% endif %}
+    <p><a href="/data/{{ s.module.module }}">{{ _("Correct or delete the data of %(module)s") | format(module=t(s.module.title)) }}</a></p>
   {% elif s.state == "unreachable" %}
     <p>{{ _("%(module)s is currently unreachable. The overview is therefore incomplete.") | format(module=t(s.module.title)) }}</p>
   {% else %}

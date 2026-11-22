@@ -1,0 +1,460 @@
+"""Correction and deletion per module (`/data/{module_name}`, MF-32, ME-11, ME-37).
+
+Every category shows one of three forms: the person deletes it herself after a
+fresh sign-in and a pattern 5 confirmation and gets the module's receipt; the
+module registers a request and the area shows the prepared text with the
+installation's contact; or the data is kept for the stated reason. Where the
+module offers no route, the area guides to a request and sends nothing itself.
+Stand-in modules only, not a live system.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import pytest
+import yaml
+from bs4 import BeautifulSoup
+from fastapi.testclient import TestClient
+from test_contract_v2 import catalog_doc, declaration, me_entry
+from test_fresh_login import age, fresh_sign_in, step_up_link
+
+from app.main import create_app
+from conftest import PUBLIC_URL, World, audit_rows, csrf, sign_in
+from standins.erasure import ErasureModule
+from standins.idp import PEOPLE
+
+ANNA = PEOPLE["anna"].sub
+CONTACT = {"name": "Datenschutz Musterfirma", "mail": "datenschutz@musterfirma.example"}
+
+CATEGORIES: dict[str, tuple[dict[str, str], str]] = {
+    "memory": ({"de": "Gedächtnis", "en": "Memory"}, "self"),
+    "notes": ({"de": "Notizen", "en": "Notes"}, "self"),
+    "messages": ({"de": "Nachrichten", "en": "Messages"}, "request"),
+    "usage": ({"de": "Nutzung", "en": "Usage"}, "none"),
+}
+
+
+def _declaration(module: str, exposes: str, title: str) -> dict[str, Any]:
+    raw = declaration()
+    raw["module"] = module
+    raw["exposes"] = exposes
+    raw["title"] = {"de": title, "en": title}
+    raw["data"] = {
+        "summary": "/api/me/data/summary",
+        "export": "/api/me/data/export",
+        "erasure": "self",
+        "categories": [
+            {"id": "memory", "erasure": "self", "erasure_endpoint": "/api/me/data/memory/erase"},
+            {"id": "notes", "erasure": "self", "erasure_endpoint": "/api/me/data/notes/erase"},
+            {
+                "id": "messages",
+                "erasure": "request",
+                "erasure_endpoint": "/api/me/data/messages/erasure-request",
+            },
+            {"id": "usage", "erasure": "none"},
+        ],
+    }
+    return raw
+
+
+def _connect(world: World, *, contact: dict[str, str] | None) -> dict[str, ErasureModule]:
+    """Two modules of version 2 with the categories above, wired into the area."""
+    modules = {
+        "papaia-probe": ErasureModule(world.idp, "papaia-probe", copy.deepcopy(CATEGORIES)),
+        "papaia-notes": ErasureModule(
+            world.idp, "papaia-notes", copy.deepcopy(CATEGORIES), prefix="nrc"
+        ),
+    }
+    world.net.add("probe-api", modules["papaia-probe"].app())
+    world.net.add("notes-api", modules["papaia-notes"].app())
+    for m in modules.values():
+        m.counts[(ANNA, "notes")] = 4
+        m.counts[(ANNA, "memory")] = 2
+        m.counts[(ANNA, "messages")] = 7
+        m.counts[(ANNA, "usage")] = 12
+    path = world.config_dir / "personal-settings" / "registry.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["modules"] += [
+        _declaration("papaia-probe", "probe.me", "Probe"),
+        _declaration("papaia-notes", "notes.me", "Notizbuch"),
+    ]
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    doc = catalog_doc(
+        me_entry("probe.me", "http://probe-api:8443/api/me", "papaia-probe"),
+        me_entry("notes.me", "http://notes-api:8443/api/me", "papaia-notes"),
+    )
+    if contact is not None:
+        doc["branding"] = {"name": "Musterfirma", "contact": contact}
+    (world.config_dir / "platform").mkdir()
+    (world.config_dir / "platform" / "services.json").write_text(json.dumps(doc), "utf-8")
+    return modules
+
+
+@pytest.fixture
+def probes(world: World) -> dict[str, ErasureModule]:
+    return _connect(world, contact=CONTACT)
+
+
+@pytest.fixture
+def anna(world: World, probes: dict[str, ErasureModule]) -> Any:
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        sign_in(c, world.idp, "anna")
+        yield c
+
+
+def rows(page: str) -> dict[str, list[str]]:
+    doc = BeautifulSoup(page, "html.parser")
+    out: dict[str, list[str]] = {}
+    for tr in doc.select("table tbody tr"):
+        th = tr.select_one("th")
+        assert th is not None
+        out[th.get_text(strip=True)] = [
+            " ".join(td.get_text(" ", strip=True).split()) for td in tr.select("td")
+        ]
+    return out
+
+
+def erase(client: TestClient, module: str, category: str, **extra: str) -> Any:
+    path = f"/data/{module}/{category}/erase"
+    data = {"csrf_token": csrf(client, path), "_confirmed": "yes", **extra}
+    return client.post(path, data=data)
+
+
+def request_form(client: TestClient, module: str, category: str, **extra: str) -> Any:
+    path = f"/data/{module}/{category}/request"
+    data = {"csrf_token": csrf(client, path), "kind": "erasure", **extra}
+    return client.post(path, data=data)
+
+
+# -- ME-11-A1: per category the form of deletion with its reason --------------------------
+
+
+@pytest.mark.concept("ME-11-A1")
+def test_the_module_page_shows_the_form_of_deletion_per_category(anna: TestClient) -> None:
+    r = anna.get("/data/papaia-probe")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "no-store"
+    shown = rows(r.text)
+    assert set(shown) == {"Gedächtnis", "Notizen", "Nachrichten", "Nutzung"}
+    assert shown["Notizen"][0] == "4"
+    assert "Sie können diese Daten selbst löschen." in shown["Notizen"][3]
+    assert (
+        "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
+        in shown["Nachrichten"][3]
+    )
+    # Kept: the module's own reason, no action.
+    assert "Bis Sie löschen." in shown["Nutzung"][3]
+    doc = BeautifulSoup(r.text, "html.parser")
+    links = {a["href"] for a in doc.select("main a[href]")}
+    assert "/data/papaia-probe/notes/erase" in links
+    assert "/data/papaia-probe/messages/request?kind=erasure" in links
+    assert not [
+        h for h in links if "/usage/erase" in str(h) or "usage/request?kind=erasure" in str(h)
+    ]
+    # Memory is deleted on its own page, not by a second way (ME-11, KE-04).
+    assert "/m/papaia-probe/memory" in links
+    assert "/data/papaia-probe/memory/erase" not in links
+
+
+@pytest.mark.concept("ME-11-A1")
+def test_the_overview_leads_to_the_page_of_each_module(anna: TestClient) -> None:
+    doc = BeautifulSoup(anna.get("/data").text, "html.parser")
+    links = {a["href"] for a in doc.select("main a[href]")}
+    assert {"/data/papaia-probe", "/data/papaia-notes", "/data/flow"} <= links
+
+
+# -- ME-11-A2: delete a category oneself, with a receipt and a journal entry ---------------
+
+
+@pytest.mark.concept("ME-11-A2")
+def test_deleting_a_category_asks_first_and_shows_the_count(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    r = anna.get("/data/papaia-probe/notes/erase")
+    assert r.status_code == 200
+    doc = BeautifulSoup(r.text, "html.parser")
+    dialog = doc.select_one("dialog")
+    assert dialog is not None
+    assert "4" in dialog.get_text() and "Notizen" in dialog.get_text()
+    # Default focus on "Abbrechen" (pattern 5); the delete button is the danger variant.
+    assert dialog.select_one("[autofocus]").get_text(strip=True) == "Abbrechen"  # type: ignore[union-attr]
+    assert dialog.select_one('[data-pk-variant="danger"]') is not None
+    # Without the dialog's confirmation nothing is sent.
+    path = "/data/papaia-probe/notes/erase"
+    r = anna.post(path, data={"csrf_token": csrf(anna, path)})
+    assert r.status_code == 303 and r.headers["location"] == path
+    assert probes["papaia-probe"].writes() == []
+
+
+@pytest.mark.concept("ME-11-A2", "MF-32")
+def test_a_deletion_answers_a_receipt_per_module_and_the_journal_holds_it(
+    anna: TestClient, probes: dict[str, ErasureModule], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="papaia.audit")
+    for name in ("papaia-probe", "papaia-notes"):
+        r = erase(anna, name, "notes")
+        assert r.status_code == 303, r.text
+        assert r.headers["location"] == f"/data/{name}"
+    receipts = {}
+    for name, module in probes.items():
+        # The journal of each module holds exactly the one deletion with its receipt.
+        (entry,) = module.journal
+        assert entry["sub"] == ANNA and entry["category"] == "notes" and entry["deleted"] == 4
+        receipts[name] = entry["receipt_id"]
+        page = anna.get(f"/data/{name}").text
+        doc = BeautifulSoup(page, "html.parser")
+        status = doc.select_one('[role="status"]')
+        assert status is not None
+        assert " ".join(status.get_text(" ", strip=True).split()) == (
+            f"4 Notizen gelöscht. Kennung: {entry['receipt_id']}"
+        )
+        # The overview shows 0 for the category afterwards.
+        assert rows(page)["Notizen"][0] == "0"
+    assert receipts["papaia-probe"] != receipts["papaia-notes"]
+    # One audit row per deletion with the correlation id the module received.
+    deletes = [r for r in audit_rows(caplog) if r.get("operation") == "me.erase"]
+    assert len(deletes) == 2  # noqa: PLR2004
+    sent = {m.journal[0]["correlation_id"] for m in probes.values()}
+    assert {r["correlation_id"] for r in deletes} == sent
+    for row in deletes:
+        assert (
+            row["effect"] == "delete"
+            and row["result"] == "allowed"
+            and row["detail"] == {"count": 4}
+        )
+        assert "Notizen" not in json.dumps(row)
+
+
+@pytest.mark.concept("ME-11-A2")
+def test_the_receipt_is_shown_once(anna: TestClient) -> None:
+    erase(anna, "papaia-probe", "notes")
+    assert "Kennung: rcpt-0001" in anna.get("/data/papaia-probe").text
+    assert "Kennung: rcpt-0001" not in anna.get("/data/papaia-probe").text
+
+
+@pytest.mark.concept("ME-11-A2", "ME-33")
+def test_an_old_sign_in_asks_for_a_fresh_one_and_sends_nothing(
+    anna: TestClient,
+    world: World,
+    probes: dict[str, ErasureModule],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("INFO", logger="papaia.audit")
+    age(anna, 600)
+    r = erase(anna, "papaia-probe", "notes")
+    assert r.status_code == 200
+    assert "Bestätigen Sie, dass Sie es sind" in r.text or "step-up" in r.text
+    assert probes["papaia-probe"].writes() == []
+    denied = [x for x in audit_rows(caplog) if x.get("operation") == "data_erase"]
+    assert [x["result"] for x in denied] == ["denied"]
+    # After the fresh sign-in the person is back at the confirmation of exactly this
+    # category, and the deletion runs only when she confirms again.
+    back = fresh_sign_in(anna, world, step_up_link(r.text))
+    location = back.headers["location"]
+    assert urlsplit(location).path == "/data/papaia-probe/notes/erase"
+    assert probes["papaia-probe"].writes() == []
+    ticket = parse_qs(urlsplit(location).query)["ticket"][0]
+    assert f'value="{ticket}"' in anna.get(location).text
+    r = erase(anna, "papaia-probe", "notes", ticket=ticket)
+    assert r.status_code == 303
+    assert len(probes["papaia-probe"].journal) == 1
+    # The same confirmation never runs twice.
+    r = erase(anna, "papaia-probe", "notes", ticket=ticket)
+    assert r.status_code == 303
+    assert len(probes["papaia-probe"].journal) == 1
+
+
+@pytest.mark.concept("ME-11-A2", "ME-33-A2")
+def test_the_modules_own_check_of_the_sign_in_is_the_control(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    probes["papaia-probe"].step_up_window = 0
+    age(anna, 30)
+    r = erase(anna, "papaia-probe", "notes")
+    assert r.status_code == 200
+    assert "/auth/step-up?" in r.text
+    assert probes["papaia-probe"].journal == []
+
+
+@pytest.mark.concept("MF-32")
+def test_a_receipt_outside_the_contract_is_not_shown_as_done(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    probes["papaia-probe"].raw_receipt = {"receipt_id": "rcpt-1", "mode": "self"}
+    r = erase(anna, "papaia-probe", "notes")
+    assert r.status_code == 303
+    page = anna.get("/data/papaia-probe").text
+    assert "gelöscht. Kennung" not in page
+    assert "Probe ist gerade nicht erreichbar" in page
+
+
+# -- ME-11-A3: a request registered in the module, with the text to send ------------------
+
+
+@pytest.mark.concept("ME-11-A3")
+def test_a_request_is_registered_and_the_text_is_prepared(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    page = anna.get("/data/papaia-probe/messages/request?kind=erasure")
+    assert page.status_code == 200
+    assert "Löschung beantragen" in page.text
+    assert probes["papaia-probe"].writes() == []
+    r = request_form(anna, "papaia-probe", "messages", note="Bitte auch Anhänge.")
+    assert r.status_code == 303
+    (entry,) = probes["papaia-probe"].journal
+    assert entry["kind"] == "erasure" and entry["note"] == "Bitte auch Anhänge."
+    assert entry["state"] == "registered"
+    doc = BeautifulSoup(anna.get("/data/papaia-probe").text, "html.parser")
+    text = doc.select_one("textarea#request-text")
+    assert text is not None
+    body = text.get_text()
+    assert "Nachrichten" in body and "Probe" in body and entry["receipt_id"] in body
+    assert PEOPLE["anna"].name in body
+    assert any(ch.isdigit() for ch in body.split("Datum:")[1][:12])
+    assert CONTACT["name"] in doc.get_text()
+    mail = doc.select_one('a[href^="mailto:"]')
+    assert mail is not None
+    target = urlsplit(str(mail["href"]))
+    assert target.path == CONTACT["mail"]
+    assert unquote(parse_qs(target.query)["body"][0]) == body
+    # The area itself sends nothing besides the one registration.
+    assert len(probes["papaia-probe"].writes()) == 1
+
+
+@pytest.mark.concept("ME-11-A3", "MF-32")
+def test_a_correction_is_requested_the_same_way(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    r = request_form(anna, "papaia-probe", "messages", kind="rectification")
+    assert r.status_code == 303
+    assert probes["papaia-probe"].journal[0]["kind"] == "rectification"
+    body = BeautifulSoup(anna.get("/data/papaia-probe").text, "html.parser").select_one(
+        "textarea#request-text"
+    )
+    assert body is not None and "Berichtigung" in body.get_text()
+
+
+@pytest.mark.concept("ME-11-A3")
+def test_without_a_route_in_the_module_the_request_is_guided_and_nothing_is_sent(
+    anna: TestClient, world: World
+) -> None:
+    before = len(world.flow.seen)
+    r = anna.get("/data/flow/settings/request?kind=erasure")
+    assert r.status_code == 200
+    doc = BeautifulSoup(r.text, "html.parser")
+    text = doc.select_one("textarea#request-text")
+    assert text is not None and "Einstellungen" in text.get_text() and "Abläufe" in text.get_text()
+    assert "Antragskennung" not in text.get_text()
+    assert doc.select_one('a[href^="mailto:datenschutz@musterfirma.example"]') is not None
+    assert not [s for s in world.flow.seen[before:] if s.method != "GET"]
+    # No form posts anything to the module.
+    assert not doc.select('form[method="post"][action*="/request"]')
+
+
+# -- ME-11-A4: no contact in the installation -----------------------------------------------
+
+
+@pytest.mark.concept("ME-11-A4")
+def test_without_a_contact_the_page_says_so(world: World) -> None:
+    _connect(world, contact=None)
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        sign_in(c, world.idp, "anna")
+        page = c.get("/data/flow/settings/request?kind=erasure").text
+        request_form(c, "papaia-probe", "messages")
+        after = c.get("/data/papaia-probe").text
+    for text in (page, after):
+        assert "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden." in text
+        assert "mailto:" not in text
+
+
+# -- validation and rights at the boundary ---------------------------------------------------
+
+
+@pytest.mark.concept("ME-32", "MF-32")
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/data/unknown",
+        "/data/files",  # the module refuses the person: not shown anywhere
+        "/data/papaia-probe/unknown/erase",
+        "/data/papaia-probe/usage/erase",  # kept: no deletion route
+        "/data/papaia-probe/messages/erase",  # a request, not a deletion
+        "/data/papaia-probe/memory/erase",  # deleted on its own page
+        "/data/papaia-probe/usage/request?kind=erasure",
+        "/data/papaia-probe/messages/request?kind=other",
+        "/data/papaia-probe/Notes/erase",
+    ],
+)
+def test_unknown_or_unfit_addresses_are_not_found(anna: TestClient, path: str) -> None:
+    assert anna.get(path).status_code == 404
+
+
+@pytest.mark.concept("MF-32")
+def test_posts_to_unfit_categories_send_nothing(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    for module, category in (("papaia-probe", "usage"), ("papaia-probe", "memory")):
+        path = f"/data/{module}/{category}/erase"
+        token = csrf(anna, "/data/papaia-probe")
+        assert anna.post(path, data={"csrf_token": token, "_confirmed": "yes"}).status_code == 404
+    token = csrf(anna, "/data/papaia-probe")
+    r = anna.post("/data/papaia-probe/notes/request", data={"csrf_token": token, "kind": "erasure"})
+    assert r.status_code == 404
+    assert probes["papaia-probe"].writes() == []
+
+
+@pytest.mark.concept("MF-32", "ME-35-A2")
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"csrf_token": "wrong"},
+        {"unknown": "x"},
+        {"note": "x" * 2001},
+        {"kind": "erasure\u0000"},
+        {"note": "Text mit \u0007 Steuerzeichen"},
+    ],
+    ids=["csrf", "unknown-field", "note-too-long", "kind-nul", "control"],
+)
+def test_a_malformed_request_form_is_refused(
+    anna: TestClient, probes: dict[str, ErasureModule], extra: dict[str, str]
+) -> None:
+    r = request_form(anna, "papaia-probe", "messages", **extra)
+    assert r.status_code in (403, 422), r.status_code
+    assert probes["papaia-probe"].writes() == []
+
+
+@pytest.mark.concept("MF-32", "ME-35-A2")
+def test_a_malformed_erase_form_is_refused(
+    anna: TestClient, probes: dict[str, ErasureModule]
+) -> None:
+    assert erase(anna, "papaia-probe", "notes", csrf_token="wrong").status_code == 403  # noqa: PLR2004
+    assert erase(anna, "papaia-probe", "notes", extra="x").status_code == 403  # noqa: PLR2004
+    assert probes["papaia-probe"].writes() == []
+
+
+@pytest.mark.concept("ME-32")
+def test_another_person_deletes_only_her_own_data(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        sign_in(c, world.idp, "ben")
+        assert erase(c, "papaia-probe", "notes").status_code == 303  # noqa: PLR2004
+    (entry,) = probes["papaia-probe"].journal
+    assert entry["sub"] == PEOPLE["ben"].sub and entry["deleted"] == 0
+    assert probes["papaia-probe"].counts[(ANNA, "notes")] == 4  # noqa: PLR2004
+
+
+@pytest.mark.concept("ME-09-A3", "MF-32")
+def test_a_stopped_module_is_named_and_offers_nothing(anna: TestClient) -> None:
+    for path in ("/data/docs", "/data/docs/settings/erase"):
+        r = anna.get(path)
+        assert r.status_code == 503  # noqa: PLR2004
+        assert "Dokumente ist gerade nicht erreichbar." in r.text
+        assert "/erase" not in BeautifulSoup(r.text, "html.parser").select_one("main").decode()  # type: ignore[union-attr]

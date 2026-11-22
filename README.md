@@ -105,8 +105,9 @@ module only.
    names the object, with the default focus on "Abbrechen"; the write runs
    only from the dialog's form and ends with a receipt "Ausgeführt am <Zeit>.
    Kennung: <correlation id>", the id of its audit row.
-9. **Sensitive operations.** The full export (`/data/export`) and the export
-   of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
+9. **Sensitive operations.** The full export (`/data/export`), the export
+   of the memory (`/memory/export`) and the deletion of a data category
+   (`/data/{module_name}/{category_id}/erase`) need a sign-in of at most 300 seconds. Both
    start from a confirmation form, never from a plain link. With an older
    sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
    a fresh sign-in (`prompt=login`, `max_age=300`); back from it the person
@@ -271,6 +272,7 @@ falls behind.
 | collection | a group of entries with create, end and renew (e.g. deputies) |
 | fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | categories per module with count, purpose, retention and deletion route, and the ZIP export (`index.json`, one `<module>.json` per module, `LIESMICH.txt`) |
+| deletion route | per category `self` (deleted in "Meine Daten" after a fresh sign-in, with the module's receipt), `request` (registered in the module, prepared text for the data protection contact) or `none` (kept for the stated period); without a route in the module the request is only guided and the area sends nothing |
 | connection | a catalog entry of kind `mcp` for persons ("Anbindung"), shown under "Meine Anbindungen" |
 
 ## Development

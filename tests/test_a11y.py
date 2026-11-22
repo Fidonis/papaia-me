@@ -9,15 +9,17 @@ colours. Keyboard use, zoom to 200 % and 320 px width still need a person.
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
-
+import papaia_kit
 import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+from papaia_kit import tokens_dir, ui_dist_dir
+from papaia_kit.ui.tokens import check_contrast, load_pairs, load_tokens
 
 from conftest import World, csrf, sign_in
 from standins.idp import PEOPLE
+
+KIT_VERSION = papaia_kit.__version__
 
 PAGES = [
     "/",
@@ -46,7 +48,7 @@ def check_page(html: str) -> list[str]:  # noqa: PLR0912 - one rule per block
         problems.append("title missing")
     if not doc.find("main"):
         problems.append("main landmark missing")
-    skip = doc.find("a", class_="skip-link")
+    skip = doc.find("a", class_="pk-skip")
     if skip is None or not doc.find(id=skip["href"].lstrip("#")):
         problems.append("skip link missing or broken")
     ids = [el["id"] for el in doc.find_all(attrs={"id": True})]
@@ -105,7 +107,7 @@ def test_every_page_passes_the_automated_checks(client: TestClient, world: World
 
 @pytest.mark.concept("3.4")
 def test_signed_out_and_error_pages_pass_too(client: TestClient) -> None:
-    for path in ["/auth/signed-out"]:
+    for path in ["/_kit/signed-out"]:
         assert check_page(client.get(path).text) == [], path
     r = client.get("/auth/callback", params={"state": "x"})
     assert check_page(r.text) == []
@@ -175,12 +177,12 @@ def test_order_is_changed_with_named_buttons_not_only_by_dragging(
 
 @pytest.mark.concept("3.4")
 def test_pages_work_without_script(client: TestClient, world: World) -> None:
-    """Every action is a plain form; the only script is the theme switch."""
+    """Every action is a plain form; the only script is the kit's optional frame script."""
     sign_in(client, world.idp, "anna")
     for path in PAGES:
         doc = soup(client.get(path).text)
         scripts = [s.get("src") for s in doc.find_all("script")]
-        assert scripts == ["/static/theme.js"], path
+        assert scripts == [f"/_kit/{KIT_VERSION}/js/shell.js"], path
         assert not doc.find_all(attrs={"onclick": True})
         for form in doc.find_all("form"):
             assert form.get("method") in ("get", "post"), path
@@ -188,28 +190,17 @@ def test_pages_work_without_script(client: TestClient, world: World) -> None:
 
 @pytest.mark.concept("3.4")
 def test_focus_is_visible_in_the_stylesheet() -> None:
-    css = (Path(__file__).parents[1] / "src/app/static/app.css").read_text(encoding="utf-8")
+    # The only stylesheet is the kit's (ME-41-A1).
+    css = (ui_dist_dir() / "css" / "papaia-kit.css").read_text(encoding="utf-8")
     assert ":focus-visible" in css
-
-
-def _luminance(hex_colour: str) -> float:
-    rgb = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-
-
-def contrast(a: str, b: str) -> float:
-    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
 
 
 @pytest.mark.concept("3.4")
 def test_text_colours_of_both_themes_reach_aa_contrast() -> None:
-    config = (Path(__file__).parents[1] / "docker/assets/tailwind.config.js").read_text()
-    for theme in ("fidonis-light", "fidonis-dark"):
-        block = config.split(f'"{theme}"', 1)[1].split("}", 1)[0]
-        colours = dict(re.findall(r'"?([a-z0-9-]+)"?:\s*"(#[0-9a-fA-F]{6})"', block))
-        for surface in ("base-100", "base-200"):
-            assert contrast(colours["base-content"], colours[surface]) >= 4.5, theme
-        for role in ("primary", "error", "success", "warning", "info"):
-            assert contrast(colours[role], colours[f"{role}-content"]) >= 4.5, (theme, role)
+    # The colours are the kit's tokens; the kit's own pairs list says which
+    # text sits on which surface, in both themes.
+    tokens = load_tokens(tokens_dir() / "papaia.tokens.json")
+    pairs = load_pairs(tokens_dir() / "contrast-pairs.yaml")
+    results = check_contrast(tokens, pairs)
+    assert results
+    assert [r for r in results if not r.ok] == []

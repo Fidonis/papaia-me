@@ -1,9 +1,9 @@
 {# One fixed template per closed field type; the type was checked against the
    closed set when the registry was read. Nothing here is a dynamic template. #}
-<div class="mt-4">
+<div>
 {% if not fs.field.supported %}
-  <p class="font-medium">{{ fs.title }}</p>
-  <p class="text-sm">{{ _("This setting can only be changed in the module.") }}</p>
+  <p>{{ fs.title }}</p>
+  <p>{{ _("This setting can only be changed in the module.") }}</p>
 {% elif fs.field.type == "boolean" %}
   {% include "fields/boolean.html" %}
 {% elif fs.field.type == "choice" %}
@@ -24,9 +24,9 @@
   {% include "fields/person.html" %}
 {% endif %}
 {% if fs.field.supported and (fs.hint or fs.default_text) %}
-  <p id="{{ fs.id }}-hint" class="mt-1 text-sm">{{ fs.hint }}{% if fs.hint and fs.default_text %} {% endif %}{% if fs.default_text %}<span class="opacity-90">{{ fs.default_text }}</span>{% endif %}</p>
+  <p id="{{ fs.id }}-hint">{{ fs.hint }}{% if fs.hint and fs.default_text %} {% endif %}{% if fs.default_text %}<span>{{ fs.default_text }}</span>{% endif %}</p>
 {% endif %}
 {% if fs.error %}
-  <p id="{{ fs.id }}-error" class="mt-1 text-sm font-medium text-error">{{ fs.error_text }}</p>
+  <p id="{{ fs.id }}-error" class="pk-field-error">{{ fs.error_text }}</p>
 {% endif %}
 </div>

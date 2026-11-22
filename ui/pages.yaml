@@ -1,0 +1,97 @@
+# Pages of Mein Bereich for the page list of the consistency audit
+# (papaia.pages-part/1, contract/pages.md of the kit; MF-03, MF-46).
+#
+# Check with: uv run --locked papaia-kit pages union ui/pages.yaml --out <file>, or
+# through tests/test_shell_pages.py. Every path is a page of this repository;
+# the specimen page /_kit/specimen is required in every part and comes with
+# the kit's interface conformance. Pages of later work (memory, reminders,
+# notifications, connections, delegations, activity) join this list with
+# their pages.
+#
+# signed_off_by: the product owner of Mein Bereich replaces this entry with
+# name and date when signing the list off; until then it names the open
+# sign-off instead of a person.
+format: papaia.pages-part/1
+module: me
+signed_off_by: {name: Sign-off by the product owner pending, date: "2026-11-22"}
+pages:
+  - module: me
+    path: /
+    title_key: me.overview
+    kinds: [liste, zustand]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/m/{module}/{group}"
+    target: group
+    title_key: me.group
+    nav_group: me.settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /data
+    target: data
+    title_key: me.data
+    nav_group: me.more
+    kinds: [tabelle]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /data/export
+    title_key: me.data_export
+    primary_action_key: me.data_export_create
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/export
+    title_key: me.memory_export
+    primary_action_key: me.data_export_create
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /search
+    title_key: me.search
+    nav_group: me.more
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /help
+    title_key: me.help
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /_kit/signed-out
+    title_key: me.signed_out
+    kinds: [zustand]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /_kit/specimen
+    title_key: pk.specimen
+    kinds: [tabelle, liste, formular]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    state: no_access
+    title_key: pk.states.no_access.title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: carla
+leitweg:
+  - name: change_language
+    steps:
+      - {step: 1, action: Kontomenü öffnen und „Sprache“ wählen, path: /}
+      - {step: 2, action: „English“ wählen (303 zurück auf die Seite), path: /}
+  - name: find_a_setting
+    steps:
+      - {step: 1, action: „Suchen“ in der Navigation öffnen, path: /search}
+      - {step: 2, action: Begriff eingeben und den Treffer öffnen, path: "/m/{module}/{group}"}
+  - name: export_my_data
+    steps:
+      - {step: 1, action: „Meine Daten“ öffnen, path: /data}
+      - {step: 2, action: „Alles exportieren“ wählen, path: /data/export}

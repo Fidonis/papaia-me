@@ -154,8 +154,11 @@ def hidden(page: str, name: str) -> str:
 
 
 def csrf(client: TestClient, path: str = "/") -> str:
-    """The CSRF token from the hidden field of a rendered page."""
-    return hidden(client.get(path).text, "csrf_token")
+    """The CSRF token from a hidden field of a rendered page: a form of the page
+    (`csrf_token`) or, where the page has none, a form of the frame (`pk_csrf`);
+    both carry the session's one token."""
+    page = client.get(path).text
+    return hidden(page, "csrf_token" if 'name="csrf_token"' in page else "pk_csrf")
 
 
 def export_zip(client: TestClient) -> Any:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import papaia_kit
 import pytest
 import yaml
 from bs4 import BeautifulSoup
@@ -14,6 +15,8 @@ from fastapi.testclient import TestClient
 
 from conftest import World, sign_in
 from standins.idp import PEOPLE
+
+KIT_VERSION = papaia_kit.__version__
 
 TEMPLATES = Path(__file__).parents[1] / "src" / "app" / "templates"
 HOSTILE = "<script>alert(1)</script><img src=x onerror=alert(2)>\"'&"
@@ -42,7 +45,9 @@ def test_markup_in_declarations_is_shown_as_text(world: World, client: TestClien
         assert "onerror=alert" not in html or "&lt;img" in html
         assert "&lt;script&gt;" in html
         doc = BeautifulSoup(html, "html.parser")
-        assert [s.get("src") for s in doc.find_all("script")] == ["/static/theme.js"]
+        assert [s.get("src") for s in doc.find_all("script")] == [
+            f"/_kit/{KIT_VERSION}/js/shell.js"
+        ]
         assert not doc.find_all("img")
 
 
@@ -125,7 +130,8 @@ def test_security_headers(client: TestClient, world: World) -> None:
     assert "script-src 'self'" in csp and "unsafe-inline" not in csp
     assert "frame-ancestors 'none'" in csp
     assert r.headers["x-content-type-options"] == "nosniff"
-    assert r.headers["referrer-policy"] == "no-referrer"
+    # Only this origin learns the page a form came from (the frame answers 303 back).
+    assert r.headers["referrer-policy"] == "same-origin"
     assert r.headers["cache-control"] == "no-store"
 
 

@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ heading }}{% endblock %}
-{% block content %}{{ self.plain() }}{% endblock %}
-{% block plain %}
-<h1 class="font-brand text-2xl font-bold">{{ heading }}</h1>
-<p class="mt-2">{{ message }}</p>
-<p class="mt-4"><a class="link" href="/">{{ _("Back to the overview") }}</a></p>
+{% block content %}
+<p>{{ message }}</p>
+<p><a href="/">{{ _("Back to the overview") }}</a></p>
 {% endblock %}

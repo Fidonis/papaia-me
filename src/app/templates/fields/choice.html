@@ -1,16 +1,16 @@
 {% if fs.radios %}
 <fieldset>
-  <legend class="font-medium">{{ fs.title }}</legend>
+  <legend>{{ fs.title }}</legend>
   {% for option, checked in fs.rows %}
-  <div class="mt-1 flex items-center gap-2">
-    <input type="radio" class="radio radio-sm" id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+  <div>
+    <input type="radio"  id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
     <label for="{{ fs.id }}-{{ option.value }}">{{ t(option.title) }}</label>
   </div>
   {% endfor %}
 </fieldset>
 {% else %}
-<label for="{{ fs.id }}" class="block font-medium">{{ fs.title }}</label>
-<select id="{{ fs.id }}" name="{{ fs.name }}" class="select select-bordered select-sm mt-1 w-full max-w-sm"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+<label for="{{ fs.id }}">{{ fs.title }}</label>
+<select id="{{ fs.id }}" name="{{ fs.name }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
   <option value="">{{ _("Please choose") }}</option>
   {% for option, selected in fs.rows %}
   <option value="{{ option.value }}"{% if selected %} selected{% endif %}>{{ t(option.title) }}</option>

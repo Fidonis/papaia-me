@@ -10,9 +10,10 @@ knows neither sessions nor HTTP, so every way to an export builds the same file.
 The archive goes to the caller chunk by chunk through a small buffer; nothing
 touches the disk and the archive never claims to be complete when it is not.
 
-The memory export takes the category `memory_entries` from the export of every
-module whose summary names that category (`tables.<category>` of the export,
-where the category id is the table's name) and nothing else of it.
+The memory export takes the table `memory_entries` from the export of every
+module whose summary names the memory, as the category `memory_entries` (the
+table's name) or `memory` (contract version 2, the assistant), and nothing else
+of it.
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ from app.core.modules import Malformed, ModuleClient, gather_exports, parse_json
 from app.core.registry import Registry
 
 MEMORY_CATEGORY = "memory_entries"
+# Summary categories that hold the memory: the table's name, or `memory` (version 2).
+MEMORY_CATEGORIES = (MEMORY_CATEGORY, "memory")
 README = "LIESMICH.txt"
 INDEX = "index.json"
 # The client's result of a module export -> (status in the archive, reason).
@@ -255,7 +258,7 @@ async def memory_export(
     holders = [
         s.module
         for s in summaries
-        if s.state == "ok" and any(c.id == MEMORY_CATEGORY for c in s.categories)
+        if s.state == "ok" and any(c.id in MEMORY_CATEGORIES for c in s.categories)
     ]
     modules: list[dict[str, Any]] = []
     for module in holders:

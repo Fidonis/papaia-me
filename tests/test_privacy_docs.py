@@ -25,7 +25,7 @@ import pytest
 import yaml
 
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
-from app.routers import activity, auth, data, groups, notifications, pages
+from app.routers import activity, auth, data, groups, memory, notifications, pages
 from prefs import main as prefs_main
 from prefs import model as prefs_model
 
@@ -126,10 +126,14 @@ def _audited_operations() -> set[str]:
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if not isinstance(node, ast.Call):
                     continue
+                name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 for keyword in node.keywords:
+                    # `operate_item(operation=...)` names the item operation of the module
+                    # call; its audit row is `me.<operation>` (documented in the text).
+                    if name == "operate_item":
+                        continue
                     if keyword.arg == "operation" and isinstance(keyword.value, ast.Constant):
                         found.add(str(keyword.value.value))
-                name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 # Service.check(request, "<operation>", effect): refusals of the check chain.
                 operation = node.args[1] if name == "check" and len(node.args) >= 2 else None
                 if isinstance(operation, ast.Constant) and isinstance(operation.value, str):
@@ -165,6 +169,7 @@ def _area_paths() -> set[str]:
             auth.router,
             data.router,
             groups.router,
+            memory.router,
             pages.router,
             notifications.router,
         )

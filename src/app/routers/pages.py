@@ -28,6 +28,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core import states
 from app.core.fields import editable, form_name, parse_form
+from app.core.memory import is_memory
 from app.core.modules import (
     ITEM_ID,
     GroupView,
@@ -96,7 +97,8 @@ async def _load(
     registry = registry_of(request)
     module = registry.module(module_name)
     group = module.group(group_id) if module else None
-    if module is None or group is None:
+    if module is None or group is None or is_memory(group):
+        # The memory has its own page and no second way to change it (MF-14).
         return not_found_page(request)
     view = await client_of(request).read(session, module, dt.date.today())
     remember(session, view)
@@ -434,6 +436,10 @@ def _item_text(gv: GroupView, item: Item, lang: str) -> list[tuple[str, str]]:
 async def group_page(request: Request, module_name: str, group_id: str) -> Response:
     session = require_session(request)
     _ = translator(request)
+    module = registry_of(request).module(module_name)
+    group = module.group(group_id) if module else None
+    if module is not None and group is not None and is_memory(group):
+        return RedirectResponse("/memory", 303)
     loaded = await _load(request, session, module_name, group_id)
     if isinstance(loaded, Response):
         return loaded
@@ -496,7 +502,13 @@ def _outcome(
 
 
 def _offer_undo(session: Session, gv: GroupView, token: str | None) -> str | None:
-    """Keep a version 2 undo token for this session within its window (MF-21)."""
+    return offer_undo(session, gv.module.module, gv.key, token)
+
+
+def offer_undo(session: Session, module_name: str, key: str, token: str | None) -> str | None:
+    """Keep a version 2 undo token for this session within its window (MF-21).
+
+    `key` is `<module>/<group>`: after the undo the person is led back to its page."""
     for known, (_m, _k, at) in list(session.undo_tokens.items()):
         if not states.within_window(at):
             del session.undo_tokens[known]
@@ -504,7 +516,7 @@ def _offer_undo(session: Session, gv: GroupView, token: str | None) -> str | Non
         return None
     while len(session.undo_tokens) >= UNDO_TOKENS_MAX:
         del session.undo_tokens[next(iter(session.undo_tokens))]
-    session.undo_tokens[token] = (gv.module.module, gv.key, states.now())
+    session.undo_tokens[token] = (module_name, key, states.now())
     return token
 
 

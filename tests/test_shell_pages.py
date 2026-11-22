@@ -41,6 +41,7 @@ from app.routers import (
     delegations,
     groups,
     kit,
+    memory,
     notifications,
     pages,
 )
@@ -655,7 +656,18 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
     assert part["module"] == "me"
     known = {
         shape(r.path)
-        for m in (activity, auth, connections, data, delegations, groups, kit, notifications, pages)
+        for m in (
+            activity,
+            auth,
+            connections,
+            data,
+            delegations,
+            groups,
+            kit,
+            memory,
+            notifications,
+            pages,
+        )
         for r in m.router.routes
         if hasattr(r, "path")
     }

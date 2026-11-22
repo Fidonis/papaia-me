@@ -39,7 +39,7 @@
       <td>
         {% if r.page %}
           {{ _("You delete these entries on their own page.") }}
-          <a href="/m/{{ module.module }}/{{ r.page.id }}">{{ _("Open “%(page)s”") | format(page=t(r.page.title)) }}</a>
+          <a href="{{ '/memory' if r.page.role == 'memory' else '/m/' ~ module.module ~ '/' ~ r.page.id }}">{{ _("Open “%(page)s”") | format(page=t(r.page.title)) }}</a>
         {% elif r.mode == "self" %}
           {{ _("You can delete this data yourself.") }}
           {% if r.erasable %}
@@ -58,7 +58,7 @@
       </td>
       <td>
         {% if r.page %}
-          <a href="/m/{{ module.module }}/{{ r.page.id }}">{{ _("Correct") }}</a>
+          <a href="{{ '/memory' if r.page.role == 'memory' else '/m/' ~ module.module ~ '/' ~ r.page.id }}">{{ _("Correct") }}</a>
         {% else %}
           <a href="{{ base }}/request?kind=rectification">{{ _("Request correction") }}</a>
         {% endif %}

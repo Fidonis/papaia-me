@@ -62,6 +62,8 @@ class NavGroup:
     module: str
     group: str
     title: str
+    # The page of the group: its own for a group with a role that has one (MF-14).
+    href: str = ""
 
 
 def safe_next(raw: str | None) -> str:
@@ -141,7 +143,9 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         if m.module in hidden:
             continue
         for g in m.groups:
-            out.append(NavGroup(m.module, g.id, f"{pick(m.title, lang)}: {pick(g.title, lang)}"))
+            title = f"{pick(m.title, lang)}: {pick(g.title, lang)}"
+            href = "/memory" if g.role == "memory" and g.collection else f"/m/{m.module}/{g.id}"
+            out.append(NavGroup(m.module, g.id, title, href))
     return out
 
 
@@ -156,7 +160,7 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
         {"label": _("Notifications"), "href": "/notifications"},
     ]
     rows += [
-        {"label": shell.label(item.title, item.group), "href": f"/m/{item.module}/{item.group}"}
+        {"label": shell.label(item.title, item.group), "href": item.href}
         for item in nav(registry, session, lang)
     ][: MAX_NAV_ROWS - 1]
     groups: list[dict[str, Any]] = [{"label": _("Settings"), "items": rows}]

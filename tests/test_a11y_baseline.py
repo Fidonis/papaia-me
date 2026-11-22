@@ -487,7 +487,7 @@ def test_channel_order_changes_with_buttons_and_the_keyboard(
     kb.tab_to_named("Gespräch mit Assistant nach oben")
     kb.enter()
     message_in_focus(kb)
-    labels = [lab.get_text(strip=True) for lab in kb.page.select("fieldset ol li label")]
+    labels = [lab.get_text(strip=True) for lab in kb.page.select("fieldset ul.pk-list li label")]
     assert labels[:2] == ["Gespräch mit Assistant", "E-Mail"]
     kb.tab_to(lambda el: el.name == "button" and el.get("value") == "save")
     kb.enter()

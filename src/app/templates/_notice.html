@@ -1,4 +1,4 @@
-{# One message: pattern 8 in three parts for an error, else a status line (patterns 3, 4).
+{# One message: pattern 8 in three parts for an error, else a toned status line (patterns 3, 4).
    With `focus` it is the message of the last action and takes the focus (ME-42-A2). #}
 {% from "pk/components.html" import icon as pk_icon %}
 {% set f = focus is defined and focus %}
@@ -10,5 +10,9 @@
   {% if n.correlation_id %}<p data-pk-part="id">{{ reference_label }}: <code>{{ n.correlation_id }}</code></p>{% endif %}
 </div>
 {% else %}
-<div role="status"{% if f %} id="notice" tabindex="-1" autofocus{% endif %}><p>{{ n.what }}{% if n.consequence %} {{ n.consequence }}{% endif %}</p></div>
+{% set tone = "success" if n.kind == "success" else "info" %}
+<div class="pk-alert" role="status" data-pk-tone="{{ tone }}"{% if f %} id="notice" tabindex="-1" autofocus{% endif %}>
+  {{ pk_icon("circle-check" if tone == "success" else "info") }}
+  <p class="pk-message-text">{{ n.what }}{% if n.consequence %} {{ n.consequence }}{% endif %}</p>
+</div>
 {% endif %}

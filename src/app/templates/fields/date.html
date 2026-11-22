@@ -1,3 +1,6 @@
-<label for="{{ fs.id }}">{{ fs.title }}</label>
-<input type="date"  id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-{% if fs.field.max_days is not none %}<span>{{ _("at most %(n)s days ahead") | format(n=fs.field.max_days) }}</span>{% endif %}
+<div class="pk-field">
+  <label for="{{ fs.id }}">{{ fs.title }}</label>
+  <input type="date" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+  {% if fs.field.max_days is not none %}<p id="{{ fs.id }}-limit">{{ _("at most %(n)s days ahead") | format(n=fs.field.max_days) }}</p>{% endif %}
+  {% include "_field_notes.html" %}
+</div>

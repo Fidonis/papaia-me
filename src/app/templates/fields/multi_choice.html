@@ -1,9 +1,7 @@
-<fieldset>
+<fieldset class="pk-field" id="{{ fs.id }}"{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}>
   <legend>{{ fs.title }}</legend>
   {% for option, checked in fs.rows %}
-  <div>
-    <input type="checkbox"  id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-    <label for="{{ fs.id }}-{{ option.value }}">{{ t(option.title) }}</label>
-  </div>
+  <label for="{{ fs.id }}-{{ option.value }}"><input type="checkbox" id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}> {{ t(option.title) }}</label>
   {% endfor %}
+  {% include "_field_notes.html" %}
 </fieldset>

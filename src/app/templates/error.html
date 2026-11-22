@@ -1,12 +1,26 @@
 {% extends "base.html" %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
+{# Pattern 8 and the state pages "Nicht gefunden" and "Fehler" in the kit's state layout
+   (MF-08, MF-44): symbol, what happened, what to do, the id, and one way back. The frame
+   holds the heading; without a session the plain page is the state layout itself. #}
+{% from "pk/components.html" import icon as pk_icon %}
+{% set inner %}
 {% if notice is defined and notice %}
 {% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
 {% else %}
+{{ pk_icon(symbol if symbol is defined and symbol else "circle-x", size="lg") }}
 <p>{{ message }}</p>
 {% if todo is defined and todo %}<p>{{ todo }}</p>{% endif %}
 {% if correlation_id is defined and correlation_id %}<p data-pk-part="id">{{ reference_label }}: <code>{{ correlation_id }}</code></p>{% endif %}
 {% endif %}
-<p><a href="/">{{ _("Back to the overview") }}</a></p>
+<p><a class="pk-btn" data-pk-variant="secondary" href="/">{{ _("Back to the overview") }}</a></p>
+{% endset %}
+{% if session %}
+<div class="pk-state-page">
+{{ inner }}
+</div>
+{% else %}
+{{ inner }}
+{% endif %}
 {% endblock %}

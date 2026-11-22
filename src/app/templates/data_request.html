@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if kind == "erasure" %}{{ _("Request deletion") }}{% else %}{{ _("Request correction") }}{% endif %}{% endblock %}
 {% block content %}
-<dl class="pk-confirm">
+<dl class="pk-dl">
   <dt>{{ _("Module of the request") }}</dt><dd>{{ module_title }}</dd>
   <dt>{{ _("Category") }}</dt><dd>{{ category }}</dd>
 </dl>
@@ -11,11 +11,13 @@
 <form method="post" action="{{ action }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="kind" value="{{ kind }}">
-  <label for="note">{{ _("Note (optional)") }}</label>
-  <textarea id="note" name="note" class="pk-input" rows="4" cols="60" maxlength="{{ note_max }}"></textarea>
-  <div class="pk-dialog-actions">
-    <a class="pk-btn" data-pk-variant="secondary" href="{{ back }}">{{ _("Cancel") }}</a>
+  <div class="pk-field">
+    <label for="note">{{ _("Note (optional)") }}</label>
+    <textarea id="note" name="note" rows="4" maxlength="{{ note_max }}"></textarea>
+  </div>
+  <div class="pk-form-actions">
     <button type="submit" class="pk-btn" data-pk-variant="primary">{% if kind == "erasure" %}{{ _("Request deletion") }}{% else %}{{ _("Request correction") }}{% endif %}</button>
+    <a class="pk-btn" data-pk-variant="secondary" href="{{ back }}">{{ _("Cancel") }}</a>
   </div>
 </form>
 {% else %}

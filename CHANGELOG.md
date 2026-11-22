@@ -175,6 +175,19 @@ semantic versioning.
 
 ### Changed
 
+- Settings, confirmation and state pages use the kit's form components
+  (MF-44, patterns 2, 4, 5 and 8): every setting is a kit field with label or
+  legend, hint ("Standard: …") and error linked through `aria-describedby`;
+  groups are fieldsets with a legend, the ordered choice is a list with the
+  symbol buttons "nach oben" / "nach unten" (names unchanged, ME-42-A5), the
+  person search one inline row, the form actions one primary button. The head
+  of a group names module and data class as a description list; entries are
+  list rows with "Weitere Aktionen", the empty state, notices, the undo toast,
+  not found, error and fresh sign-in pages follow the kit's layouts.
+  Connections, delegations and activity use the same rows, cards and empty
+  states. `make design` covers `/notifications`, `/delegations` and
+  `/integrations` too; `ui/design-known.yaml` is empty.
+
 - Kit 0.2.0 (design layer, component macros, design checks) replaces 0.1.5:
   wheel under `vendor/papaia-kit/0.2.0/`, `kit.lock`, `uv.lock`, the image's
   requirements and label. The area's Jinja2 environment offers the kit's

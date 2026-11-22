@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ _(action_label) }}{% endblock %}
 {% block content %}
+{% from "pk/components.html" import icon as pk_icon %}
 {% if memory %}
 <p>{{ _("The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored.") }}</p>
 {% else %}
 <p>{{ _("The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored.") }}</p>
 {% endif %}
 {% if ticket %}
-<div role="status"><p>{{ _("You signed in again. The export starts only when you confirm it.") }}</p></div>
+<div class="pk-alert" role="status" data-pk-tone="info">
+  {{ pk_icon("info") }}
+  <p class="pk-message-text">{{ _("You signed in again. The export starts only when you confirm it.") }}</p>
+</div>
 {% endif %}
 <p>{{ _("An export needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first.") }}</p>
 <form method="post" action="{{ run }}">
@@ -15,7 +19,9 @@
   {% if ticket %}
   <input type="hidden" name="ticket" value="{{ ticket }}">
   {% endif %}
-  <button class="pk-btn" data-pk-variant="primary">{{ _("Create the export") }}</button>
-  <a class="pk-btn" data-pk-variant="secondary" href="{{ cancel }}">{{ _("Cancel") }}</a>
+  <div class="pk-form-actions">
+    <button class="pk-btn" data-pk-variant="primary">{{ pk_icon("download") }}{{ _("Create the export") }}</button>
+    <a class="pk-btn" data-pk-variant="secondary" href="{{ cancel }}">{{ _("Cancel") }}</a>
+  </div>
 </form>
 {% endblock %}

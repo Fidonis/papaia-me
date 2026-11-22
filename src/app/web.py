@@ -225,6 +225,10 @@ def render(
     primary = values.pop("primary", None)
     context: dict[str, Any] = {
         "lang": lang,
+        # The kit's macros (`import "pk/components.html" as pk with context`) read the
+        # language for their fixed texts; they get no form token, because the area's
+        # forms carry their own field `csrf_token`.
+        "pk_lang": lang,
         "_": _,
         "t": lambda text: pick(text, lang),
         "data_class_title": data_class_title,
@@ -309,4 +313,5 @@ def not_found_page(request: Request) -> HTMLResponse:
         message=text,
         todo=todo,
         correlation_id=correlation_id,
+        symbol="search",
     )

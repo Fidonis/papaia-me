@@ -1,20 +1,23 @@
 {# A person is chosen from the module's own answer, never typed in (contract 3.3).
-   Without script: the search is a button of this same form; the result is a list
-   of radio buttons, its count is read out through role="status". #}
-<fieldset id="{{ fs.id }}"{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}>
+   Without script: the search is a button of this same form, in one row with the
+   query; the result is a list of radio buttons, its count is read out through
+   role="status". #}
+{% from "pk/components.html" import icon as pk_icon %}
+<fieldset class="pk-field" id="{{ fs.id }}"{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}>
   <legend>{{ fs.title }}{% if fs.required %} ({{ _("required") }}){% endif %}</legend>
   <label for="{{ fs.id }}-q">{{ _("Search by name (at least 2 characters)") }}</label>
-  <div>
+  <div class="pk-inline">
     <input id="{{ fs.id }}-q" name="{{ fs.name }}.q" type="search" value="{{ fs.search.query if fs.search else '' }}" maxlength="64" autocomplete="off"{% if fs.required %} aria-required="true"{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-    <button type="submit" class="pk-btn" data-pk-variant="secondary" name="_action" value="search:{{ fs.field.key }}"{% if fs.disabled %} disabled{% endif %}>{{ _("Search") }}</button>
+    <button type="submit" class="pk-btn" data-pk-variant="secondary" name="_action" value="search:{{ fs.field.key }}"{% if fs.disabled %} disabled{% endif %}>{{ pk_icon("search") }}{{ _("Search") }}</button>
   </div>
   <p id="{{ fs.id }}-found" role="status">{{ fs.search_text }}</p>
   {% if fs.search and fs.search.persons %}
-  <fieldset>
+  <fieldset class="pk-field" role="radiogroup">
     <legend>{{ _("Choose a person") }}</legend>
     {% for person in fs.search.persons %}
-    <label><input type="radio" name="{{ fs.name }}" value="{{ person.id }}" id="{{ fs.id }}-{{ loop.index }}"{% if person.id == fs.value %} checked{% endif %}{% if fs.required %} required{% endif %}{% if fs.disabled %} disabled{% endif %}> {{ person.display }}</label>
+    <label for="{{ fs.id }}-{{ loop.index }}"><input type="radio" name="{{ fs.name }}" value="{{ person.id }}" id="{{ fs.id }}-{{ loop.index }}"{% if person.id == fs.value %} checked{% endif %}{% if fs.required %} required{% endif %}{% if fs.disabled %} disabled{% endif %}> {{ person.display }}</label>
     {% endfor %}
   </fieldset>
   {% endif %}
+  {% include "_field_notes.html" %}
 </fieldset>

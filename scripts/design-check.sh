@@ -2,8 +2,8 @@
 # Design check of Mein Bereich with the kit's browser tool (PLT-83, oberfl 3.8).
 #
 # Serves the area with the stand-ins of the tests on 127.0.0.1 (tests/design_serve.py),
-# runs `pk-conform --design` of the kit on the overview and the settings page
-# /groups/platform in both themes, and lets scripts/check_design.py decide with
+# runs `pk-conform --design` of the kit on the pages of check_design.DESIGN_PAGES
+# (overview, settings, entry lists) in both themes, and lets scripts/check_design.py decide with
 # ui/design-known.yaml. Known accessibility findings come from ui/a11y-known.yaml.
 #
 # Usage: scripts/design-check.sh KIT_DIR PORT REPORT

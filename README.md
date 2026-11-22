@@ -494,7 +494,8 @@ empty.
 
 The design check of the kit (`pk-conform --design`: fonts, spacing scale,
 target gaps, primary actions, line length, reflow and axe) runs on the
-overview and the settings page `/groups/platform` in both themes at 1440, 390
+overview, the settings pages `/groups/platform` and `/notifications` and the
+entry lists `/delegations` and `/integrations` in both themes at 1440, 390
 and 320 px. `make design KIT=<kit checkout>` serves the area with the
 stand-ins of the tests on `127.0.0.1` (`tests/design_serve.py`, Anna signed in),
 runs the kit's tool from a checkout of the kit at the commit in `kit.lock`

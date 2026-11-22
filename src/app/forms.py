@@ -89,6 +89,8 @@ class FieldState:
     @property
     def describedby(self) -> str:
         ids = []
+        if self.field.type == "date" and self.field.max_days is not None:
+            ids.append(f"{self.id}-limit")
         if self.hint or self.default_text:
             ids.append(f"{self.id}-hint")
         if self.error:

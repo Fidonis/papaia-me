@@ -66,6 +66,10 @@ class NavGroup:
     href: str = ""
 
 
+# Collections with a role that has a page of its own (MF-14, MF-15).
+OWN_PAGES = {"memory": "/memory", "reminders": "/reminders"}
+
+
 def safe_next(raw: str | None) -> str:
     """A same-origin path to return to, else `/`."""
     if not raw or not raw.startswith("/") or raw.startswith("//"):
@@ -144,7 +148,8 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
             continue
         for g in m.groups:
             title = f"{pick(m.title, lang)}: {pick(g.title, lang)}"
-            href = "/memory" if g.role == "memory" and g.collection else f"/m/{m.module}/{g.id}"
+            href = OWN_PAGES.get(g.role or "", "") if g.collection else ""
+            href = href or f"/m/{m.module}/{g.id}"
             out.append(NavGroup(m.module, g.id, title, href))
     return out
 

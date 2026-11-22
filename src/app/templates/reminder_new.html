@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _("New reminder") }}{% endblock %}
+{% block content %}
+{% from "_reminder.html" import said, fields with context %}
+{# ME-48: a reminder from a plain form, without any language model. "Check the time"
+   names the weekday before anything is sent (EW-02); "Create" sends it to the module. #}
+{% if notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+<form method="post" action="/reminders/new" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
+  {{ fields(edit, errors, text_max, days, quick) }}
+  {% if sentence %}
+  <p data-when-sentence role="status">{{ said(sentence) }}</p>
+  {% endif %}
+  <div class="pk-form-actions">
+    <button type="submit" class="pk-btn" data-pk-variant="primary" name="_step" value="save">{{ _("Create") }}</button>
+    <button type="submit" class="pk-btn" data-pk-variant="secondary" name="_step" value="check">{{ _("Check the time") }}</button>
+    <a class="pk-btn" data-pk-variant="secondary" href="/reminders">{{ cancel_label }}</a>
+  </div>
+</form>
+{% endblock %}

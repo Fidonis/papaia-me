@@ -1113,3 +1113,237 @@ msgstr "Die Zahl der Einträge hat sich inzwischen geändert."
 
 msgid "Check the number and confirm again."
 msgstr "Prüfen Sie die Zahl und bestätigen Sie erneut."
+
+msgid "Reminders"
+msgstr "Erinnerungen"
+
+msgid "No connected module keeps reminders for you."
+msgstr "Kein angebundenes Modul führt Erinnerungen für Sie."
+
+msgid "This reminder no longer exists."
+msgstr "Diese Erinnerung gibt es nicht mehr."
+
+msgid "To the list of your reminders"
+msgstr "Zur Liste Ihrer Erinnerungen"
+
+msgid "What %(module)s reminds you of: planned, waiting for you, done or cancelled."
+msgstr "Woran %(module)s Sie erinnert: geplant, wartend, erledigt oder abgesagt."
+
+msgid "New reminder"
+msgstr "Neue Erinnerung"
+
+msgid "You have no reminders planned."
+msgstr "Sie haben keine Erinnerungen geplant."
+
+msgid "Planned"
+msgstr "Geplant"
+
+msgid "Waiting for your confirmation"
+msgstr "Wartet auf Ihre Bestätigung"
+
+msgid "Done or cancelled"
+msgstr "Erledigt oder abgesagt"
+
+msgid "None."
+msgstr "Keine."
+
+msgid "Renew authorisation"
+msgstr "Vollmacht erneuern"
+
+msgid "Call off"
+msgstr "Absagen"
+
+msgid "Call off reminder?"
+msgstr "Erinnerung absagen?"
+
+msgid "Call off reminder"
+msgstr "Erinnerung absagen"
+
+msgid "“%(reminder)s” will be called off."
+msgstr "„%(reminder)s“ wird abgesagt."
+
+msgid "All future dates will be called off."
+msgstr "Alle künftigen Termine werden abgesagt."
+
+msgid "You can restore it afterwards."
+msgstr "Sie können sie danach wiederherstellen."
+
+msgid "Done"
+msgstr "Erledigt"
+
+msgid "Again in one hour"
+msgstr "In einer Stunde erneut"
+
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+msgid "Show all reminders"
+msgstr "Alle Erinnerungen zeigen"
+
+msgid "What should I remind you of?"
+msgstr "Woran soll ich Sie erinnern?"
+
+msgid "When?"
+msgstr "Wann?"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Time"
+msgstr "Uhrzeit"
+
+msgid "Repeat"
+msgstr "Wiederholen"
+
+msgid "Do not repeat"
+msgstr "Nicht wiederholen"
+
+msgid "Every day"
+msgstr "Jeden Tag"
+
+msgid "Every working day, Monday to Friday"
+msgstr "Jeden Werktag, Montag bis Freitag"
+
+msgid "Every week on"
+msgstr "Jede Woche am"
+
+msgid "Every month on day"
+msgstr "Jeden Monat am Tag"
+
+msgid "Weekdays"
+msgstr "Wochentage"
+
+msgid "Day of the month"
+msgstr "Tag im Monat"
+
+msgid "At the date and time below"
+msgstr "Am Datum und zur Uhrzeit unten"
+
+msgid "In 1 hour"
+msgstr "In 1 Stunde"
+
+msgid "Tomorrow 9:00"
+msgstr "Morgen 9:00"
+
+msgid "Next Monday 9:00"
+msgstr "Nächster Montag 9:00"
+
+msgid "Monday"
+msgstr "Montag"
+
+msgid "Tuesday"
+msgstr "Dienstag"
+
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+msgid "Thursday"
+msgstr "Donnerstag"
+
+msgid "Friday"
+msgstr "Freitag"
+
+msgid "Saturday"
+msgstr "Samstag"
+
+msgid "Sunday"
+msgstr "Sonntag"
+
+msgid "Every month on day %(day)s"
+msgstr "Jeden Monat am %(day)s."
+
+msgid "%(days)s and %(last)s"
+msgstr "%(days)s und %(last)s"
+
+msgid "Every %(days)s"
+msgstr "Jeden %(days)s"
+
+msgid "Checked about every 5 minutes."
+msgstr "Geprüft wird etwa alle 5 Minuten."
+
+msgid "Comes on %(when)s"
+msgstr "Kommt am %(when)s"
+
+msgid "Held because the authorisation is missing."
+msgstr "Angehalten, weil die Vollmacht fehlt."
+
+msgid "Being delivered right now."
+msgstr "Wird gerade zugestellt."
+
+msgid "Delivered on %(when)s via %(channel)s"
+msgstr "Zugestellt am %(when)s über %(channel)s"
+
+msgid "Delivered on %(when)s"
+msgstr "Zugestellt am %(when)s"
+
+msgid "Delivered."
+msgstr "Zugestellt."
+
+msgid "Done."
+msgstr "Erledigt."
+
+msgid "Cancelled."
+msgstr "Abgesagt."
+
+msgid "Did not happen by %(when)s"
+msgstr "Nicht eingetreten bis %(when)s"
+
+msgid "State unknown. Open the reminder in %(module)s."
+msgstr "Zustand unbekannt. Öffnen Sie die Erinnerung in %(module)s."
+
+msgid "Delivered late; was due on %(when)s."
+msgstr "Verspätet zugestellt; fällig war %(when)s."
+
+msgid "Created. It comes on %(when)s."
+msgstr "Angelegt. Sie kommt am %(when)s."
+
+msgid "Changed. It now comes on %(when)s."
+msgstr "Geändert. Sie kommt jetzt am %(when)s."
+
+msgid "It comes again on %(when)s."
+msgstr "Sie kommt erneut am %(when)s."
+
+msgid "Marked as done."
+msgstr "Als erledigt markiert."
+
+msgid "Restored. It is planned again."
+msgstr "Wiederhergestellt. Sie ist wieder geplant."
+
+msgid "Please enter what the assistant should remind you of."
+msgstr "Bitte geben Sie ein, woran Assistant Sie erinnern soll."
+
+msgid "Please choose a time."
+msgstr "Bitte wählen Sie einen Zeitpunkt."
+
+msgid "Please choose a time in the future."
+msgstr "Bitte wählen Sie einen Zeitpunkt in der Zukunft."
+
+msgid "Please choose a time within the next %(days)s days."
+msgstr "Bitte wählen Sie einen Zeitpunkt innerhalb der nächsten %(days)s Tage."
+
+msgid "Please choose at least one weekday."
+msgstr "Bitte wählen Sie mindestens einen Wochentag."
+
+msgid "Please choose a day from 1 to 31."
+msgstr "Bitte wählen Sie einen Tag von 1 bis 31."
+
+msgid "The assistant refused this reminder. Nothing was saved."
+msgstr "Assistant hat diese Erinnerung abgelehnt. Es wurde nichts gespeichert."
+
+msgid "This reminder was changed elsewhere in the meantime."
+msgstr "Diese Erinnerung wurde inzwischen an anderer Stelle geändert."
+
+msgid "Check the reminder and try again."
+msgstr "Prüfen Sie die Erinnerung und versuchen Sie es erneut."
+
+msgid "This is no longer possible for this reminder. Nothing was saved."
+msgstr "Das ist für diese Erinnerung nicht mehr möglich. Es wurde nichts gespeichert."
+
+msgid "That is %(when)s."
+msgstr "Das ist %(when)s."
+
+msgid "Create"
+msgstr "Anlegen"
+
+msgid "Check the time"
+msgstr "Zeitpunkt prüfen"

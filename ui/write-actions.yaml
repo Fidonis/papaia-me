@@ -127,6 +127,54 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: reminder_create
+    method: POST
+    path: /reminders/new
+    operation: create
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_update
+    method: POST
+    path: "/reminders/{reminder_id}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_cancel
+    method: POST
+    path: "/reminders/{reminder_id}/cancel"
+    operation: end
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: reminder_done
+    method: POST
+    path: "/reminders/{reminder_id}/done"
+    operation: end
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_snooze
+    method: POST
+    path: "/reminders/{reminder_id}/snooze"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_restore
+    method: POST
+    path: "/reminders/{reminder_id}/restore"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
   - id: data_erase
     method: POST
     path: "/data/{module_name}/{category_id}/erase"

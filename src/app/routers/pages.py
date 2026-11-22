@@ -39,6 +39,7 @@ from app.core.modules import (
     form_key_fits,
 )
 from app.core.registry import Module, Registry
+from app.core.reminders import is_reminders
 from app.core.states import Notice
 from app.core.summary import sentence
 from app.core.tasks import my_tasks
@@ -97,8 +98,9 @@ async def _load(
     registry = registry_of(request)
     module = registry.module(module_name)
     group = module.group(group_id) if module else None
-    if module is None or group is None or is_memory(group):
-        # The memory has its own page and no second way to change it (MF-14).
+    if module is None or group is None or is_memory(group) or is_reminders(group):
+        # The memory and the reminders have their own pages and no second way to
+        # change them (MF-14, MF-15).
         return not_found_page(request)
     view = await client_of(request).read(session, module, dt.date.today())
     remember(session, view)
@@ -440,6 +442,8 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     group = module.group(group_id) if module else None
     if module is not None and group is not None and is_memory(group):
         return RedirectResponse("/memory", 303)
+    if module is not None and group is not None and is_reminders(group):
+        return RedirectResponse("/reminders", 303)
     loaded = await _load(request, session, module_name, group_id)
     if isinstance(loaded, Response):
         return loaded

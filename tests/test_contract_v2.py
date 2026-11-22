@@ -698,7 +698,7 @@ def test_an_item_is_created_in_a_v2_collection_from_its_page(
     ("code", "text"),
     [
         ("conflict", "Laden Sie die Seite neu"),
-        ("undo_expired", "Rückgängig ist nicht mehr möglich"),
+        ("undo_expired", "nicht mehr rückgängig"),
     ],
 )
 def test_a_refused_v2_write_tells_what_to_do(world: World, code: str, text: str) -> None:

@@ -50,6 +50,9 @@ msgstr "Datenklasse:"
 msgid "Default: %(value)s"
 msgstr "Standard: %(value)s"
 
+msgid "Done."
+msgstr "Erledigt."
+
 msgid "Down"
 msgstr "Nach unten"
 
@@ -115,6 +118,12 @@ msgstr "Keine Einträge."
 msgid "No list of further services was provided; the overview may still be incomplete."
 msgstr "Es liegt keine Liste weiterer Dienste vor; die Übersicht kann trotzdem unvollständig sein."
 
+msgid "Not allowed"
+msgstr "Nicht erlaubt"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
 msgid "Nothing set yet."
 msgstr "Noch nichts eingestellt."
 
@@ -166,6 +175,9 @@ msgstr "Auf Standard zurücksetzen"
 
 msgid "Save"
 msgstr "Speichern"
+
+msgid "Saved."
+msgstr "Gespeichert."
 
 msgid "Scheduled"
 msgstr "Geplant"
@@ -219,11 +231,26 @@ msgstr "Das Formular ist abgelaufen. Bitte die Seite neu laden."
 msgid "The fresh sign-in could not be confirmed. Nothing was changed."
 msgstr "Die erneute Anmeldung konnte nicht bestätigt werden. Es wurde nichts geändert."
 
+msgid "The module answered in a form this area cannot read. The group is shown read-only."
+msgstr "Das Modul hat in einer Form geantwortet, die dieser Bereich nicht lesen kann. Die Gruppe wird nur angezeigt."
+
+msgid "The module did not allow this change. Nothing was saved."
+msgstr "Das Modul hat diese Änderung nicht erlaubt. Es wurde nichts gespeichert."
+
+msgid "The module did not answer. Nothing was saved; please try again later."
+msgstr "Das Modul hat nicht geantwortet. Es wurde nichts gespeichert; bitte später erneut versuchen."
+
 msgid "The module offered more than it declared at installation. That part is not offered here."
 msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Dieser Teil wird hier nicht angeboten."
 
 msgid "This change was already sent with other content. Nothing was saved. Reload the page and try again."
 msgstr "Diese Änderung wurde schon mit anderem Inhalt gesendet. Es wurde nichts gespeichert. Laden Sie die Seite neu und versuchen Sie es noch einmal."
+
+msgid "The change can no longer be undone. Nothing was changed."
+msgstr "Die Änderung lässt sich nicht mehr rückgängig machen. Es wurde nichts geändert."
+
+msgid "The module refused the change. Nothing was saved."
+msgstr "Das Modul hat die Änderung abgelehnt. Es wurde nichts gespeichert."
 
 msgid "The module rejected the value (code: %(code)s)."
 msgstr "Das Modul hat den Wert abgelehnt (Code: %(code)s)."
@@ -246,6 +273,9 @@ msgstr "Es gibt nichts rückgängig zu machen."
 msgid "These services also keep data about you but are not connected to this area. Information about them is given by the data protection officer."
 msgstr "Diese Dienste speichern ebenfalls Daten über Sie, sind aber nicht angeschlossen. Auskunft darüber geben die Datenschutzbeauftragten."
 
+msgid "These settings were changed elsewhere in the meantime. The current version has been reloaded; your input was not saved."
+msgstr "Diese Einstellungen wurden inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen; Ihre Eingaben wurden nicht gespeichert."
+
 msgid "This entry was changed elsewhere in the meantime. The current version has been reloaded."
 msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen."
 
@@ -267,6 +297,9 @@ msgstr "Diese Zahl liegt außerhalb des erlaubten Bereichs."
 msgid "This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area."
 msgstr "Diese Übersicht ist nicht vollständig: Sie umfasst nur die an diesen Bereich angeschlossenen Module. Dieser Bereich speichert nichts von dem, was hier angezeigt wird."
 
+msgid "This page does not exist."
+msgstr "Diese Seite gibt es nicht."
+
 msgid "This person is not known."
 msgstr "Diese Person ist nicht bekannt."
 
@@ -287,6 +320,9 @@ msgstr "Dieser Wert ist nicht gültig."
 
 msgid "To"
 msgstr "Bis"
+
+msgid "Undo"
+msgstr "Rückgängig"
 
 msgid "Up"
 msgstr "Nach oben"
@@ -458,45 +494,3 @@ msgstr "in %(module)s"
 
 msgid "required"
 msgstr "Pflicht"
-
-msgid "%(module)s is being backed up right now."
-msgstr "%(module)s wird gerade gesichert."
-
-msgid "Change the value by hand if needed."
-msgstr "Ändern Sie den Wert bei Bedarf von Hand."
-
-msgid "Check the current version below and change it again."
-msgstr "Prüfen Sie die aktuelle Fassung unten und ändern Sie erneut."
-
-msgid "Delete"
-msgstr "Löschen"
-
-msgid "Entry"
-msgstr "Eintrag"
-
-msgid "Sign-in is unreachable right now, so you cannot open My area at the moment."
-msgstr "Die Anmeldung ist gerade nicht erreichbar, deshalb können Sie Mein Bereich derzeit nicht öffnen."
-
-msgid "Sign-in unavailable"
-msgstr "Anmeldung nicht erreichbar"
-
-msgid "These settings were changed elsewhere in the meantime."
-msgstr "Diese Einstellungen wurden inzwischen an anderer Stelle geändert."
-
-msgid "Try again in %(minutes)s minutes."
-msgstr "Versuchen Sie es in %(minutes)s Minuten erneut."
-
-msgid "Try again in a few minutes. If this persists, contact %(contact)s."
-msgstr "Versuchen Sie es in einigen Minuten erneut. Hält der Zustand an, wenden Sie sich an %(contact)s."
-
-msgid "Try again in a minute."
-msgstr "Versuchen Sie es in einer Minute erneut."
-
-msgid "Undo is no longer possible, the time is up."
-msgstr "Rückgängig ist nicht mehr möglich, die Frist ist abgelaufen."
-
-msgid "You sent too many requests in a short time."
-msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
-
-msgid "“%(object)s” will be ended for good."
-msgstr "„%(object)s“ wird endgültig beendet."

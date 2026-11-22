@@ -69,20 +69,9 @@ module only.
    Without a catalog branding, titles end in `ME_INSTALLATION_NAME`.
 6. **Forms.** A module may narrow the declared options and bounds at runtime;
    an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
-7. **Partial operation and page states.** Modules are read in parallel with
-   two seconds each. A module that does not answer, answers 5xx, more than
-   256 KiB or outside the contract is shown with the kit's sentence "<Modul>
-   ist gerade nicht erreichbar." and no values; saving there is closed, the
-   other modules work as usual. An answer too large or outside the contract is
-   logged as `me.module_invalid` without content, and `/readyz` stays positive.
-   If the sign-in service does not answer, `/auth/login` shows a page that
-   says so (HTTP 503) instead of redirecting, and `/readyz` is negative. An
-   unknown, foreign or refused address answers 404 with the kit's page "Nicht
-   gefunden oder nicht erlaubt" and a reference that is in the log.
-   Messages never show a module's own text: each refused write reads in the
-   kit's three parts (what happened with its consequence, what to do,
-   "Kennung: <correlation id>"), including stale versions, rate limits with
-   the minutes from `retry_after`, maintenance and an expired undo.
+7. **Partial operation.** A module that does not answer within two seconds is
+   shown as "derzeit nicht erreichbar"; nothing can be saved there, the other
+   modules work as usual.
 8. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
    reported and the current version reloaded. Version 2 writes also carry an
    `Idempotency-Key` (a UUID as a structured-field string) and every call an
@@ -94,17 +83,6 @@ module only.
    read-only and is logged as `me.declaration_mismatch`. Sensitive groups may ask for a
    fresh sign-in, which the module checks. A writing request whose `Origin` or
    `Sec-Fetch-Site` names another site is refused, in addition to the form token.
-   Every writing action is classified in `ui/write-actions.yaml` ("umkehrbar",
-   "endgültig", "wirkt auf andere"); a test keeps the file and the routes in
-   step. A reversible write shows "Gespeichert." with "Rückgängig" for the
-   kit's window of 15 s: version 2 modules hand an `undo_token`, sent back
-   through `POST /undo` only if this session received it within the window;
-   version 1 groups get their previous values written back with the new ETag
-   within the same window, and nothing after it. Ending or deleting an entry
-   first shows a dialog as its own page (`GET …/items/<id>/<operation>`) that
-   names the object, with the default focus on "Abbrechen"; the write runs
-   only from the dialog's form and ends with a receipt "Ausgeführt am <Zeit>.
-   Kennung: <correlation id>", the id of its audit row.
 9. **Sensitive operations.** The full export (`/data/export`) and the export
    of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
    start from a confirmation form, never from a plain link. With an older

@@ -7,7 +7,6 @@ language) and is escaped like any other value.
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,20 +18,17 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
-from papaia_kit.correlation import new_correlation_id
 from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
 
 from app import shell
 from app.auth.session import COOKIE, Session
 from app.config import Settings
-from app.core import states
 from app.core.registry import Registry
 from app.core.text import pick
 from app.i18n import choose, gettext_for
 
 KIT_VERSION = papaia_kit.__version__
-log = logging.getLogger(__name__)
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
@@ -170,8 +166,6 @@ def render(
         "csrf_token": session.csrf if session else "",
         "account_url": settings.account_console,
         "path": request.url.path,
-        "reference_label": states.reference_label(lang),
-        "undo_ms": states.UNDO_WINDOW_MS,
     }
     context.update(values)
     title, body = _blocks(template, context)
@@ -220,22 +214,3 @@ def error_page(request: Request, status_code: int, heading: str, message: str) -
     """An error as a page; `heading` and `message` are already translated."""
     session = current_session(request)
     return render(request, "error.html", session, status_code, heading=heading, message=message)
-
-
-def not_found_page(request: Request) -> HTMLResponse:
-    """MF-08 "Nicht gefunden": unknown, foreign or refused alike, always 404 and the
-    same size (ME-32); the id is in the area's log."""
-    session = current_session(request)
-    title, text, todo = states.not_found(lang_of(request, session))
-    correlation_id = new_correlation_id()
-    log.info("me.state state=not_found correlation_id=%s", correlation_id)
-    return render(
-        request,
-        "error.html",
-        session,
-        404,
-        heading=title,
-        message=text,
-        todo=todo,
-        correlation_id=correlation_id,
-    )

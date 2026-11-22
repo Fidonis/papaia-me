@@ -142,7 +142,7 @@ class ModuleView:
 @dataclass
 class WriteResult:
     # ok | stale | conflict | undo_expired | invalid | step_up | forbidden | not_now
-    # | rate_limited | maintenance | unreachable | refused
+    # | unreachable | refused
     status: str
     errors: dict[str, str] = field(default_factory=dict)
     # Plain-text messages of the module per field, shown as text only.
@@ -155,10 +155,6 @@ class WriteResult:
     undo_token: str | None = None
     receipt_id: str | None = None
     deleted: int | None = None
-    # Sent with the call (X-Papaia-Correlation-Id); part 3 of every message (MF-09).
-    correlation_id: str = ""
-    # Seconds a refusal asks to wait (error envelope `retry_after`).
-    retry_after: int | None = None
 
 
 @dataclass
@@ -300,12 +296,6 @@ def _persons(listed: list[object]) -> list[Person]:
     return out
 
 
-def _seconds(raw: object) -> int | None:
-    if isinstance(raw, int) and not isinstance(raw, bool) and 0 < raw <= 86_400:  # noqa: PLR2004
-        return raw
-    return None
-
-
 def _etag(raw: object) -> str | None:
     if isinstance(raw, str) and 0 < len(raw) <= ETAG_MAX and raw.isprintable():
         return raw
@@ -433,7 +423,7 @@ class ModuleClient:
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
                     if size > limit:
-                        raise Malformed("answer too large")
+                        raise Unreachable("answer too large")
                     chunks.append(chunk)
                 return response.status_code, b"".join(chunks), response.headers.get("etag")
             finally:
@@ -471,9 +461,6 @@ class ModuleClient:
         try:
             view = await self._read(session, module, today)
         except Malformed:
-            # An answer too large or outside the contract: an event without content
-            # (ME-43-A2), and the module is shown as unreachable, never in part.
-            log.warning("me.module_invalid module=%s", module.module)
             view = self.offline(module, "invalid")
         except Unreachable:
             view = self.offline(module, "unreachable")
@@ -628,12 +615,6 @@ class ModuleClient:
             return WriteResult(code)
         if status in (401, 403):
             return WriteResult("forbidden")
-        if status == 429 or code == "rate_limited":  # noqa: PLR2004
-            return WriteResult("rate_limited", retry_after=_seconds(body.get("retry_after")))
-        if status == 503 and code == "maintenance":  # noqa: PLR2004
-            return WriteResult("maintenance")
-        if status >= 500:  # noqa: PLR2004
-            return WriteResult("unreachable")
         if status == 422 or code == "invalid":  # noqa: PLR2004
             errors, messages = self._errors(body)
             return WriteResult("invalid", errors=errors, messages=messages)
@@ -689,7 +670,6 @@ class ModuleClient:
             result = self._write_result(status, raw, tag, module.api)
         except Unreachable:
             result = WriteResult("unreachable")
-        result.correlation_id = correlation_id
         self._log(session, module, op, result.status)
         self._audit(session, module, op, result, correlation_id)
         return result

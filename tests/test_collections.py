@@ -15,8 +15,6 @@ from conftest import World, csrf, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
-# Ending is final: the dialog's form adds this field (MF-10, ui/write-actions.yaml).
-CONFIRMED = {"_confirmed": "yes"}
 
 
 def in_days(n: int) -> str:
@@ -79,7 +77,7 @@ def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) 
     )
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["fields"]["until"] == in_days(30)
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
     # An ended entry offers no operation any more.
@@ -107,7 +105,7 @@ def test_items_in_the_contract_shape(anna: TestClient, world: World) -> None:
     assert 'action="/m/flow/deputies/items/i2/end"' not in page
     token = csrf(anna, "/m/flow/deputies")
     tag = world.flow.item_etag(world.flow.items[(ANNA, "deputies")][0])
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
     assert r.status_code == 303
     end = [s for s in world.flow.seen if s.method == "POST"][-1]
     assert end.headers["if-match"] == tag
@@ -124,7 +122,7 @@ def test_an_operation_that_no_longer_fits_says_so(anna: TestClient, world: World
     ]
     token = csrf(anna, "/m/flow/deputies")
     world.flow.not_now.add("i1")
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token})
     assert r.status_code == 409
     assert "Schon beendet." in r.text
 

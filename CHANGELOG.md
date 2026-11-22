@@ -14,17 +14,6 @@ semantic versioning.
   `aria-required`; pages without a session name the area in their title.
   `ui/a11y-known.yaml` holds the known violations (empty). Tests of structure,
   keyboard walkthrough, messages and the kit's focus and motion rules.
-
-- Page states, write pattern and undo: the kit's texts for a stopped or broken
-  module, "Nicht gefunden oder nicht erlaubt" and messages in three parts with
-  the correlation id; a page instead of a redirect when the sign-in service
-  does not answer; `me.module_invalid` for answers too large or outside the
-  contract. `ui/write-actions.yaml` classifies every writing action. "Rückgängig"
-  for 15 s after a reversible write (`POST /undo` with the module's
-  `undo_token`, or the previous values for version 1 groups, refused after the
-  window); a dialog page before ending or deleting an entry, focus on
-  "Abbrechen", and a receipt with the id afterwards.
-
 - Kit frame on every page: brand, module switcher, navigation, account menu
   and page header from `papaia_kit.ui.render_shell` (kit 0.1.5, vendored with
   its digest in `kit.lock`); the kit's files are served under

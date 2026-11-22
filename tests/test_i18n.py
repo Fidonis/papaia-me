@@ -57,7 +57,7 @@ def test_language_switch_changes_ui_and_declaration_texts(client: TestClient, wo
     page = client.get("/").text
     assert '<html lang="en"' in page
     assert "<h1>Overview</h1>" in page and "Notifications" in page
-    assert "is currently not reachable." in page
+    assert "currently unreachable" in page
 
 
 @pytest.mark.concept("3.4")

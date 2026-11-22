@@ -112,15 +112,10 @@ def test_no_page_search_or_export_shows_a_marker_of_another_person(
 IDEMPOTENCY = re.compile(r'name="_idempotency" value="[^"]*"')
 
 
-CORRELATION = re.compile(r"Kennung: <code>[0-9a-f-]{36}</code>")
-
-
 def page_of(response: Any, *ids: str) -> tuple[int, str]:
     """Status and page, without what differs by construction: the address asked
     for (it is echoed in the language form) and the fresh key of a create form."""
     text = IDEMPOTENCY.sub('name="_idempotency" value=""', response.text)
-    # The id of the answer is new per request (MF-09 part 3); its length is fixed.
-    text = CORRELATION.sub("Kennung: <code>-</code>", text)
     for value in ids:
         text = text.replace(value, "<id>")
     return response.status_code, text

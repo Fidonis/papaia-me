@@ -22,14 +22,7 @@ from app.config import Settings, module_tls
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
 from app.routers import auth, data, kit, pages
-from app.web import (
-    NeedsLogin,
-    current_session,
-    error_page,
-    login_redirect,
-    not_found_page,
-    translator,
-)
+from app.web import NeedsLogin, current_session, error_page, login_redirect, translator
 
 KIT_VERSION = papaia_kit.__version__
 
@@ -213,8 +206,10 @@ def create_app(
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
         _ = translator(request)
-        if exc.status_code in (404, 405):  # noqa: PLR2004
-            return not_found_page(request)
+        if exc.status_code == 404:  # noqa: PLR2004
+            return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        if exc.status_code == 405:  # noqa: PLR2004
+            return error_page(request, 405, _("Not found"), _("This page does not exist."))
         return error_page(request, exc.status_code, _("Error"), _("The request failed."))
 
     @app.exception_handler(RequestValidationError)

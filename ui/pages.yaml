@@ -30,12 +30,6 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
-    path: "/m/{module}/{group}/items/{item}/{operation}"
-    title_key: me.item_confirm
-    kinds: [zerstörend]
-    needs_neighbours: true
-    person: anna
-  - module: me
     path: /data
     target: data
     title_key: me.data

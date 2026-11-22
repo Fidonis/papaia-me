@@ -65,8 +65,8 @@
   {% else %}
     <section aria-labelledby="tile-{{ tile.module.module }}">
       <h2 id="tile-{{ tile.module.module }}">{{ t(tile.module.title) }}</h2>
-      {% if tile.state in ("unreachable", "invalid") %}
-      <p>{{ tile.partial }}</p>
+      {% if tile.state == "unreachable" %}
+      <p>{{ _("This module is currently unreachable. Values are not shown; nothing was changed.") }}</p>
       {% else %}
       <p>{{ _("This module uses a contract version that is not supported here.") }}</p>
       {% endif %}

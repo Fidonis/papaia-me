@@ -9,8 +9,8 @@
 <p>{{ _("Before a change is saved you may be asked to sign in again.") }}</p>
 {% endif %}
 
-{% if state_notice %}
-{% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
+{% if state_text %}
+<div role="status"><p>{{ state_text }}</p></div>
 {% endif %}
 {% if dropped_text %}
 <div role="status"><p>{{ dropped_text }}</p></div>
@@ -30,10 +30,19 @@
 {# The message after saving or after an error takes the focus, so a person
    using the keyboard or a screen reader hears it first (ME-42-A2). Errors are
    alerts, everything else a status (PLT-61-A10); neither goes away by itself. #}
-{% if message %}
-{% with n = message, focus = true %}{% include "_notice.html" %}{% endwith %}
-{% elif outcome %}
-{% include "_outcome.html" %}
+{% if notice %}
+<div id="notice" role="{{ 'alert' if notice_kind == 'error' else 'status' }}" tabindex="-1" autofocus>
+  <div class="pk-toast" data-pk-tone="{{ notice_kind if notice_kind in ('success', 'warning', 'error') else 'info' }}">
+    <p>{{ notice }}</p>
+    {% if saved and can_undo %}
+    <form method="post" action="/m/{{ module.module }}/{{ group.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="_etag" value="{{ form_etag }}">
+      <button class="pk-btn" data-pk-variant="secondary" name="_action" value="undo">{{ _("Undo") }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
 {% else %}
 <div role="status"></div>
 {% endif %}
@@ -87,12 +96,6 @@
         <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/end">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="pk-btn" data-pk-variant="secondary">{{ _("End") }}</button>
-        </form>
-        {% endif %}
-        {% if "delete" in group.operations and row.item.allows("delete") %}
-        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/delete">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="pk-btn" data-pk-variant="danger">{{ _("Delete") }}</button>
         </form>
         {% endif %}
       </div>

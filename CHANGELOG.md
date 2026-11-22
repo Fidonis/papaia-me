@@ -8,6 +8,17 @@ semantic versioning.
 
 ### Added
 
+- Schema migrations of `prefs-db`: `prefs` applies numbered migrations at
+  start in one transaction and records them in `prefs_schema`; a database of
+  release 0.1.0 is taken over with its rows, a failing step changes nothing
+  and stops the start, a database of a newer release is refused.
+- Backup declaration `docker/me/backup.yaml` (nothing of `me-web`, the
+  rendered registry, `prefs-db` as a logical dump with its load command),
+  checked by `make check-backup` in `make lint`; `make backup-check` dumps and
+  loads `prefs-db` with the declared commands against PostgreSQL. Operations
+  guide `docs/betrieb-installation-upgrade-sicherung.md`: no own state, sessions
+  end with every restart, one instance only.
+
 - Personal-area contract version 2 next to version 1: declarations are checked
   against the kit's schema `me-contract.v2` (kit 0.1.2, vendored with its
   digest in `kit.lock`); modules of version 2 are taken from the platform

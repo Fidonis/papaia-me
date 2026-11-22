@@ -4,8 +4,7 @@
 # Check with: uv run --locked papaia-kit pages union ui/pages.yaml --out <file>, or
 # through tests/test_shell_pages.py. Every path is a page of this repository;
 # the specimen page /_kit/specimen is required in every part and comes with
-# the kit's interface conformance. Pages of later work (reminders) join this
-# list with their pages.
+# the kit's interface conformance.
 #
 # signed_off_by: the product owner of Mein Bereich replaces this entry with
 # name and date when signing the list off; until then it names the open
@@ -124,6 +123,34 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: /reminders
+    target: reminders
+    title_key: me.reminders
+    primary_action_key: me.reminder_new
+    nav_group: me.settings
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /reminders/new
+    title_key: me.reminder_new
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/reminders/{reminder_id}"
+    target: reminder
+    title_key: me.reminder
+    kinds: [liste, formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/reminders/{reminder_id}/cancel"
+    title_key: me.reminder_cancel
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: /delegations
     target: delegations
     title_key: me.delegations
@@ -201,3 +228,8 @@ leitweg:
     steps:
       - {step: 1, action: „Meine Daten“ öffnen, path: /data}
       - {step: 2, action: „Alle Daten exportieren“ wählen, path: /data/export}
+  - name: create_a_reminder
+    steps:
+      - {step: 1, action: „Erinnerungen“ in der Navigation öffnen, path: /reminders}
+      - {step: 2, action: „Neue Erinnerung“ wählen, path: /reminders/new}
+      - {step: 3, action: Text und Zeitpunkt eingeben und „Anlegen“ (303 mit „Angelegt. Sie kommt am …“), path: "/reminders/{reminder_id}"}

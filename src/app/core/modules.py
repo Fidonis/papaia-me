@@ -178,6 +178,8 @@ class WriteResult:
     retry_after: int | None = None
     # The module's own code per field of a 422 (`module_code`), e.g. a blocked topic.
     codes: dict[str, str] = field(default_factory=dict)
+    # Version 2: the item a create or an item operation answers with (contract 3.3).
+    item: dict[str, Any] | None = None
 
 
 @dataclass
@@ -734,9 +736,11 @@ class ModuleClient:
         if 200 <= status < 300:  # noqa: PLR2004
             values = body.get("values")
             deleted = body.get("deleted")
+            item = body.get("item")
             return WriteResult(
                 "ok",
                 values=values if isinstance(values, dict) else None,
+                item=item if isinstance(item, dict) else None,
                 etag=_etag(body.get("etag")) or _etag(etag_header),
                 operation_id=_ref(body.get("operation_id")),
                 undo_token=_ref(body.get("undo_token")),

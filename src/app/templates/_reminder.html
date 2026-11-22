@@ -1,0 +1,57 @@
+{# Parts of the reminders pages (MF-15). `said` writes one sentence of a card with its
+   time as pattern 9: the weekday as its own element before the time element (Ä-31).
+   `fields` is the form of a new or changed reminder, without any language model (ME-48). #}
+{% macro said(l) -%}
+{{ l.before }}{% if l.moment %}{% if l.moment.weekday %}<span data-pk-weekday>{{ l.moment.weekday }}</span>{{ l.moment.weekday_separator }}{% endif %}<time datetime="{{ l.moment.iso }}">{% if l.with_time %}{{ l.moment.date }}{{ l.moment.date_time_separator }}{{ l.moment.time }}{% else %}{{ l.moment.date }}{% endif %}</time>{% endif %}{{ l.after }}
+{%- endmacro %}
+
+{% macro error_of(errors, key, id) -%}
+{% if errors.get(key) %}<p class="pk-field-error" id="{{ id }}-error" role="alert">{{ errors[key] }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro fields(d, errors, text_max, days, quick) %}
+{% if errors.get("") %}<p class="pk-field-error" role="alert">{{ errors[""] }}</p>{% endif %}
+<div class="pk-field">
+  <label class="pk-label" for="reminder-text">{{ _("What should I remind you of?") }}</label>
+  <textarea id="reminder-text" name="text" rows="3" maxlength="{{ text_max }}" required{% if errors.get("text") %} aria-invalid="true" aria-describedby="reminder-text-error"{% endif %}>{{ d.text }}</textarea>
+  {{ error_of(errors, "text", "reminder-text") }}
+</div>
+<fieldset{% if errors.get("due") %} aria-describedby="reminder-due-error"{% endif %}>
+  <legend>{{ _("When?") }}</legend>
+  {% for value, label in quick %}
+  <div>
+    <input type="radio" id="reminder-when-{{ value }}" name="when" value="{{ value }}"{% if d.when == value %} checked{% endif %}>
+    <label for="reminder-when-{{ value }}">{{ label }}</label>
+  </div>
+  {% endfor %}
+  <div class="pk-field">
+    <label class="pk-label" for="reminder-date">{{ _("Date") }}</label>
+    <input type="date" id="reminder-date" name="date" value="{{ d.date }}"{% if errors.get("due") %} aria-invalid="true"{% endif %}>
+  </div>
+  <div class="pk-field">
+    <label class="pk-label" for="reminder-time">{{ _("Time") }}</label>
+    <input type="time" id="reminder-time" name="time" value="{{ d.time }}"{% if errors.get("due") %} aria-invalid="true"{% endif %}>
+  </div>
+  {{ error_of(errors, "due", "reminder-due") }}
+</fieldset>
+<fieldset{% if errors.get("repeat") %} aria-describedby="reminder-repeat-error"{% endif %}>
+  <legend>{{ _("Repeat") }}</legend>
+  {% for value, label in [("none", _("Do not repeat")), ("daily", _("Every day")), ("weekdays", _("Every working day, Monday to Friday")), ("weekly", _("Every week on")), ("monthly", _("Every month on day"))] %}
+  <div>
+    <input type="radio" id="reminder-repeat-{{ value }}" name="repeat" value="{{ value }}"{% if d.repeat == value %} checked{% endif %}>
+    <label for="reminder-repeat-{{ value }}">{{ label }}</label>
+  </div>
+  {% endfor %}
+  <div role="group" aria-label="{{ _("Weekdays") }}">
+    {% for value, label in days %}
+    <input type="checkbox" id="reminder-day-{{ value }}" name="weekdays" value="{{ value }}"{% if value in d.weekdays %} checked{% endif %}>
+    <label for="reminder-day-{{ value }}">{{ label }}</label>
+    {% endfor %}
+  </div>
+  <div class="pk-field">
+    <label class="pk-label" for="reminder-month-day">{{ _("Day of the month") }}</label>
+    <input type="number" id="reminder-month-day" name="month_day" min="1" max="31" value="{{ d.month_day }}">
+  </div>
+  {{ error_of(errors, "repeat", "reminder-repeat") }}
+</fieldset>
+{% endmacro %}

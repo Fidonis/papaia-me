@@ -25,7 +25,17 @@ from test_contract_v2 import _probe_pages
 
 from app.core import actions
 from app.main import create_app
-from app.routers import auth, data, delegations, groups, kit, memory, notifications, pages
+from app.routers import (
+    auth,
+    data,
+    delegations,
+    groups,
+    kit,
+    memory,
+    notifications,
+    pages,
+    reminders,
+)
 from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
@@ -183,6 +193,7 @@ def test_every_writing_route_is_classified() -> None:
             (notifications.router, ""),
             (delegations.router, ""),
             (memory.router, ""),
+            (reminders.router, ""),
         )
         for route in router.routes
         for method in getattr(route, "methods", ()) or ()
@@ -204,7 +215,7 @@ def test_every_writing_route_is_classified() -> None:
     final = {
         a.operation: a.confirm
         for a in listed.actions
-        if a.cls != "umkehrbar" and not a.path.startswith(("/data/", "/memory/"))
+        if a.cls != "umkehrbar" and not a.path.startswith(("/data/", "/memory/", "/reminders/"))
     }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
     # The memory page asks before deleting one entry and before deleting all (MF-14).
@@ -213,6 +224,12 @@ def test_every_writing_route_is_classified() -> None:
         for a in listed.actions
         if a.cls != "umkehrbar" and a.path.startswith("/memory/")
     } == memory.CONFIRM
+    # The reminders page asks before calling a reminder off (MF-15, d&a 2.7).
+    assert {
+        a.operation: a.confirm
+        for a in listed.actions
+        if a.cls != "umkehrbar" and a.path.startswith("/reminders/")
+    } == reminders.CONFIRM
     assert {a.operation: a.confirm for a in listed.actions if a.path.startswith("/data/")} == {
         "erase": "muster_5",
         "erasure_request": "muster_4",

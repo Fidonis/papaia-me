@@ -293,6 +293,46 @@ the person's token for that module and keeps nothing (MF-14):
   never the text. The navigation, the overview and "Meine Daten" lead here;
   the generic group page of the collection forwards to this page.
 
+### Page "Erinnerungen" (`/reminders`)
+
+The reminders are the collection with role `reminders` of a module of contract
+version 2 (the assistant, collection `reminders`). The page reads all of them
+with the person's token for that module, in pages of 100, and keeps nothing
+(MF-15):
+
+- Three groups after the display table of states (`src/app/core/reminder_states.py`):
+  "Geplant" (`geplant`, `verschoben`, `angehalten` with a warning and
+  "Vollmacht erneuern" leading to `/delegations`), "Wartet auf Ihre
+  Bestätigung" (`faellig`, `zugestellt`) and the folded "Erledigt oder
+  abgesagt" (`bestaetigt`, `abgesagt`, `verfallen`). A state outside the table
+  is shown under "Geplant" with "Zustand unbekannt. Öffnen Sie die Erinnerung
+  in Assistant." and logged as `me.unknown_state`, without content.
+- Each card shows the text as plain text, "Kommt am <Wochentag, Datum, Zeit>"
+  in the reminder's own time zone with the weekday as its own element (pattern
+  9 of the kit, kind `reminder`), the repetition ("Jeden Montag"), and after
+  delivery "Zugestellt am … über <Kanal>" and "Verspätet zugestellt; fällig war
+  …". A reminder on arrival shows "Bei Eingang im Archiv" instead of a time.
+- The actions are the ones of the table that the module also allows on the
+  item: "Ändern" (`update`), "Absagen" (`end`, a pattern 4 dialog that names
+  the reminder and, for a repeating one, says "Alle künftigen Termine werden
+  abgesagt."), "Erledigt" (`end`), "In einer Stunde erneut" and
+  "Wiederherstellen" (`renew`). Every write carries `If-Match` of the version
+  shown and an `Idempotency-Key`; a change elsewhere in between writes nothing.
+- `/reminders/{reminder_id}` puts the reminder first with the focus on it and
+  its group open; `?edit=1` shows it as a form. A foreign, deleted or
+  malformed id answers 404 with "Diese Erinnerung gibt es nicht mehr." alike.
+- "Neue Erinnerung" (`/reminders/new`) creates a reminder without any language
+  model: text, date and time or one of "In 1 Stunde", "Morgen 9:00", "Nächster
+  Montag 9:00", and a repetition (none, daily, working days, weekly on chosen
+  days, monthly on a day). "Zeitpunkt prüfen" shows "Das ist <Wochentag,
+  Datum, Zeit>." and sends nothing; "Anlegen" sends text, `due` as wall-clock
+  time in `ME_DEFAULT_TIME_ZONE` and `repeat` in the contract's shapes. Every
+  field is checked before the call; the module checks again.
+- Each write leaves one `papaia.audit/1` row (`me.create`, `me.update`,
+  `me.end`, `me.renew`) with the correlation id the module received, never
+  the text. Pages carry `Cache-Control: no-store`. The navigation leads here;
+  the generic group page of the collection forwards to this page.
+
 ### Page "Benachrichtigungen" (`/notifications`)
 
 The area shows the five notification fields of `prefs` as one group with one

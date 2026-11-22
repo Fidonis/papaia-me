@@ -8,6 +8,16 @@ semantic versioning.
 
 ### Added
 
+- Reminders pages (`/reminders`, `/reminders/{reminder_id}`, `/reminders/new`,
+  MF-15, ME-06, ME-48, ASS-47): the assistant's reminders collection (role
+  `reminders`, contract version 2) in the three groups of the display table
+  of states, each time with its weekday in the reminder's own time zone
+  (pattern 9). Reminders are changed, called off after a pattern 4 dialog,
+  marked done, snoozed by an hour and restored with `If-Match` and an
+  `Idempotency-Key`; a new reminder is created from a plain form without any
+  language model, with quick choices and a check of the weekday before
+  saving. A foreign or deleted reminder answers 404 alike.
+
 - Memory page (`/memory`, `/memory/{entry_id}`, MF-14, ME-03, ME-04, ME-05):
   the entries of the assistant's memory collection (role `memory`, contract
   version 2) in pages of 50 with the module's search, each as plain text with

@@ -44,6 +44,7 @@ from app.routers import (
     memory,
     notifications,
     pages,
+    reminders,
 )
 from app.shell import render_input
 from conftest import World, audit_rows, sign_in
@@ -667,6 +668,7 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
             memory,
             notifications,
             pages,
+            reminders,
         )
         for r in m.router.routes
         if hasattr(r, "path")

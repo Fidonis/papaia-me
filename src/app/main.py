@@ -38,6 +38,7 @@ from app.routers import (
     memory,
     notifications,
     pages,
+    reminders,
 )
 from app.web import (
     NeedsLogin,
@@ -303,6 +304,7 @@ def create_app(
         connections,
         data,
         memory,
+        reminders,
         delegations,
         kit,
         groups,

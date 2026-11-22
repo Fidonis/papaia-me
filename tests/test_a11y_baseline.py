@@ -441,10 +441,10 @@ def test_w3_steps_of_the_area_with_the_keyboard(anna: TestClient, world: World) 
     """UXA-W3 in Mein Bereich as far as this release serves it: open the
     assistant's settings, change them, save, then export the memory."""
     kb = Keyboard(anna, "/")
-    kb.tab_to_named("Assistenz: Ihre Assistenz")
+    kb.tab_to_named("Assistant: Ihr Assistant")
     kb.enter()
     assert kb.path() == "/m/assist/assistant"
-    kb.tab_to_named("Name der Assistenz")
+    kb.tab_to_named("Name von Assistant")
     kb.type("Robo")
     kb.tab_to(lambda el: el.name == "button" and el.get("value") == "save")
     kb.enter()
@@ -464,7 +464,7 @@ def test_w3_steps_of_the_area_with_the_keyboard(anna: TestClient, world: World) 
 @pytest.mark.concept("3.4")
 def test_after_an_error_the_focus_is_on_the_error_summary(anna: TestClient) -> None:
     kb = Keyboard(anna, "/m/assist/assistant")
-    kb.tab_to_named("Name der Assistenz")
+    kb.tab_to_named("Name von Assistant")
     kb.type("R2D2")
     kb.tab_to(lambda el: el.name == "button" and el.get("value") == "save")
     kb.enter()
@@ -482,13 +482,13 @@ def test_channel_order_changes_with_buttons_and_the_keyboard(
     anna: TestClient, world: World
 ) -> None:
     kb = Keyboard(anna, "/m/flow/notifications")
-    kb.tab_to_named("Chat der Assistenz")
+    kb.tab_to_named("Gespräch mit Assistant")
     kb.space()
-    kb.tab_to_named("Chat der Assistenz nach oben")
+    kb.tab_to_named("Gespräch mit Assistant nach oben")
     kb.enter()
     message_in_focus(kb)
     labels = [lab.get_text(strip=True) for lab in kb.page.select("fieldset ol li label")]
-    assert labels[:2] == ["Chat der Assistenz", "E-Mail"]
+    assert labels[:2] == ["Gespräch mit Assistant", "E-Mail"]
     kb.tab_to(lambda el: el.name == "button" and el.get("value") == "save")
     kb.enter()
     message_in_focus(kb)

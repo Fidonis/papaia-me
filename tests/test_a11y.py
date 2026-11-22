@@ -174,7 +174,7 @@ def test_order_is_changed_with_named_buttons_not_only_by_dragging(
     buttons = doc.find_all("button", attrs={"name": "_action"})
     labels = [b.get("aria-label", "") for b in buttons if b["value"].startswith("move:")]
     assert "E-Mail nach unten" in labels
-    assert "Chat der Assistenz nach oben" in labels
+    assert "Gespräch mit Assistant nach oben" in labels
 
 
 @pytest.mark.concept("3.4")

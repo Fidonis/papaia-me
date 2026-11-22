@@ -34,7 +34,7 @@ SESSION_SECRET = "stand-in-session-key-of-at-least-32-bytes"
 
 CHANNELS = [
     {"value": "mail", "title": {"de": "E-Mail", "en": "Mail"}},
-    {"value": "chat", "title": {"de": "Chat der Assistenz", "en": "Assistant chat"}},
+    {"value": "chat", "title": {"de": "Gespräch mit Assistant", "en": "Assistant chat"}},
     {"value": "webhook", "title": {"de": "Webhook Team", "en": "Team webhook"}},
 ]
 

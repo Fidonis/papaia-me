@@ -1,8 +1,0 @@
-# The registry of personal settings as rendered by the core, pinned to the
-# state of the core it was taken from.
-# Checked by scripts/check_golden.py on every run; take new states with
-# `scripts/check_golden.py --update --<module> DIR`, never by hand.
-#
-# sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
-
-sha256:3d26fe5a47eef3f49c5537c42291ecd42c43f7d9308f587644b1ae3deea75665  registry.yaml  Fidonis/papaia@0412bc239e1655e922f508fc388b4dcc01c73395:tools/tests/golden/personal-settings/registry.yaml

@@ -568,7 +568,7 @@ def test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works
     nav = BeautifulSoup(home.text, "html.parser").select_one("nav.pk-nav")
     assert nav is not None
     assert not [a for a in nav.select("a") if str(a.get("href", "")).startswith("/m/assist/")]
-    assert "Assistenz" not in nav.get_text()
+    assert "Assistant" not in nav.get_text()
     assert client.get("/m/assist/assistant").status_code == 404
     assert client.get("/m/flow/notifications").status_code == 200
 

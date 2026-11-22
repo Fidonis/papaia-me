@@ -158,6 +158,10 @@ semantic versioning.
 ### Removed
 
 - `POST /language`: the account menu's `/_kit/language` replaces it (MF-13).
+- `tests/golden/core/registry.yaml` and its test: the copy was pinned to a
+  superseded draft branch of the core; the current core does not render
+  `personal-settings/registry.yaml` yet. The registry format stays covered by
+  `tests/fixtures/registry.yaml`.
 
 ### Changed
 
@@ -212,6 +216,17 @@ semantic versioning.
 
 ### Changed
 
+- The assistant module is called "Assistant" in German too, without an
+  article ("Gespräch mit Assistant"); a word check fails on the replaced name
+  "Assistenz" in every text this repository owns.
+- The declaration of Assist under `tests/golden/assist/` is now the
+  `personal_settings:` section of its add-on manifest
+  (`deploy/papaia-addon/papaia-app.yaml`, contract version 2), pinned to a
+  state of `Fidonis/papaia-assist` that carries the name "Assistant"; it was
+  a file of a superseded draft branch of the core. Assist records its answers
+  on its version 1 routes only while the area speaks version 2 with it, so its
+  recorded answers and their replay tests are dropped until Assist records
+  version 2.
 - Aligned with contract v1 of the core: registry in the rendered JSON shape
   with `scheme` and `port`, `time_range` as `start`/`end`, token exchange with
   `audience` and `scope=aud-<audience>`, widening runtime entries dropped

@@ -86,15 +86,20 @@ Stand: 20.11.2026.
 
 ## Aufgezeichnete Antworten der Module
 
-`tests/golden/flow/`, `tests/golden/assist/` und `tests/golden/core/` sind
-bytegleiche Kopien der Aufzeichnungen, die Flow
-(`packages/flow-services/tests/golden/personal-settings/`) und Assist
-(`tests/golden/personal-settings/`) auf ihren eigenen Routen schreiben, dazu die
-Erklärungen (`deploy/papaia-addon/papaia-app.yaml` von Flow,
-`src/ai/assist/personal-settings.yaml` des Kerns) und die gerenderte Registry
-des Kerns. `tests/test_golden_modules.py` spielt sie gegen den Modul-Client ab:
-Der Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort
-verstehen. Jedes Verzeichnis `tests/golden/<modul>/` trägt eine Datei `PIN`:
+`tests/golden/flow/` und `tests/golden/assist/` sind bytegleiche Kopien der
+Aufzeichnungen, die Flow (`packages/flow-services/tests/golden/personal-settings/`)
+auf seinen eigenen Routen schreibt, und der Erklärungen beider Module
+(`personal_settings:` in `deploy/papaia-addon/papaia-app.yaml` von Flow und von
+Assist). `tests/test_golden_modules.py` liest beide Erklärungen (Assist mit
+Vertragsversion 2, Adresse und Audience aus seinem `exposes:`-Eintrag der Art
+`me`) und spielt die Aufzeichnungen von Flow gegen den Modul-Client ab: Der
+Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort verstehen.
+Assist zeichnet seine Antworten nur auf den Routen der Version 1 auf
+(`tests/golden/personal-settings/` dort), der Bereich spricht mit Assist
+Version 2; diese Aufzeichnungen werden erst kopiert, wenn Assist Version 2
+aufzeichnet. Eine Kopie der Registry des Kerns gibt es nicht: Der Kern
+(`releases/1.10.0`) rendert `personal-settings/registry.yaml` noch nicht, und
+die frühere Quelle lag auf einem abgelösten Entwurfszweig des Kerns. Jedes Verzeichnis `tests/golden/<modul>/` trägt eine Datei `PIN`:
 je Kopie eine Zeile mit SHA-256 der Kopie, Dateiname und festgelegtem Stand der
 Quelle (`<repository>@<commit>:<pfad>`). `make check-golden` (Teil von
 `make lint` und damit Pflichtschritt der CI) prüft ohne Nachbar-Checkout, dass

@@ -160,7 +160,7 @@ def test_the_page_lists_each_purpose_per_module_with_grant_last_use_and_end(
     page = doc(client)
     assert text_at(page, "h2#delegations-heading") == "Vollmachten"
     modules = [h.get_text(strip=True) for h in page.select("section[data-me-holder] h3")]
-    assert modules == ["Abläufe", "Assistenz"]
+    assert modules == ["Abläufe", "Assistant"]
     shown = rows(page)
     assert len(shown) == 3  # noqa: PLR2004 - one row per purpose
     flow, event, tools = shown
@@ -276,7 +276,7 @@ def test_a_holder_answer_with_unhashable_purposes_leaves_the_other_holder_workin
     held.net.add("assist-api", held.assist.app())
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistenz": "ok"}
+    assert states == {"Abläufe": "ok", "Assistant": "ok"}
     assert len(rows(page)) == 1
     assert doc(client, FLOW_GRANT).select_one("dialog") is not None
     token = csrf(client, FLOW_GRANT)
@@ -297,7 +297,7 @@ def test_an_unexpected_parse_error_marks_only_that_holder_invalid(
     monkeypatch.setattr("app.core.modules.parse_grants", parse)
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistenz": "invalid"}
+    assert states == {"Abläufe": "ok", "Assistant": "invalid"}
     assert len(rows(page)) == 1
 
 
@@ -321,7 +321,7 @@ def test_a_holder_that_is_down_is_named_and_the_other_still_shows(
     held.net.down.add("assist-api")
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistenz": "unreachable"}
+    assert states == {"Abläufe": "ok", "Assistant": "unreachable"}
     assert len(rows(page)) == 1
 
 

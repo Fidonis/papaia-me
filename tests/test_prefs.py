@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 
 from prefs.config import DatabaseSettings, PrefsSettings
 from prefs.main import create_app
+from prefs.migrations import migrate
 from prefs.store import Database
 from standins.realm import ANNA, BEN, ISSUER, Realm, write_allowlist
 
@@ -136,7 +137,7 @@ def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Store]:
         default_time_zone="Europe/Berlin",
     )
     database = Database(settings.database)
-    database.ensure_schema()
+    migrate(database)
     if request.param == "postgres":
         database.clear()
     transport = RecordingTransport()

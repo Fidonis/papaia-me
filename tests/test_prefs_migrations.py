@@ -22,9 +22,11 @@ from typing import Any
 import pytest
 
 from prefs import migrations
-from prefs.config import DatabaseSettings
+from prefs.config import DatabaseSettings, PrefsSettings
+from prefs.main import create_app
 from prefs.migrations import MIGRATIONS, SchemaError, migrate, schema_version
 from prefs.store import INITIAL_ETAG, Database
+from standins.realm import ISSUER, Realm
 
 ANNA = "3f0c1a52-7d0e-4f53-9a43-2b2f1c0e9a01"
 BEN = "8b6f2d10-41c4-4e1e-8a6b-5f7d9c2e3b02"
@@ -293,11 +295,6 @@ def test_database_with_a_foreign_migration_name_is_refused(database: Database) -
 
 
 def test_prefs_does_not_start_on_a_database_it_cannot_use(tmp_path: Path) -> None:
-    from prefs.main import create_app  # noqa: PLC0415 - the app factory is the unit here
-    from standins.realm import ISSUER, Realm  # noqa: PLC0415
-
-    from prefs.config import PrefsSettings  # noqa: PLC0415
-
     db = Database(DatabaseSettings(dialect="sqlite", sqlite_file=tmp_path / "prefs.sqlite3"))
     migrate(db)
     with db.transaction() as conn:

@@ -2,7 +2,8 @@
 
 Writes are conditional on the etag the caller read (`If-Match`), so of two
 writes against the same version exactly one succeeds. The audit outbox of the
-kit lives in the same database and is written in the same transaction.
+kit lives in the same database and is written in the same transaction. The
+schema is created and upgraded by `prefs.migrations` at start.
 """
 
 from __future__ import annotations
@@ -14,31 +15,11 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from papaia_kit.audit.outbox import outbox_ddl
-
 from prefs.config import DatabaseSettings
 
 # Etag of a person without a stored row; a stored row never carries it.
 INITIAL_ETAG = "0"
 CONNECT_TIMEOUT = 5
-
-_DDL = {
-    "sqlite": (
-        "CREATE TABLE IF NOT EXISTS preferences ("
-        " sub TEXT PRIMARY KEY CHECK (length(sub) BETWEEN 1 AND 255),"
-        " document TEXT NOT NULL,"
-        " etag TEXT NOT NULL,"
-        " updated_at TEXT NOT NULL)",
-    ),
-    "postgres": (
-        "CREATE TABLE IF NOT EXISTS preferences ("
-        " sub varchar(255) PRIMARY KEY,"
-        " document text NOT NULL,"
-        " etag varchar(64) NOT NULL,"
-        " updated_at text NOT NULL)",
-    ),
-}
-
 
 _SELECT = "SELECT document, etag, updated_at FROM preferences WHERE sub = ?"
 _INSERT = (
@@ -124,11 +105,6 @@ class Database:
             return rows, int(handle.rowcount)
         finally:
             handle.close()
-
-    def ensure_schema(self) -> None:
-        with self.transaction() as conn:
-            for statement in (*_DDL[self.dialect], *outbox_ddl(self.dialect)):
-                self.run(conn, statement)
 
     def clear(self) -> None:
         """Remove every record and pending audit row (a fresh database for a check run)."""

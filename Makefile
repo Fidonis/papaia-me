@@ -23,7 +23,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-assets check-golden lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-assets check-golden check-backup lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -58,6 +58,10 @@ check-assets: ## Vendored front end assets match their SHA-256 sums
 # pins; with a checkout of that module the pins are also read at their commits.
 check-golden: ## Copies of the modules' recorded answers match their pinned digests
 	$(UV_RUN) python scripts/check_golden.py $(if $(FLOW),--flow "$(FLOW)") $(if $(ASSIST),--assist "$(ASSIST)") $(if $(CORE),--core "$(CORE)")
+
+.PHONY: check-backup
+check-backup: ## Backup declaration agrees with the compose file
+	$(UV_RUN) python scripts/check_backup.py
 
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head
@@ -110,6 +114,11 @@ conformance: ## Check a running module API against its declaration (URL=, DECLAR
 acceptance: ## Drive the area in a running stack (ME=, PERSONS=, passwords in the environment)
 	@test -n "$(ME)" && test -n "$(PERSONS)" || { echo "usage: make acceptance ME=<address> PERSONS=\"anna ben\""; exit 2; }
 	$(UV_RUN) python tests/acceptance/me_suite.py --me "$(ME)" $(foreach p,$(PERSONS),--person "$(p)") $(if $(CA_FILE),--ca-file "$(CA_FILE)") $(if $(JUNIT),--junit "$(JUNIT)")
+
+.PHONY: backup-check
+backup-check: ## Dump and load prefs-db with the declared commands (needs Docker; PROJECT=, PORT=, optional SUBNET=, PYTEST=1)
+	@test -n "$(PROJECT)" && test -n "$(PORT)" || { echo "usage: make backup-check PROJECT=<compose project> PORT=<host port>"; exit 2; }
+	$(UV_RUN) python scripts/live_backup_check.py --project "$(PROJECT)" --port "$(PORT)" $(if $(SUBNET),--subnet "$(SUBNET)") $(if $(PYTEST),--pytest)
 
 .PHONY: requirements
 requirements: ## Export the hashed runtime requirements of the image

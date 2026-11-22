@@ -125,3 +125,15 @@ def test_a_missing_declaration_is_refused(tmp_path: Path) -> None:
     root = _copy(tmp_path)
     (root / cb.DECLARATION).unlink()
     assert any("cannot read" in p for p in cb.check(root))
+
+
+# -- ME-46-A3, ME-45-A3: the operations guide names the consequences -----------------
+
+
+def test_operations_guide_names_state_restart_and_one_instance() -> None:
+    text = (ROOT / "docs/betrieb-installation-upgrade-sicherung.md").read_text(encoding="utf-8")
+    assert "genau einer Instanz" in text
+    assert "Sitzungen überstehen keinen Neustart" in text
+    assert "| `me-web` | **keiner.**" in text
+    assert "Alle Personen sind abgemeldet. Keine Einstellung geht verloren." in text
+    assert "aller** Personen auf diesen Stand zurück" in text

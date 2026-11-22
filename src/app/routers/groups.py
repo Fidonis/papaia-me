@@ -40,6 +40,7 @@ from app.core.text import pick
 from app.routers.pages import client_of, form_of, registry_of, remember
 from app.web import (
     error_page,
+    keep_from,
     lang_of,
     not_found_page,
     render,
@@ -371,7 +372,7 @@ async def platform_post(request: Request) -> Response:  # noqa: PLR0911
         session.undo[KEY] = (current.platform.values(), states.now())
         session.flash[KEY] = {"kind": "saved"}
     answer.platform.apply(session)
-    response = RedirectResponse(PAGE, 303)
+    response = RedirectResponse(keep_from(request, PAGE), 303)
     set_ui_cookie(request, response, answer.platform)
     return response
 

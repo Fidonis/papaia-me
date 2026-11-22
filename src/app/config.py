@@ -10,14 +10,20 @@ import logging
 import os
 import ssl
 import zoneinfo
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from papaia_kit.catalog import CatalogError, parse_services
 
 log = logging.getLogger(__name__)
 PROFILES = ("standard", "kritis")
 AUDIT_CLIENT = "papaia-me"
 MIN_SESSION_SECRET = 32
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
+MAX_CATALOG_BYTES = 4 * 1024 * 1024
+OWN_SURFACE = "me"
 
 
 @dataclass(frozen=True)
@@ -83,6 +89,8 @@ class Settings:
     # The installation's time zone, the default `prefs` gives a person (MF-12);
     # "Auf Standard zurücksetzen" on the page "Sprache und Erscheinungsbild" writes it.
     default_time_zone: str = "Europe/Berlin"
+    # LOG_LEVEL of the core profile (MF-50 No. 4).
+    log_level: str = "INFO"
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.prefs_url)
@@ -133,8 +141,10 @@ class Settings:
         return self.account_url or self.issuer.rstrip("/") + "/account"
 
     @classmethod
-    def from_env(cls, env: dict[str, str] | None = None) -> Settings:
-        e = dict(os.environ if env is None else env)
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
+        # Looked up name by name, never listed: the names read are exactly those of
+        # env-contract.json (tests/test_wiring.py).
+        e: Mapping[str, str] = os.environ if env is None else env
 
         def req(name: str) -> str:
             value = e.get(name, "").strip()
@@ -180,6 +190,14 @@ class Settings:
         if len(session_secret.encode()) < MIN_SESSION_SECRET:
             # The line names the setting, never its value (ME-26-A2).
             raise SystemExit(f"setting ME_SESSION_SECRET needs at least {MIN_SESSION_SECRET} bytes")
+        log_level = (opt("LOG_LEVEL") or "INFO").upper()
+        if log_level not in LOG_LEVELS:
+            raise SystemExit(f"setting LOG_LEVEL must be one of {', '.join(LOG_LEVELS)}")
+        config_dir = Path(e.get("PAPAIA_CONFIG_DIR", "/config"))
+        catalog_path = (
+            Path(catalog_file) if catalog_file else config_dir / "platform" / "services.json"
+        )
+        public_url = _own_address(opt("ME_PUBLIC_URL"), catalog_path)
         return cls(
             issuer=issuer,
             auth_url=opt("ME_OIDC_AUTH_URL", "OIDC_AUTH_URL"),
@@ -191,8 +209,8 @@ class Settings:
             client_id=e.get("ME_OIDC_CLIENT_ID", "papaia-me"),
             client_secret=req("ME_OIDC_CLIENT_SECRET"),
             session_secret=session_secret,
-            public_url=req("ME_PUBLIC_URL"),
-            config_dir=Path(e.get("PAPAIA_CONFIG_DIR", "/config")),
+            public_url=public_url,
+            config_dir=config_dir,
             internal_issuer=e.get("ME_OIDC_INTERNAL_ISSUER") or None,
             account_url=e.get("ME_ACCOUNT_URL") or None,
             scope=e.get("ME_OIDC_SCOPE", "openid profile"),
@@ -209,7 +227,40 @@ class Settings:
             audit_client_dir=Path(audit_dir) if audit_dir else None,
             prefs_url=prefs_url,
             default_time_zone=time_zone,
+            log_level=log_level,
         )
+
+
+def catalog_address(path: Path) -> str | None:
+    """`public_url` of the catalog entry `me`, or None without a readable catalog naming it."""
+    try:
+        with path.open("rb") as handle:
+            data = handle.read(MAX_CATALOG_BYTES + 1)
+        if len(data) > MAX_CATALOG_BYTES:
+            return None
+        own = parse_services(data).surface(OWN_SURFACE)
+    except (OSError, CatalogError, ValueError):
+        return None
+    return own.public_url.rstrip("/") if own is not None else None
+
+
+def _own_address(configured: str | None, catalog_path: Path) -> str:
+    """The area's address: one source, the catalog entry `me` (MF-50 No. 5, ME-28-A3).
+
+    `ME_PUBLIC_URL` is for operation without a catalog. Given both and different,
+    the configured one is kept (it is the address the client is registered with)
+    and the log names the drift once.
+    """
+    from_catalog = catalog_address(catalog_path)
+    if configured is None:
+        if from_catalog is None:
+            raise SystemExit(
+                "setting ME_PUBLIC_URL is required while the catalog names no module me"
+            )
+        return from_catalog
+    if from_catalog is not None and from_catalog != configured.rstrip("/"):
+        log.warning("setting ME_PUBLIC_URL differs from the catalog entry me")
+    return configured
 
 
 def module_tls(settings: Settings, module: str) -> ssl.SSLContext:

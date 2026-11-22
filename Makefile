@@ -23,7 +23,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-assets check-golden check-backup lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -48,10 +48,6 @@ check-base-images: ## Base images pinned by version and digest and listed in THI
 .PHONY: check-release
 check-release: ## One version in pyproject.toml, Makefile, Dockerfile label and compose file
 	$(UV_RUN) python scripts/check_release.py
-
-.PHONY: check-assets
-check-assets: ## Vendored front end assets match their SHA-256 sums
-	cd src/app/static && shasum -a 256 -c --quiet SHA256SUMS
 
 .PHONY: check-golden
 # Without FLOW=, ASSIST= or CORE= only the copies are checked against their
@@ -123,10 +119,6 @@ backup-check: ## Dump and load prefs-db with the declared commands (needs Docker
 .PHONY: requirements
 requirements: ## Export the hashed runtime requirements of the image
 	uv export --frozen --no-dev --no-emit-project --format requirements-txt -o docker/me/requirements.txt
-
-.PHONY: assets
-assets: ## Rebuild the front end assets into src/app/static (needs Docker)
-	scripts/build_assets.sh
 
 # The version lives in pyproject.toml only (scripts/check_release.py).
 VERSION := $(shell sed -n 's/^version = "\([^"]*\)"$$/\1/p' pyproject.toml)

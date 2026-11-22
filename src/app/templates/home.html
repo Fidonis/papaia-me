@@ -1,53 +1,89 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Your settings") }}{% endblock %}
+{% block title %}{{ _("Overview") }}{% endblock %}
 {% block content %}
-<h1 class="font-brand text-2xl font-bold">{{ _("Your settings") }}</h1>
-<p class="mt-1 text-sm">{{ _("Each module keeps its own settings. Here you see and change them in one place.") }}</p>
+<p>{{ _("Your modules, your tasks and your settings in one place.") }}</p>
+
+<section id="modules" aria-labelledby="modules-heading">
+  <h2 id="modules-heading">{{ _("Modules") }}</h2>
+  {% if modules %}
+  <ul>
+    {% for m in modules %}
+    <li data-me-tile="{{ m.state }}">
+      <h3>{% if m.href %}<a href="{{ m.href }}"{% if m.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ m.title }}{% if m.new_tab %} <span>{{ _("(opens in new tab)") }}</span>{% endif %}</a>{% else %}{{ m.title }}{% endif %}</h3>
+      {% if m.summary %}<p>{{ m.summary }}</p>{% endif %}
+      {% if m.example %}<p>{{ m.example }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="pk-empty">{{ _("The list of modules of this installation is not available.") }}</p>
+  {% endif %}
+</section>
+
+<section id="tasks" aria-labelledby="tasks-heading">
+  <h2 id="tasks-heading">{{ _("My tasks") }} <span data-me-count>{{ tasks.count }}</span></h2>
+  {% for hint in tasks.hints %}
+  <p role="status">{{ hint }}</p>
+  {% endfor %}
+  {% if tasks.items %}
+  <ul>
+    {% for item in tasks.items %}
+    <li>
+      {% if item.href %}<a href="{{ item.href }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+      <span>({{ _("in %(module)s") | format(module=item.source) }})</span>
+      {% if item.due_at %}<span>{{ _("due") }} <time datetime="{{ item.due_at }}">{{ item.due_at[:10] }}</time></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not tasks.hints %}
+  <p class="pk-empty">{{ _("No open tasks.") }}</p>
+  {% endif %}
+</section>
 
 {% if rejected %}
-<div role="status" class="alert alert-warning mt-4">
+<div role="status">
   <p>{{ _("Some modules could not be read and are left out:") }} {{ rejected | join(", ") }}</p>
 </div>
 {% endif %}
 
-<div class="mt-6 grid gap-4">
+<div>
 {% for tile in tiles %}
   {% if tile.state == "ok" %}
     {% for g in tile.groups %}
-    <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-{{ g.view.key | replace('/', '-') }}">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="tile-{{ g.view.key | replace('/', '-') }}" class="text-lg font-semibold">{{ t(g.view.group.title) }} <span class="text-sm font-normal">({{ t(tile.module.title) }})</span></h2>
-        <a class="btn btn-sm btn-outline" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{% if g.empty %}{{ _("Set up") }}{% else %}{{ _("Change") }}{% endif %}<span class="sr-only">: {{ t(g.view.group.title) }}</span></a>
+    <section aria-labelledby="tile-{{ g.view.key | replace('/', '-') }}">
+      <div>
+        <h2 id="tile-{{ g.view.key | replace('/', '-') }}">{{ t(g.view.group.title) }} <span>({{ t(tile.module.title) }})</span></h2>
+        <a class="pk-btn" data-pk-variant="secondary" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{% if g.empty %}{{ _("Set up") }}{% else %}{{ _("Change") }}{% endif %}<span class="pk-sr-only">: {{ t(g.view.group.title) }}</span></a>
       </div>
       {% if g.view.state == "ok" %}
-      <p class="mt-2">{{ g.sentence }}</p>
+      <p>{{ g.sentence }}</p>
       {% else %}
-      <p class="mt-2">{{ _("The settings are shown read-only.") }}</p>
+      <p>{{ _("The settings are shown read-only.") }}</p>
       {% endif %}
     </section>
     {% endfor %}
   {% else %}
-    <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-{{ tile.module.module }}">
-      <h2 id="tile-{{ tile.module.module }}" class="text-lg font-semibold">{{ t(tile.module.title) }}</h2>
+    <section aria-labelledby="tile-{{ tile.module.module }}">
+      <h2 id="tile-{{ tile.module.module }}">{{ t(tile.module.title) }}</h2>
       {% if tile.state == "unreachable" %}
-      <p class="mt-2">{{ _("This module is currently unreachable. Values are not shown; nothing was changed.") }}</p>
+      <p>{{ _("This module is currently unreachable. Values are not shown; nothing was changed.") }}</p>
       {% else %}
-      <p class="mt-2">{{ _("This module uses a contract version that is not supported here.") }}</p>
+      <p>{{ _("This module uses a contract version that is not supported here.") }}</p>
       {% endif %}
-      <ul class="mt-2 list-disc pl-6 text-sm">
+      <ul>
         {% for g in tile.groups %}
-        <li><a class="link" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{{ t(g.view.group.title) }}</a></li>
+        <li><a href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{{ t(g.view.group.title) }}</a></li>
         {% endfor %}
       </ul>
     </section>
   {% endif %}
 {% endfor %}
-  <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-data">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="tile-data" class="text-lg font-semibold">{{ _("What the platform knows about me") }}</h2>
-      <a class="btn btn-sm btn-outline" href="/data">{{ _("View") }}</a>
+  <section aria-labelledby="tile-data">
+    <div>
+      <h2 id="tile-data">{{ _("What the platform knows about me") }}</h2>
+      <a class="pk-btn" data-pk-variant="secondary" href="/data">{{ _("View") }}</a>
     </div>
-    <p class="mt-2">{{ _("%(n)s modules connected, %(m)s only through data protection.") | format(n=connected, m=others) }}</p>
+    <p>{{ _("%(n)s modules connected, %(m)s only through data protection.") | format(n=connected, m=others) }}</p>
   </section>
 </div>
 {% endblock %}

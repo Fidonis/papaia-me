@@ -37,8 +37,6 @@ msgstr "Zurück zur Übersicht"
 msgid "Before a change is saved you may be asked to sign in again."
 msgstr "Vor dem Speichern müssen Sie sich unter Umständen erneut anmelden."
 
-msgid "Breadcrumb"
-msgstr "Brotkrumen"
 
 msgid "Change"
 msgstr "Ändern"
@@ -58,8 +56,6 @@ msgstr "Erledigt."
 msgid "Down"
 msgstr "Nach unten"
 
-msgid "Each module keeps its own settings. Here you see and change them in one place."
-msgstr "Jedes Modul hält seine eigenen Einstellungen. Hier sehen und ändern Sie sie an einer Stelle."
 
 msgid "Each option may be chosen only once."
 msgstr "Jede Möglichkeit darf nur einmal gewählt werden."
@@ -109,8 +105,6 @@ msgstr "Mein Bereich"
 msgid "My data"
 msgstr "Meine Daten"
 
-msgid "Navigation"
-msgstr "Navigation"
 
 msgid "New entry"
 msgstr "Neuer Eintrag"
@@ -191,11 +185,7 @@ msgstr "Geplant"
 msgid "Search"
 msgstr "Suchen"
 
-msgid "Search settings"
-msgstr "Einstellungen suchen"
 
-msgid "Search settings …"
-msgstr "Einstellung suchen …"
 
 msgid "Set up"
 msgstr "Einrichten"
@@ -206,8 +196,6 @@ msgstr "Eingestellt. Öffnen, um die Werte zu sehen."
 msgid "Sign in again"
 msgstr "Erneut anmelden"
 
-msgid "Sign out"
-msgstr "Abmelden"
 
 msgid "Sign-in confirmed. Please save once more."
 msgstr "Anmeldung bestätigt. Bitte noch einmal speichern."
@@ -221,8 +209,6 @@ msgstr "Anmeldung nicht bestätigt"
 msgid "Signed out"
 msgstr "Abgemeldet"
 
-msgid "Skip to content"
-msgstr "Zum Inhalt springen"
 
 msgid "Some modules could not be read and are left out:"
 msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
@@ -344,11 +330,7 @@ msgstr "Ansehen"
 msgid "What the platform knows about me"
 msgstr "Was die Plattform über mich weiß"
 
-msgid "You have been signed out of the platform."
-msgstr "Sie wurden von der Plattform abgemeldet."
 
-msgid "Your settings"
-msgstr "Ihre Einstellungen"
 
 msgid "at most %(n)s days ahead"
 msgstr "höchstens %(n)s Tage im Voraus"
@@ -436,7 +418,7 @@ msgid "This was already carried out or has expired. Nothing was carried out agai
 msgstr "Dieser Vorgang wurde bereits ausgeführt oder ist abgelaufen. Es wurde nichts erneut ausgeführt."
 
 msgid "The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored."
-msgstr "Die Datei enthält alle Einträge, die die Assistenz in ihrem Gedächtnis über Sie führt, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
+msgstr "Die Datei enthält alle Einträge, die Assistant in seinem Gedächtnis über Sie führt, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
 
 msgid "The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored."
 msgstr "Die Datei enthält alles, was die angeschlossenen Module über Sie gespeichert haben, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
@@ -455,3 +437,54 @@ msgstr "Zugang verweigert"
 
 msgid "My area is open only to the signed-in person. A session taken over by someone else is not accepted; the attempt has been recorded."
 msgstr "Mein Bereich steht nur der angemeldeten Person selbst offen. Eine von jemand anderem übernommene Sitzung wird nicht angenommen; der Versuch ist protokolliert."
+
+msgid "(opens in new tab)"
+msgstr "(öffnet in neuem Tab)"
+
+msgid "Contact"
+msgstr "Ansprechstelle"
+
+msgid "Help for My area"
+msgstr "Hilfe zu Mein Bereich"
+
+msgid "Here you see and change in one place what the modules keep about you."
+msgstr "Hier sehen und ändern Sie an einer Stelle, was die Module über Sie speichern."
+
+msgid "Modules"
+msgstr "Module"
+
+msgid "More"
+msgstr "Mehr"
+
+msgid "My tasks"
+msgstr "Meine Aufgaben"
+
+msgid "No contact point is set up in this installation."
+msgstr "Ansprechstelle nicht hinterlegt."
+
+msgid "No open tasks."
+msgstr "Keine offenen Aufgaben."
+
+msgid "Questions about access and rights: %(contact)s."
+msgstr "Fragen zu Zugang und Rechten: %(contact)s."
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Terms"
+msgstr "Begriffe"
+
+msgid "The list of modules of this installation is not available."
+msgstr "Die Liste der Module dieser Installation ist gerade nicht verfügbar."
+
+msgid "You are signed out. Close the browser window if other people use this computer."
+msgstr "Sie sind abgemeldet. Schließen Sie das Browserfenster, wenn andere diesen Rechner nutzen."
+
+msgid "Your modules, your tasks and your settings in one place."
+msgstr "Ihre Module, Ihre Aufgaben und Ihre Einstellungen an einer Stelle."
+
+msgid "due"
+msgstr "fällig"
+
+msgid "in %(module)s"
+msgstr "in %(module)s"

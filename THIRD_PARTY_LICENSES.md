@@ -49,19 +49,12 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | --- | --- | --- | --- |
 | `python` | 3.12.12-slim-bookworm, pinned by digest in `docker/me/Dockerfile` | PSF-2.0 (interpreter); Debian base with GPL system programs (aggregation, not linked by the module) | Runtime of `me-web` and `prefs`, same base as papaia Assist |
 | `postgres` | 18.3, pinned by digest in `docker/me/compose.yaml` | PostgreSQL License | Database `prefs-db` of the local check; the core profile `me` brings its own pin |
-| `node` | 20.19.5-slim, pinned by digest in `docker/assets/Dockerfile` | MIT (Node.js) | Asset build only (`docker/assets/Dockerfile`); nothing of it is shipped |
 | `hadolint/hadolint` | v2.15.1, pinned by digest in the Makefile | GPL-3.0 | Lint tool, runs only in development and CI |
 
-## Front end assets (vendored)
+## Front end assets
 
-Built by `scripts/build_assets.sh` (`docker/assets/Dockerfile`) into
-`src/app/static/`, with SHA-256 sums in `src/app/static/SHA256SUMS`. Same
-versions and brand files as papaia Assist and papaia-manager. The pages need no
-script library; `theme.js` is own code.
-
-| Package | Version | License | Reason |
-| --- | --- | --- | --- |
-| tailwindcss | 3.4.17 | MIT | Build only: compiles `app.css`; not shipped |
-| daisyui | 4.12.23 | MIT | Build only: components and themes inside `app.css` |
-| @fontsource/manrope | 5.1.1 | OFL-1.1 | Brand font (headings), woff2 files unmodified |
-| @fontsource/ibm-plex-sans | 5.1.1 | OFL-1.1 | Brand font (text), woff2 files unmodified |
+The area ships no stylesheet, script or font of its own. The frame's
+stylesheet, script, symbols and fonts are files of the vendored `papaia-kit`
+wheel (`papaia_kit/_data/dist/`), served unchanged under `/_kit/<version>/`;
+their licenses (OFL-1.1 for the fonts, ISC and MIT for the symbols) travel
+inside the wheel next to the files.

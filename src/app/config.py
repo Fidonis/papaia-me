@@ -66,6 +66,8 @@ class Settings:
     # folder in which modules place the public CA of their endpoint.
     module_ca_file: Path | None = None
     module_ca_dir: Path | None = None
+    # Name of the installation in the frame when the catalog carries no branding.
+    installation_name: str = "Fidonis AI Plattform"
 
     @property
     def registry_path(self) -> Path:
@@ -159,6 +161,7 @@ class Settings:
             security_profile=profile,
             module_ca_file=Path(ca_file) if ca_file else None,
             module_ca_dir=Path(ca_dir) if ca_dir else None,
+            installation_name=(e.get("ME_INSTALLATION_NAME") or "Fidonis AI Plattform")[:60],
         )
 
 

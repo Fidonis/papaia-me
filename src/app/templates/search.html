@@ -1,19 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
-<h1 class="font-brand text-2xl font-bold">{{ _("Search settings") }}</h1>
 {% if q %}
-<p class="mt-1" role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
-<ul class="mt-4 grid gap-2">
+<p role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
+<ul>
   {% for h in hits %}
-  <li class="card bg-base-100 border border-base-300 p-3">
-    <a class="link font-medium" href="{{ h.href }}">{{ h.title }}</a>
-    <p class="text-sm">{{ h.where }}</p>
-    {% if h.text %}<p class="text-sm">{{ h.text }}</p>{% endif %}
+  <li>
+    <a href="{{ h.href }}">{{ h.title }}</a>
+    <p>{{ h.where }}</p>
+    {% if h.text %}<p>{{ h.text }}</p>{% endif %}
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="mt-1">{{ _("Enter a word to search titles and hints of all settings.") }}</p>
+<p>{{ _("Enter a word to search titles and hints of all settings.") }}</p>
 {% endif %}
 {% endblock %}

@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Signed out") }}{% endblock %}
-{% block plain %}
-<h1 class="font-brand text-2xl font-bold">{{ _("Signed out") }}</h1>
-<p class="mt-2">{{ _("You have been signed out of the platform.") }}</p>
-<p class="mt-4"><a class="btn btn-primary" href="/auth/login">{{ _("Sign in again") }}</a></p>
+{% block content %}
+<p>{{ _("You are signed out. Close the browser window if other people use this computer.") }}</p>
+<p><a class="pk-btn" data-pk-variant="primary" href="/auth/login">{{ _("Sign in again") }}</a></p>
 {% endblock %}

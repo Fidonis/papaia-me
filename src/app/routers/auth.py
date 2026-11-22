@@ -39,9 +39,11 @@ from app.auth.session import (
     login_cookie,
 )
 from app.config import Settings
-from app.web import current_session, error_page, login_redirect, render, safe_next, translator
+from app.shell import roles_of
+from app.web import current_session, error_page, login_redirect, safe_next, translator
 
 log = logging.getLogger(__name__)
+SIGNED_OUT = "/_kit/signed-out"
 router = APIRouter(prefix="/auth")
 BACKCHANNEL_PATH = "/auth/backchannel-logout"
 # A form with one logout token of at most 16 KiB, URL-encoded.
@@ -223,6 +225,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         access_token=tokens.access_token,
         access_expires_at=tokens.access_expires_at,
         token_locale=locale if isinstance(locale, str) else None,
+        roles=roles_of(claims),
     )
     response = RedirectResponse(pending.next, 302)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN
@@ -240,13 +243,18 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
 
 
 @router.post("/logout")
-async def logout(request: Request, csrf_token: Annotated[str, Form()] = "") -> Response:
+async def logout(
+    request: Request,
+    csrf_token: Annotated[str, Form()] = "",
+    pk_csrf: Annotated[str, Form()] = "",
+) -> Response:
     """End the provider's session too, so the next visit asks for the password again."""
     _ = translator(request)
     session = current_session(request)
     if session is None:
-        return RedirectResponse("/auth/signed-out", 303)
-    if not csrf_ok(request, session, csrf_token):
+        return RedirectResponse(SIGNED_OUT, 303)
+    # The frame's account menu sends `pk_csrf`, older forms `csrf_token`.
+    if not csrf_ok(request, session, pk_csrf or csrf_token):
         return error_page(
             request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
         )
@@ -262,15 +270,16 @@ async def logout(request: Request, csrf_token: Annotated[str, Form()] = "") -> R
     audit.operation(
         operation="logout", effect="delete", result="allowed", sub=session.sub, role="server"
     )
-    response = RedirectResponse("/auth/signed-out", 303)
+    response = RedirectResponse(SIGNED_OUT, 303)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_OUT
     response.delete_cookie(COOKIE, path="/")
     return response
 
 
 @router.get("/signed-out")
-async def signed_out(request: Request) -> Response:
-    return render(request, "signed_out.html", None)
+async def signed_out() -> Response:
+    # One address for the page after signing out in every module (MF-03).
+    return RedirectResponse(SIGNED_OUT, 308)
 
 
 def _backchannel_refused(audit: AuditLog, error: LogoutTokenError | None) -> Response:

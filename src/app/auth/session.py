@@ -55,6 +55,10 @@ class Session:
     provider_sid: str | None = field(default=None, repr=False)
     token_locale: str | None = None
     lang: str | None = None
+    # Appearance chosen with the frame's switch (light | dark); none follows the system.
+    appearance: str | None = None
+    # Roles of the ID token, for display only (switcher, tiles); they grant nothing.
+    roles: tuple[str, ...] = ()
     csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     module_tokens: dict[str, ModuleToken] = field(default_factory=dict, repr=False)
     # Short-lived page state; values only, never written anywhere else.

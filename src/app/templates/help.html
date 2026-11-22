@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Help for My area") }}{% endblock %}
+{% block content %}
+<p>{{ _("Here you see and change in one place what the modules keep about you.") }}</p>
+<section aria-labelledby="help-terms">
+  <h2 id="help-terms">{{ _("Terms") }}</h2>
+  <dl>
+    {% for term in terms %}
+    <dt>{{ term.term }}</dt>
+    <dd>{{ term.definition }}</dd>
+    {% endfor %}
+  </dl>
+</section>
+<section aria-labelledby="help-contact">
+  <h2 id="help-contact">{{ _("Contact") }}</h2>
+  {% if contact.get("name") %}
+  <p>{{ _("Questions about access and rights: %(contact)s.") | format(contact=contact.name) }}{% if contact.get("mail") %} <a href="mailto:{{ contact.mail }}">{{ contact.mail }}</a>{% endif %}</p>
+  {% else %}
+  <p>{{ _("No contact point is set up in this installation.") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

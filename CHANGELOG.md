@@ -6,7 +6,17 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Community files: code owners, issue forms, pull request template,
+  dependabot, release-drafter and the milestone workflows that label issues
+  on merge into `releases/x.y.z` and close them when the release is
+  published. The contribution guide names the commit rules.
+
 ### Changed
+
+- Vulnerabilities are reported by mail to `security@fidonis.de` only; private
+  vulnerability reporting is not available for a private repository.
 
 - Aligned with contract v1 of the core: registry in the rendered JSON shape
   with `scheme` and `port`, `time_range` as `start`/`end`, token exchange with

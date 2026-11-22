@@ -2,9 +2,8 @@
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately: through the private vulnerability
-reporting of the repository host, or by mail to `security@fidonis.de`. Do not
-open a public issue. Include the version or commit, the steps to reproduce and
+Please report vulnerabilities privately by mail to `security@fidonis.de`. Do
+not open a public issue, discussion or pull request. Include the version or commit, the steps to reproduce and
 the impact you expect.
 
 We confirm receipt within two working days and keep you informed until the fix

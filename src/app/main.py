@@ -22,8 +22,9 @@ from app.config import Settings, audit_tls, module_tls
 from app.core.activity import AuditReader
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
+from app.core.notifications import PrefsClient
 from app.core.registry import RegistryCache
-from app.routers import activity, auth, connections, data, kit, pages
+from app.routers import activity, auth, connections, data, kit, notifications, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -150,6 +151,23 @@ def _security_headers(app: FastAPI, csp: str) -> None:
         return response
 
 
+async def _audit_http(
+    settings: Settings, stack: AsyncExitStack, transport: httpx.AsyncBaseTransport | None
+) -> httpx.AsyncClient | None:
+    """papaia-audit only with its own CA and the area's client certificate."""
+    audit_context = audit_tls(settings) if settings.audit_url else None
+    if audit_context is None:
+        return None
+    return await stack.enter_async_context(
+        httpx.AsyncClient(
+            transport=transport,
+            follow_redirects=False,
+            trust_env=False,
+            verify=audit_context,
+        )
+    )
+
+
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
@@ -178,25 +196,15 @@ def create_app(
             app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
-            # papaia-audit only with its own CA and the area's client certificate.
-            audit_context = audit_tls(settings) if settings.audit_url else None
-            audit_http = (
-                await stack.enter_async_context(
-                    httpx.AsyncClient(
-                        transport=transport,
-                        follow_redirects=False,
-                        trust_env=False,
-                        verify=audit_context,
-                    )
-                )
-                if audit_context is not None
-                else None
-            )
+            audit_http = await _audit_http(settings, stack, transport)
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
+            # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
+            app.state.prefs = PrefsClient(settings, keeper, app.state.audit, transport)
             try:
                 yield
             finally:
                 await module_http.aclose()
+                await app.state.prefs.aclose()
 
     app = FastAPI(
         title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
@@ -252,10 +260,6 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
-    app.include_router(activity.router)
-    app.include_router(auth.router)
-    app.include_router(connections.router)
-    app.include_router(data.router)
-    app.include_router(kit.router)
-    app.include_router(pages.router)
+    for module in (activity, auth, connections, data, kit, pages, notifications):
+        app.include_router(module.router)
     return app

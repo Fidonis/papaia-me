@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Activity") }}{% endblock %}
+{% block content %}
+<p>{{ _("Here you see what was done in your name and when someone looked into the audit log about you. My area keeps no list of its own; it asks the modules and the audit log when you open this page.") }}</p>
+
+<form method="get" action="/activity">
+  <label for="activity-module">{{ _("Filter by module") }}</label>
+  <select id="activity-module" name="module">
+    <option value=""{% if not chosen %} selected{% endif %}>{{ _("All modules") }}</option>
+    {% for m in modules %}
+    <option value="{{ m.id }}"{% if m.id == chosen %} selected{% endif %}>{{ m.title }}</option>
+    {% endfor %}
+  </select>
+  <label for="activity-days">{{ _("Period") }}</label>
+  <select id="activity-days" name="days">
+    {% for p in periods %}
+    <option value="{{ p }}"{% if p == days %} selected{% endif %}>{{ _("Last %(n)s days") | format(n=p) }}</option>
+    {% endfor %}
+  </select>
+  <button class="pk-btn" data-pk-variant="secondary">{{ _("Show") }}</button>
+</form>
+
+<h2>{{ _("Your changes") }}</h2>
+{% if rows %}
+<div class="pk-table-scroll" tabindex="0" aria-label="{{ _("Your changes, scrolls horizontally") }}">
+  <table class="pk-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ _("When") }}</th>
+        <th scope="col">{{ _("Where") }}</th>
+        <th scope="col">{{ _("What") }}</th>
+        <th scope="col">{{ _("Who") }}</th>
+        <th scope="col">{{ _("Reference") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><time datetime="{{ r.iso }}">{{ r.when }}</time></td>
+        <td>{{ r.where }}</td>
+        <td>{{ r.what }}</td>
+        <td>{{ r.who }}</td>
+        <td><code>{{ r.reference }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p role="status">{{ _("There is no activity in this period.") }}</p>
+{% endif %}
+{% for title in unreachable %}
+<p>{{ _("%(module)s is currently unreachable; its activity is not shown.") | format(module=title) }}</p>
+{% endfor %}
+{% if without %}
+<p>{{ _("No activity is available for %(modules)s.") | format(modules=without) }}</p>
+{% endif %}
+
+<h2>{{ _("Audit log queries about you") }}</h2>
+{% if audit_state == "ok" %}
+  {% if reads %}
+  <ul>
+    {% for sentence in reads %}
+    <li>{{ sentence }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ _("Nobody viewed your events in the audit log with a person filter in this period.") }}</p>
+  {% endif %}
+{% elif audit_state == "unreachable" %}
+<p>{{ _("The audit log queries are currently unreachable; this list may be incomplete.") }}</p>
+{% else %}
+<p>{{ _("Audit log queries cannot be shown in this installation.") }}</p>
+{% endif %}
+{% endblock %}

@@ -32,6 +32,7 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste, die nicht angeschlossen sind, mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
 | Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul und einer Inhaltsübersicht | ME-10-A1, ME-10-A2 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
+| Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
 <!-- ende abgleich -->
 
 Ein Modul, das nicht antwortet, erscheint als „derzeit nicht erreichbar“; die Auskunft gilt
@@ -86,9 +87,12 @@ Wer diese Zeilen lesen darf und wie lange sie aufbewahrt werden, regelt das zent
 des Kerns (Datei `protokollierung.md` im Datenschutzpaket): nur die Rolle Audit-Prüfung, Namen
 nur mit Begründung und zweiter Person (PLT-64-A1, PLT-64-A2).
 
-Stand dieser Fassung: Die Seite „Aktivität“, auf der die Person sieht, wann jemand mit
-Personenfilter ins Audit gesehen hat (governance GV-31), ist in Version 0.1.0 noch nicht
-enthalten; sie wird mit dem Abnahmekriterium PLT-68-A6 nachgewiesen.
+Auf der Seite „Aktivität“ sieht die Person, wann jemand mit Personenfilter ins Audit-Log
+gesehen hat (governance GV-31): Zeitpunkt, die Rolle Audit-Prüfung und den abgefragten
+Zeitraum, nie den Namen der prüfenden Person. Mein Bereich fragt dafür beim Öffnen der Seite
+das zentrale Audit (`GET /v1/me/reads`) mit einem Ausweis nur für das Audit und mit seinem
+eigenen Client-Zertifikat; es führt keine eigene Liste und speichert nichts davon. Das
+zentrale Audit antwortet nur mit den Abfragen über die angemeldete Person (PLT-64-A2).
 
 ## 4 Was technisch gesperrt ist
 

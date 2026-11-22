@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
 PROFILES = ("standard", "kritis")
+AUDIT_CLIENT = "papaia-me"
 MIN_SESSION_SECRET = 32
 
 
@@ -68,6 +69,12 @@ class Settings:
     module_ca_dir: Path | None = None
     # Name of the installation in the frame when the catalog carries no branding.
     installation_name: str = "Fidonis AI Plattform"
+    # `papaia-audit` for the page "Aktivität" (GV-31, W-28): only `GET /v1/me/reads`,
+    # with the area's client certificate and a token for the audience `papaia-audit`.
+    # Without an address the page says that audit reads cannot be shown here.
+    audit_url: str | None = None
+    # client.crt, client.key and ca.crt as `papaia-ctl audit cert papaia-me` writes them.
+    audit_client_dir: Path | None = None
 
     @property
     def registry_path(self) -> Path:
@@ -80,6 +87,11 @@ class Settings:
     @property
     def module_ca_folder(self) -> Path:
         return self.module_ca_dir or self.registry_path.parent / "module-ca"
+
+    @property
+    def audit_client_folder(self) -> Path:
+        default = self.config_dir / "infra" / "audit" / "clients" / AUDIT_CLIENT
+        return self.audit_client_dir or default
 
     @property
     def redirect_uri(self) -> str:
@@ -133,6 +145,13 @@ class Settings:
         profile = "kritis" if "kritis" in profiles else "standard"
         ca_file = opt("ME_MODULE_CA_FILE", "SSL_CERT_FILE")
         ca_dir = opt("ME_MODULE_CA_DIR")
+        audit_url = opt("ME_AUDIT_URL")
+        if audit_url is not None:
+            parts = urlsplit(audit_url)
+            if parts.scheme != "https" or not parts.hostname or parts.query or parts.fragment:
+                raise SystemExit("setting ME_AUDIT_URL must be an https address")
+            audit_url = audit_url.rstrip("/")
+        audit_dir = opt("ME_AUDIT_CLIENT_DIR")
         session_secret = req("ME_SESSION_SECRET")
         if len(session_secret.encode()) < MIN_SESSION_SECRET:
             # The line names the setting, never its value (ME-26-A2).
@@ -162,6 +181,8 @@ class Settings:
             module_ca_file=Path(ca_file) if ca_file else None,
             module_ca_dir=Path(ca_dir) if ca_dir else None,
             installation_name=(e.get("ME_INSTALLATION_NAME") or "Fidonis AI Plattform")[:60],
+            audit_url=audit_url,
+            audit_client_dir=Path(audit_dir) if audit_dir else None,
         )
 
 
@@ -194,6 +215,37 @@ def module_tls(settings: Settings, module: str) -> ssl.SSLContext:
             log.warning("module CA %s not loaded: %s", path, exc)
     if not loaded:
         context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    return context
+
+
+def audit_tls(settings: Settings) -> ssl.SSLContext | None:
+    """TLS for the calls to `papaia-audit`: its CA only, and the area's client certificate.
+
+    `papaia-audit` answers only clients it knows by their certificate. When a file
+    is missing or unreadable the page shows no audit reads; it never falls back to
+    the system's store or to a call without the certificate.
+    """
+    folder = settings.audit_client_folder
+    ca, cert, key = folder / "ca.crt", folder / "client.crt", folder / "client.key"
+    try:
+        ca_text = ca.read_text(encoding="ascii")
+        if "PRIVATE KEY" in ca_text:
+            log.warning("audit CA %s holds a key; audit reads are off", ca)
+            return None
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cadata=ca_text)
+        context.load_cert_chain(cert, key)
+    except (OSError, UnicodeDecodeError, ssl.SSLError, ValueError) as exc:
+        # Names the folder and the kind of failure, never a file's content.
+        log.warning(
+            "audit client files in %s not loaded (%s); audit reads are off",
+            folder,
+            exc.__class__.__name__,
+        )
+        return None
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.verify_mode = ssl.CERT_REQUIRED
     context.check_hostname = True

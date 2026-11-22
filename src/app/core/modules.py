@@ -37,6 +37,7 @@ from app.auth.oidc import OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
+from app.core.activity import ModuleActivity, parse_activity
 from app.core.fields import from_module, narrow, person_display, to_module
 from app.core.registry import OPERATIONS, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
@@ -914,6 +915,29 @@ class ModuleClient:
             out.append(Category(cid, title, count))
         self._log(session, module, "summary", "ok")
         return Summary(module, "ok", out)
+
+    async def activity(self, session: Session, module: Module) -> ModuleActivity:
+        """The person's latest writes in the module (`data.activity`, MF-18), no values."""
+        if module.data.activity is None:
+            return ModuleActivity(module, "none")
+        try:
+            status, raw, _tag = await self._send(session, module, "GET", module.data.activity)
+        except Unreachable:
+            self._log(session, module, "activity", "unreachable")
+            return ModuleActivity(module, "unreachable")
+        if status in (401, 403):
+            self._log(session, module, "activity", "forbidden")
+            return ModuleActivity(module, "forbidden")
+        try:
+            body = self._json(raw) if status == 200 else None  # noqa: PLR2004
+        except Unreachable:
+            body = None
+        entries = parse_activity(module, body) if body is not None else None
+        if entries is None:
+            self._log(session, module, "activity", "invalid")
+            return ModuleActivity(module, "unreachable")
+        self._log(session, module, "activity", "ok")
+        return ModuleActivity(module, "ok", entries)
 
     async def export(self, session: Session, module: Module) -> tuple[str, bytes | None]:
         """(status, JSON bytes) of the module's own export; never stored."""

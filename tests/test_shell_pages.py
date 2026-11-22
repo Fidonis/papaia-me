@@ -33,7 +33,7 @@ from papaia_kit.ui.words import find_replaced
 
 from app.core.registry import RegistryCache
 from app.i18n.catalog import entries
-from app.routers import auth, connections, data, kit, pages
+from app.routers import auth, connections, data, kit, notifications, pages
 from app.shell import render_input
 from conftest import World, audit_rows, sign_in
 from standins.idp import PEOPLE
@@ -234,7 +234,7 @@ def kit_lock_version() -> str:
     return version
 
 
-PAGES = ["/", "/data", "/search", "/help", "/m/flow/notifications"]
+PAGES = ["/", "/data", "/search", "/help", "/m/flow/notifications", "/notifications"]
 
 
 # -- shell ------------------------------------------------------------------------------
@@ -637,7 +637,7 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
     assert part["module"] == "me"
     known = {
         shape(r.path)
-        for m in (auth, connections, data, kit, pages)
+        for m in (auth, connections, data, kit, notifications, pages)
         for r in m.router.routes
         if hasattr(r, "path")
     }

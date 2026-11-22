@@ -21,8 +21,9 @@ from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
+from app.core.notifications import PrefsClient
 from app.core.registry import RegistryCache
-from app.routers import auth, connections, data, kit, pages
+from app.routers import auth, connections, data, kit, notifications, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -176,10 +177,13 @@ def create_app(
             app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
+            # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
+            app.state.prefs = PrefsClient(settings, keeper, app.state.audit, transport)
             try:
                 yield
             finally:
                 await module_http.aclose()
+                await app.state.prefs.aclose()
 
     app = FastAPI(
         title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
@@ -240,4 +244,5 @@ def create_app(
     app.include_router(data.router)
     app.include_router(kit.router)
     app.include_router(pages.router)
+    app.include_router(notifications.router)
     return app

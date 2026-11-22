@@ -24,6 +24,7 @@ from app.main import create_app
 from standins.idp import CLIENT_ID, CLIENT_SECRET, ISSUER, PEOPLE, IdP
 from standins.module import StandInModule
 from standins.net import Network
+from standins.prefs import StandInPrefs
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PUBLIC_URL = "https://me.test"
@@ -46,6 +47,7 @@ class World:
     files: StandInModule
     settings: Settings
     config_dir: Path
+    prefs: StandInPrefs
 
 
 def make_settings(config_dir: Path, **overrides: object) -> Settings:
@@ -122,12 +124,14 @@ def world(tmp_path: Path) -> World:
     net.add("flow-api", flow.app())
     net.add("assist-api", assist.app())
     net.add("files-api", files.app())
+    prefs = StandInPrefs(idp)
+    net.add("prefs", prefs.app())
     net.down.add("docs-api")
 
     config_dir = tmp_path / "config"
     (config_dir / "personal-settings").mkdir(parents=True)
     shutil.copy(FIXTURES / "registry.yaml", config_dir / "personal-settings" / "registry.yaml")
-    return World(idp, net, flow, assist, files, make_settings(config_dir), config_dir)
+    return World(idp, net, flow, assist, files, make_settings(config_dir), config_dir, prefs)
 
 
 @pytest.fixture

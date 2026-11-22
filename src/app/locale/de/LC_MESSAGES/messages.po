@@ -37,7 +37,6 @@ msgstr "Zurück zur Übersicht"
 msgid "Before a change is saved you may be asked to sign in again."
 msgstr "Vor dem Speichern müssen Sie sich unter Umständen erneut anmelden."
 
-
 msgid "Change"
 msgstr "Ändern"
 
@@ -52,7 +51,6 @@ msgstr "Standard: %(value)s"
 
 msgid "Down"
 msgstr "Nach unten"
-
 
 msgid "Each option may be chosen only once."
 msgstr "Jede Möglichkeit darf nur einmal gewählt werden."
@@ -102,7 +100,6 @@ msgstr "Mein Bereich"
 msgid "My data"
 msgstr "Meine Daten"
 
-
 msgid "New entry"
 msgstr "Neuer Eintrag"
 
@@ -138,7 +135,6 @@ msgstr "Bitte Eingaben prüfen"
 
 msgid "Please choose"
 msgstr "Bitte wählen"
-
 
 msgid "Please choose one of the offered options."
 msgstr "Bitte eine der angebotenen Möglichkeiten wählen."
@@ -176,8 +172,6 @@ msgstr "Suchen"
 msgid "Search term"
 msgstr "Suchbegriff"
 
-
-
 msgid "Set up"
 msgstr "Einrichten"
 
@@ -186,7 +180,6 @@ msgstr "Eingestellt. Öffnen, um die Werte zu sehen."
 
 msgid "Sign in again"
 msgstr "Erneut anmelden"
-
 
 msgid "Sign-in confirmed. Please save once more."
 msgstr "Anmeldung bestätigt. Bitte noch einmal speichern."
@@ -199,7 +192,6 @@ msgstr "Anmeldung nicht bestätigt"
 
 msgid "Signed out"
 msgstr "Abgemeldet"
-
 
 msgid "Some modules could not be read and are left out:"
 msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
@@ -297,8 +289,6 @@ msgstr "Ansehen"
 msgid "What the platform knows about me"
 msgstr "Was die Plattform über mich weiß"
 
-
-
 msgid "at most %(n)s days ahead"
 msgstr "höchstens %(n)s Tage im Voraus"
 
@@ -337,7 +327,6 @@ msgstr "Bitte eine Person suchen und auswählen."
 
 msgid "Please enter at least 2 characters."
 msgstr "Bitte mindestens 2 Zeichen eingeben."
-
 
 msgid "No person found."
 msgstr "Keine Person gefunden."
@@ -551,3 +540,90 @@ msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über die
 
 msgid "No connections are set up."
 msgstr "Es sind keine Anbindungen eingerichtet."
+
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+msgid "How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”."
+msgstr "Wie und wann Erinnerungen und Hinweise aller Module Sie erreichen. Aufforderungen zum Handeln in Flow erscheinen zusätzlich immer unter ‚Meine Aufgaben‘."
+
+msgid "Preferred channel"
+msgstr "Vorzugskanal"
+
+msgid "Fallback channel"
+msgstr "Ausweichkanal"
+
+msgid "No fallback channel"
+msgstr "Kein Ausweichkanal"
+
+msgid "If you have not opened or confirmed a reminder after %(n)s minutes, it comes exactly once more through the fallback channel."
+msgstr "Haben Sie eine Erinnerung nach %(n)s Minuten nicht geöffnet oder bestätigt, kommt sie genau einmal zusätzlich im Ausweichkanal."
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "Use the fallback channel if I have not reacted after …"
+msgstr "Ausweichkanal verwenden, wenn ich nach … nicht reagiert habe"
+
+msgid "%(n)s minutes"
+msgstr "%(n)s Minuten"
+
+msgid "Quiet hours"
+msgstr "Ruhezeiten"
+
+msgid "Keep quiet hours"
+msgstr "Ruhezeiten einhalten"
+
+msgid "On these days"
+msgstr "An diesen Tagen"
+
+msgid "During quiet hours nothing is delivered. What falls due in that time arrives at the end of the quiet hours, with its original time."
+msgstr "In den Ruhezeiten stellen wir nichts zu. Was in dieser Zeit fällig wird, kommt am Ende der Ruhezeiten, mit der ursprünglichen Zeit."
+
+msgid "Time zone"
+msgstr "Zeitzone"
+
+msgid "Applies to all times in all modules."
+msgstr "Gilt für alle Zeiten in allen Modulen."
+
+msgid "Conversation with Assistant"
+msgstr "Gespräch mit Assistant"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "Mon"
+msgstr "Mo"
+
+msgid "Tue"
+msgstr "Di"
+
+msgid "Wed"
+msgstr "Mi"
+
+msgid "Thu"
+msgstr "Do"
+
+msgid "Fri"
+msgstr "Fr"
+
+msgid "Sat"
+msgstr "Sa"
+
+msgid "Sun"
+msgstr "So"
+
+msgid "The preference store"
+msgstr "Der Einstellungsspeicher"
+
+msgid "Choose a channel other than the preferred channel or “No fallback channel”."
+msgstr "Wählen Sie einen anderen Kanal als den Vorzugskanal oder ‚Kein Ausweichkanal‘."
+
+msgid "Choose at least one day."
+msgstr "Wählen Sie mindestens einen Tag."
+
+msgid "Start and end must not be the same."
+msgstr "Beginn und Ende dürfen nicht gleich sein."
+
+msgid "Saved. Applies in all modules within 5 minutes at the latest."
+msgstr "Gespeichert. Gilt in allen Modulen spätestens in 5 Minuten."

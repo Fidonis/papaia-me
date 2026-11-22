@@ -203,6 +203,31 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
   (`PREFS_AUDIT_*`).
 
+### Page "Benachrichtigungen" (`/notifications`)
+
+The area shows the five notification fields of `prefs` as one group with one
+"Speichern" (MF-12): preferred channel, fallback channel, the minutes until the
+fallback, quiet hours with days and the time zone (as "Ort (Name)", for example
+"Berlin (Mitteleuropäische Zeit)"). It reads and writes them with the person's
+token of the audience `papaia-prefs` at `ME_PREFS_URL` (default
+`http://prefs:8080`; under the `kritis` profile only an `https` address is
+called) and keeps no copy.
+
+- The form is checked with the store's own rules before anything is sent: a
+  fallback other than the preferred channel, at least one day when quiet hours
+  are on, start different from end, the offered minutes and an IANA zone.
+  Unknown or repeated form fields are refused with `400`.
+- "Nach oben" and "Nach unten" in the list "Reihenfolge" swap preferred and
+  fallback channel without saving (no script needed).
+- A save sends the five fields with `If-Match` of the version the form showed;
+  a change elsewhere in between (`412`) shows the current values. Success
+  reads "Gespeichert. Gilt in allen Modulen spätestens in 5 Minuten." with
+  "Rückgängig" for the kit's window, which writes the previous values back.
+- Every write leaves one `papaia.audit/1` row `me.write` with
+  `catalog_id: prefs` and the correlation id sent to `prefs`, never a value.
+- While `prefs` does not answer, the page shows the stopped state and saving is
+  closed. Delivery and the test message are not part of this page.
+
 ## Installation, upgrade and backup
 
 `me-web` keeps no state: sessions live in the memory of its one instance, so

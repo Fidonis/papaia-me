@@ -25,7 +25,7 @@ import pytest
 import yaml
 
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
-from app.routers import auth, data, pages
+from app.routers import auth, data, notifications, pages
 from prefs import main as prefs_main
 from prefs import model as prefs_model
 
@@ -160,7 +160,7 @@ def _prefs_paths() -> set[str]:
 def _area_paths() -> set[str]:
     return {
         route.path  # type: ignore[attr-defined]
-        for router in (auth.router, data.router, pages.router)
+        for router in (auth.router, data.router, pages.router, notifications.router)
         for route in router.routes
     }
 

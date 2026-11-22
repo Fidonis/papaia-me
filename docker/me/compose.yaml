@@ -32,6 +32,7 @@ services:
       ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:8130}
       ME_REGISTRY_FILE: /registry/registry.yaml
       ME_CATALOG_FILE: /platform/services.json
+      ME_PREFS_URL: http://prefs:8080
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro
       - ${PAPAIA_CONFIG_DIR:-./config}/platform:/platform:ro

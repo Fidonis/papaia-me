@@ -25,7 +25,7 @@ from test_contract_v2 import _probe_pages
 
 from app.core import actions
 from app.main import create_app
-from app.routers import auth, data, kit, pages
+from app.routers import auth, data, kit, notifications, pages
 from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
@@ -177,7 +177,7 @@ def test_every_writing_route_is_classified() -> None:
     routes = {
         (method, prefix + route.path)  # type: ignore[attr-defined]
         for router, prefix in ((auth.router, ""), (data.router, ""), (kit.router, ""))
-        + ((pages.router, ""),)
+        + ((pages.router, ""), (notifications.router, ""))
         for route in router.routes
         for method in getattr(route, "methods", ()) or ()
         if method not in ("GET", "HEAD")

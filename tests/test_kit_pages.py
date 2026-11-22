@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
+from test_data import categories
 from test_shell_pages import ANNA_ROLES, CONTACT, page, tasks_app, token, write_catalog
 
 from conftest import World, audit_rows, sign_in
@@ -175,7 +176,19 @@ def test_an_unreachable_module_is_an_unavailable_card_within_five_seconds(
             f"{name} ist gerade nicht erreichbar."
         )
         assert "Es werden keine Werte angezeigt." in card.select_one(".pk-card-body").get_text()
-    assert cards["Dokumente"].select_one("a.pk-list-link")["href"] == "/m/docs/inbox"
+        # The state first, then its consequence and the way on, as on every unreachable state.
+        parts = [c for c in card.find_all(recursive=False) if c.name in ("div", "p")]
+        assert [p.get("class")[0] for p in parts] == [
+            "pk-card-head",
+            "pk-card-status",
+            "pk-card-body",
+        ]
+    # The group pages stay reachable as plain links, recognisable as links.
+    links = cards["Dokumente"].select(".pk-card-body ul > li > a")
+    assert [(a.get_text(strip=True), a["href"]) for a in links] == [
+        ("Posteingang", "/m/docs/inbox")
+    ]
+    assert not cards["Dokumente"].select(".pk-list")
     del world.net.delay["assist-api"]
 
 
@@ -216,6 +229,11 @@ def test_the_welcome_leads_through_three_steps_without_script(
         if title:
             assert welcome.select_one("h2").get_text(strip=True) == title
         assert doc.select_one("[data-pk-welcome-target] h2")["id"] == heading
+        # The marked block keeps the head of a section, with the count on the tasks.
+        head = doc.select_one("[data-pk-welcome-target] > .pk-section-head")
+        assert head is not None and head.select_one("h2")["id"] == heading
+        if heading == "tasks":
+            assert head.select_one(".pk-section-count data[data-me-count]")["value"] == "2"
     assert welcome.select_one("h2").get_text(strip=True) == (
         "Hier stellen Sie Sprache und Benachrichtigungen ein"
     )
@@ -333,18 +351,16 @@ def test_my_data_is_one_card_per_module_with_a_description_list(
         "Gedächtnis exportieren",
     ]
     cards = {c.select_one("h3").get_text(strip=True): c for c in doc.select("article.pk-card")}
+    # One card per row: the description lists get the width for term and value side by side.
+    assert {c.parent.get("class")[0] for c in cards.values()} == {"pk-stack"}
     flow = cards["Abläufe"]
-    terms = [dt.get_text(strip=True) for dt in flow.select("dl.pk-dl dt")]
-    assert "Einstellungen" in terms and "Einträge" in terms
-    values = {
-        dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(" ", strip=True)
-        for dt in flow.select("dl.pk-dl dt")
-    }
-    assert values["Einstellungen"].startswith(
-        "Anzahl: 1 · Wozu: Ihre Einstellungen. · Wie lange: Bis Sie sie ändern."
-    )
-    assert "Ansprechstelle für Datenschutz auf Antrag" in values["Einstellungen"]
-    assert "Wozu: nicht angegeben · Wie lange: nicht angegeben" in values["Einträge"]
+    rows = categories(flow)
+    assert "Einstellungen" in rows and "Einträge" in rows
+    assert rows["Einstellungen"]["Anzahl"] == "1"
+    assert rows["Einstellungen"]["Wozu"] == "Ihre Einstellungen."
+    assert rows["Einstellungen"]["Wie lange"] == "Bis Sie sie ändern."
+    assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"]["Löschen"]
+    assert rows["Einträge"]["Wozu"] == "nicht angegeben"
     assert flow.select_one(".pk-card-head a.pk-btn")["href"] == "/data/flow"
     assist = cards["Assistant"]
     assert "Sie können diese Daten selbst löschen." in assist.get_text()

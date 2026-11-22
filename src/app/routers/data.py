@@ -31,6 +31,7 @@ import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -139,8 +140,9 @@ def notice(request: Request, session: Session, origin: str) -> str:
     return gettext_for(lang_of(request, session))(msgid) if isinstance(msgid, str) else ""
 
 
-def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> list[tuple[str, str]]:
-    """The categories of a module as (title, count · purpose · retention · deletion)."""
+def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> list[dict[str, Any]]:
+    """The categories of a module: per category its title and the pairs count, purpose,
+    retention and deletion, for one description list each."""
     if summary.state != "ok":
         return []
     erasure = {
@@ -150,15 +152,16 @@ def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> list[tu
     rows = []
     for c in summary.categories:
         mode = erasure_of(summary.module, c)
-        parts = (
-            f"{_('Count')}: {c.count}",
-            f"{_('What for')}: {shown(pick(c.purpose, lang)) if c.purpose else _('not stated')}",
-            f"{_('How long')}: "
-            f"{shown(pick(c.retention, lang)) if c.retention else _('not stated')}",
-            f"{_('Deletion')}: "
-            + erasure.get(mode, _("Kept as stated under “How long”; not deleted on request.")),
-        )
-        rows.append((shown(pick(c.title, lang)), " · ".join(parts)))
+        items = [
+            (_("Count"), str(c.count)),
+            (_("What for"), shown(pick(c.purpose, lang)) if c.purpose else _("not stated")),
+            (_("How long"), shown(pick(c.retention, lang)) if c.retention else _("not stated")),
+            (
+                _("Deletion"),
+                erasure.get(mode, _("Kept as stated under “How long”; not deleted on request.")),
+            ),
+        ]
+        rows.append({"title": shown(pick(c.title, lang)), "items": items})
     return rows
 
 

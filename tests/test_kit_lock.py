@@ -37,14 +37,16 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
 
 
-def test_vendored_kit_is_0_2_0() -> None:
-    # The design layer, the component macros and the design checks come with 0.2.0.
+def test_vendored_kit_is_0_2_1() -> None:
+    # The design layer, the component macros and the design checks come with 0.2.0;
+    # 0.2.1 fixes the description list, the unavailable card, the welcome target and
+    # the sidebar column and adds the design checks narrow-text and outline.
     lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
-    assert lock["version"] == "0.2.0"
-    assert lock["commit"] == "6615576eda993dca833e39f44c94a496e5bb0230"
+    assert lock["version"] == "0.2.1"
+    assert lock["commit"] == "7fed1ed76b7c253eb6aba40ac946d11e9d92f8c8"
     folders = sorted(p.name for p in (ROOT / "vendor" / "papaia-kit").iterdir())
-    assert folders == ["0.2.0"], "only the vendored version stays in vendor/"
-    assert papaia_kit.__version__ == "0.2.0"
+    assert folders == ["0.2.1"], "only the vendored version stays in vendor/"
+    assert papaia_kit.__version__ == "0.2.1"
 
 
 def test_image_installs_and_labels_the_locked_kit() -> None:

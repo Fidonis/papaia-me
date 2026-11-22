@@ -44,6 +44,19 @@ def _near(page: BeautifulSoup, heading: str, name: str, *, parent: bool = False)
     return found
 
 
+def categories(card: Tag) -> dict[str, dict[str, str]]:
+    """Per category of a module card: its heading and its description list (term → value)."""
+    found: dict[str, dict[str, str]] = {}
+    for h4 in card.select(".pk-card-body h4"):
+        dl = h4.find_next_sibling("dl", class_="pk-dl")
+        assert isinstance(dl, Tag), h4.get_text()
+        found[h4.get_text(strip=True)] = {
+            dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(" ", strip=True)
+            for dt in dl.select("dt")
+        }
+    return found
+
+
 def _card(page: BeautifulSoup, title: str) -> Tag:
     """The kit card of a module, by its title."""
     h3 = page.find("h3", string=title)
@@ -63,17 +76,14 @@ def test_summary_shows_categories_with_counts_purpose_and_retention(
     )
     page = BeautifulSoup(anna.get("/data").text, "html.parser")
     flow = _card(page, "Abläufe")
-    rows = {
-        dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(" ", strip=True).split(" · ")
-        for dt in flow.select("dl.pk-dl dt")
-    }
-    labels = [part.split(": ", 1)[0] for part in rows["Einstellungen"]]
-    assert labels == ["Anzahl", "Wozu", "Wie lange", "Löschen"]
-    values = [part.split(": ", 1)[1] for part in rows["Einstellungen"]]
+    rows = categories(flow)
+    assert list(rows["Einstellungen"]) == ["Anzahl", "Wozu", "Wie lange", "Löschen"]
+    values = list(rows["Einstellungen"].values())
     assert values[:3] == ["1", "Ihre Einstellungen.", "Bis Sie sie ändern."]
     assert "Ansprechstelle für Datenschutz auf Antrag" in values[3]
     # A category without purpose or retention (contract 1) says so, never a blank value.
-    assert rows["Einträge"][1:3] == ["Wozu: nicht angegeben", "Wie lange: nicht angegeben"]
+    assert rows["Einträge"]["Wozu"] == "nicht angegeben"
+    assert rows["Einträge"]["Wie lange"] == "nicht angegeben"
     assist = _card(page, "Assistant")
     assert "Sie können diese Daten selbst löschen." in assist.get_text()
 

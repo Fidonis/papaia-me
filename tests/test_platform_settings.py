@@ -318,6 +318,14 @@ def test_a_module_page_lists_its_groups(client: TestClient, world: World) -> Non
     links = {a["href"] for a in doc.select("main a")}
     assert {"/m/flow/notifications", "/m/flow/deputies"} <= links
     assert doc.find("h1").get_text(strip=True) == "Abläufe"
+    # Built from the kit like the overview: one linked card per group, no bare list.
+    cards = doc.select("main article.pk-card[data-pk-linked]")
+    assert [c.select_one("a.pk-card-link")["href"] for c in cards] == [
+        "/m/flow/notifications",
+        "/m/flow/deputies",
+    ]
+    assert all(c.select_one(".pk-card-body p") for c in cards)
+    assert not doc.select("main > ul")
 
 
 @pytest.mark.parametrize("module", ["nobody", "files", "platform-x"])

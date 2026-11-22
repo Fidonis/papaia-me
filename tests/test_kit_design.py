@@ -1,4 +1,4 @@
-"""Kit 0.2.0 in Mein Bereich: version stamp, kit macros and the design gate.
+"""Kit 0.2.1 in Mein Bereich: version stamp, kit macros and the design gate.
 
 PLT-83 (A5: meta `papaia-kit` on every page), PLT-24-A2 (stamp equal to the
 bill of materials), oberfl 3.6 and 3.7. The browser run of `pk-conform
@@ -10,7 +10,9 @@ reads the report.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,7 +31,7 @@ from conftest import World, sign_in
 from standins.idp import PEOPLE
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 STYLESHEET = f"/_kit/{VERSION}/css/papaia-kit.css"
 
 # One address per page of ui/pages.yaml that the stand-ins can serve to Anna.
@@ -84,7 +86,7 @@ def stamp(html: str) -> tuple[str, str]:
 # -- version stamp ----------------------------------------------------------------------
 
 
-def test_the_area_carries_kit_0_2_0() -> None:
+def test_the_area_carries_kit_0_2_1() -> None:
     assert lock_version() == VERSION
     assert web.KIT_VERSION == VERSION
     assert web.KIT_CSS == STYLESHEET
@@ -392,3 +394,31 @@ def test_design_serve_signs_anna_in_and_writes_a_storage_state(tmp_path: Path) -
 def test_design_serve_takes_unprivileged_ports_only(tmp_path: Path, port: int) -> None:
     with pytest.raises(ValueError, match="port"):
         design_serve.build(tmp_path, port)
+
+
+def test_design_serve_shows_a_drawn_logo_and_demo_data(tmp_path: Path) -> None:
+    """The screenshots and the design run see realistic pages, not empty stand-ins.
+
+    The stand-in logo of the tests was one filled 8 px square, drawn as a black block
+    in every screenshot (MEB-028); the data page showed nothing but zero counts.
+    """
+    try:
+        app, world = design_serve.build(tmp_path, 65461)
+        logo = (world.config_dir / "platform" / "brand-logo").read_text(encoding="utf-8")
+        assert 'viewBox="0 0 32 32"' in logo
+        assert "<path" in logo and len(set(re.findall(r'fill="(#[0-9a-f]{6})"', logo))) >= 2
+        with TestClient(app, base_url="http://127.0.0.1:65461", follow_redirects=False) as c:
+            sign_in(c, world.idp, "anna")
+            assert (
+                c.get(f"/_kit/brand/logo?v={hashlib.sha256(logo.encode()).hexdigest()}").status_code
+                == 200
+            )
+            doc = BeautifulSoup(c.get("/data").text, "html.parser")
+            counts = [
+                dt.find_next_sibling("dd").get_text(strip=True)  # type: ignore[union-attr]
+                for dt in doc.select("dl.pk-dl dt")
+                if dt.get_text(strip=True) == "Anzahl"
+            ]
+            assert counts and any(n != "0" for n in counts)
+    finally:
+        PEOPLE["anna"].roles = ()

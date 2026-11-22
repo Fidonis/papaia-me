@@ -24,7 +24,7 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | typing_extensions, typing-inspection, annotated-types, annotated-doc | 4.16.0, 0.4.5, 0.8.0, 0.0.7 | PSF-2.0, MIT | Transitive (fastapi, pydantic) |
 | click | 8.5.1 | BSD-3-Clause | Transitive (uvicorn) |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Transitive (fastapi) |
-| papaia-kit | 0.2.0 | Apache-2.0 | Shared contract package of the platform: token exchange client, audit event check, check chain, audit writer, error envelope (`prefs`), catalog reader and personal-area contract schema; vendored with its digest in `kit.lock` |
+| papaia-kit | 0.2.1 | Apache-2.0 | Shared contract package of the platform: token exchange client, audit event check, check chain, audit writer, error envelope (`prefs`), catalog reader and personal-area contract schema; vendored with its digest in `kit.lock` |
 | jsonschema, jsonschema-specifications, referencing, rpds-py, attrs | 4.26.0, 2025.9.1, 0.37.0, 2026.9.1, 26.1.0 | MIT | Transitive (papaia-kit: audit and envelope schemas) |
 | pg8000, scramp, asn1crypto, python-dateutil | 1.31.6, 1.5.0, 1.5.1, 4.0.0 | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause | Driver of `prefs-db` (PostgreSQL), pure Python, no weak-copyleft driver needed |
 | tzdata | 2026.6 | Apache-2.0 | IANA time zone names for the check of `time_zone`, independent of the base image |

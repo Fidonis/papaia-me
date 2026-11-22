@@ -32,6 +32,7 @@ import pytest
 import yaml
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+from test_data import categories
 from test_shell_pages import surface, write_catalog
 
 from app import envcontract
@@ -550,11 +551,7 @@ def test_studio_and_data_appear_with_their_settings_and_my_data(
         assert h3 is not None, title
         card = h3.find_parent("article")
         assert card is not None
-        row = {
-            dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(strip=True)  # type: ignore[union-attr]
-            for dt in card.select("dl.pk-dl dt")
-        }
-        assert row["Einstellungen"].startswith("Anzahl: 1 ·")
+        assert categories(card)["Einstellungen"]["Anzahl"] == "1"
 
 
 def test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works(

@@ -6,6 +6,24 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Kit 0.2.1 vendored (MEB-030): description lists follow the width of their
+  card, the sidebar column reaches the end of the page, the welcome step has
+  no outline at rest and an unreachable card states its state before its
+  body. The design check also fails on squeezed text (`narrow-text`) and on
+  outlines without focus (`outline`).
+- "Meine Daten" shows each category of a module as its own heading with a
+  description list (count, purpose, retention, deletion) instead of one value
+  joined by dots; the module cards are stacked.
+- The overview's unreachable "Dokumente" card states the outage first and
+  lists its settings pages as links; "Meine Aufgaben" has a section head with
+  its count.
+- The settings page of one module (`/groups/{module}`) shows its groups as
+  linked cards; the head of a settings group is spaced as one stack.
+- The design server's logo is a drawn mark, and its stand-ins carry demo
+  values for notifications, deputies and the assistant.
+
 ### Added
 
 - Reminders pages (`/reminders`, `/reminders/{reminder_id}`, `/reminders/new`,

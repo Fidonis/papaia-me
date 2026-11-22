@@ -618,6 +618,11 @@ def test_no_outline_is_removed_on_an_interactive_element() -> None:
             if head.strip() == "#pk-main:focus":
                 # The skip target `main`, focused by script or the skip link and never a control.
                 continue
+            if head.strip() == "[data-pk-welcome-target]:focus:not(:focus-visible)":
+                # Kit 0.2.1: the block of a welcome step (tabindex="-1"), focused by script and
+                # never a control; it keeps the ring on keyboard focus (:focus-visible).
+                assert _rules(css, "[data-pk-welcome-target]:focus-visible")
+                continue
             # Kit 0.2.0: a card or tile link draws its ring on `::after`, around the
             # whole card; the ring moves, it is not removed.
             for selector in (s.strip() for s in head.split(",")):

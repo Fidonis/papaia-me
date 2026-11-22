@@ -53,11 +53,12 @@
 {% else %}
 {{ pk.alert(_("This module uses a contract version that is not supported here."), tone="warning") }}
 {% endif %}
-{% call pk.list(module_title, density="compact") %}
+{#- The group pages stay reachable; plain links, so they read as links. -#}
+<ul>
 {% for g in tile.groups %}
-{{ pk.list_row(t(g.view.group.title) | shown, href=g.href) }}
+<li><a href="{{ g.href }}">{{ t(g.view.group.title) | shown }}</a></li>
 {% endfor %}
-{% endcall %}
+</ul>
 {% endcall %}
 {% endif %}
 {% endfor %}
@@ -76,10 +77,9 @@
 {% call pk.section(_("Modules"), "modules") %}{{ modules_block() }}{% endcall %}
 {% endif %}
 {% if welcome and welcome.target == "tasks" %}
-{% call pk.welcome_target(_("My tasks"), "tasks") %}
-<p>{{ pk.count(tasks.count) | hook("data", "data-me-count", tasks.count) }}</p>
-{{ tasks_block() }}
-{% endcall %}
+{% filter hook("data", "data-me-count", tasks.count) %}
+{% call pk.welcome_target(_("My tasks"), "tasks", count=tasks.count) %}{{ tasks_block() }}{% endcall %}
+{% endfilter %}
 {% else %}
 {% filter hook("data", "data-me-count", tasks.count) %}
 {% call pk.section(_("My tasks"), "tasks", count=tasks.count) %}{{ tasks_block() }}{% endcall %}

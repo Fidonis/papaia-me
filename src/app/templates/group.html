@@ -2,8 +2,10 @@
 {% block title %}{{ t(group.title) }}{% endblock %}
 {% block content %}
 {% from "pk/components.html" import icon as pk_icon %}
-{# The head of a group: module and data class as a description list (MF-44). #}
+{# The head of a group: module and data class as a description list (MF-44), the
+   description and the sign-in hint, spaced as one stack. #}
 {% set own_words = {"public": _("public"), "internal": _("internal"), "confidential": _("confidential"), "personal": _("personal data"), "special": _("special categories of personal data")} %}
+<div class="pk-stack">
 <dl class="pk-dl">
   <dt>{{ _("Source module") }}</dt><dd>{{ t(module.title) }}</dd>
   <dt>{{ _("Data class") }}</dt><dd>{{ own_words[group.data_class] if group.data_class in own_words else t(data_class_title(group.data_class)) }}</dd>
@@ -15,6 +17,7 @@
   <p class="pk-message-text">{{ _("Before a change is saved you may be asked to sign in again.") }}</p>
 </div>
 {% endif %}
+</div>
 
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}

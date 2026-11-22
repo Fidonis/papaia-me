@@ -18,8 +18,10 @@
 {% endif %}
 {% endcall %}
 {% call pk.card(pk_text("welcome", "label"), "help-welcome") %}
+{% call pk.stack() %}
 <p>{{ _("The welcome walks you through the overview once more.") }}</p>
 {{ pk.welcome_restart() }}
+{% endcall %}
 {% endcall %}
 {% endcall %}
 {% endcall %}

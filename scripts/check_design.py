@@ -38,8 +38,19 @@ from typing import Any
 MAX_FILE = 256 * 1024
 MAX_REPORT = 16 * 1024 * 1024
 
-# The design checks of pk-conform --design in kit 0.2.0 (contract/design-review.md).
-CHECKS = frozenset({"font", "spacing-scale", "target-gap", "primary-action", "measure", "reflow"})
+# The design checks of pk-conform --design in kit 0.2.1 (contract/design-review.md).
+CHECKS = frozenset(
+    {
+        "font",
+        "spacing-scale",
+        "target-gap",
+        "primary-action",
+        "measure",
+        "narrow-text",
+        "outline",
+        "reflow",
+    }
+)
 # The overview, "Meine Daten", the search, the help, the settings pages and the entry
 # lists of ui/pages.yaml that need no path parameter (MEB-027, MEB-028, MEB-029).
 DESIGN_PAGES = (

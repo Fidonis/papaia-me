@@ -435,7 +435,7 @@ The tests use a stand-in sign-in service and stand-in modules in process
 (`tests/standins/`); no stack is needed. The tests of `prefs` run on SQLite;
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
 (database and user `prefs`) they also run against PostgreSQL. The kit is
-vendored under `vendor/papaia-kit/<version>/` (0.2.0) with its digest and
+vendored under `vendor/papaia-kit/<version>/` (0.2.1) with its digest and
 source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
 that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and

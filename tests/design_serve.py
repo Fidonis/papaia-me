@@ -44,6 +44,23 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
         raise ValueError("port must be between 1024 and 65535")
     world = make_world(config_root)
     PEOPLE[PERSON].roles = ANNA_ROLES
+    # Demo values, so the pages show what a person with some history sees (synthetic).
+    anna = PEOPLE[PERSON].sub
+    world.flow.set(
+        anna, "notifications", {"channels": ["mail"], "quiet_hours": True, "digest": "daily"}
+    )
+    world.flow.items[(anna, "deputies")] = [
+        {
+            "id": "i1",
+            "state": "active",
+            "fields": {"delegate": "p-ben", "folder": "sales", "until": "2026-12-23"},
+        }
+    ]
+    world.assist.set(
+        anna,
+        "assistant",
+        {"name": "Fido", "proactivity": 2, "topics": ["mail"], "focus_time": None, "holiday": None},
+    )
     world.net.add("flow-tasks", tasks_app([]))
     world.net.down.add("data-tasks")
     write_catalog(world.config_dir)

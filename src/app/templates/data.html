@@ -16,7 +16,9 @@
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
 {% call pk.section(_("Modules"), "data-modules") %}
-{% call pk.grid() %}
+{#- One card per row: each category is a description list with whole sentences as
+    values, which needs the width for term and value side by side. -#}
+{% call pk.stack() %}
 {% for card in cards %}
 {% set s = card.summary %}
 {% set title = t(s.module.title) | shown %}
@@ -24,7 +26,14 @@
 {% if s.state == "ok" %}
 {% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}
 {% if card.rows %}
-{{ pk.dl(card.rows) }}
+{% call pk.stack(gap="lg") %}
+{% for category in card.rows %}
+{% call pk.stack(gap="sm") %}
+<h4>{{ category.title }}</h4>
+{{ pk.dl(category["items"]) }}
+{% endcall %}
+{% endfor %}
+{% endcall %}
 {% else %}
 <p>{{ _("No data recorded.") }}</p>
 {% endif %}

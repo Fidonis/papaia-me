@@ -55,8 +55,12 @@ KIT_VERSION = papaia_kit.__version__
 ROOT = Path(__file__).resolve().parent.parent
 SHELL = contract_dir() / "shell"
 INPUTS = sorted((SHELL / "inputs").glob("*.json"))
+# A synthetic mark of the invented "Musterfirma": a letter on a rounded tile, two colours.
 LOGO = (
-    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    b'<rect width="32" height="32" rx="7" fill="#1f4e79"/>'
+    b'<path d="M8 23V9h3.2l4.8 7 4.8-7H24v14h-3.4v-8.4L16 21l-4.6-6.4V23z" fill="#ffffff"/>'
+    b"</svg>"
 )
 ANNA_ROLES = ("flow-member", "assist-member", "user")
 CONTACT = "IT-Service Musterfirma"

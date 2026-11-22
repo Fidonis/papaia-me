@@ -177,6 +177,7 @@ def render(
             body=body,
             css=KIT_CSS,
             skip=shell.texts(lang)["skip"],
+            module=shell.own_module()["title"][lang],
             installation=settings.installation_name,
         )
         return HTMLResponse(html, status_code=status_code)

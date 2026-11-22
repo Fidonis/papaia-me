@@ -197,9 +197,19 @@ def test_every_writing_route_is_classified() -> None:
             assert a.undo, a.id
         else:
             assert a.confirm in ("muster_4", "muster_5"), a.id
-    # The dialogs the app shows are the ones the file names.
-    final = {a.operation: a.confirm for a in listed.actions if a.cls != "umkehrbar"}
+    # The dialogs the app shows are the ones the file names; the item operations of
+    # the group pages and the delegations, and the deletion and request of a
+    # category in 'Meine Daten'.
+    final = {
+        a.operation: a.confirm
+        for a in listed.actions
+        if a.cls != "umkehrbar" and not a.path.startswith("/data/")
+    }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
+    assert {a.operation: a.confirm for a in listed.actions if a.path.startswith("/data/")} == {
+        "erase": "muster_5",
+        "erasure_request": "muster_4",
+    }
 
 
 def test_the_classification_file_refuses_unknown_keys_and_classes(tmp_path: Path) -> None:

@@ -256,7 +256,9 @@ def test_no_address_lets_anyone_choose_another_person(world: World) -> None:
         if not isinstance(route, APIRoute):
             continue
         params = set(route.param_convertors)
-        assert params <= {"module_name", "group_id", "item_id", "operation"}, route.path
+        assert params <= {"module_name", "group_id", "item_id", "operation", "category_id"}, (
+            route.path
+        )
         lowered = route.path.lower()
         for word in ("admin", "manage", "verwaltung", "impersonat", "persons", "/users"):
             assert word not in lowered, route.path

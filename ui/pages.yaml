@@ -65,6 +65,24 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: "/data/{module}"
+    title_key: me.data_module
+    kinds: [tabelle]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/data/{module}/{category}/erase"
+    title_key: me.data_erase
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/data/{module}/{category}/request"
+    title_key: me.data_request
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: /data/export
     title_key: me.data_export
     primary_action_key: me.data_export_create

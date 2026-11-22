@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{# Pattern 5 as its own page, so it works without script (MF-44). The default focus is on
+   "Abbrechen", which only leads back and deletes nothing (PLT-62-A4). #}
+<dialog class="pk-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text" open>
+  <h2 id="confirm-title">{{ title }}</h2>
+  <p id="confirm-text">{{ _("%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone.") | format(count=count, category=category, module=module_title) }}</p>
+  {% if ticket %}
+  <div role="status"><p>{{ _("You signed in again. The deletion runs only when you confirm it.") }}</p></div>
+  {% else %}
+  <p>{{ _("A deletion needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first.") }}</p>
+  {% endif %}
+  <div class="pk-dialog-actions">
+    <form method="get" action="{{ back }}">
+      <button type="submit" class="pk-btn" data-pk-variant="secondary" autofocus>{{ labels.cancel }}</button>
+    </form>
+    <form method="post" action="{{ action }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="_confirmed" value="yes">
+      {% if ticket %}
+      <input type="hidden" name="ticket" value="{{ ticket }}">
+      {% endif %}
+      <button type="submit" class="pk-btn" data-pk-variant="danger">{{ labels.submit }}</button>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

@@ -8,6 +8,12 @@ semantic versioning.
 
 ### Added
 
+- Accessibility baseline (ME-42, PLT-75): after saving or after an error the
+  focus is on the message, errors are alerts; the search page has its own
+  search field; a required person field says "(Pflicht)" and carries
+  `aria-required`; pages without a session name the area in their title.
+  `ui/a11y-known.yaml` holds the known violations (empty). Tests of structure,
+  keyboard walkthrough, messages and the kit's focus and motion rules.
 - Kit frame on every page: brand, module switcher, navigation, account menu
   and page header from `papaia_kit.ui.render_shell` (kit 0.1.5, vendored with
   its digest in `kit.lock`); the kit's files are served under

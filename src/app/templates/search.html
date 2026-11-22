@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
+<form method="get" action="/search" role="search">
+  <label for="search-q">{{ _("Search term") }}</label>
+  <input id="search-q" name="q" type="search" value="{{ q }}" maxlength="100" autocomplete="off">
+  <button class="pk-btn" data-pk-variant="primary">{{ _("Search") }}</button>
+</form>
 {% if q %}
 <p role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
 <ul>

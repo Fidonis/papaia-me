@@ -243,6 +243,28 @@ scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
 (`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the
 environment, see [`.env.example`](.env.example).
 
+### Accessibility and small screens
+
+The target is WCAG 2.1 AA through the kit's frame, patterns and stylesheet;
+the area adds no stylesheet, no inline style and no class the kit does not
+define, so the layout at 320 px width and at 200 % zoom is the kit's.
+Every page works without script: actions are forms, confirmations are pages
+of their own, the order of channels changes with "up" and "down" buttons. After
+saving or after an error the focus is on the message (`role="status"`, or
+`role="alert"` for errors); messages stay until the next page.
+
+`tests/test_a11y.py` and `tests/test_a11y_baseline.py` check, against
+stand-ins: the structure of every page type (skip link first, one `main`,
+named `nav`, one `h1`, no skipped heading level, `lang`, the title
+"<page> – Mein Bereich – <installation>"), a keyboard walkthrough of the
+leitweg of `ui/pages.yaml` through the tab order of the real pages, required
+fields, messages, focus outline and reduced motion of the kit's stylesheet.
+The browser audit (axe, both themes) and the reflow at 320 px run with the
+kit's `pk-audit` and `pk-conform` against a running area. Violations of the
+levels "moderate" and "minor" that may pass for now are listed with a ticket
+in `ui/a11y-known.yaml`; "critical" and "serious" always block. The list is
+empty.
+
 ### Suites against a running stack
 
 `tests/acceptance/` holds two suites that take only addresses and test persons,

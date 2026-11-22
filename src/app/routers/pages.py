@@ -319,6 +319,8 @@ def _group_page(
             id_prefix="",
             from_form=create_values is not None,
             searches=searches,
+            # A new entry names a person; item_create refuses it without one.
+            required={f.key for f in gv.fields if f.type == "person"},
         )
     all_errors = {**(errors or {}), **(create_errors or {})}
     summary = []

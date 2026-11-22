@@ -27,9 +27,12 @@
 </div>
 {% endif %}
 
-<div role="status">
-  {% if notice %}
-  <div class="alert {{ {'success': 'alert-success', 'warning': 'alert-warning', 'error': 'alert-error'}.get(notice_kind, 'alert-info') }} flex flex-wrap items-center gap-3">
+{# The message after saving or after an error takes the focus, so a person
+   using the keyboard or a screen reader hears it first (ME-42-A2). Errors are
+   alerts, everything else a status (PLT-61-A10); neither goes away by itself. #}
+{% if notice %}
+<div id="notice" role="{{ 'alert' if notice_kind == 'error' else 'status' }}" tabindex="-1" autofocus>
+  <div class="pk-toast" data-pk-tone="{{ notice_kind if notice_kind in ('success', 'warning', 'error') else 'info' }}">
     <p>{{ notice }}</p>
     {% if saved and can_undo %}
     <form method="post" action="/m/{{ module.module }}/{{ group.id }}">
@@ -39,8 +42,10 @@
     </form>
     {% endif %}
   </div>
-  {% endif %}
 </div>
+{% else %}
+<div role="status"></div>
+{% endif %}
 
 {% if not group.collection %}
 <form method="post" action="/m/{{ module.module }}/{{ group.id }}"  novalidate>

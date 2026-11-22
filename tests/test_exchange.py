@@ -109,7 +109,7 @@ def test_an_issued_token_that_fails_the_check_is_never_used(
     module_calls = [q for q in world.net.seen if q.url.host != "idp.test"]
     assert all("authorization" not in q.headers for q in module_calls)
     assert world.flow.seen == [] and world.assist.seen == []
-    assert "derzeit nicht erreichbar" in r.text
+    assert "gerade nicht erreichbar" in r.text
 
 
 @pytest.mark.concept("3.3")
@@ -119,7 +119,7 @@ def test_refused_exchange_shows_the_module_as_unavailable(client: TestClient, wo
     r = client.get("/")
     assert r.status_code == 200
     assert world.flow.seen == []
-    assert "derzeit nicht erreichbar" in r.text
+    assert "gerade nicht erreichbar" in r.text
 
 
 # -- the shared exchange of the platform (ME-30, MF-42) -----------------------------------

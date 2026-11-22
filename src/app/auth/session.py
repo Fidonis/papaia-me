@@ -63,7 +63,10 @@ class Session:
     module_tokens: dict[str, ModuleToken] = field(default_factory=dict, repr=False)
     # Short-lived page state; values only, never written anywhere else.
     flash: dict[str, Any] = field(default_factory=dict, repr=False)
-    undo: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+    # Previous values of a version 1 group with the time of the save (MF-21).
+    undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
+    # Version 2 undo tokens handed to this session: token -> (module, page, time).
+    undo_tokens: dict[str, tuple[str, str, float]] = field(default_factory=dict, repr=False)
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)

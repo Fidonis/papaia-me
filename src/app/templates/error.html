@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
+{% if notice is defined and notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% else %}
 <p>{{ message }}</p>
+{% if todo is defined and todo %}<p>{{ todo }}</p>{% endif %}
+{% if correlation_id is defined and correlation_id %}<p data-pk-part="id">{{ reference_label }}: <code>{{ correlation_id }}</code></p>{% endif %}
+{% endif %}
 <p><a href="/">{{ _("Back to the overview") }}</a></p>
 {% endblock %}

@@ -30,6 +30,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+from papaia_kit.catalog.delegations import DelegationLifetime
 from papaia_kit.correlation import CORRELATION_HEADER, new_correlation_id
 
 from app.audit import AuditLog, Result
@@ -38,6 +39,14 @@ from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
 from app.core.activity import ModuleActivity, parse_activity
+from app.core.delegations import (
+    DELEGATION_ID,
+    PURPOSES,
+    Holder,
+    HolderView,
+    delegations_path,
+    parse_grants,
+)
 from app.core.fields import from_module, narrow, person_display, to_module
 from app.core.registry import OPERATIONS, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
@@ -77,7 +86,7 @@ PERSON_ID = re.compile(r"^[!-~]{1,255}$")
 REF = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 COUNT_MAX = 10**9
 # Writes whose effect is a deletion; every other write is "write" in the audit row.
-DELETING = ("delete", "delete_all")
+DELETING = ("delete", "delete_all", "delegation_revoke")
 
 
 class Unreachable(Exception):  # noqa: N818 - a state of the module, not our failure
@@ -889,6 +898,55 @@ class ModuleClient:
                 result = PersonSearch("ok", _persons(listed))
         self._log(session, module, "persons", result.status)
         return result
+
+    # -- delegations (MF-17) ------------------------------------------------------------------
+    async def delegations(
+        self, session: Session, module: Module, holder: Holder, lifetime: DelegationLifetime
+    ) -> HolderView:
+        """What `module` holds in the person's name, asked with her own token."""
+        if not module.running:
+            view = HolderView(module, holder, "unreachable")
+        else:
+            try:
+                status, raw, _tag = await self._send(
+                    session, module, "GET", delegations_path(module)
+                )
+                if status in (401, 403):
+                    view = HolderView(module, holder, "forbidden")
+                elif status != 200:  # noqa: PLR2004
+                    view = HolderView(module, holder, "unreachable")
+                else:
+                    grants = parse_grants(self._json(raw), module, holder, lifetime)
+                    view = HolderView(
+                        module, holder, "invalid" if grants is None else "ok", grants or []
+                    )
+            except Malformed:
+                view = HolderView(module, holder, "invalid")
+            except Unreachable:
+                view = HolderView(module, holder, "unreachable")
+            except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+                # An answer the parser did not foresee spoils only this holder's
+                # section, never the page or the other holder (MF-45).
+                log.warning("me.delegations_unreadable module=%s", module.module)
+                view = HolderView(module, holder, "invalid")
+        self._log(session, module, "delegations", view.state)
+        return view
+
+    async def revoke_delegation(
+        self, session: Session, module: Module, delegation_id: str, purpose: str
+    ) -> WriteResult:
+        """Revoke one purpose of a delegation at its holder; no fresh sign-in (ME-14-A5)."""
+        if not DELEGATION_ID.match(delegation_id) or purpose not in PURPOSES:
+            raise ValueError("delegation id or purpose outside the contract")
+        return await self._write(
+            session,
+            module,
+            op="delegation_revoke",
+            method="DELETE",
+            path=f"{delegations_path(module)}/{delegation_id}/{purpose}",
+            body=None,
+            idempotency_key=new_idempotency_key(),
+        )
 
     # -- data ---------------------------------------------------------------------------------
     async def summary(self, session: Session, module: Module) -> Summary:

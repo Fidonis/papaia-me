@@ -20,7 +20,12 @@ semantic versioning.
   module and the services not connected, and `LIESMICH.txt` in German and
   English. The privacy document maps the four rights per module and data
   category to a place in the area or a request.
-
+- "In meinem Namen" (`/delegations`, ME-14, PLT-58, MF-17): the delegations
+  Flow and the assistant hold for the person, one row per purpose with grant,
+  last use and end dates computed from the installation's delegation lifetime
+  in the platform catalog (E-22); revocation at the holder after a pattern 4
+  dialog without a fresh sign-in, with a receipt and one audit row; links to
+  the holders' grant pages with `return_to=me:delegations:-`.
 - "Meine Anbindungen" (`/integrations`, MF-16, ME-12, ME-15, PLT-10): one card
   of the same build per catalog connection for persons, with kind, state and
   the person's rights from the connection's `describe_access`, asked with the

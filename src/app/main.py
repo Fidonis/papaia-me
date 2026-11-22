@@ -25,7 +25,17 @@ from app.core.modules import ModuleClient, ModuleHttp
 from app.core.notifications import PrefsClient
 from app.core.prefs import PrefsClient as PlatformPrefsClient
 from app.core.registry import RegistryCache
-from app.routers import activity, auth, connections, data, groups, kit, notifications, pages
+from app.routers import (
+    activity,
+    auth,
+    connections,
+    data,
+    delegations,
+    groups,
+    kit,
+    notifications,
+    pages,
+)
 from app.web import (
     NeedsLogin,
     current_session,
@@ -272,6 +282,7 @@ def create_app(
         return JSONResponse(body, status_code=200 if ok else 503)
 
     # `groups` before `pages`: `/groups/platform` is not a module.
-    for module in (activity, auth, connections, data, kit, groups, pages, notifications):
+    routers = (activity, auth, connections, data, delegations, kit, groups, pages, notifications)
+    for module in routers:
         app.include_router(module.router)
     return app

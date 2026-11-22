@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ _("In my name") }}{% endblock %}
+{% block content %}
+{# MF-17: what Flow and the assistant may do in the person's name. The holders keep the
+   delegations; this page asks them and links to their grant page for granting and renewing. #}
+{% if receipt %}
+<div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{{ _("Revoked. Takes effect within 5 minutes.") }} {{ reference_label }}: <code>{{ receipt }}</code></div>
+{% endif %}
+
+<section id="delegations" aria-labelledby="delegations-heading">
+  <h2 id="delegations-heading">{{ _("Authorisations") }}</h2>
+  {% if empty %}
+  <div class="pk-empty">
+    <p>{{ _("Nobody acts in your name.") }}</p>
+    <p>{{ _("You grant authorisations where you need them, for example when you create a reminder on arrival.") }}</p>
+  </div>
+  {% endif %}
+  {% for s in sections %}
+  <section data-me-holder="{{ s.state }}">
+    <h3>{{ s.title }}</h3>
+    {% if s.stopped %}
+    <p role="status">{{ s.stopped }}</p>
+    {% endif %}
+    {% if s.rows %}
+    <ul>
+      {% for r in s.rows %}
+      <li data-me-delegation>
+        <p><strong>{{ r.purpose }}</strong></p>
+        <ul>
+          <li>{{ _("Granted on %(date)s") | format(date=r.granted) }}</li>
+          <li>{% if r.used %}{{ _("Last used on %(moment)s") | format(moment=r.used) }}{% else %}{{ _("Not used yet") }}{% endif %}</li>
+          <li data-me-valid-until>{{ _("Valid until %(date)s") | format(date=r.valid_until) }}</li>
+          {% if r.idle_until %}
+          <li data-me-idle-until>{{ _("Expires on %(date)s if unused") | format(date=r.idle_until) }}</li>
+          {% endif %}
+        </ul>
+        <a class="pk-btn" data-pk-variant="secondary" href="{{ r.revoke }}">{{ _("Revoke") }}</a>
+        {% if s.grant_url %}
+        <a class="pk-btn" data-pk-variant="ghost" href="{{ s.grant_url }}">{{ _("Renew the authorisation") }}</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if s.grant_url %}
+    <p><a class="pk-btn" data-pk-variant="primary" href="{{ s.grant_url }}">{{ _("Grant authorisation") }}</a></p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</section>
+{% endblock %}

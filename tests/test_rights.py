@@ -106,7 +106,7 @@ def test_export_contains_only_the_own_data(
         for name in archive.namelist():
             text = archive.read(name).decode()
             assert other not in text
-            if name != "index.json":
+            if name not in ("index.json", "LIESMICH.txt"):
                 assert own in text
 
 

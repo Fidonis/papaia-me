@@ -395,7 +395,7 @@ def test_leitweg_export_my_data_with_the_keyboard(anna: TestClient) -> None:
     kb.tab_to_named("Meine Daten")
     kb.enter()
     assert kb.path() == "/data"
-    kb.tab_to_named("Alles exportieren (ZIP)")
+    kb.tab_to_named("Alle Daten exportieren")
     kb.enter()
     assert kb.path() == "/data/export"
     kb.tab_to_named("Export erstellen")

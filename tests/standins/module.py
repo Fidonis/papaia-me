@@ -438,8 +438,14 @@ class StandInModule:
                             "id": "settings",
                             "title": {"de": "Einstellungen", "en": "Settings"},
                             "count": count,
+                            "purpose": {"de": "Ihre Einstellungen.", "en": "Your settings."},
+                            "retention": {"de": "Bis Sie sie ändern.", "en": "Until changed."},
                         },
-                        {"id": "records", "title": {"de": "Einträge"}, "count": items},
+                        {
+                            "id": "records",
+                            "title": {"de": "Einträge", "en": "Records"},
+                            "count": items,
+                        },
                         *(
                             [
                                 {

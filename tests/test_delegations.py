@@ -246,6 +246,61 @@ def test_rows_outside_the_shape_and_purposes_of_another_holder_are_left_out() ->
     assert wrapped is not None and len(wrapped) == 1
 
 
+@pytest.mark.concept("MF-17", "3.6")
+@pytest.mark.parametrize(
+    "purposes",
+    [[["flow.run"]], [{"a": 1}], ["flow.run", ["x"]], [1], [None], ["flow.run", "x" * 65]],
+)
+def test_a_row_with_a_purpose_that_is_no_short_string_is_left_out(purposes: list[Any]) -> None:
+    lifetime = DelegationLifetime(idle_days=90, max_days=180)
+    good = {"id": FLOW_ID, "purposes": ["flow.run"], "granted_at": GRANTED}
+    found = parse_grants(
+        [{**good, "id": "row-2", "purposes": purposes}, good],
+        FLOW_MODULE,
+        HOLDERS["flow"],
+        lifetime,
+    )
+    assert found is not None and [g.id for g in found] == [FLOW_ID]
+
+
+@pytest.mark.concept("MF-17", "MF-45", "3.6")
+def test_a_holder_answer_with_unhashable_purposes_leaves_the_other_holder_working(
+    client: TestClient, held: World
+) -> None:
+    assert held.assist.held is not None
+    anna = PEOPLE["anna"].sub
+    held.assist.held[anna] = [
+        {"id": ASSIST_ID, "purposes": [["assist.event"]], "granted_at": GRANTED},
+        {"id": "a" * 32, "purposes": [{"a": 1}], "granted_at": GRANTED},
+    ]
+    held.net.add("assist-api", held.assist.app())
+    page = doc(client)
+    states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
+    assert states == {"Abläufe": "ok", "Assistenz": "ok"}
+    assert len(rows(page)) == 1
+    assert doc(client, FLOW_GRANT).select_one("dialog") is not None
+    token = csrf(client, FLOW_GRANT)
+    r = client.post(FLOW_GRANT, data={"csrf_token": token, "_confirmed": "yes"})
+    assert r.status_code == 303 and r.headers["location"] == "/delegations"
+    assert deletes(held) == [f"/api/v1/me/delegations/{FLOW_ID}/flow.run"]
+
+
+@pytest.mark.concept("MF-17", "MF-45")
+def test_an_unexpected_parse_error_marks_only_that_holder_invalid(
+    client: TestClient, held: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def parse(body: object, module: Module, *rest: Any) -> Any:
+        if module.module == "assist":
+            raise TypeError("unhashable type: 'list'")
+        return parse_grants(body, module, *rest)
+
+    monkeypatch.setattr("app.core.modules.parse_grants", parse)
+    page = doc(client)
+    states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
+    assert states == {"Abläufe": "ok", "Assistenz": "invalid"}
+    assert len(rows(page)) == 1
+
+
 @pytest.mark.concept("MF-17", "MF-08")
 def test_without_delegations_the_page_says_nobody_acts_in_your_name(
     client: TestClient, held: World

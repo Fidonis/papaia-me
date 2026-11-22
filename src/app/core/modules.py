@@ -910,6 +910,11 @@ class ModuleClient:
                 view = HolderView(module, holder, "invalid")
             except Unreachable:
                 view = HolderView(module, holder, "unreachable")
+            except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+                # An answer the parser did not foresee spoils only this holder's
+                # section, never the page or the other holder (MF-45).
+                log.warning("me.delegations_unreadable module=%s", module.module)
+                view = HolderView(module, holder, "invalid")
         self._log(session, module, "delegations", view.state)
         return view
 

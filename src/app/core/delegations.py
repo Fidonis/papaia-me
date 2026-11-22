@@ -42,6 +42,7 @@ MAX_ROWS = 100
 # Seconds since the epoch the area accepts: from 2000 to 2100.
 EPOCH_MIN, EPOCH_MAX = 946_684_800, 4_102_444_800
 TIME_MAX = 64
+PURPOSE_MAX = 64
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,8 @@ def _row(
         return []
     if not isinstance(purposes, list) or not purposes:
         return None
+    if not all(isinstance(p, str) and 0 < len(p) <= PURPOSE_MAX for p in purposes):
+        return None
     granted, raw_used = moment(raw.get("granted_at")), raw.get("last_redeemed_at")
     used = None if raw_used is None else moment(raw_used)
     if granted is None or (raw_used is not None and used is None):
@@ -181,7 +184,7 @@ def _row(
         return None
     out: list[Grant] = []
     for purpose in dict.fromkeys(purposes):
-        if purpose not in PURPOSES or not str(purpose).startswith(holder.prefix):
+        if purpose not in PURPOSES or not purpose.startswith(holder.prefix):
             log.warning("me.delegation_foreign_purpose module=%s", module.module)
             continue
         out.append(

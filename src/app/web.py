@@ -121,6 +121,7 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     more = [
         {"label": _("My data"), "href": "/data"},
         {"label": _("My connections"), "href": "/integrations"},
+        {"label": _("Activity"), "href": "/activity"},
         {"label": _("Search"), "href": "/search"},
     ]
     if settings.account_console.startswith("https://"):

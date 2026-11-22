@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from urllib.parse import urlsplit
 
 import httpx
@@ -18,11 +18,12 @@ from app.audit import AuditLog
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings, module_tls
+from app.config import Settings, audit_tls, module_tls
+from app.core.activity import AuditReader
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
-from app.routers import auth, connections, data, kit, pages
+from app.routers import activity, auth, connections, data, kit, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -162,6 +163,7 @@ def create_app(
         # module's own CA file only.
         module_http = ModuleHttp(settings, transport)
         async with (
+            AsyncExitStack() as stack,
             httpx.AsyncClient(transport=transport, follow_redirects=False) as http,
             httpx.AsyncClient(
                 transport=transport,
@@ -176,6 +178,21 @@ def create_app(
             app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
+            # papaia-audit only with its own CA and the area's client certificate.
+            audit_context = audit_tls(settings) if settings.audit_url else None
+            audit_http = (
+                await stack.enter_async_context(
+                    httpx.AsyncClient(
+                        transport=transport,
+                        follow_redirects=False,
+                        trust_env=False,
+                        verify=audit_context,
+                    )
+                )
+                if audit_context is not None
+                else None
+            )
+            app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             try:
                 yield
             finally:
@@ -235,6 +252,7 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
+    app.include_router(activity.router)
     app.include_router(auth.router)
     app.include_router(connections.router)
     app.include_router(data.router)

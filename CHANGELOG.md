@@ -8,6 +8,13 @@ semantic versioning.
 
 ### Added
 
+- Activity page `/activity` (MF-18, GV-31): the person's own writes from each
+  module's `data.activity` (table "Wann", "Wo", "Was", "Wer", "Kennung", newest
+  first, filters for module and 7/30/90 days) and every audit log read with a
+  person filter about her from `papaia-audit` `GET /v1/me/reads` (time, role,
+  period; never the auditor's name). New settings `ME_AUDIT_URL` and
+  `ME_AUDIT_CLIENT_DIR`; answers outside the contract are not shown.
+
 - Accessibility baseline (ME-42, PLT-75): after saving or after an error the
   focus is on the message, errors are alerts; the search page has its own
   search field; a required person field says "(Pflicht)" and carries

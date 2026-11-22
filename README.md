@@ -137,6 +137,24 @@ module only.
    and their measures are described in German in
    [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
 
+12. **Activity.** `/activity` shows the person's own writes and every read of
+   the audit log with a person filter about her; the area keeps no list of its
+   own. Writes come from each module's optional `data.activity` (contract 2,
+   checked against the kit's schema `activity_response`; at most 100 entries,
+   no values) as a table "Wann", "Wo", "Was", "Wer", "Kennung", newest first,
+   filtered by module and by 7, 30 or 90 days; modules without `data.activity`
+   are named in one sentence. Reads come from `papaia-audit`
+   `GET /v1/me/reads` with a token for the audience `papaia-audit` and the
+   area's client certificate: time, the role (never the auditor's name) and
+   the period read, in the wording of governance GV-31. An answer with any
+   other key or role is not shown. Settings: `ME_AUDIT_URL` (https only, for
+   example `https://papaia-audit:8443`; without it the page says that audit
+   reads cannot be shown here) and `ME_AUDIT_CLIENT_DIR` (default
+   `$PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-me/` with `client.crt`,
+   `client.key` and `ca.crt` as `papaia-ctl audit cert papaia-me` writes them).
+   The page takes no other parameter than `module` and `days`; anything else
+   answers 400.
+
 ## Preference store `prefs`
 
 The same image also runs the core service `prefs` (`python -m prefs`, port

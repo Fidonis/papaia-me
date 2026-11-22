@@ -110,6 +110,11 @@ class StandInModule:
     # Person searches allowed per person before 429 (contract 3.3).
     search_bound: int = 30
     searches: dict[str, int] = field(default_factory=dict)
+    # Version 2: a created item comes with a one-time undo token (D-08, MF-21).
+    issue_undo: bool = False
+    undo_tokens: dict[str, tuple[str, str, str]] = field(default_factory=dict)
+    # Seconds a refusal names in `retry_after` (error envelope, 429).
+    retry_after: int | None = None
 
     # -- state helpers ----------------------------------------------------------
     def get(self, sub: str, group: str) -> dict[str, Any]:
@@ -307,7 +312,11 @@ class StandInModule:
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
             if self.create_refusal is not None:
-                return self.error(*self.create_refusal)
+                extra: dict[str, Any] = {}
+                if self.retry_after is not None:
+                    extra["retry_after"] = self.retry_after
+                status, code = self.create_refusal
+                return self.error(status, code, **extra)
             if key and key in self.idempotent:
                 return JSONResponse(self.shown_item(self.idempotent[key]), 201)
             fields = json.loads(await request.body())
@@ -322,7 +331,26 @@ class StandInModule:
             items.append(item)
             if key:
                 self.idempotent[key] = item
-            return JSONResponse(self.shown_item(item), 201)
+            answer = self.shown_item(item)
+            if self.issue_undo:
+                token = f"u-{len(self.undo_tokens) + 1}-{item['id']}"
+                self.undo_tokens[token] = (sub, group, str(item["id"]))
+                answer.update(operation_id=f"op-{item['id']}", undo_token=token)
+            return JSONResponse(answer, 201)
+
+        @app.post(base + "/undo")
+        async def undo(request: Request) -> Response:
+            sub = await person(request)
+            if isinstance(sub, Response):
+                return sub
+            body = json.loads(await request.body() or b"{}")
+            taken = self.undo_tokens.pop(str(body.get("undo_token")), None)
+            if taken is None or taken[0] != sub:
+                return self.error(409, "undo_expired")
+            _sub, group, item_id = taken
+            items = self.items.get((sub, group), [])
+            self.items[(sub, group)] = [i for i in items if i["id"] != item_id]
+            return JSONResponse({"operation_id": f"op-undo-{item_id}"})
 
         @app.post(base + "/{group}/items/{item_id}/{operation}")
         async def operate(group: str, item_id: str, operation: str, request: Request) -> Response:
@@ -347,6 +375,9 @@ class StandInModule:
             body = json.loads(await request.body() or b"{}")
             if operation == "end":
                 item["state"] = "ended"
+            elif operation == "delete":
+                items.remove(item)
+                return JSONResponse({"operation_id": f"op-del-{item_id}"})
             elif operation == "renew":
                 item["fields"].update(body)
             return JSONResponse(self.shown_item(item))

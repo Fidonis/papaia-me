@@ -9,6 +9,9 @@ MAKEFLAGS += --no-builtin-rules
 # `--locked` fails when uv.lock is out of date instead of silently rewriting it.
 UV_RUN ?= uv run --locked
 
+SHELLCHECK_IMAGE ?= docker.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+# A local shellcheck is used when installed; otherwise the pinned container.
+SHELLCHECK ?= $(shell command -v shellcheck 2>/dev/null || echo 'docker run --rm -v "$(CURDIR):/mnt" -w /mnt $(SHELLCHECK_IMAGE)')
 HADOLINT_IMAGE ?= docker.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
 
 .PHONY: help
@@ -63,7 +66,7 @@ lint-yaml: ## yamllint --strict
 .PHONY: lint-shell
 lint-shell: ## shellcheck for every tracked shell script
 	@files="$$(git ls-files -co --exclude-standard -- '*.sh')"; \
-	if [[ -n "$$files" ]]; then shellcheck --severity=style $$files; else echo "lint-shell: no scripts"; fi
+	if [[ -n "$$files" ]]; then $(SHELLCHECK) --severity=style $$files; else echo "lint-shell: no scripts"; fi
 
 .PHONY: lint-docker
 lint-docker: ## hadolint for every Dockerfile (container, no local install needed)

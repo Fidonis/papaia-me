@@ -30,7 +30,7 @@ jobs:
   # tests/golden/<module>/PIN, so an altered copy fails this job.
   lint:
     name: Lint and repository checks
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +48,7 @@ jobs:
 
   test:
     name: Tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,7 +66,7 @@ jobs:
 
   image:
     name: Image build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +77,7 @@ jobs:
 
   secrets:
     name: Secret scan (full history)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,7 +103,7 @@ jobs:
 
   vulnerabilities:
     name: Dependency vulnerability scan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +126,7 @@ jobs:
   commits:
     name: DCO, Conventional Commits and PR title
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -731,22 +731,24 @@ wheels = [
 
 [[package]]
 name = "papaia-kit"
-version = "0.1.2"
-source = { path = "vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl" }
+version = "0.1.5"
+source = { path = "vendor/papaia-kit/0.1.5/papaia_kit-0.1.5-py3-none-any.whl" }
 dependencies = [
     { name = "cryptography" },
+    { name = "jinja2" },
     { name = "jsonschema" },
     { name = "pyjwt" },
     { name = "pyyaml" },
     { name = "referencing" },
 ]
 wheels = [
-    { filename = "papaia_kit-0.1.2-py3-none-any.whl", hash = "sha256:573db13f7d633d448cef4b6e4917398d8d363e2cd568d5d0141a4f675c814267" },
+    { filename = "papaia_kit-0.1.5-py3-none-any.whl", hash = "sha256:d2ea306ce4b4a8165b9dd766e0651adfe3b4ae53828978793713f1fa9ca75ec5" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=46.0.7" },
+    { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "jsonschema", specifier = ">=4.26.0,<5" },
     { name = "pyjwt", specifier = ">=2.15.1,<3" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
@@ -791,7 +793,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "jsonschema", specifier = ">=4.23" },
-    { name = "papaia-kit", path = "vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl" },
+    { name = "papaia-kit", path = "vendor/papaia-kit/0.1.5/papaia_kit-0.1.5-py3-none-any.whl" },
     { name = "pg8000", specifier = ">=1.31" },
     { name = "pyjwt", specifier = ">=2.10" },
     { name = "python-multipart", specifier = ">=0.0.20" },

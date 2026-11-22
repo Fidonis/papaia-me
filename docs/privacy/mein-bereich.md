@@ -29,8 +29,8 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Übersicht `/` | je Modul ein Abschnitt mit den Gruppen der Person und einem Satz mit ihren aktuellen Werten | ME-01-A1 |
 | Gruppe `/m/{module_name}/{group_id}` | die Einstellungen der Person in einem Modul, z. B. Kanäle, Ruhezeiten, Vertretungen; Ändern und Speichern | ME-02-A1, ME-02-A2 |
 | Suche `/search` | Treffer in den Titeln der Gruppen und Einstellungen, die die Person sehen darf | ME-01-A3 |
-| Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste, die nicht angeschlossen sind, mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
-| Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul und einer Inhaltsübersicht | ME-10-A1, ME-10-A2 |
+| Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste ohne Übersicht unter „Ohne Einzelanzeige“ mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
+| Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul, der Inhaltsübersicht `index.json` und `LIESMICH.txt`; nichts davon wird gespeichert | ME-10-A1, ME-10-A2, ME-10-A4 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
 <!-- ende abgleich -->
 
@@ -169,6 +169,30 @@ Datenkategorie zeigt Mein Bereich auf der Seite „Meine Daten“ (ME-11-A1, ME-
 | Art. 19 Mitteilung an Empfänger | Pflicht des Verantwortlichen; Empfänger sind nur die Module der Plattform (siehe [Verarbeitung](#5-verarbeitung)) | ME-37-A1 |
 | Art. 20 Datenübertragbarkeit | Gesamtexport als ZIP mit JSON-Dateien und Formatbeschreibung je Modul | ME-10-A1, ME-10-A5 |
 | Art. 21 Widerspruch | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
+<!-- ende abgleich -->
+
+Je Modul und Datenkategorie (ME-37-A1). „in Me“ nennt die Stelle in Mein Bereich, „Antrag“
+den Weg über den Datenschutzkontakt der Installation, den „Meine Daten“ und `LIESMICH.txt`
+im Export nennen. Welche Kategorien ein Modul tatsächlich führt, steht in seiner Zusammenfassung
+auf der Seite „Meine Daten“; die Spalte „Löschen“ dort zeigt den Löschweg jeder Kategorie.
+
+<!-- abgleich: rechte-module -->
+| Modul | Datenkategorie | Auskunft | Berichtigung | Löschung | Übertragbarkeit |
+|---|---|---|---|---|---|
+| Assistant | Gedächtnis | in Me: „Meine Daten“, Gesamtexport, Export des Gedächtnisses | in Me: Seite „Gedächtnis“ | in Me: Seite „Gedächtnis“, einzeln oder alle | in Me: Gesamtexport, Export des Gedächtnisses |
+| Assistant | Erinnerungen | in Me: „Meine Daten“, Gesamtexport | in Me: Seite „Erinnerungen“ | in Me: Seite „Erinnerungen“ | in Me: Gesamtexport |
+| Assistant | Einstellungen | in Me: „Meine Daten“, Gesamtexport | in Me: Einstellungsseite des Moduls | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Assistant | Aufzeichnung der Aktionen | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Flow | Einstellungen der Benachrichtigungen | in Me: „Meine Daten“, Gesamtexport | in Me: Seite „Benachrichtigungen“ | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Flow | Vertretungen und Übergaben | in Me: „Meine Daten“, Gesamtexport | in Me: Seite „Vertretungen“ | in Me: Seite „Vertretungen“, Eintrag beenden | in Me: Gesamtexport |
+| Flow | Gestartete Abläufe, Freigaben, Zugriffsnachweise | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Studio | jede Kategorie der Zusammenfassung | in Me: „Meine Daten“, Gesamtexport | in Me: Einstellungsseite, wo das Feld änderbar ist; sonst Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Data | Vorhaben und Fragetexte | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“; verwendete Definitionen bleiben | in Me: Gesamtexport |
+| Verbindungsregister | Anbindungen und Zugangskonten | in Me: „Meine Daten“, Seite „Anbindungen“, Gesamtexport | in Me: Seite „Anbindungen“ | in Me: Seite „Anbindungen“, Anbindung entziehen | in Me: Gesamtexport |
+| Chat | Gespräche und hochgeladene Dateien | Antrag: Datenschutzkontakt (Abschnitt „Ohne Einzelanzeige“) | Antrag: Datenschutzkontakt | Antrag: Datenschutzkontakt; Löschung mit dem Konto | Antrag: Datenschutzkontakt |
+| Modellzugang | Nutzungsdaten je Anfrage | Antrag: Datenschutzkontakt (Abschnitt „Ohne Einzelanzeige“) | Antrag: Datenschutzkontakt | Antrag: Datenschutzkontakt; Löschung mit dem Konto | Antrag: Datenschutzkontakt |
+| Anmeldedienst | Identität und Sitzungen | Antrag: Datenschutzkontakt; Einsicht in der Kontoverwaltung | Antrag: Kontoverwaltung der Anmeldung | Antrag: Datenschutzkontakt; Löschung mit dem Konto | Antrag: Datenschutzkontakt |
+| Mein Bereich (`prefs`) | Vorlieben | in Me: Seite „Benachrichtigungen“, Sprache und Erscheinungsbild im Kontomenü | in Me: dieselben Stellen | Antrag: Löschung mit dem Konto | Antrag: Datenschutzkontakt |
 <!-- ende abgleich -->
 
 ## 7 Mitbestimmung

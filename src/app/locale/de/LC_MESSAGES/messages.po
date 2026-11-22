@@ -41,9 +41,6 @@ msgstr "Vor dem Speichern müssen Sie sich unter Umständen erneut anmelden."
 msgid "Change"
 msgstr "Ändern"
 
-msgid "Connected modules"
-msgstr "Angeschlossene Module"
-
 msgid "Data class:"
 msgstr "Datenklasse:"
 
@@ -72,23 +69,11 @@ msgstr "Einträge"
 msgid "Entry added."
 msgstr "Eintrag angelegt."
 
-msgid "Erasure: by yourself in the module."
-msgstr "Löschung: selbst im Modul."
-
-msgid "Erasure: not offered by the module; ask the data protection officer."
-msgstr "Löschung: vom Modul nicht angeboten; bitte an die Datenschutzbeauftragten wenden."
-
-msgid "Erasure: on request through the data protection officer."
-msgstr "Löschung: auf Antrag über die Datenschutzbeauftragten."
-
 msgid "Error"
 msgstr "Fehler"
 
 msgid "Expired"
 msgstr "Abgelaufen"
-
-msgid "Export everything (ZIP)"
-msgstr "Alles exportieren (ZIP)"
 
 msgid "From"
 msgstr "Von"
@@ -126,9 +111,6 @@ msgstr "Reihenfolge geändert, noch nicht gespeichert."
 
 msgid "Overview"
 msgstr "Übersicht"
-
-msgid "Platform services not connected"
-msgstr "Nicht angeschlossene Dienste der Plattform"
 
 msgid "Please check the new date."
 msgstr "Bitte das neue Datum prüfen."
@@ -243,14 +225,8 @@ msgstr "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut beginnen."
 msgid "There is nothing to undo."
 msgstr "Es gibt nichts rückgängig zu machen."
 
-msgid "These services also keep data about you but are not connected to this area. Information about them is given by the data protection officer."
-msgstr "Diese Dienste speichern ebenfalls Daten über Sie, sind aber nicht angeschlossen. Auskunft darüber geben die Datenschutzbeauftragten."
-
 msgid "This entry was changed elsewhere in the meantime. The current version has been reloaded."
 msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen."
-
-msgid "This module is currently unreachable. Values are not shown; nothing was changed."
-msgstr "Dieses Modul ist derzeit nicht erreichbar. Werte werden nicht angezeigt; nichts wurde geändert."
 
 msgid "This module offers no overview."
 msgstr "Dieses Modul bietet keine Übersicht an."
@@ -500,3 +476,54 @@ msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
 
 msgid "“%(object)s” will be ended for good."
 msgstr "„%(object)s“ wird endgültig beendet."
+
+msgid "What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it."
+msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren, berichtigen und löschen Sie sie."
+
+msgid "Export all data"
+msgstr "Alle Daten exportieren"
+
+msgid "You can delete this data yourself."
+msgstr "Sie können diese Daten selbst löschen."
+
+msgid "The data protection contact deletes this data on request."
+msgstr "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
+
+msgid "What"
+msgstr "Was"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "What for"
+msgstr "Wozu"
+
+msgid "How long"
+msgstr "Wie lange"
+
+msgid "Deletion"
+msgstr "Löschen"
+
+msgid "not stated"
+msgstr "nicht angegeben"
+
+msgid "Kept as stated under “How long”; not deleted on request."
+msgstr "Wird wie unter „Wie lange“ angegeben aufbewahrt; keine Löschung auf Antrag."
+
+msgid "%(module)s is currently unreachable. The overview is therefore incomplete."
+msgstr "%(module)s ist gerade nicht erreichbar. Die Übersicht ist deshalb unvollständig."
+
+msgid "Without single view"
+msgstr "Ohne Einzelanzeige"
+
+msgid "These services also keep data about you but offer no overview to this area."
+msgstr "Diese Dienste speichern ebenfalls Daten über Sie, bieten Mein Bereich aber keine Übersicht an."
+
+msgid "My area cannot show this data. You get information through %(contact)s."
+msgstr "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über %(contact)s."
+
+msgid "Contact not set up, please ask the administration"
+msgstr "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden"
+
+msgid "%(module)s, scrolls horizontally"
+msgstr "%(module)s, waagerecht rollbar"

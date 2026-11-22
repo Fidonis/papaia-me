@@ -100,4 +100,4 @@ leitweg:
   - name: export_my_data
     steps:
       - {step: 1, action: „Meine Daten“ öffnen, path: /data}
-      - {step: 2, action: „Alles exportieren“ wählen, path: /data/export}
+      - {step: 2, action: „Alle Daten exportieren“ wählen, path: /data/export}

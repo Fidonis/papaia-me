@@ -266,6 +266,39 @@ def test_rights_table_covers_articles_15_to_21() -> None:
     assert articles == {str(n) for n in range(15, 22)}
 
 
+# Modules and core services the table of rights must cover (ME-37-A1, ME-09-A1/A2).
+RIGHTS_MODULES = frozenset(
+    {
+        "Assistant",
+        "Flow",
+        "Studio",
+        "Data",
+        "Verbindungsregister",
+        "Chat",
+        "Modellzugang",
+        "Anmeldedienst",
+        "Mein Bereich (`prefs`)",
+    }
+)
+
+
+def test_rights_per_module_and_category_have_no_empty_cell() -> None:
+    """ME-37-A1: every right of every category points to a place in Me or a request."""
+    rows = _rows(_block("rechte-module"))
+    assert {row[0] for row in rows} == RIGHTS_MODULES
+    for row in rows:
+        assert len(row) == 6 and all(row), row  # noqa: PLR2004 - module, category, four rights
+        for cell in row[2:]:
+            assert cell.startswith(("in Me:", "Antrag:")), row
+
+
+def test_core_services_without_overview_are_requests_in_the_table() -> None:
+    """What the area cannot show, it must not claim to serve (ME-09-A2)."""
+    for row in _rows(_block("rechte-module")):
+        if row[0] in ("Chat", "Modellzugang", "Anmeldedienst"):
+            assert all(cell.startswith("Antrag:") for cell in row[2:]), row
+
+
 # ─── declarations of the code ────────────────────────────────────────────
 
 

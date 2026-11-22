@@ -236,7 +236,7 @@ falls behind.
 | group | settings saved together, with one version (`etag`) |
 | collection | a group of entries with create, end and renew (e.g. deputies) |
 | fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
-| Meine Daten | summary of categories per module and the ZIP export |
+| Meine Daten | categories per module with count, purpose, retention and deletion route, and the ZIP export (`index.json`, one `<module>.json` per module, `LIESMICH.txt`) |
 
 ## Development
 

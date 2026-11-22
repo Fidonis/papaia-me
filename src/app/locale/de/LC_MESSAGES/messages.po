@@ -575,3 +575,53 @@ msgstr "Laden Sie die Seite neu und versuchen Sie es erneut."
 
 msgid "Renew the authorisation"
 msgstr "Erneuern"
+msgid "My connections"
+msgstr "Meine Anbindungen"
+
+msgid "Every connection checks your rights on each request. This page shows what it reports and changes nothing."
+msgstr "Jede Anbindung prüft Ihre Rechte bei jedem Zugriff. Diese Seite zeigt, was sie meldet, und ändert nichts."
+
+msgid "Kind"
+msgstr "Art"
+
+msgid "Connection"
+msgstr "Anbindung"
+
+msgid "State"
+msgstr "Zustand"
+
+msgid "Connected"
+msgstr "Verbunden"
+
+msgid "Currently unreachable"
+msgstr "Derzeit nicht erreichbar"
+
+msgid "No access"
+msgstr "Kein Zugang"
+
+msgid "What may I do here?"
+msgstr "Was darf ich hier?"
+
+msgid "Read and write"
+msgstr "Lesen und schreiben"
+
+msgid "Read only"
+msgstr "Nur lesen"
+
+msgid "Read and write in part, read only in part"
+msgstr "Teils lesen und schreiben, teils nur lesen"
+
+msgid "No rights"
+msgstr "Keine Rechte"
+
+msgid "No rights information available"
+msgstr "Keine Rechteauskunft verfügbar"
+
+msgid "You have no access to %(connection)s. You get access through %(contact)s."
+msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über %(contact)s."
+
+msgid "You have no access to %(connection)s. You get access through the administration of this installation."
+msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über die Verwaltung dieser Installation."
+
+msgid "No connections are set up."
+msgstr "Es sind keine Anbindungen eingerichtet."

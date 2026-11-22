@@ -349,14 +349,18 @@ class ModuleHttp:
         self._clients: dict[str, httpx.AsyncClient] = {}
 
     def get(self, module: Module) -> httpx.AsyncClient:
-        client = self._clients.get(module.module)
+        return self.client(module.module)
+
+    def client(self, name: str) -> httpx.AsyncClient:
+        """The client of one module or connection (catalog id), trusting its CA only."""
+        client = self._clients.get(name)
         if client is None:
             client = httpx.AsyncClient(
                 transport=self.transport,
                 follow_redirects=False,
-                verify=module_tls(self.s, module.module),
+                verify=module_tls(self.s, name),
             )
-            self._clients[module.module] = client
+            self._clients[name] = client
         return client
 
     async def aclose(self) -> None:

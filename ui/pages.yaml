@@ -5,8 +5,7 @@
 # through tests/test_shell_pages.py. Every path is a page of this repository;
 # the specimen page /_kit/specimen is required in every part and comes with
 # the kit's interface conformance. Pages of later work (memory, reminders,
-# notifications, connections, activity) join this list with
-# their pages.
+# notifications, activity) join this list with their pages.
 #
 # signed_off_by: the product owner of Mein Bereich replaces this entry with
 # name and date when signing the list off; until then it names the open
@@ -69,6 +68,14 @@ pages:
     path: "/delegations/{module}/{delegation}/{purpose}/revoke"
     title_key: me.delegation_revoke
     kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /integrations
+    target: integrations
+    title_key: me.integrations
+    nav_group: me.more
+    kinds: [liste, zustand]
     needs_neighbours: true
     person: anna
   - module: me

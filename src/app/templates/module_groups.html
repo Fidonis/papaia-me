@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if state_notice %}
+{% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+{% if groups %}
+<ul>
+  {% for g in groups %}
+  <li>
+    <h2><a href="{{ g.href }}">{{ g.title }}</a></h2>
+    {% if g.text %}<p>{{ g.text }}</p>{% endif %}
+    {% if g.sentence %}<p>{{ g.sentence }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>{{ _("This module offers no settings here.") }}</p>
+{% endif %}
+{% endblock %}

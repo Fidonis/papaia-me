@@ -1,4 +1,4 @@
-"""Pages of the area: start page, group pages, collections, search, language.
+"""Pages of the area: start page, group pages, collections, search.
 
 Every page works as a plain form without script (concept 3.4). Each save puts
 one whole group with the module's ETag; a conflict (412) reloads the group,
@@ -42,14 +42,12 @@ from app.core.summary import sentence
 from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
-from app.i18n import LANGS
 from app.web import (
     error_page,
     lang_of,
     not_found_page,
     render,
     require_session,
-    safe_next,
     translator,
 )
 
@@ -65,17 +63,17 @@ UNDO_FORM = frozenset({"csrf_token", "module", "undo_token"})
 router = APIRouter()
 
 
-def _registry(request: Request) -> Registry:
+def registry_of(request: Request) -> Registry:
     registry: Registry = request.app.state.registry.get()
     return registry
 
 
-def _client(request: Request) -> ModuleClient:
+def client_of(request: Request) -> ModuleClient:
     client: ModuleClient = request.app.state.modules
     return client
 
 
-def _form(form: FormData) -> dict[str, list[str]]:
+def form_of(form: FormData) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for key, value in form.multi_items():
         if isinstance(value, str):
@@ -83,7 +81,7 @@ def _form(form: FormData) -> dict[str, list[str]]:
     return out
 
 
-def _remember(session: Session, view: ModuleView) -> None:
+def remember(session: Session, view: ModuleView) -> None:
     if view.state == "forbidden":
         session.hidden_modules.add(view.module.module)
     else:
@@ -93,13 +91,13 @@ def _remember(session: Session, view: ModuleView) -> None:
 async def _load(
     request: Request, session: Session, module_name: str, group_id: str
 ) -> tuple[Module, GroupView] | Response:
-    registry = _registry(request)
+    registry = registry_of(request)
     module = registry.module(module_name)
     group = module.group(group_id) if module else None
     if module is None or group is None:
         return not_found_page(request)
-    view = await _client(request).read(session, module, dt.date.today())
-    _remember(session, view)
+    view = await client_of(request).read(session, module, dt.date.today())
+    remember(session, view)
     if view.state == "forbidden":
         return not_found_page(request)
     gv = next(g for g in view.groups if g.group.id == group_id)
@@ -134,11 +132,11 @@ async def home(request: Request) -> Response:
     session = require_session(request)
     lang = lang_of(request, session)
     _ = translator(request)
-    registry = _registry(request)
-    views = await _client(request).read_all(session, registry.modules, dt.date.today())
+    registry = registry_of(request)
+    views = await client_of(request).read_all(session, registry.modules, dt.date.today())
     tiles: list[dict[str, Any]] = []
     for view in views:
-        _remember(session, view)
+        remember(session, view)
         if view.state == "forbidden":
             continue
         tiles.append(
@@ -162,7 +160,7 @@ async def home(request: Request) -> Response:
     tasks = await my_tasks(
         session,
         catalog=catalog,
-        keeper=_client(request).keeper,
+        keeper=client_of(request).keeper,
         http=request.app.state.tasks_http,
         lang=lang,
     )
@@ -592,7 +590,7 @@ async def _post_prelude(
 ) -> tuple[Session, dict[str, list[str]], GroupView] | Response:
     session = require_session(request)
     _ = translator(request)
-    form = _form(await request.form())
+    form = form_of(await request.form())
     if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
         return error_page(
             request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
@@ -637,7 +635,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     if g.collection:
         return not_found_page(request)
     action = (form.get("_action") or ["save"])[-1]
-    client = _client(request)
+    client = client_of(request)
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
     if gv.etag is None or gv.values is None:
         return _group_page(request, session, gv, status_code=409)
@@ -741,7 +739,7 @@ async def _search_persons(
         query = (form.get(form_name(gv.group.id, f.key) + ".q") or [""])[-1].strip()[:64]
         choice = PersonChoice(query=query)
         if (only is None and len(query) >= 2) or only == f.key:  # noqa: PLR2004
-            found = await _client(request).persons(session, gv.module, gv.group, query)
+            found = await client_of(request).persons(session, gv.module, gv.group, query)
             choice.status, choice.persons = found.status, found.persons
         choices[f.key] = choice
     return choices
@@ -790,7 +788,7 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
             searches=await _search_persons(request, session, gv, form),
         )
     key = (form.get("_idempotency") or [""])[-1]
-    result = await _client(request).create_item(
+    result = await client_of(request).create_item(
         session,
         gv.module,
         g,
@@ -852,7 +850,7 @@ async def item_operation(
                 notice_kind="error",
                 notice=_("Please check the new date."),
             )
-    result = await _client(request).operate_item(
+    result = await client_of(request).operate_item(
         session, gv.module, g, item, operation=operation, values=values, fields=gv.fields
     )
     if result.status == "stale":
@@ -952,7 +950,7 @@ async def undo(request: Request) -> Response:
     session = require_session(request)
     _ = translator(request)
     lang = lang_of(request, session)
-    form = _form(await request.form())
+    form = form_of(await request.form())
     if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
         return error_page(
             request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
@@ -961,12 +959,12 @@ async def undo(request: Request) -> Response:
         return error_page(request, 400, _("Error"), _("The request failed."))
     module_name, token = form["module"][0], form["undo_token"][0]
     offered = session.undo_tokens.pop(token, None)
-    module = _registry(request).module(module_name)
+    module = registry_of(request).module(module_name)
     if offered is None or offered[0] != module_name or module is None or module.api < 2:  # noqa: PLR2004
         return _undo_expired(request, session, lang)
     if not states.within_window(offered[2]):
         return _undo_expired(request, session, lang)
-    result = await _client(request).undo(session, module, token)
+    result = await client_of(request).undo(session, module, token)
     if result.status == "ok":
         session.flash[offered[1]] = {"kind": "undone"}
         return RedirectResponse(f"/m/{offered[1]}", 303)
@@ -999,7 +997,7 @@ def _undo_expired(
     )
 
 
-# -- search and language ------------------------------------------------------------------
+# -- search ------------------------------------------------------------------
 
 
 @router.get("/search")
@@ -1009,7 +1007,7 @@ async def search(request: Request, q: str = "") -> Response:
     needle = q.strip().casefold()[:100]
     hits: list[dict[str, str]] = []
     if needle:
-        for m in _registry(request).modules:
+        for m in registry_of(request).modules:
             if m.module in session.hidden_modules:
                 continue
             for g in m.groups:
@@ -1035,18 +1033,3 @@ async def search(request: Request, q: str = "") -> Response:
                             }
                         )
     return render(request, "search.html", session, q=q[:100], hits=hits)
-
-
-@router.post("/language")
-async def language(request: Request) -> Response:
-    session = require_session(request)
-    form = _form(await request.form())
-    _ = translator(request)
-    if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
-        return error_page(
-            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
-        )
-    lang = (form.get("lang") or [""])[-1]
-    if lang in LANGS:
-        session.lang = lang
-    return RedirectResponse(safe_next((form.get("next") or ["/"])[-1]), 303)

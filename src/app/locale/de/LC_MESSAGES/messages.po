@@ -703,6 +703,18 @@ msgstr "An diesen Tagen"
 msgid "During quiet hours nothing is delivered. What falls due in that time arrives at the end of the quiet hours, with its original time."
 msgstr "In den Ruhezeiten stellen wir nichts zu. Was in dieser Zeit fällig wird, kommt am Ende der Ruhezeiten, mit der ursprünglichen Zeit."
 
+msgid "Language and appearance"
+msgstr "Sprache und Erscheinungsbild"
+
+msgid "These settings apply in every module. Other modules take them over on their next page."
+msgstr "Diese Einstellungen gelten in allen Modulen. Andere Module übernehmen sie beim nächsten Seitenaufruf."
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
 msgid "Time zone"
 msgstr "Zeitzone"
 
@@ -750,3 +762,30 @@ msgstr "Beginn und Ende dürfen nicht gleich sein."
 
 msgid "Saved. Applies in all modules within 5 minutes at the latest."
 msgstr "Gespeichert. Gilt in allen Modulen spätestens in 5 Minuten."
+
+msgid "Automatic (language of the browser)"
+msgstr "Automatisch (Sprache des Browsers)"
+
+msgid "Light"
+msgstr "Hell"
+
+msgid "Dark"
+msgstr "Dunkel"
+
+msgid "As system"
+msgstr "Wie System"
+
+msgid "Choose one of the offered values."
+msgstr "Wählen Sie einen der angebotenen Werte."
+
+msgid "Settings service"
+msgstr "Einstellungsdienst"
+
+msgid "This module offers no settings here."
+msgstr "Dieses Modul bietet hier keine Einstellungen an."
+
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+msgid "The setting could not be saved. Please try again later."
+msgstr "Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut."

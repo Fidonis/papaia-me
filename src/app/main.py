@@ -23,8 +23,9 @@ from app.core.activity import AuditReader
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.notifications import PrefsClient
+from app.core.prefs import PrefsClient as PlatformPrefsClient
 from app.core.registry import RegistryCache
-from app.routers import activity, auth, connections, data, kit, notifications, pages
+from app.routers import activity, auth, connections, data, groups, kit, notifications, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -40,6 +41,8 @@ KIT_VERSION = papaia_kit.__version__
 KIT_ASSETS = f"/_kit/{KIT_VERSION}/"
 # Task sources are reached with the platform CA only, never with a module's own CA.
 TASKS_TRUST = "papaia-tasks"
+# The core service prefs: the platform CA and its own CA file only.
+PREFS_TRUST = "prefs"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Fetch metadata of a request the browser made from this origin or by the person
 # (address bar, bookmark); anything else is another site.
@@ -189,6 +192,12 @@ def create_app(
                 trust_env=False,
                 verify=module_tls(settings, TASKS_TRUST),
             ) as tasks_http,
+            httpx.AsyncClient(
+                transport=transport,
+                follow_redirects=False,
+                trust_env=False,
+                verify=module_tls(settings, PREFS_TRUST),
+            ) as prefs_http,
         ):
             app.state.oidc = oidc = OIDCClient(settings, http)
             app.state.tasks_http = tasks_http
@@ -200,6 +209,8 @@ def create_app(
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
             app.state.prefs = PrefsClient(settings, keeper, app.state.audit, transport)
+            # Language, appearance and time zone in `prefs` (MF-13), same audience.
+            app.state.platform_prefs = PlatformPrefsClient(settings, prefs_http, keeper)
             try:
                 yield
             finally:
@@ -260,6 +271,7 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
-    for module in (activity, auth, connections, data, kit, pages, notifications):
+    # `groups` before `pages`: `/groups/platform` is not a module.
+    for module in (activity, auth, connections, data, kit, groups, pages, notifications):
         app.include_router(module.router)
     return app

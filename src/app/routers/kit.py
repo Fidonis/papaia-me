@@ -6,7 +6,9 @@
   catalog, only while its SHA-256 equals `branding.logo_sha256`.
 - `POST /_kit/sidebar`, `/_kit/appearance`, `/_kit/language`: the footer and
   account menu forms (`pk_csrf`); each answers `303` back to the page it came
-  from and writes one audit row without the value.
+  from and writes one audit row without the value. Appearance and language are
+  written to the person's record in `prefs`, the one source for every surface
+  (MF-13, UXB-P01); the sidebar is a cookie of this browser.
 - `/_kit/signed-out`: the page after signing out (one address for all modules).
 """
 
@@ -27,6 +29,7 @@ from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
+from app.routers.groups import set_ui_cookie, write_one
 from app.shell import LANGUAGE_SETTINGS, SIDEBARS
 from app.web import (
     SIDEBAR_COOKIE,
@@ -141,11 +144,26 @@ async def _choice(
     value = values[0] if len(values) == 1 else None
     if names - FORM_FIELDS - {kind} or not isinstance(value, str) or value not in allowed:
         return error_page(request, 400, _("Error"), _("The request failed."))
-    audit: AuditLog = request.app.state.audit
-    audit.operation(
-        operation=kind, effect="write", result="allowed", sub=session.sub, role="server"
-    )
     return session, value
+
+
+async def _to_prefs(request: Request, *, operation: str, name: str, value: str) -> Response:
+    """Write one display setting to `prefs`; back to the page, or say nothing was saved."""
+    session = current_session(request)
+    if session is None:
+        raise NeedsLogin("/")
+    platform = await write_one(request, session, operation=operation, name=name, value=value)
+    if platform is None:
+        _ = translator(request)
+        return error_page(
+            request,
+            503,
+            _("Not saved"),
+            _("The setting could not be saved. Please try again later."),
+        )
+    response = RedirectResponse(_back(request), 303)
+    set_ui_cookie(request, response, platform)
+    return response
 
 
 @router.post("/_kit/sidebar", include_in_schema=False)
@@ -153,6 +171,10 @@ async def sidebar(request: Request) -> Response:
     chosen = await _choice(request, "sidebar", SIDEBARS)
     if isinstance(chosen, Response):
         return chosen
+    audit: AuditLog = request.app.state.audit
+    audit.operation(
+        operation="sidebar", effect="write", result="allowed", sub=chosen[0].sub, role="server"
+    )
     settings: Settings = request.app.state.settings
     response = RedirectResponse(_back(request), 303)
     response.set_cookie(
@@ -172,9 +194,7 @@ async def appearance(request: Request) -> Response:
     chosen = await _choice(request, "appearance", APPEARANCES)
     if isinstance(chosen, Response):
         return chosen
-    session, value = chosen
-    session.appearance = value
-    return RedirectResponse(_back(request), 303)
+    return await _to_prefs(request, operation="appearance", name="appearance", value=chosen[1])
 
 
 @router.post("/_kit/language", include_in_schema=False)
@@ -182,9 +202,7 @@ async def language(request: Request) -> Response:
     chosen = await _choice(request, "language", LANGUAGE_SETTINGS)
     if isinstance(chosen, Response):
         return chosen
-    session, value = chosen
-    session.lang = None if value == "browser" else value
-    return RedirectResponse(_back(request), 303)
+    return await _to_prefs(request, operation="language", name="locale", value=chosen[1])
 
 
 @router.get("/_kit/signed-out", include_in_schema=False)

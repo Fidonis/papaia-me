@@ -52,7 +52,7 @@ def test_german_is_the_default(client: TestClient, world: World) -> None:
 def test_language_switch_changes_ui_and_declaration_texts(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     token = csrf(client)
-    r = client.post("/language", data={"csrf_token": token, "lang": "en", "next": "/"})
+    r = client.post("/_kit/language", data={"pk_csrf": token, "language": "en"})
     assert r.status_code == 303
     page = client.get("/").text
     assert '<html lang="en"' in page
@@ -64,8 +64,8 @@ def test_language_switch_changes_ui_and_declaration_texts(client: TestClient, wo
 def test_language_switch_refuses_unknown_languages(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     token = csrf(client)
-    r = client.post("/language", data={"csrf_token": token, "lang": "xx", "next": "/"})
-    assert r.status_code == 303
+    r = client.post("/_kit/language", data={"pk_csrf": token, "language": "xx"})
+    assert r.status_code == 400
     assert '<html lang="de"' in client.get("/").text
 
 

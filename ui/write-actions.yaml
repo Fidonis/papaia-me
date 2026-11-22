@@ -71,6 +71,22 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: "no"
+  - id: platform_save
+    method: POST
+    path: /groups/platform
+    form_action: save
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: platform_reset
+    method: POST
+    path: /groups/platform
+    form_action: reset
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
 exempt:
   - method: POST
     path: /undo
@@ -82,17 +98,14 @@ exempt:
     path: /memory/export.json
     reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
   - method: POST
-    path: /language
-    reason: View setting of this browser session; changed back with the same switch.
-  - method: POST
     path: /_kit/sidebar
     reason: View setting of the frame; changed back with the same switch.
   - method: POST
     path: /_kit/appearance
-    reason: View setting of the frame; changed back with the same switch.
+    reason: Display setting written to prefs (MF-13); no undo, changed back with the same switch in one click.
   - method: POST
     path: /_kit/language
-    reason: View setting of the frame; changed back with the same switch.
+    reason: Display setting written to prefs (MF-13); no undo, changed back with the same switch in one click.
   - method: POST
     path: /auth/logout
     reason: Ends the own session; no content is written.

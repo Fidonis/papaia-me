@@ -45,6 +45,8 @@ PAGE_TYPES = {
     "group": "/m/flow/notifications",
     "list": "/m/flow/deputies",
     "edit": "/m/assist/assistant",
+    "platform": "/groups/platform",
+    "module": "/groups/flow",
     "confirmation": "/data/export",
     "memory_confirmation": "/memory/export",
     "my_data": "/data",

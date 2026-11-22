@@ -20,8 +20,9 @@ from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
 from app.core.modules import ModuleClient, ModuleHttp
+from app.core.prefs import PrefsClient
 from app.core.registry import RegistryCache
-from app.routers import auth, data, kit, pages
+from app.routers import auth, data, groups, kit, pages
 from app.web import (
     NeedsLogin,
     current_session,
@@ -37,6 +38,8 @@ KIT_VERSION = papaia_kit.__version__
 KIT_ASSETS = f"/_kit/{KIT_VERSION}/"
 # Task sources are reached with the platform CA only, never with a module's own CA.
 TASKS_TRUST = "papaia-tasks"
+# The core service prefs: the platform CA and its own CA file only.
+PREFS_TRUST = "prefs"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Fetch metadata of a request the browser made from this origin or by the person
 # (address bar, bookmark); anything else is another site.
@@ -168,15 +171,18 @@ def create_app(
                 trust_env=False,
                 verify=module_tls(settings, TASKS_TRUST),
             ) as tasks_http,
+            httpx.AsyncClient(
+                transport=transport,
+                follow_redirects=False,
+                trust_env=False,
+                verify=module_tls(settings, PREFS_TRUST),
+            ) as prefs_http,
         ):
             app.state.oidc = oidc = OIDCClient(settings, http)
             app.state.tasks_http = tasks_http
-            app.state.modules = ModuleClient(
-                settings,
-                module_http,
-                TokenKeeper.create(oidc, http, app.state.audit),
-                audit=app.state.audit,
-            )
+            keeper = TokenKeeper.create(oidc, http, app.state.audit)
+            app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
+            app.state.prefs = PrefsClient(settings, prefs_http, keeper)
             try:
                 yield
             finally:
@@ -239,5 +245,7 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(data.router)
     app.include_router(kit.router)
+    # Before the pages: `/groups/platform` is not a module.
+    app.include_router(groups.router)
     app.include_router(pages.router)
     return app

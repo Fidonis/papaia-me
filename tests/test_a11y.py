@@ -27,6 +27,8 @@ PAGES = [
     "/m/flow/deputies",
     "/m/assist/assistant",
     "/m/docs/inbox",
+    "/groups/platform",
+    "/groups/flow",
     "/data",
     "/data/export",
     "/memory/export",

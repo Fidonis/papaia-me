@@ -111,13 +111,13 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
     _ = gettext_for(lang)
     settings: Settings = request.app.state.settings
-    rows = [
+    # Language and appearance first: they hold for every module (MF-13).
+    rows = [{"label": _("Language and appearance"), "href": "/groups/platform"}]
+    rows += [
         {"label": shell.label(item.title, item.group), "href": f"/m/{item.module}/{item.group}"}
         for item in nav(registry, session, lang)
-    ][:MAX_NAV_ROWS]
-    groups: list[dict[str, Any]] = []
-    if rows:
-        groups.append({"label": _("Settings"), "items": rows})
+    ][: MAX_NAV_ROWS - 1]
+    groups: list[dict[str, Any]] = [{"label": _("Settings"), "items": rows}]
     more = [{"label": _("My data"), "href": "/data"}, {"label": _("Search"), "href": "/search"}]
     if settings.account_console.startswith("https://"):
         account, service = _("Account and security"), _("sign-in service")

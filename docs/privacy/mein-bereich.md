@@ -28,6 +28,8 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 |---|---|---|
 | Übersicht `/` | je Modul ein Abschnitt mit den Gruppen der Person und einem Satz mit ihren aktuellen Werten | ME-01-A1 |
 | Gruppe `/m/{module_name}/{group_id}` | die Einstellungen der Person in einem Modul, z. B. Kanäle, Ruhezeiten, Vertretungen; Ändern und Speichern | ME-02-A1, ME-02-A2 |
+| Module `/groups/{module_id}` | je Modul die Gruppen mit einem Satz zu ihren aktuellen Werten und dem Weg zum Formular | ME-02-A1 |
+| Sprache und Erscheinungsbild `/groups/platform` | Sprache, Erscheinungsbild und Zeitzone der Person aus `prefs`; Ändern, auf Standard zurücksetzen und rückgängig machen | ME-02-A1, ME-02-A4, PLT-28-A1 |
 | Suche `/search` | Treffer in den Titeln der Gruppen und Einstellungen, die die Person sehen darf | ME-01-A3 |
 | Meine Daten `/data` | je Modul und Datenkategorie Anzahl, Zweck, Aufbewahrung und Löschweg; Dienste, die nicht angeschlossen sind, mit dem Weg zur Auskunft | ME-09-A1, ME-09-A2, ME-11-A1 |
 | Gesamtexport `/data/export` | ZIP-Archiv mit je einer JSON-Datei je Modul und einer Inhaltsübersicht | ME-10-A1, ME-10-A2 |
@@ -74,6 +76,10 @@ jeder Schreibvorgang und jede Ablehnung.
 | `request` | ein schreibender Aufruf von einer fremden Seite wird abgelehnt (Fehlercode `foreign_origin`) | ME-35-A2 |
 | `login_failed` | eine Anmeldung in eine Sitzung, die jemand anderes übernommen hat, wird abgelehnt (Fehlercode `impersonated_session`; die handelnde Kennung als `sub`, die Person als Objekt) | ME-34-A2 |
 | `exchange_rejected` | der Tausch des Ausweises für ein Modul wird abgelehnt, oder der erhaltene Ausweis besteht die Prüfung nicht | ME-30-A2 |
+| `platform_settings` | die Person speichert Sprache, Erscheinungsbild oder Zeitzone, setzt sie zurück oder macht das rückgängig (erlaubt, abgelehnt oder Fehler; ohne Werte) | ME-02-A1, PLT-28-A1 |
+| `language` | die Person wählt die Sprache im Kontomenü (ohne Wert) | PLT-28-A1 |
+| `appearance` | die Person schaltet hell oder dunkel in der Fußzeile (ohne Wert) | PLT-28-A2 |
+| `sidebar` | die Person klappt die Seitenleiste ein oder aus (ohne Wert) | ME-35-A2 |
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |

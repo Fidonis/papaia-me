@@ -8,6 +8,16 @@ semantic versioning.
 
 ### Added
 
+- Language, appearance and time zone (MF-13, ME-08, PLT-28): the page
+  `/groups/platform` reads and writes the person's record in `prefs` with a
+  token of the audience `papaia-prefs` (`ME_PREFS_URL`), with conflict
+  handling by etag, field-named refusals, "Auf Standard zurücksetzen"
+  (`ME_DEFAULT_TIME_ZONE`) and "Rückgängig". The frame's `/_kit/language` and
+  `/_kit/appearance` write the same record; every save sets the cookie
+  `pk_ui` so other modules follow on their next page. `/groups/<module>` lists
+  a module's groups (MF-11). Audit rows `platform_settings`, `language`,
+  `appearance`, `sidebar` without values.
+
 - Accessibility baseline (ME-42, PLT-75): after saving or after an error the
   focus is on the message, errors are alerts; the search page has its own
   search field; a required person field says "(Pflicht)" and carries
@@ -80,6 +90,10 @@ semantic versioning.
   suite that drives the area in a stack without scripts (`make acceptance`;
   sign-in at the realm, overview, every group read and saved, export,
   sign-out).
+
+### Removed
+
+- `POST /language`: the account menu's `/_kit/language` replaces it (MF-13).
 
 ### Changed
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import ssl
+import zoneinfo
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,6 +69,11 @@ class Settings:
     module_ca_dir: Path | None = None
     # Name of the installation in the frame when the catalog carries no branding.
     installation_name: str = "Fidonis AI Plattform"
+    # The core service `prefs` (D-02): language, appearance and time zone of the
+    # person, read and written with the person's token (MF-13).
+    prefs_url: str = "http://prefs:8080"
+    # The installation's time zone, the default `prefs` gives a person (MF-12).
+    default_time_zone: str = "Europe/Berlin"
 
     @property
     def registry_path(self) -> Path:
@@ -133,6 +139,13 @@ class Settings:
         profile = "kritis" if "kritis" in profiles else "standard"
         ca_file = opt("ME_MODULE_CA_FILE", "SSL_CERT_FILE")
         ca_dir = opt("ME_MODULE_CA_DIR")
+        prefs_url = (opt("ME_PREFS_URL") or "http://prefs:8080").rstrip("/")
+        prefs = urlsplit(prefs_url)
+        if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
+            raise SystemExit("setting ME_PREFS_URL must be http(s)://<host>[:<port>]")
+        time_zone = opt("ME_DEFAULT_TIME_ZONE", "PREFS_DEFAULT_TIME_ZONE") or "Europe/Berlin"
+        if time_zone not in zoneinfo.available_timezones():
+            raise SystemExit("setting ME_DEFAULT_TIME_ZONE is not an IANA time zone")
         session_secret = req("ME_SESSION_SECRET")
         if len(session_secret.encode()) < MIN_SESSION_SECRET:
             # The line names the setting, never its value (ME-26-A2).
@@ -162,6 +175,8 @@ class Settings:
             module_ca_file=Path(ca_file) if ca_file else None,
             module_ca_dir=Path(ca_dir) if ca_dir else None,
             installation_name=(e.get("ME_INSTALLATION_NAME") or "Fidonis AI Plattform")[:60],
+            prefs_url=prefs_url,
+            default_time_zone=time_zone,
         )
 
 

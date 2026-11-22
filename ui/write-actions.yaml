@@ -103,6 +103,30 @@ actions:
     confirm: muster_4
     undo: false
     fresh_login: "no"
+  - id: memory_update
+    method: POST
+    path: "/memory/{entry_id}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: memory_delete
+    method: POST
+    path: "/memory/{entry_id}/delete"
+    operation: delete
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: memory_delete_all
+    method: POST
+    path: /memory/delete-all
+    operation: delete_all
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: always (MF-14, MF-20, ME-05-A2)
   - id: data_erase
     method: POST
     path: "/data/{module_name}/{category_id}/erase"

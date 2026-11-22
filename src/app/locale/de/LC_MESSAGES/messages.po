@@ -962,3 +962,154 @@ msgstr "Berichtigung"
 
 msgid "deletion"
 msgstr "Löschung"
+
+# MF-14 Gedächtnis
+msgid "Memory"
+msgstr "Gedächtnis"
+
+msgid "What %(module)s remembered about you, where it came from and until when it is kept."
+msgstr "Was sich %(module)s über Sie gemerkt hat, woher es stammt und bis wann es aufbewahrt wird."
+
+msgid "No connected module keeps a memory for you."
+msgstr "Kein angebundenes Modul führt ein Gedächtnis für Sie."
+
+msgid "Export all"
+msgstr "Alles exportieren"
+
+msgid "Delete all"
+msgstr "Alles löschen"
+
+msgid "Search the memory"
+msgstr "Im Gedächtnis suchen"
+
+msgid "Please enter at least 2 and at most 64 characters."
+msgstr "Geben Sie mindestens 2 Zeichen und höchstens 64 Zeichen ein."
+
+msgid "No entry contains “%(q)s”."
+msgstr "Kein Eintrag enthält „%(q)s“."
+
+msgid "Nothing remembered yet."
+msgstr "Noch nichts gemerkt."
+
+msgid "What the assistant remembers"
+msgstr "Was sich Assistant merkt"
+
+msgid "Expires on %(date)s"
+msgstr "Läuft ab am %(date)s"
+
+msgid "Load more"
+msgstr "Weitere laden"
+
+msgid "Show all entries"
+msgstr "Alle Einträge zeigen"
+
+msgid "Only for you"
+msgstr "Nur für Sie"
+
+msgid "Only as long as you may see the source"
+msgstr "Nur solange Sie die Quelle sehen dürfen"
+
+msgid "For everyone in the room"
+msgstr "Für alle im Raum"
+
+msgid "May be used everywhere"
+msgstr "Darf überall verwendet werden"
+
+msgid "No longer used, because you may no longer see the source."
+msgstr "Wird nicht mehr verwendet, weil Sie die Quelle nicht mehr sehen dürfen."
+
+msgid "Remembered on %(date)s in the conversation “%(title)s”"
+msgstr "Gemerkt am %(date)s im Gespräch „%(title)s“"
+
+msgid "Remembered on %(date)s in a conversation"
+msgstr "Gemerkt am %(date)s in einem Gespräch"
+
+msgid "Remembered on %(date)s in My area"
+msgstr "Gemerkt am %(date)s in Mein Bereich"
+
+msgid "Remembered on %(date)s"
+msgstr "Gemerkt am %(date)s"
+
+msgid "Remembered by the assistant without being asked."
+msgstr "Gemerkt von Assistant, ohne ausdrückliche Bitte."
+
+msgid "Changed."
+msgstr "Geändert."
+
+msgid "Deleted. Reference: %(id)s"
+msgstr "Gelöscht. Kennung: %(id)s"
+
+msgid "%(count)s entries deleted."
+msgstr "%(count)s Einträge gelöscht."
+
+msgid "The previous wording stays stored."
+msgstr "Der bisherige Wortlaut bleibt gespeichert."
+
+msgid "The assistant does not remember anything on this topic."
+msgstr "Assistant merkt sich zu diesem Thema nichts."
+
+msgid "The assistant refused this wording."
+msgstr "Assistant hat diesen Wortlaut abgelehnt."
+
+msgid "At most %(max)s characters."
+msgstr "Höchstens %(max)s Zeichen."
+
+msgid "Please enter what the assistant should remember."
+msgstr "Geben Sie ein, was sich Assistant merken soll."
+
+msgid "Please use plain text without control characters."
+msgstr "Verwenden Sie reinen Text ohne Steuerzeichen."
+
+msgid "Please sign in again and change the entry once more."
+msgstr "Melden Sie sich erneut an und ändern Sie den Eintrag noch einmal."
+
+msgid "This entry was changed elsewhere in the meantime."
+msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert."
+
+msgid "Nothing was saved."
+msgstr "Nichts wurde gespeichert."
+
+msgid "Nothing was deleted."
+msgstr "Nichts wurde gelöscht."
+
+msgid "Check the current wording and change it again."
+msgstr "Prüfen Sie den aktuellen Wortlaut und ändern Sie ihn erneut."
+
+msgid "Check the current wording and delete it again if you wish."
+msgstr "Prüfen Sie den aktuellen Wortlaut und löschen Sie ihn bei Bedarf erneut."
+
+msgid "This entry can no longer be changed. Nothing was saved."
+msgstr "Dieser Eintrag kann nicht mehr geändert werden. Nichts wurde gespeichert."
+
+msgid "Delete entry?"
+msgstr "Eintrag löschen?"
+
+msgid "“%(entry)s” will be deleted for good. The assistant will not use it again."
+msgstr "„%(entry)s“ wird endgültig gelöscht. Assistant verwendet ihn danach nicht mehr."
+
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+msgid "Delete the whole memory"
+msgstr "Gesamtes Gedächtnis löschen"
+
+msgid "Delete all %(count)s entries?"
+msgstr "Alle %(count)s Einträge löschen?"
+
+msgid "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you."
+msgstr "Alle %(count)s Einträge Ihres Gedächtnisses werden endgültig gelöscht. Assistant kennt danach nichts mehr von dem, was sie sich für Sie gemerkt hat."
+
+msgid "Type the number %(count)s to confirm."
+msgstr "Geben Sie zur Bestätigung die Zahl %(count)s ein."
+
+msgid "Please type the number %(count)s."
+msgstr "Geben Sie die Zahl %(count)s ein."
+
+msgid "Delete all for good"
+msgstr "Alle endgültig löschen"
+
+msgid "The number of entries has changed in the meantime."
+msgstr "Die Zahl der Einträge hat sich inzwischen geändert."
+
+msgid "Check the number and confirm again."
+msgstr "Prüfen Sie die Zahl und bestätigen Sie erneut."

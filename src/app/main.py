@@ -35,6 +35,7 @@ from app.routers import (
     delegations,
     groups,
     kit,
+    memory,
     notifications,
     pages,
 )
@@ -295,7 +296,19 @@ def create_app(
         return JSONResponse(body, status_code=200 if ok else 503)
 
     # `groups` before `pages`: `/groups/platform` is not a module.
-    routers = (activity, auth, connections, data, delegations, kit, groups, pages, notifications)
+    # `data` before `memory`: `/memory/export` is the export of 'Meine Daten'.
+    routers = (
+        activity,
+        auth,
+        connections,
+        data,
+        memory,
+        delegations,
+        kit,
+        groups,
+        pages,
+        notifications,
+    )
     for module in routers:
         app.include_router(module.router)
     return app

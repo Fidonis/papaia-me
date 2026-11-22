@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{# Pattern 5 with the number to type, as its own page so it works without script
+   (MF-14, MF-44). The default focus is on "Abbrechen", which only leads back and
+   deletes nothing (PLT-62-A4). The page is only shown after a fresh sign-in. #}
+<dialog class="pk-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text" open>
+  <h2 id="confirm-title">{{ title }}</h2>
+  {% if notice %}
+  {% with n = notice, focus = false %}{% include "_notice.html" %}{% endwith %}
+  {% endif %}
+  <p id="confirm-text">{{ _("All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.") | format(count=count) }}</p>
+  <div class="pk-dialog-actions">
+    <form method="get" action="/memory">
+      <button type="submit" class="pk-btn" data-pk-variant="secondary" autofocus>{{ cancel_label }}</button>
+    </form>
+    <form method="post" action="/memory/delete-all" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="_confirmed" value="yes">
+      <input type="hidden" name="count" value="{{ count }}">
+      <input type="hidden" name="_etag" value="{{ etag }}">
+      <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
+      <div class="pk-field">
+        <label class="pk-label" for="confirm-count">{{ _("Type the number %(count)s to confirm.") | format(count=count) }}</label>
+        <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" maxlength="9"{% if error %} aria-invalid="true" aria-describedby="confirm-count-error"{% endif %}>
+        {% if error %}
+        <p class="pk-field-error" id="confirm-count-error" role="alert">{{ error }}</p>
+        {% endif %}
+      </div>
+      <button type="submit" class="pk-btn" data-pk-variant="danger">{{ _("Delete all for good") }}</button>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

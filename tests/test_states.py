@@ -25,7 +25,7 @@ from test_contract_v2 import _probe_pages
 
 from app.core import actions
 from app.main import create_app
-from app.routers import auth, data, delegations, groups, kit, notifications, pages
+from app.routers import auth, data, delegations, groups, kit, memory, notifications, pages
 from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
@@ -182,6 +182,7 @@ def test_every_writing_route_is_classified() -> None:
             (pages.router, ""),
             (notifications.router, ""),
             (delegations.router, ""),
+            (memory.router, ""),
         )
         for route in router.routes
         for method in getattr(route, "methods", ()) or ()
@@ -198,14 +199,20 @@ def test_every_writing_route_is_classified() -> None:
         else:
             assert a.confirm in ("muster_4", "muster_5"), a.id
     # The dialogs the app shows are the ones the file names; the item operations of
-    # the group pages and the delegations, and the deletion and request of a
-    # category in 'Meine Daten'.
+    # the group pages and the delegations, the deletions on the memory page, and the
+    # deletion and request of a category in 'Meine Daten'.
     final = {
         a.operation: a.confirm
         for a in listed.actions
-        if a.cls != "umkehrbar" and not a.path.startswith("/data/")
+        if a.cls != "umkehrbar" and not a.path.startswith(("/data/", "/memory/"))
     }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
+    # The memory page asks before deleting one entry and before deleting all (MF-14).
+    assert {
+        a.operation: a.confirm
+        for a in listed.actions
+        if a.cls != "umkehrbar" and a.path.startswith("/memory/")
+    } == memory.CONFIRM
     assert {a.operation: a.confirm for a in listed.actions if a.path.startswith("/data/")} == {
         "erase": "muster_5",
         "erasure_request": "muster_4",

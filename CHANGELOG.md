@@ -8,6 +8,18 @@ semantic versioning.
 
 ### Added
 
+- Memory page (`/memory`, `/memory/{entry_id}`, MF-14, ME-03, ME-04, ME-05):
+  the entries of the assistant's memory collection (role `memory`, contract
+  version 2) in pages of 50 with the module's search, each as plain text with
+  its label as a sentence, its origin and its expiry. An entry is corrected
+  with `If-Match` and an `Idempotency-Key` ("Geändert.", a refusal such as a
+  blocked topic shown with its reason), deleted after a pattern 5 dialog that
+  names it ("Gelöscht. Kennung: <id>"), and the whole memory is deleted after
+  a fresh sign-in and the number of entries typed in, with the module's
+  receipt. Navigation, overview and "Meine Daten" lead to the page; the
+  generic group page of the collection forwards to it. The memory export also
+  takes a module whose summary names the category `memory`.
+
 - Correction and deletion per module (`/data/{module_name}`, MF-32, ME-11,
   ME-37): every category shows its deletion route with the module's reason. A
   category of mode `self` is deleted after a fresh sign-in and a pattern 5

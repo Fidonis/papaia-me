@@ -307,7 +307,8 @@ def test_me_33_a2_a_module_refusing_a_stale_token_is_not_bypassed(
     r = start(anna, "/data/export.zip")
     archive = zipfile.ZipFile(io.BytesIO(r.content))
     index = json.loads(archive.read("index.json"))
-    assert {m["module"]: m["status"] for m in index["modules"]}["assist"] == "step_up_required"
+    assist = {m["module"]: m for m in index["modules"]}["assist"]
+    assert (assist["status"], assist["reason"]) == ("unavailable", "step_up_required")
     assert "assist.json" not in archive.namelist()
 
 

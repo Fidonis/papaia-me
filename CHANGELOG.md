@@ -6,6 +6,13 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Community files: code owners, issue forms, pull request template,
+  dependabot, release-drafter and the milestone workflows that label issues
+  on merge into `releases/x.y.z` and close them when the release is
+  published. The contribution guide names the commit rules.
+
 ### Changed
 
 - **Connection registry `papaia-connect`.** The area finds the registry by

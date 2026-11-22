@@ -1,7 +1,8 @@
 """Fixtures: the area wired to a stand-in identity provider and stand-in modules.
 
 `flow` and `assist` answer, `docs` is down (connection refused), `files`
-answers 403 to everything. All checks here run against stand-ins, not against
+answers 403 to everything, `prefs` holds language, appearance and time zone
+with the rules of the real service. All checks here run against stand-ins, not against
 a live system.
 """
 

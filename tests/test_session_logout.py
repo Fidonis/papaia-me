@@ -288,7 +288,7 @@ def test_the_back_channel_takes_a_form_only(client: TestClient, world: World) ->
         {"Origin": "https://me.test", "Sec-Fetch-Site": "cross-site"},
     ],
 )
-@pytest.mark.parametrize("path", ["/auth/logout", "/m/flow/notifications", "/language"])
+@pytest.mark.parametrize("path", ["/auth/logout", "/m/flow/notifications", "/groups/platform"])
 def test_a_writing_request_from_another_origin_is_refused(
     client: TestClient,
     world: World,

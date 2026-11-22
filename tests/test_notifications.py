@@ -125,7 +125,8 @@ def test_the_navigation_lists_the_page_under_settings(client: TestClient, world:
 
 def test_the_page_reads_in_english(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
-    client.post("/language", data={"csrf_token": csrf(client), "lang": "en", "next": "/"})
+    r = client.post("/_kit/language", data={"pk_csrf": csrf(client), "language": "en"})
+    assert r.status_code == 303
     page = html.unescape(client.get(PAGE).text)
     assert "<h1>Notifications</h1>" in page
     assert "Conversation with Assistant" in page

@@ -29,6 +29,20 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: /groups/platform
+    target: platform
+    title_key: me.platform
+    nav_group: me.settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/groups/{module}"
+    title_key: me.module_groups
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: "/m/{module}/{group}/items/{item}/{operation}"
     title_key: me.item_confirm
     kinds: [zerstörend]
@@ -116,6 +130,10 @@ leitweg:
     steps:
       - {step: 1, action: Kontomenü öffnen und „Sprache“ wählen, path: /}
       - {step: 2, action: „English“ wählen (303 zurück auf die Seite), path: /}
+  - name: change_appearance_and_time_zone
+    steps:
+      - {step: 1, action: „Sprache und Erscheinungsbild“ in der Navigation öffnen, path: /groups/platform}
+      - {step: 2, action: Werte wählen und „Speichern“ (303 zurück mit „Gespeichert.“), path: /groups/platform}
   - name: find_a_setting
     steps:
       - {step: 1, action: „Suchen“ in der Navigation öffnen, path: /search}

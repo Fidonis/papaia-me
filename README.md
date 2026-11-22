@@ -58,7 +58,8 @@ module only.
    The frame's forms (`/_kit/sidebar`, `/_kit/appearance`, `/_kit/language`)
    need the session and its CSRF token, accept only their one field, write one
    audit row without the value and answer `303` back to the page they came
-   from. Signing out ends on `/_kit/signed-out`. The overview lists one tile
+   from; language and appearance are written to `prefs` (item 6). Signing out
+   ends on `/_kit/signed-out`. The overview lists one tile
    per module of the catalog the person may open, greys the running ones she
    may not (with the installation's contact) and shows "Meine Aufgaben": the
    list and the count of the kit's task collector (`papaia_kit.tasks.collect`,
@@ -67,9 +68,25 @@ module only.
    explains the area's terms from the kit's glossary. The pages are listed for
    the platform's page list in `ui/pages.yaml` (`papaia.pages-part/1`).
    Without a catalog branding, titles end in `ME_INSTALLATION_NAME`.
-6. **Forms.** A module may narrow the declared options and bounds at runtime;
+6. **Language, appearance and time zone.** `/groups/platform` shows the
+   person's language, appearance and time zone from the core service `prefs`
+   (`ME_PREFS_URL`, default `http://prefs:8080`), read and written with a
+   token of the audience `papaia-prefs`; the frame's `/_kit/language` and
+   `/_kit/appearance` write the same record. A save sends the etag of the form
+   (`If-Match`); a change made elsewhere in between is refused with a conflict
+   notice. Values outside the closed sets of `prefs` are refused before any
+   call and named by their field. "Auf Standard zurücksetzen" writes the
+   browser's language, the system's appearance and `ME_DEFAULT_TIME_ZONE`;
+   "Rückgängig" brings the previous values back within the undo window. After
+   a save the area sets the session cookie `pk_ui = <appearance>.<locale>.<etag>`
+   (readable by the kit's script), so other modules take the new values over
+   on their next page without a new sign-in. `/groups/<module>` lists the
+   groups a module declared for this page (groups with a role have their own
+   pages) with a link to each form. Every write attempt leaves one audit row
+   (`platform_settings`, `language`, `appearance`) without values.
+7. **Forms.** A module may narrow the declared options and bounds at runtime;
    an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
-7. **Partial operation and page states.** Modules are read in parallel with
+8. **Partial operation and page states.** Modules are read in parallel with
    two seconds each. A module that does not answer, answers 5xx, more than
    256 KiB or outside the contract is shown with the kit's sentence "<Modul>
    ist gerade nicht erreichbar." and no values; saving there is closed, the
@@ -83,7 +100,7 @@ module only.
    kit's three parts (what happened with its consequence, what to do,
    "Kennung: <correlation id>"), including stale versions, rate limits with
    the minutes from `retry_after`, maintenance and an expired undo.
-8. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
+9. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
    reported and the current version reloaded. Version 2 writes also carry an
    `Idempotency-Key` (a UUID as a structured-field string) and every call an
    `X-Papaia-Correlation-Id`; the answer tells apart stale (with the current
@@ -105,7 +122,7 @@ module only.
    names the object, with the default focus on "Abbrechen"; the write runs
    only from the dialog's form and ends with a receipt "Ausgeführt am <Zeit>.
    Kennung: <correlation id>", the id of its audit row.
-9. **Sensitive operations.** The full export (`/data/export`) and the export
+10. **Sensitive operations.** The full export (`/data/export`) and the export
    of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
    start from a confirmation form, never from a plain link. With an older
    sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
@@ -115,14 +132,14 @@ module only.
    the page the operation started from. The module's own check of `auth_time`
    in the exchanged token stays the control: its `step_up_required` leads
    through the same fresh sign-in.
-10. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
+11. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
    and ends the session at the sign-in service. The sign-in service ends
    sessions here through `POST /auth/backchannel-logout` (OpenID Connect
    Back-Channel Logout 1.0); the realm client `papaia-me` names
    `http://me-web:8000/auth/backchannel-logout` as its back-channel logout URL.
    Sign-outs and refusals are written as `papaia.audit/1` lines to the log
    `papaia.audit`.
-11. **Separation per person, no insight for the administration.** The area has
+12. **Separation per person, no insight for the administration.** The area has
    no address and no control to choose another person, and no administration
    view; realm roles change nothing here. A parameter or header naming another
    person is ignored, and an entry id of another person answers "not found"
@@ -136,7 +153,7 @@ module only.
    (password reset by the administration, database and backup of the modules)
    and their measures are described in German in
    [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
-12. **Meine Anbindungen.** `/integrations` shows one card of the same build
+13. **Meine Anbindungen.** `/integrations` shows one card of the same build
    per connection: every catalog entry of kind `mcp` that accepts persons, so
    an add-on installed through the catalog appears without a change here and
    disappears with its entry. A card names the connection, its kind (the
@@ -153,7 +170,7 @@ module only.
    empty answer reads "Kein Zugang" with the installation's contact. The page
    writes nothing; each connection checks rights on every request itself.
 
-13. **Activity.** `/activity` shows the person's own writes and every read of
+14. **Activity.** `/activity` shows the person's own writes and every read of
    the audit log with a person filter about her; the area keeps no list of its
    own. Writes come from each module's optional `data.activity` (contract 2,
    checked against the kit's schema `activity_response`; at most 100 entries,

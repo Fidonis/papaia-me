@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import ssl
+import zoneinfo
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -75,9 +76,13 @@ class Settings:
     audit_url: str | None = None
     # client.crt, client.key and ca.crt as `papaia-ctl audit cert papaia-me` writes them.
     audit_client_dir: Path | None = None
-    # The core preference store `prefs` (D-02) inside the platform network; under
-    # kritis only an https address is called.
+    # The core preference store `prefs` (D-02) inside the platform network:
+    # language, appearance, time zone and notifications of the person, read and
+    # written with the person's token; under kritis only an https address is called.
     prefs_url: str = "http://prefs:8080"
+    # The installation's time zone, the default `prefs` gives a person (MF-12);
+    # "Auf Standard zurücksetzen" on the page "Sprache und Erscheinungsbild" writes it.
+    default_time_zone: str = "Europe/Berlin"
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.prefs_url)
@@ -164,6 +169,13 @@ class Settings:
                 raise SystemExit("setting ME_AUDIT_URL must be an https address")
             audit_url = audit_url.rstrip("/")
         audit_dir = opt("ME_AUDIT_CLIENT_DIR")
+        prefs_url = (opt("ME_PREFS_URL") or "http://prefs:8080").rstrip("/")
+        prefs = urlsplit(prefs_url)
+        if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
+            raise SystemExit("setting ME_PREFS_URL must be http(s)://<host>[:<port>]")
+        time_zone = opt("ME_DEFAULT_TIME_ZONE", "PREFS_DEFAULT_TIME_ZONE") or "Europe/Berlin"
+        if time_zone not in zoneinfo.available_timezones():
+            raise SystemExit("setting ME_DEFAULT_TIME_ZONE is not an IANA time zone")
         session_secret = req("ME_SESSION_SECRET")
         if len(session_secret.encode()) < MIN_SESSION_SECRET:
             # The line names the setting, never its value (ME-26-A2).
@@ -195,7 +207,8 @@ class Settings:
             installation_name=(e.get("ME_INSTALLATION_NAME") or "Fidonis AI Plattform")[:60],
             audit_url=audit_url,
             audit_client_dir=Path(audit_dir) if audit_dir else None,
-            prefs_url=opt("ME_PREFS_URL") or "http://prefs:8080",
+            prefs_url=prefs_url,
+            default_time_zone=time_zone,
         )
 
 

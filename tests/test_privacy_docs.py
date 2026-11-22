@@ -25,7 +25,7 @@ import pytest
 import yaml
 
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
-from app.routers import activity, auth, data, notifications, pages
+from app.routers import activity, auth, data, groups, notifications, pages
 from prefs import main as prefs_main
 from prefs import model as prefs_model
 
@@ -164,6 +164,7 @@ def _area_paths() -> set[str]:
             activity.router,
             auth.router,
             data.router,
+            groups.router,
             pages.router,
             notifications.router,
         )

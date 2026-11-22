@@ -111,8 +111,12 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
     _ = gettext_for(lang)
     settings: Settings = request.app.state.settings
-    # The pages of the core service `prefs` come first (MF-12); then the modules' groups.
-    rows = [{"label": _("Notifications"), "href": "/notifications"}]
+    # Language and appearance first: they hold for every module (MF-13); then the
+    # pages of the core service `prefs` (MF-12); then the modules' groups.
+    rows = [
+        {"label": _("Language and appearance"), "href": "/groups/platform"},
+        {"label": _("Notifications"), "href": "/notifications"},
+    ]
     rows += [
         {"label": shell.label(item.title, item.group), "href": f"/m/{item.module}/{item.group}"}
         for item in nav(registry, session, lang)

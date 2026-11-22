@@ -23,6 +23,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from papaia_kit.errors import load_catalog
 
 from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
@@ -39,8 +40,17 @@ from app.auth.session import (
     login_cookie,
 )
 from app.config import Settings
+from app.core import states
 from app.shell import roles_of
-from app.web import current_session, error_page, login_redirect, safe_next, translator
+from app.web import (
+    current_session,
+    error_page,
+    lang_of,
+    login_redirect,
+    render,
+    safe_next,
+    translator,
+)
 
 log = logging.getLogger(__name__)
 SIGNED_OUT = "/_kit/signed-out"
@@ -99,7 +109,23 @@ def _start(
 
 @router.get("/login")
 async def login(request: Request, next: str = "/") -> Response:  # noqa: A002
+    oidc: OIDCClient = request.app.state.oidc
+    if not await oidc.ready():
+        # MF-08 last row (ME-43-A3): a page that says so, not a redirect to a service
+        # that does not answer and back again.
+        return _sign_in_down(request)
     return _start(request, next, step_up_session=None, previous=0)
+
+
+def _sign_in_down(request: Request) -> Response:
+    _ = translator(request)
+    lang = lang_of(request, None)
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    contact = ((catalog.branding if catalog is not None else None) or {}).get("contact") or {}
+    name = contact.get("name") if isinstance(contact, dict) else None
+    notice = states.sign_in_down(_, name or load_catalog().contact_default[lang])
+    return render(request, "error.html", None, 503, heading=_("Sign-in unavailable"), notice=notice)
 
 
 @router.get("/step-up")

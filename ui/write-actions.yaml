@@ -1,0 +1,101 @@
+# Every writing action of Mein Bereich with its class (interface spec 3.5,
+# MF-10, PLT-72). Read by src/app/core/actions.py; tests/test_states.py checks
+# that every writing route of the app is listed here, either as an action or
+# as exempt with its reason, and that the confirmation of each class is the
+# one the app shows.
+#
+# class: "umkehrbar" (offers "Rückgängig" for 15 s, MF-21), "endgültig" or
+# "wirkt auf andere" (a dialog before the write: muster_4 confirmation,
+# muster_5 deletion; the dialog names the object, focus on "Abbrechen").
+# confirm: muster_3 "Gespeichert." in a status line, muster_4, muster_5.
+# undo: version 2 modules hand an undo_token with each reversible write; for
+# version 1 groups the area writes the previous values back within the same
+# window. Collections of version 1 hand no token: there, an entry is ended by
+# hand.
+# fresh_login: when a fresh sign-in is asked for before the write (MF-20).
+format: papaia-me.write-actions/1
+actions:
+  - id: group_save
+    method: POST
+    path: "/m/{module_name}/{group_id}"
+    form_action: save
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: group_reset
+    method: POST
+    path: "/m/{module_name}/{group_id}"
+    form_action: reset
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_create
+    method: POST
+    path: "/m/{module_name}/{group_id}/items"
+    operation: create
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_update
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_renew
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_end
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: end
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: item_delete
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: delete
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+exempt:
+  - method: POST
+    path: /undo
+    reason: Takes back a reversible write within its window (MF-21); the group form action undo does the same for version 1.
+  - method: POST
+    path: /data/export.zip
+    reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /memory/export.json
+    reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /language
+    reason: View setting of this browser session; changed back with the same switch.
+  - method: POST
+    path: /_kit/sidebar
+    reason: View setting of the frame; changed back with the same switch.
+  - method: POST
+    path: /_kit/appearance
+    reason: View setting of the frame; changed back with the same switch.
+  - method: POST
+    path: /_kit/language
+    reason: View setting of the frame; changed back with the same switch.
+  - method: POST
+    path: /auth/logout
+    reason: Ends the own session; no content is written.
+  - method: POST
+    path: /auth/backchannel-logout
+    reason: Sign-out sent by the sign-in service; no content is written.

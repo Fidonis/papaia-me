@@ -543,7 +543,7 @@ def test_an_error_notice_is_an_alert(anna: TestClient, world: World) -> None:
     )
     focus = soup(r.text).find(attrs={"autofocus": True})
     assert focus is not None and focus.get("role") == "alert"
-    assert "nicht geantwortet" in focus.get_text(" ", strip=True)
+    assert "Abläufe ist gerade nicht erreichbar." in focus.get_text(" ", strip=True)
 
 
 @pytest.mark.concept("3.4")

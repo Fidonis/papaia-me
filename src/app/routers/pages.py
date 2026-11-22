@@ -18,12 +18,14 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 from papaia_kit.catalog import Catalog, visible_modules
+from papaia_kit.correlation import new_correlation_id
 from papaia_kit.ui.glossary import load_glossary
 from papaia_kit.ui.messages import no_access_texts
 from starlette.datastructures import FormData
 
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
+from app.core import states
 from app.core.fields import editable, form_name, parse_form
 from app.core.modules import (
     ITEM_ID,
@@ -35,15 +37,30 @@ from app.core.modules import (
     form_key_fits,
 )
 from app.core.registry import Module, Registry
+from app.core.states import Notice
 from app.core.summary import sentence
 from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
 from app.i18n import LANGS
-from app.web import error_page, lang_of, render, require_session, safe_next, translator
+from app.web import (
+    error_page,
+    lang_of,
+    not_found_page,
+    render,
+    require_session,
+    safe_next,
+    translator,
+)
 
 log = logging.getLogger(__name__)
 IDEMPOTENCY = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+# Item operations that are not reversible: a dialog before the write (MF-10,
+# ui/write-actions.yaml), pattern 4 for ending, pattern 5 for deleting.
+CONFIRM = {"end": "muster_4", "delete": "muster_5"}
+OBJECT_MAX = 80
+UNDO_TOKENS_MAX = 32
+UNDO_FORM = frozenset({"csrf_token", "module", "undo_token"})
 
 router = APIRouter()
 
@@ -76,16 +93,15 @@ def _remember(session: Session, view: ModuleView) -> None:
 async def _load(
     request: Request, session: Session, module_name: str, group_id: str
 ) -> tuple[Module, GroupView] | Response:
-    _ = translator(request)
     registry = _registry(request)
     module = registry.module(module_name)
     group = module.group(group_id) if module else None
     if module is None or group is None:
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
     view = await _client(request).read(session, module, dt.date.today())
     _remember(session, view)
     if view.state == "forbidden":
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
     gv = next(g for g in view.groups if g.group.id == group_id)
     return module, gv
 
@@ -129,6 +145,7 @@ async def home(request: Request) -> Response:
             {
                 "module": view.module,
                 "state": view.state,
+                "partial": states.partial(lang, pick(view.module.title, lang)),
                 "groups": [
                     {
                         "view": g,
@@ -260,9 +277,9 @@ def _group_page(
     status_code: int = 200,
     form_values: dict[str, Any] | None = None,
     errors: dict[str, str] | None = None,
-    notice: str = "",
+    notice: str | Notice = "",
     notice_kind: str = "info",
-    saved: bool = False,
+    outcome: dict[str, Any] | None = None,
     create_values: dict[str, Any] | None = None,
     create_errors: dict[str, str] | None = None,
     form_etag: str | None = None,
@@ -344,12 +361,17 @@ def _group_page(
         items=items,
         create=create,
         writable=writable,
-        notice=notice,
-        notice_kind=notice_kind,
-        saved=saved,
-        can_undo=gv.key in session.undo,
+        message=notice
+        if isinstance(notice, Notice)
+        else Notice(notice_kind, notice)
+        if notice
+        else None,
+        outcome=outcome,
         error_summary=summary,
-        state_text=_state_text(gv, _),
+        # A refused write says why itself; the state line would repeat it.
+        state_notice=None
+        if isinstance(notice, Notice) and notice.alert
+        else _state_notice(gv, lang, _),
         dropped_text=(
             _(
                 "The module offered more than it declared at installation. "
@@ -364,20 +386,18 @@ def _group_page(
     )
 
 
-def _state_text(gv: GroupView, _: Callable[[str], str]) -> str:
-    return {
-        "unreachable": _(
-            "This module is currently unreachable. Values are not shown; nothing was changed."
-        ),
+def _state_notice(gv: GroupView, lang: str, _: Callable[[str], str]) -> Notice | None:
+    """MF-08 state of a group: a stopped or broken module shows no values (ME-43)."""
+    if gv.state in ("unreachable", "invalid"):
+        return states.stopped(lang, pick(gv.module.title, lang), writing=False)
+    text = {
         "unsupported": _(
             "This module uses a contract version that is not supported here. "
             "The settings are shown read-only; please change them in the module."
         ),
-        "invalid": _(
-            "The module answered in a form this area cannot read. The group is shown read-only."
-        ),
         "missing": _("The module sent no values for this group."),
     }.get(gv.state, "")
+    return Notice("info", text) if text else None
 
 
 def _item_text(gv: GroupView, item: Item, lang: str) -> list[tuple[str, str]]:
@@ -436,15 +456,49 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
             form_etag=(form.get("_etag") or [""])[-1] or None,
         )
     return _group_page(
-        request,
-        session,
-        gv,
-        saved=flash == "saved",
-        notice={"saved": _("Saved."), "created": _("Entry added."), "done": _("Done.")}.get(
-            flash or "", ""
-        ),
-        notice_kind="success" if flash else "info",
+        request, session, gv, outcome=_outcome(session, gv, flash, lang_of(request, session), _)
     )
+
+
+def _outcome(
+    session: Session, gv: GroupView, flash: object, lang: str, _: Callable[[str], str]
+) -> dict[str, Any] | None:
+    """What the last write of this page left: status line, undo offer or receipt."""
+    if not isinstance(flash, dict):
+        return None
+    kind = flash.get("kind")
+    label = states.pattern(lang, "undo")
+    undo: dict[str, str] | None = None
+    token = flash.get("undo_token")
+    offered = session.undo_tokens.get(token) if isinstance(token, str) else None
+    if offered is not None and states.within_window(offered[2]):
+        undo = {"token": str(token), "module": offered[0], "label": label}
+    elif (
+        kind == "saved" and gv.key in session.undo and states.within_window(session.undo[gv.key][1])
+    ):
+        undo = {"action": f"/m/{gv.key}", "label": label}
+    text = {
+        "saved": states.pattern(lang, "saved"),
+        "created": _("Entry added."),
+        "undone": states.pattern(lang, "undone"),
+    }.get(str(kind), "")
+    receipt = None
+    if kind == "done" and isinstance(flash.get("cid"), str):
+        receipt = states.receipt(lang, flash["cid"], flash.get("at"))
+    return {"text": text, "undo": undo, "receipt": receipt}
+
+
+def _offer_undo(session: Session, gv: GroupView, token: str | None) -> str | None:
+    """Keep a version 2 undo token for this session within its window (MF-21)."""
+    for known, (_m, _k, at) in list(session.undo_tokens.items()):
+        if not states.within_window(at):
+            del session.undo_tokens[known]
+    if token is None:
+        return None
+    while len(session.undo_tokens) >= UNDO_TOKENS_MAX:
+        del session.undo_tokens[next(iter(session.undo_tokens))]
+    session.undo_tokens[token] = (gv.module.module, gv.key, states.now())
+    return token
 
 
 def _after_write(
@@ -513,39 +567,24 @@ def _after_write(
                 "Reload the page and try again."
             ),
         )
-    if result.status == "undo_expired":
-        return _group_page(
-            request,
-            session,
-            gv,
-            status_code=409,
-            notice_kind="warning",
-            notice=_("The change can no longer be undone. Nothing was changed."),
-        )
-    if result.status == "unreachable":
-        return _group_page(
-            request,
-            session,
-            gv,
-            status_code=503,
-            notice_kind="error",
-            notice=_("The module did not answer. Nothing was saved; please try again later."),
-        )
     if result.status == "forbidden":
-        return error_page(
-            request,
-            403,
-            _("Not allowed"),
-            _("The module did not allow this change. Nothing was saved."),
-        )
+        # MF-09: 403 and 404 of the module read as "Nicht gefunden".
+        return not_found_page(request)
+    lang = lang_of(request, session)
+    notice = states.for_write(result, lang, pick(gv.module.title, lang), _)
     return _group_page(
         request,
         session,
         gv,
-        status_code=502,
-        notice_kind="error",
-        notice=_("The module refused the change. Nothing was saved."),
+        status_code=WRITE_STATUS.get(result.status, 502),
+        notice=notice
+        or states.stopped(
+            lang, pick(gv.module.title, lang), writing=True, correlation_id=result.correlation_id
+        ),
     )
+
+
+WRITE_STATUS = {"unreachable": 503, "maintenance": 503, "rate_limited": 429, "undo_expired": 409}
 
 
 async def _post_prelude(
@@ -562,14 +601,24 @@ async def _post_prelude(
     if isinstance(loaded, Response):
         return loaded
     _module, gv = loaded
-    if gv.state == "unreachable":
+    if gv.state in ("unreachable", "invalid"):
+        # Saving is closed while the module is stopped (ME-43-A1); the id is logged.
+        correlation_id = new_correlation_id()
+        log.info(
+            "me.write_refused module=%s state=%s correlation_id=%s",
+            gv.module.module,
+            gv.state,
+            correlation_id,
+        )
+        lang = lang_of(request, session)
         return _group_page(
             request,
             session,
             gv,
             status_code=503,
-            notice_kind="error",
-            notice=_("The module did not answer. Nothing was saved; please try again later."),
+            notice=states.stopped(
+                lang, pick(gv.module.title, lang), writing=True, correlation_id=correlation_id
+            ),
         )
     if not gv.writable:
         return _group_page(request, session, gv, status_code=409)
@@ -586,7 +635,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     g = gv.group
     path = f"/m/{module_name}/{group_id}"
     if g.collection:
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
     action = (form.get("_action") or ["save"])[-1]
     client = _client(request)
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
@@ -617,7 +666,17 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
             return _group_page(
                 request, session, gv, status_code=409, notice=_("There is nothing to undo.")
             )
-        values = previous
+        if not states.within_window(previous[1]):
+            # MF-21: past the window the server writes nothing, whatever the page shows.
+            session.undo.pop(gv.key, None)
+            return _group_page(
+                request,
+                session,
+                gv,
+                status_code=409,
+                notice=states.undo_expired(lang_of(request, session), _),
+            )
+        values = dict(previous[0])
     elif action == "reset":
         values = {f.key: (f.default if f.has_default else gv.values.get(f.key)) for f in gv.fields}
     else:
@@ -642,25 +701,26 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
         fresh = await _load(request, session, module_name, group_id)
         if isinstance(fresh, Response):
             return fresh
+        lang = lang_of(request, session)
         return _group_page(
             request,
             session,
             fresh[1],
             status_code=409,
-            notice_kind="warning",
-            notice=_(
-                "These settings were changed elsewhere in the meantime. The current "
-                "version has been reloaded; your input was not saved."
-            ),
+            notice=states.for_write(result, lang, pick(gv.module.title, lang), _) or "",
         )
     answer = _after_write(request, session, gv, result, form, retry_values=typed, form_etag=etag)
     if answer is not None:
         return answer
     if action == "undo":
         session.undo.pop(gv.key, None)
-    else:
-        session.undo[gv.key] = dict(gv.values)
-    session.flash[gv.key] = "saved"
+        session.flash[gv.key] = {"kind": "undone"}
+        return RedirectResponse(path, 303)
+    # The module's token where it hands one (version 2), else the previous values.
+    token = _offer_undo(session, gv, result.undo_token)
+    if token is None:
+        session.undo[gv.key] = (dict(gv.values), states.now())
+    session.flash[gv.key] = {"kind": "saved", "undo_token": token}
     return RedirectResponse(path, 303)
 
 
@@ -696,14 +756,14 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
     _ = translator(request)
     g = gv.group
     if not g.collection or "create" not in g.operations:
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
     action = (form.get("_action") or ["create"])[-1]
     if action.startswith("search:"):
         # Ask the module whom the person may name; nothing is written (contract 3.3).
         key = action.split(":", 1)[1]
         if not any(f.key == key and f.type == "person" for f in gv.fields):
-            return error_page(request, 404, _("Not found"), _("This page does not exist."))
+            return not_found_page(request)
         searches = await _search_persons(request, session, gv, form, only=key)
         status = searches[key].status
         return _group_page(
@@ -747,7 +807,10 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
     )
     if answer is not None:
         return answer
-    session.flash[gv.key] = "created"
+    session.flash[gv.key] = {
+        "kind": "created",
+        "undo_token": _offer_undo(session, gv, result.undo_token),
+    }
     return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
 
 
@@ -758,7 +821,7 @@ async def item_operation(
     _ = translator(request)
     if not ITEM_ID.match(item_id) or item_id in (".", ".."):
         require_session(request)
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
     prelude = await _post_prelude(request, module_name, group_id)
     if isinstance(prelude, Response):
         return prelude
@@ -772,7 +835,10 @@ async def item_operation(
         or item is None
         or not item.allows(operation)
     ):
-        return error_page(request, 404, _("Not found"), _("This page does not exist."))
+        return not_found_page(request)
+    if operation in CONFIRM and (form.get("_confirmed") or [""])[-1] != "yes":
+        # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
+        return RedirectResponse(f"/m/{module_name}/{group_id}/items/{item_id}/{operation}", 303)
     values: dict[str, Any] = {}
     if operation == "renew":
         date_fields = [f for f in gv.fields if f.type == "date"]
@@ -807,8 +873,130 @@ async def item_operation(
     answer = _after_write(request, session, gv, result, form, retry_values=None)
     if answer is not None:
         return answer
-    session.flash[gv.key] = "done"
+    if operation in CONFIRM:
+        # Pattern 4 receipt with the id that is in the audit row of this write.
+        session.flash[gv.key] = {
+            "kind": "done",
+            "cid": result.correlation_id,
+            "at": states.now(),
+        }
+    else:
+        session.flash[gv.key] = {
+            "kind": "saved",
+            "undo_token": _offer_undo(session, gv, result.undo_token),
+        }
     return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
+
+
+@router.get("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
+async def item_confirm(
+    request: Request, module_name: str, group_id: str, item_id: str, operation: str
+) -> Response:
+    """The dialog of a final action as its own page (MF-44): pattern 4 or 5."""
+    session = require_session(request)
+    _ = translator(request)
+    lang = lang_of(request, session)
+    if not ITEM_ID.match(item_id) or operation not in CONFIRM:
+        return not_found_page(request)
+    loaded = await _load(request, session, module_name, group_id)
+    if isinstance(loaded, Response):
+        return loaded
+    _module, gv = loaded
+    item = next((i for i in gv.items or [] if i.id == item_id), None)
+    if not gv.writable or operation not in gv.group.operations or item is None:
+        return not_found_page(request)
+    if not item.allows(operation):
+        return not_found_page(request)
+    shown = _item_text(gv, item, lang)
+    name = (shown[0][1] if shown else _("Entry"))[:OBJECT_MAX].strip() or _("Entry")
+    name = " ".join(name.split())
+    integration = pick(gv.module.title, lang)
+    final = CONFIRM[operation]
+    if final == "muster_5":
+        title = states.pattern(lang, "destructive_title", object=name)
+        sentence = states.pattern(lang, "destructive_final", object=name)
+        submit = states.pattern(lang, "delete")
+    else:
+        title = states.pattern(lang, "confirm_title", integration=integration)
+        sentence = _("“%(object)s” will be ended for good.") % {"object": name}
+        submit = states.pattern(lang, "confirm_button")
+    back = f"/m/{module_name}/{group_id}"
+    return render(
+        request,
+        "confirm.html",
+        session,
+        title=title,
+        final=final,
+        integration=integration,
+        function=_("End"),
+        object=name,
+        sentence=sentence,
+        action=f"{back}/items/{item_id}/{operation}",
+        back=back,
+        labels={
+            "integration": states.pattern(lang, "confirm_integration"),
+            "function": states.pattern(lang, "confirm_function"),
+            "object": states.pattern(lang, "confirm_object"),
+            "cancel": states.pattern(lang, "cancel"),
+            "submit": submit,
+        },
+    )
+
+
+@router.post("/undo")
+async def undo(request: Request) -> Response:
+    """Take back a version 2 write with the module's token (MF-21).
+
+    Only a token this session was handed and still within its window reaches the
+    module; the module decides again and answers `undo_expired` when it is spent."""
+    session = require_session(request)
+    _ = translator(request)
+    lang = lang_of(request, session)
+    form = _form(await request.form())
+    if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
+        return error_page(
+            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
+        )
+    if set(form) != UNDO_FORM or any(len(v) != 1 or len(v[0]) > 128 for v in form.values()):  # noqa: PLR2004
+        return error_page(request, 400, _("Error"), _("The request failed."))
+    module_name, token = form["module"][0], form["undo_token"][0]
+    offered = session.undo_tokens.pop(token, None)
+    module = _registry(request).module(module_name)
+    if offered is None or offered[0] != module_name or module is None or module.api < 2:  # noqa: PLR2004
+        return _undo_expired(request, session, lang)
+    if not states.within_window(offered[2]):
+        return _undo_expired(request, session, lang)
+    result = await _client(request).undo(session, module, token)
+    if result.status == "ok":
+        session.flash[offered[1]] = {"kind": "undone"}
+        return RedirectResponse(f"/m/{offered[1]}", 303)
+    if result.status == "undo_expired":
+        return _undo_expired(request, session, lang, result.correlation_id)
+    notice = states.for_write(result, lang, pick(module.title, lang), _) or states.stopped(
+        lang, pick(module.title, lang), writing=True, correlation_id=result.correlation_id
+    )
+    return render(
+        request,
+        "error.html",
+        session,
+        WRITE_STATUS.get(result.status, 502),
+        heading=states.pattern(lang, "undo"),
+        notice=notice,
+    )
+
+
+def _undo_expired(
+    request: Request, session: Session, lang: str, correlation_id: str = ""
+) -> Response:
+    _ = translator(request)
+    return render(
+        request,
+        "error.html",
+        session,
+        409,
+        heading=states.pattern(lang, "undo"),
+        notice=states.undo_expired(lang, _, correlation_id),
+    )
 
 
 # -- search and language ------------------------------------------------------------------

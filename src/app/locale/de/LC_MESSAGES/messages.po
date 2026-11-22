@@ -551,3 +551,99 @@ msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über die
 
 msgid "No connections are set up."
 msgstr "Es sind keine Anbindungen eingerichtet."
+
+msgid "%(module)s is currently unreachable; its activity is not shown."
+msgstr "%(module)s ist derzeit nicht erreichbar; die Aktivität dort wird nicht angezeigt."
+
+msgid "Activity"
+msgstr "Aktivität"
+
+msgid "All entries deleted"
+msgstr "Alle Einträge gelöscht"
+
+msgid "All modules"
+msgstr "Alle Module"
+
+msgid "Audit log queries about you"
+msgstr "Abfragen im Audit-Log zu Ihnen"
+
+msgid "Audit log queries cannot be shown in this installation."
+msgstr "Abfragen im Audit-Log können in dieser Installation nicht angezeigt werden."
+
+msgid "Data deleted"
+msgstr "Daten gelöscht"
+
+msgid "Deletion requested"
+msgstr "Löschung beantragt"
+
+msgid "Entry added"
+msgstr "Eintrag angelegt"
+
+msgid "Entry changed"
+msgstr "Eintrag geändert"
+
+msgid "Entry deleted"
+msgstr "Eintrag gelöscht"
+
+msgid "Here you see what was done in your name and when someone looked into the audit log about you. My area keeps no list of its own; it asks the modules and the audit log when you open this page."
+msgstr "Hier sehen Sie, was in Ihrem Namen getan wurde und wann jemand im Audit-Log zu Ihnen nachgesehen hat. Mein Bereich führt keine eigene Liste; er fragt die Module und das Audit-Log, wenn Sie diese Seite öffnen."
+
+msgid "Last %(n)s days"
+msgstr "Letzte %(n)s Tage"
+
+msgid "Filter by module"
+msgstr "Modul"
+
+msgid "No activity is available for %(modules)s."
+msgstr "Für %(modules)s ist keine Aktivität verfügbar."
+
+msgid "Nobody viewed your events in the audit log with a person filter in this period."
+msgstr "Niemand hat in diesem Zeitraum mit einem Personenfilter Ihre Ereignisse im Audit-Log angesehen."
+
+msgid "On %(date)s at %(time)s a person with the auditor role viewed your events from %(start)s to %(end)s. A second person confirmed this. The contents of your work are not stored in the audit log."
+msgstr "Am %(date)s um %(time)s hat eine Person mit der Rolle Audit-Prüfung Ihre Ereignisse vom %(start)s bis %(end)s angesehen. Eine zweite Person hat das bestätigt. Inhalte Ihrer Arbeit sind im Audit-Log nicht gespeichert."
+
+msgid "Period"
+msgstr "Zeitraum"
+
+msgid "Reference"
+msgstr "Kennung"
+
+msgid "Renewed"
+msgstr "Erneuert"
+
+msgid "Settings saved"
+msgstr "Einstellungen gespeichert"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "The audit log queries are currently unreachable; this list may be incomplete."
+msgstr "Die Abfragen im Audit-Log sind derzeit nicht erreichbar; diese Liste ist möglicherweise unvollständig."
+
+msgid "There is no activity in this period."
+msgstr "In diesem Zeitraum gibt es keine Aktivität."
+
+msgid "Undone"
+msgstr "Rückgängig gemacht"
+
+msgid "What"
+msgstr "Was"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Where"
+msgstr "Wo"
+
+msgid "Who"
+msgstr "Wer"
+
+msgid "You"
+msgstr "Sie"
+
+msgid "Your changes"
+msgstr "Ihre Änderungen"
+
+msgid "Your changes, scrolls horizontally"
+msgstr "Ihre Änderungen, horizontal scrollbar"

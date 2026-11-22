@@ -146,6 +146,27 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
   (`PREFS_AUDIT_*`).
 
+## Installation, upgrade and backup
+
+`me-web` keeps no state: sessions live in the memory of its one instance, so
+every restart, upgrade or restore signs every person out, and no preference
+is lost. Run exactly one instance of `me-web` and of `prefs`.
+
+- `prefs` creates and upgrades the schema of `prefs-db` itself when it
+  starts, before it answers: numbered migrations, each applied once in one
+  transaction and recorded in `prefs_schema`. A database of release 0.1.0 is
+  taken over with its rows; a failing step leaves the database unchanged and
+  `prefs` does not start; a database written by a newer release is refused.
+- `docker/me/backup.yaml` declares what is saved: nothing of `me-web`, the
+  rendered registry in the configuration folder (rendered again after a
+  restore) and `prefs-db` as a logical dump (`pg_dump --format=custom` in the
+  database container, loaded with `pg_restore --single-transaction`, then
+  `prefs` restarts). `make check-backup` (part of `make lint`) checks the
+  declaration against the compose file; `make backup-check PROJECT= PORT=`
+  runs the dump and the load against PostgreSQL.
+- Operations guide (German):
+  [docs/betrieb-installation-upgrade-sicherung.md](docs/betrieb-installation-upgrade-sicherung.md).
+
 ## Data protection and codetermination
 
 [`docs/privacy/mein-bereich.md`](docs/privacy/mein-bereich.md) (German) is the

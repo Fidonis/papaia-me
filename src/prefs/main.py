@@ -57,6 +57,7 @@ from starlette.concurrency import run_in_threadpool
 
 from prefs import model
 from prefs.config import AUDIENCE, PrefsSettings
+from prefs.migrations import migrate
 from prefs.store import INITIAL_ETAG, Database, Stored
 
 log = logging.getLogger("prefs")
@@ -501,7 +502,8 @@ def create_app(
     """The `prefs` service; arguments left out are built from the settings."""
     settings = settings or PrefsSettings.from_env()
     database = database or Database(settings.database)
-    database.ensure_schema()
+    # Before anything answers: a database this release cannot use stops the start.
+    migrate(database)
     if transport is None:
         if settings.audit is None:
             raise ValueError("prefs needs the audit client certificate (PREFS_AUDIT_*)")

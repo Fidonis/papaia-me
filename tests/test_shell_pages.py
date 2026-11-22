@@ -33,7 +33,17 @@ from papaia_kit.ui.words import find_replaced
 
 from app.core.registry import RegistryCache
 from app.i18n.catalog import entries
-from app.routers import activity, auth, connections, data, groups, kit, notifications, pages
+from app.routers import (
+    activity,
+    auth,
+    connections,
+    data,
+    delegations,
+    groups,
+    kit,
+    notifications,
+    pages,
+)
 from app.shell import render_input
 from conftest import World, audit_rows, sign_in
 from standins.idp import PEOPLE
@@ -645,7 +655,7 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
     assert part["module"] == "me"
     known = {
         shape(r.path)
-        for m in (activity, auth, connections, data, groups, kit, notifications, pages)
+        for m in (activity, auth, connections, data, delegations, groups, kit, notifications, pages)
         for r in m.router.routes
         if hasattr(r, "path")
     }

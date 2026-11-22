@@ -4,8 +4,8 @@
 # Check with: uv run --locked papaia-kit pages union ui/pages.yaml --out <file>, or
 # through tests/test_shell_pages.py. Every path is a page of this repository;
 # the specimen page /_kit/specimen is required in every part and comes with
-# the kit's interface conformance. Pages of later work (memory, reminders,
-# delegations) join this list with their pages.
+# the kit's interface conformance. Pages of later work (memory, reminders)
+# join this list with their pages.
 #
 # signed_off_by: the product owner of Mein Bereich replaces this entry with
 # name and date when signing the list off; until then it names the open
@@ -76,6 +76,20 @@ pages:
     title_key: me.memory_export
     primary_action_key: me.data_export_create
     kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /delegations
+    target: delegations
+    title_key: me.delegations
+    nav_group: me.more
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/delegations/{module}/{delegation}/{purpose}/revoke"
+    title_key: me.delegation_revoke
+    kinds: [zerstörend]
     needs_neighbours: true
     person: anna
   - module: me

@@ -8,6 +8,21 @@ semantic versioning.
 
 ### Added
 
+- Correction and deletion per module (`/data/{module_name}`, MF-32, ME-11,
+  ME-37): every category shows its deletion route with the module's reason. A
+  category of mode `self` is deleted after a fresh sign-in and a pattern 5
+  confirmation with the number of entries; the module's `erasure_receipt` is
+  checked against the kit schema and shown as "<n> <Kategorie> gelöscht.
+  Kennung: <receipt_id>". A category of mode `request` is registered in the
+  module ("Löschung beantragen", "Berichtigung beantragen", optional note);
+  the area then shows the prepared text with module, category, date and
+  request id, the installation's data protection contact and a `mailto:` link,
+  or "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden". Without a
+  route in the module the request is only guided and nothing is sent. Memory
+  and reminders point to their own pages. Each deletion or request writes one
+  `papaia.audit/1` row (`me.erase`, `me.erasure_request`,
+  `me.rectification_request`) with the correlation id the module received and,
+  for a deletion, the number deleted.
 - My data overview and export (ME-09, ME-10, ME-37): "Meine Daten" shows per
   module a table of categories with count, purpose, retention and deletion
   route; a module that does not answer is named with "Die Übersicht ist

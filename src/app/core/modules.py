@@ -26,10 +26,12 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from functools import cache
 from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from papaia_kit.catalog.delegations import DelegationLifetime
 from papaia_kit.correlation import CORRELATION_HEADER, new_correlation_id
 
@@ -48,7 +50,7 @@ from app.core.delegations import (
     parse_grants,
 )
 from app.core.fields import from_module, narrow, person_display, to_module
-from app.core.registry import OPERATIONS, Field, Group, Module
+from app.core.registry import OPERATIONS, V2_SCHEMA, DataCategory, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
 
 log = logging.getLogger(__name__)
@@ -86,7 +88,10 @@ PERSON_ID = re.compile(r"^[!-~]{1,255}$")
 REF = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 COUNT_MAX = 10**9
 # Writes whose effect is a deletion; every other write is "write" in the audit row.
-DELETING = ("delete", "delete_all", "delegation_revoke")
+DELETING = ("delete", "delete_all", "delegation_revoke", "erase")
+# The kinds of a request to the data protection contact (`erasure_request`).
+REQUEST_KINDS = ("erasure", "rectification")
+NOTE_MAX = 2000
 
 
 class Unreachable(Exception):  # noqa: N818 - a state of the module, not our failure
@@ -741,6 +746,7 @@ class ModuleClient:
             role="caller",
             correlation_id=correlation_id,
             error_code=None if outcome == "allowed" else result.status,
+            count=result.deleted if outcome == "allowed" and op == "erase" else None,
             catalog_id=module.exposes or module.module,
         )
 
@@ -1010,6 +1016,54 @@ class ModuleClient:
         self._log(session, module, "activity", "ok")
         return ModuleActivity(module, "ok", entries)
 
+    async def erase(
+        self,
+        session: Session,
+        module: Module,
+        category: DataCategory,
+        *,
+        kind: str = "erasure",
+        note: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> WriteResult:
+        """Version 2: delete a category (`self`) or register a request (`request`) at
+        the category's `erasure_endpoint` (MF-32). Only the module's receipt counts:
+        an answer outside `erasure_receipt` is a module outside the contract.
+
+        One `papaia.audit/1` row of the caller with the correlation id and, for a
+        deletion, the number deleted; never the category's content or the note."""
+        if module.api < 2 or category.endpoint is None:  # noqa: PLR2004
+            raise ValueError("erasure needs a version 2 category with its endpoint")
+        body: dict[str, str] = {}
+        if category.erasure == "self":
+            op = "erase"
+        elif category.erasure == "request" and kind in REQUEST_KINDS and request_note(note or ""):
+            op = "erasure_request" if kind == "erasure" else "rectification_request"
+            body = {"kind": kind} | ({"note": note} if note else {})
+        else:
+            raise ValueError("no deletion route for this category")
+        correlation_id = new_correlation_id()
+        try:
+            status, raw, tag = await self._send(
+                session,
+                module,
+                "POST",
+                category.endpoint,
+                body=body,
+                idempotency_key=new_idempotency_key(idempotency_key),
+                correlation_id=correlation_id,
+            )
+            result = self._write_result(status, raw, tag, module.api)
+            if result.status == "ok" and not erasure_receipt(raw, category.erasure):
+                log.warning("me.module_invalid module=%s op=%s", module.module, op)
+                result = WriteResult("refused")
+        except Unreachable:
+            result = WriteResult("unreachable")
+        result.correlation_id = correlation_id
+        self._log(session, module, op, result.status)
+        self._audit(session, module, op, result, correlation_id)
+        return result
+
     async def export(self, session: Session, module: Module) -> tuple[str, bytes | None]:
         """(status, JSON bytes) of the module's own export; never stored."""
         if module.data.export is None:
@@ -1045,6 +1099,29 @@ class ModuleClient:
             return "invalid", None
         self._log(session, module, "export", "ok")
         return "included", raw
+
+
+@cache
+def _contract(name: str) -> Draft202012Validator:
+    """A definition of the kit's contract version 2, checked as the kit states it."""
+    schema = json.loads(V2_SCHEMA.read_text(encoding="utf-8"))
+    return Draft202012Validator({"$defs": schema["$defs"], "$ref": f"#/$defs/{name}"})
+
+
+def erasure_receipt(raw: bytes, mode: str) -> bool:
+    """The answer is a receipt of the contract for the category's mode."""
+    try:
+        body = parse_json(raw)
+    except Malformed:
+        return False
+    if not isinstance(body, dict) or not _contract("erasure_receipt").is_valid(body):
+        return False
+    return bool(body.get("mode") == mode)
+
+
+def request_note(note: str) -> bool:
+    """The person's note fits `erasure_request.note`: plain text of at most NOTE_MAX."""
+    return len(note) <= NOTE_MAX and bool(_contract("plain_text").is_valid(note))
 
 
 async def gather_exports(

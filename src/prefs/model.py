@@ -9,10 +9,10 @@ are refused. Errors name nothing of the submitted values.
 from __future__ import annotations
 
 import re
-import zoneinfo
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from functools import cache
+from importlib import resources
 from typing import Any
 
 CHANNELS = ("chat_window", "mail")
@@ -75,7 +75,10 @@ class FieldNotReadableError(PermissionError):
 
 @cache
 def _time_zones() -> frozenset[str]:
-    return frozenset(zoneinfo.available_timezones())
+    # The IANA names of the pinned tzdata package, not the files of the host:
+    # a host's zoneinfo folder may hold entries such as `localtime` (Debian).
+    names = resources.files("tzdata").joinpath("zones").read_text(encoding="utf-8")
+    return frozenset(names.split())
 
 
 def valid_time_zone(value: object) -> bool:

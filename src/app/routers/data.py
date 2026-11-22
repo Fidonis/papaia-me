@@ -1,8 +1,10 @@
-"""'Meine Daten': what the platform knows about me (concept 3.5).
+"""'Meine Daten': what the platform knows about me (MF-30, MF-31).
 
-The overview asks every connected module for its summary (categories and
-counts, no content). The export streams one ZIP built per request. Services
-that do not take part are named, so the page never claims completeness.
+The overview asks every connected module for its summary (categories with
+count, purpose and retention, no content) and shows how each category is
+deleted. The export streams one ZIP built per request. A module that does not
+answer and every service without an overview are named, so neither the page
+nor the archive claims completeness.
 
 Both exports hold content from data class 'personal' on, so each one needs a
 sign-in at most five minutes old (ME-33 in the wording of Ä-24, MF-20): they
@@ -15,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections.abc import Mapping
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
@@ -23,8 +26,8 @@ from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core.export import memory_export, stream_export
-from app.core.modules import ModuleClient, Summary
-from app.core.registry import Registry
+from app.core.modules import Category, ModuleClient, Summary
+from app.core.registry import Module, Registry
 from app.i18n import gettext_for
 from app.web import error_page, lang_of, render, require_session, translator
 
@@ -66,6 +69,28 @@ def _confirm_page(request: Request, session: Session, action_id: str, ticket: st
     )
 
 
+def _branding(request: Request) -> tuple[str, str | None]:
+    """The installation's name and its data protection contact, from the catalog."""
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    branding = (catalog.branding if catalog is not None else None) or {}
+    contact = branding.get("contact")
+    name = contact.get("name") if isinstance(contact, Mapping) else None
+    installation = branding.get("name")
+    return (
+        installation
+        if isinstance(installation, str) and installation
+        else request.app.state.settings.installation_name,
+        name if isinstance(name, str) and name else None,
+    )
+
+
+def erasure_of(module: Module, category: Category) -> str:
+    """The deletion route of a category: its own in the declaration, else the module's."""
+    declared = next((c for c in module.data.categories if c.id == category.id), None)
+    return declared.erasure if declared is not None else module.data.erasure
+
+
 def notice(request: Request, session: Session, origin: str) -> str:
     """The notice left for a start page, once, in the person's language."""
     msgid = session.flash.pop(origin, None)
@@ -84,12 +109,15 @@ async def data(request: Request) -> Response:
         if s.state == "forbidden":
             session.hidden_modules.add(s.module.module)
     shown = [s for s in summaries if s.state != "forbidden"]
+    _installation, contact = _branding(request)
     return render(
         request,
         "data.html",
         session,
         summaries=shown,
+        erasure_of=erasure_of,
         not_connected=registry.not_connected,
+        contact=contact,
         notice=notice(request, session, "/data"),
     )
 
@@ -119,9 +147,17 @@ async def export(request: Request) -> Response:
     fresh.carried_out(request, session, "export_all")
     registry: Registry = request.app.state.registry.get()
     client: ModuleClient = request.app.state.modules
-    name = time.strftime("meine-daten-%Y-%m-%d.zip")
+    installation, contact = _branding(request)
+    name = time.strftime("papaia-meine-daten-%Y-%m-%d.zip")
     return StreamingResponse(
-        stream_export(client, session, registry),
+        stream_export(
+            client,
+            session,
+            registry,
+            installation=installation,
+            contact=contact,
+            limit_bytes=request.app.state.settings.max_export_bytes,
+        ),
         media_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="{name}"',

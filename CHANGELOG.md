@@ -8,6 +8,19 @@ semantic versioning.
 
 ### Added
 
+- My data overview and export (ME-09, ME-10, ME-37): "Meine Daten" shows per
+  module a table of categories with count, purpose, retention and deletion
+  route; a module that does not answer is named with "Die Übersicht ist
+  deshalb unvollständig"; services without an overview (chat, model access,
+  sign-in) are listed under "Ohne Einzelanzeige" with the installation's data
+  protection contact. The export `papaia-meine-daten-<date>.zip` comes from
+  `build_archive()`, which knows neither sessions nor HTTP: one JSON file per
+  module, `index.json` with creation time, installation, contract version,
+  status (`ok`, `missing`, `truncated`, `unavailable`), file and size per
+  module and the services not connected, and `LIESMICH.txt` in German and
+  English. The privacy document maps the four rights per module and data
+  category to a place in the area or a request.
+
 - "Meine Anbindungen" (`/integrations`, MF-16, ME-12, ME-15, PLT-10): one card
   of the same build per catalog connection for persons, with kind, state and
   the person's rights from the connection's `describe_access`, asked with the

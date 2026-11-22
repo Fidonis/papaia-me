@@ -5,15 +5,23 @@ Concept 3.5. Stand-in modules only.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
+import re
 import zipfile
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from typing import Any
 
 import pytest
+from bs4 import BeautifulSoup, Tag
 from fastapi import FastAPI
 from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from test_shell_pages import CONTACT, write_catalog
 
+from app.core.export import Part, build_archive
 from app.main import create_app
 from conftest import PUBLIC_URL, World, export_zip, make_settings, sign_in
 from standins.idp import PEOPLE
@@ -27,48 +35,125 @@ def anna(client: TestClient, world: World) -> TestClient:
     return client
 
 
+def _near(page: BeautifulSoup, heading: str, name: str, *, parent: bool = False) -> Tag:
+    """The element `name` after (or around) the `h2` named `heading`."""
+    h2 = page.find("h2", string=heading)
+    assert isinstance(h2, Tag), heading
+    found = h2.find_parent(name) if parent else h2.find_next(name)
+    assert isinstance(found, Tag), (heading, name)
+    return found
+
+
 @pytest.mark.concept("3.5")
-def test_summary_shows_categories_with_counts_per_module(anna: TestClient, world: World) -> None:
+def test_summary_shows_categories_with_counts_purpose_and_retention(
+    anna: TestClient, world: World
+) -> None:
+    """ME-09-A1: per module the categories with count, purpose and retention."""
     world.flow.set(
         ANNA, "notifications", {"channels": ["mail"], "quiet_hours": True, "digest": "off"}
     )
-    page = anna.get("/data").text
-    assert "Abläufe" in page and "Assistenz" in page
-    # Titles are required (contract 3.5): the person reads them, never table names.
-    assert "Einstellungen" in page and "Einträge" in page
-    assert "Löschung: auf Antrag über die Datenschutzbeauftragten" in page
-    assert "Löschung: selbst im Modul" in page
+    page = BeautifulSoup(anna.get("/data").text, "html.parser")
+    flow = _near(page, "Abläufe", "table")
+    head = [th.get_text(strip=True) for th in flow.select("thead th")]
+    assert head == ["Was", "Anzahl", "Wozu", "Wie lange", "Löschen"]
+    rows = {
+        tr.select_one("th").get_text(strip=True): [  # type: ignore[union-attr]
+            td.get_text(" ", strip=True) for td in tr.select("td")
+        ]
+        for tr in flow.select("tbody tr")
+    }
+    assert rows["Einstellungen"][:3] == ["1", "Ihre Einstellungen.", "Bis Sie sie ändern."]
+    assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"][3]
+    # A category without purpose or retention (contract 1) says so, never a blank cell.
+    assert rows["Einträge"][1:3] == ["nicht angegeben", "nicht angegeben"]
+    assist = _near(page, "Assistenz", "table")
+    assert "Sie können diese Daten selbst löschen." in assist.get_text()
 
 
 @pytest.mark.concept("3.5")
-def test_completeness_is_never_claimed(anna: TestClient) -> None:
-    page = anna.get("/data").text
-    assert "Chat-Oberfläche" in page and "Anmeldedienst" in page
-    assert "nicht angeschlossen" in page
-    assert "Dokumente" in page and "derzeit nicht erreichbar" in page
-    assert "nicht vollständig" in page
+def test_module_down_marks_the_overview_incomplete(anna: TestClient) -> None:
+    """ME-09-A3: a stopped module is named, and the overview says it is incomplete."""
+    page = BeautifulSoup(anna.get("/data").text, "html.parser")
+    docs = _near(page, "Dokumente", "p")
+    assert docs.get_text(" ", strip=True) == (
+        "Dokumente ist gerade nicht erreichbar. Die Übersicht ist deshalb unvollständig."
+    )
+
+
+@pytest.mark.concept("3.5")
+def test_services_without_overview_are_named_with_the_way_to_information(
+    anna: TestClient,
+) -> None:
+    """ME-09-A2: every service holding personal data without an overview is named."""
+    page = BeautifulSoup(anna.get("/data").text, "html.parser")
+    section = _near(page, "Ohne Einzelanzeige", "section", parent=True)
+    items = [" ".join(li.get_text().split()) for li in section.select("li")]
+    assert len(items) == 2
+    assert items[0].startswith("Chat-Oberfläche: Gespräche")
+    assert items[1].startswith("Anmeldedienst: Name, Passwort, Sitzungen")
+    for text in items:
+        assert text.endswith(
+            "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über "
+            "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden."
+        )
+
+
+@pytest.mark.concept("3.5")
+def test_the_way_to_information_names_the_installations_contact(world: World) -> None:
+    write_catalog(world.config_dir)
+    with TestClient(
+        create_app(world.settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
+    ) as c:
+        sign_in(c, world.idp, "anna")
+        page = c.get("/data").text
+    assert f"Auskunft erhalten Sie über {CONTACT}." in page
+
+
+def _index(archive: zipfile.ZipFile) -> dict[str, Any]:
+    index: dict[str, Any] = json.loads(archive.read("index.json"))
+    return index
 
 
 @pytest.mark.concept("3.5")
 def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, world: World) -> None:
+    """ME-10-A1, and the ticket's case: a module is down, the other parts are all there."""
     r = export_zip(anna)
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
-    assert "attachment" in r.headers["content-disposition"]
+    disposition = r.headers["content-disposition"]
+    assert re.fullmatch(
+        r'attachment; filename="papaia-meine-daten-\d{4}-\d{2}-\d{2}\.zip"', disposition
+    )
     assert r.headers["cache-control"] == "no-store"
     assert "content-length" not in r.headers  # streamed, not built in advance
     archive = zipfile.ZipFile(io.BytesIO(r.content))
     names = sorted(archive.namelist())
-    assert names == ["assist.json", "flow.json", "index.json"]
-    assert json.loads(archive.read("flow.json"))["subject"] == ANNA
-    index = json.loads(archive.read("index.json"))
+    assert names == ["LIESMICH.txt", "assist.json", "flow.json", "index.json"]
+    flow = archive.read("flow.json")
+    assert json.loads(flow)["subject"] == ANNA
+    index = _index(archive)
+    created = datetime.fromisoformat(index["created_at"])
+    assert created.tzinfo is not None
+    assert index["installation"] == world.settings.installation_name
     assert index["complete"] is False
-    assert {m["module"]: m["status"] for m in index["modules"]} == {
-        "flow": "included",
-        "assist": "included",
-        "docs": "unreachable",
+    modules = {m["module"]: m for m in index["modules"]}
+    assert modules["flow"] == {
+        "module": "flow",
+        "title": {"de": "Abläufe", "en": "Workflows"},
+        "contract_version": 1,
+        "status": "ok",
+        "file": "flow.json",
+        "schema": None,
+        "bytes": len(flow),
     }
+    assert modules["assist"]["status"] == "ok"
+    assert modules["docs"]["status"] == "unavailable"
+    assert modules["docs"]["file"] is None and modules["docs"]["bytes"] == 0
     assert [n["id"] for n in index["not_connected"]] == ["chat", "identity"]
+    readme = archive.read("LIESMICH.txt").decode()
+    assert "Dokumente" in readme and "Documents" in readme
+    assert "unvollständig" in readme and "incomplete" in readme
+    assert "Kontakt nicht hinterlegt" in readme
 
 
 @pytest.mark.concept("3.5")
@@ -89,9 +174,13 @@ def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
     ) as c:
         sign_in(c, world.idp, "anna")
         archive = zipfile.ZipFile(io.BytesIO(export_zip(c).content))
-    index = json.loads(archive.read("index.json"))
-    assert {m["module"]: m["status"] for m in index["modules"]}["flow"] == "too_large"
-    assert "flow.json" not in archive.namelist()
+    index = _index(archive)
+    modules = {m["module"]: m for m in index["modules"]}
+    assert modules["flow"]["status"] == "truncated"
+    assert modules["assist"]["status"] == "ok"
+    assert "flow.json" not in archive.namelist() and "assist.json" in archive.namelist()
+    readme = archive.read("LIESMICH.txt").decode()
+    assert "Der Export von Abläufe war größer als 2 KiB." in readme
 
 
 @pytest.mark.concept("3.5")
@@ -127,11 +216,73 @@ def test_a_deeply_nested_export_marks_that_module_invalid_and_the_rest_is_kept(
     ) as c:
         sign_in(c, world.idp, "anna")
         archive = zipfile.ZipFile(io.BytesIO(export_zip(c).content))
-        index = json.loads(archive.read("index.json"))
+        index = _index(archive)
         assert {m["module"]: m["status"] for m in index["modules"]} == {
-            "flow": "included",
-            "assist": "included",
-            "docs": "invalid",
+            "flow": "ok",
+            "assist": "ok",
+            "docs": "missing",
         }
         assert "docs.json" not in archive.namelist()
         assert c.get("/data").status_code == 200
+
+
+async def _given(*parts: Part) -> AsyncIterator[Part]:
+    for part in parts:
+        yield part
+
+
+def _built(*parts: Part, not_connected: list[dict[str, Any]] | None = None) -> zipfile.ZipFile:
+    async def collect() -> bytes:
+        chunks = [
+            c
+            async for c in build_archive(
+                _given(*parts),
+                installation="Musterfirma",
+                not_connected=not_connected or [],
+                contact="Datenschutz Musterfirma",
+                limit_bytes=100 * 1024 * 1024,
+                now=datetime(2026, 11, 22, 9, 30, tzinfo=UTC),
+            )
+        ]
+        return b"".join(chunks)
+
+    return zipfile.ZipFile(io.BytesIO(asyncio.run(collect())))
+
+
+@pytest.mark.concept("3.5")
+def test_build_archive_is_complete_only_when_every_part_arrived() -> None:
+    """The library function both export ways share (MF-31 `build_archive`)."""
+    archive = _built(Part("flow", {"de": "Abläufe", "en": "Workflows"}, 2, "ok", b"{}"))
+    index = _index(archive)
+    assert index["complete"] is True
+    assert datetime.fromisoformat(index["created_at"]) == datetime(2026, 11, 22, 9, 30, tzinfo=UTC)
+    assert "unvollständig" not in archive.read("LIESMICH.txt").decode()
+
+    archive = _built(
+        Part("flow", {"de": "Abläufe", "en": "Workflows"}, 2, "ok", b"{}"),
+        Part("assist", {"de": "Assistenz", "en": "Assistant"}, 2, "truncated", None, "too_large"),
+        Part("data", {"de": "Data", "en": "Data"}, 2, "ok", None),
+    )
+    index = _index(archive)
+    assert index["complete"] is False
+    assert [(m["module"], m["status"], m.get("reason")) for m in index["modules"]] == [
+        ("flow", "ok", None),
+        ("assist", "truncated", "too_large"),
+        ("data", "missing", None),
+    ]
+    assert sorted(archive.namelist()) == ["LIESMICH.txt", "flow.json", "index.json"]
+    readme = archive.read("LIESMICH.txt").decode()
+    assert (
+        "Der Export von Assistenz war größer als 100 MiB. "
+        "Fordern Sie ihn über Datenschutz Musterfirma an."
+    ) in readme
+    assert "The export of Assistant was larger than 100 MiB." in readme
+
+
+@pytest.mark.concept("3.5")
+def test_build_archive_names_the_services_that_are_not_connected() -> None:
+    chat = {"id": "chat", "title": {"de": "Chat", "en": "Chat"}, "hint": {}}
+    archive = _built(not_connected=[chat])
+    index = _index(archive)
+    assert index["complete"] is False and index["not_connected"] == [chat]
+    assert "Nicht angeschlossen und nicht enthalten: Chat." in archive.read("LIESMICH.txt").decode()

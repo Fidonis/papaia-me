@@ -167,6 +167,9 @@ class Category:
     id: str
     title: dict[str, str]
     count: int
+    # Contract 2 requires both; a module of contract 1 may leave them out (ME-09-A1).
+    purpose: dict[str, str] = field(default_factory=dict)
+    retention: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -187,6 +190,16 @@ class Summary:
     module: Module
     state: str  # ok | unreachable | forbidden | none
     categories: list[Category] = field(default_factory=list)
+
+
+def _hint(raw: dict[str, Any], key: str) -> dict[str, str]:
+    """A plain-text explanation of a summary category; empty when absent or invalid."""
+    if raw.get(key) is None:
+        return {}
+    try:
+        return localized(raw.get(key), HINT_MAX)
+    except TextError:
+        return {}
 
 
 def contract_code(body: dict[str, Any]) -> str | None:
@@ -912,7 +925,7 @@ class ModuleClient:
             except TextError:
                 log.warning("module %s: category %s without a title left out", module.module, cid)
                 continue
-            out.append(Category(cid, title, count))
+            out.append(Category(cid, title, count, _hint(c, "purpose"), _hint(c, "retention")))
         self._log(session, module, "summary", "ok")
         return Summary(module, "ok", out)
 

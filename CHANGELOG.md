@@ -8,6 +8,13 @@ semantic versioning.
 
 ### Added
 
+- "Meine Anbindungen" (`/integrations`, MF-16, ME-12, ME-15, PLT-10): one card
+  of the same build per catalog connection for persons, with kind, state and
+  the person's rights from the connection's `describe_access`, asked with the
+  person's token for exactly that connection; summary only, no names, nothing
+  kept. "Keine Rechteauskunft verfügbar" without the operation or with an
+  answer outside the contract; "Kein Zugang" with the installation's contact.
+
 - Accessibility baseline (ME-42, PLT-75): after saving or after an error the
   focus is on the message, errors are alerts; the search page has its own
   search field; a required person field says "(Pflicht)" and carries

@@ -15,9 +15,10 @@
   <p id="confirm-text">{{ sentence }}</p>
   <div class="pk-dialog-actions">
     <form method="get" action="{{ back }}">
+      {% if from_value %}<input type="hidden" name="from" value="{{ from_value }}">{% endif %}
       <button type="submit" class="pk-btn" data-pk-variant="secondary" autofocus>{{ labels.cancel }}</button>
     </form>
-    <form method="post" action="{{ action }}">
+    <form method="post" action="{{ keep(action) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="_confirmed" value="yes">
       <button type="submit" class="pk-btn" data-pk-variant="{{ 'danger' if final == 'muster_5' else 'primary' }}">{{ labels.submit }}</button>

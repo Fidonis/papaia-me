@@ -42,7 +42,7 @@
 
 {% set v = values or {} %}
 {% set qh = v.get("quiet_hours") or {} %}
-<form method="post" action="/notifications" novalidate>
+<form method="post" action="{{ keep("/notifications") }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# The version the person sees; saving sends it as If-Match (D-02). #}
   <input type="hidden" name="_etag" value="{{ form_etag }}">

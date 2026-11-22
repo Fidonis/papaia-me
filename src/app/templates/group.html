@@ -39,7 +39,7 @@
 {% endif %}
 
 {% if not group.collection %}
-<form method="post" action="/m/{{ module.module }}/{{ group.id }}"  novalidate>
+<form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id) }}"  novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# The version the person sees; saving sends it as If-Match (concept 3.2). #}
   <input type="hidden" name="_etag" value="{{ form_etag }}">
@@ -75,7 +75,7 @@
       {% if writable and row.item.state == "active" %}
       <div>
         {% if "renew" in group.operations and row.item.allows("renew") and row.renew %}
-        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/renew">
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/renew") }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           {% for fs in row.renew %}
           {% include "_field.html" %}
@@ -84,13 +84,13 @@
         </form>
         {% endif %}
         {% if "end" in group.operations and row.item.allows("end") %}
-        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/end">
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/end") }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="pk-btn" data-pk-variant="secondary">{{ _("End") }}</button>
         </form>
         {% endif %}
         {% if "delete" in group.operations and row.item.allows("delete") %}
-        <form method="post" action="/m/{{ module.module }}/{{ group.id }}/items/{{ row.item.id }}/delete">
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/delete") }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="pk-btn" data-pk-variant="danger">{{ _("Delete") }}</button>
         </form>
@@ -103,7 +103,7 @@
   {% endif %}
 </section>
 {% if "create" in group.operations %}
-<form method="post" action="/m/{{ module.module }}/{{ group.id }}/items"  novalidate>
+<form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items") }}"  novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# One key per rendered form: posting it twice creates one entry (contract 3.3). #}
   <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">

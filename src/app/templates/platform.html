@@ -22,7 +22,7 @@
 <div role="status"></div>
 {% endif %}
 
-<form method="post" action="/groups/platform" novalidate>
+<form method="post" action="{{ keep("/groups/platform") }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# The version the person sees; saving sends it as If-Match. #}
   <input type="hidden" name="_etag" value="{{ form_etag }}">

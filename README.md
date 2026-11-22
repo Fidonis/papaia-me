@@ -361,6 +361,35 @@ scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
 (`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the
 environment, see [`.env.example`](.env.example).
 
+### Wiring into the platform
+
+- **Variables.** Every variable the image reads is listed once, per service,
+  in [`src/app/env-contract.json`](src/app/env-contract.json) (format
+  `papaia.env-contract/1`: name, aliases, required, format, default); the image
+  carries it at `/app/env-contract.json`. `make check-env-contract` (part of
+  `make lint`) passes only when the compose files and `.env.example` set no
+  variable the image ignores and miss no required one. The core profile runs
+  the same script against its files with the contract of its pinned image:
+  `python scripts/check_env_contract.py --contract <file> --compose <compose file>
+  --env-example <file>`. At start `me-web` and `prefs` name every variable of
+  the platform's prefixes they are given but do not read (name only, never the
+  value); a missing required one ends the start with one line naming it.
+  `LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING`, `ERROR`) sets the log level.
+- **One address.** The address of the area comes from the catalog entry `me`
+  (`platform/services.json`); `ME_PUBLIC_URL` is only for operation without a
+  catalog. When both are set and differ, the start log says so once.
+- **The way back.** Every page takes `?from=<module>:<target>:<key>` and turns
+  it into the breadcrumb "Zurück zu <Modul>" with the kit's `resolve_from`
+  against the catalog: never an address, and anything that does not resolve is
+  dropped without a word. The value is passed on through the sign-in, the
+  forms of a page, the confirmation dialogs and the page after saving; the
+  person stays in the area. A calling module that is stopped gets no link.
+  `/me` (the kit's account menu entry while no catalog is there) leads to the
+  overview.
+- **No host port.** No service of `docker/me/compose.yaml` publishes a port;
+  in an installation `me-web` is reached through the edge proxy only. For a
+  check on one machine add `docker/me/compose.direct-port.yaml` (loopback only).
+
 ### Accessibility and small screens
 
 The target is WCAG 2.1 AA through the kit's frame, patterns and stylesheet;

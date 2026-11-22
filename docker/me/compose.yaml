@@ -1,8 +1,9 @@
 # Local check of the image as the core profile `me` would run it (the profile
 # itself and its realm client belong to the core repository, concept packages
 # 2 and 3). Needs a reachable realm, the allow list of the realm sync and an
-# audit client certificate; values below are placeholders. `prefs` and
-# `prefs-db` publish no host port.
+# audit client certificate; values below are placeholders. No service
+# publishes a host port; for a check on this machine only:
+#   docker compose -f docker/me/compose.yaml -f docker/me/compose.direct-port.yaml up
 name: papaia-me-local
 
 services:
@@ -37,8 +38,8 @@ services:
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro
       - ${PAPAIA_CONFIG_DIR:-./config}/platform:/platform:ro
-    ports:
-      - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"
+    # No host port (MF-50 No. 6, ME-27-A1): me-web is reached through the edge
+    # proxy. For a check on this machine add compose.direct-port.yaml.
     labels:
       de.fidonis.module: papaia-me
 

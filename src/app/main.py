@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from urllib.parse import urlsplit
@@ -14,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import envcontract
 from app.audit import AuditLog
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore
@@ -181,12 +183,23 @@ async def _audit_http(
     )
 
 
+def _start_logs(settings: Settings, *, from_env: bool) -> None:
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    _quiet_logs()
+    if from_env:
+        # ME-26-A2: a variable given but not read is named at start, without its value.
+        envcontract.report(os.environ, "me-web")
+
+
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
+    from_env = settings is None
     settings = settings or Settings.from_env()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    _quiet_logs()
+    _start_logs(settings, from_env=from_env)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

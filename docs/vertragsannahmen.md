@@ -23,7 +23,8 @@ Stand: 20.11.2026.
   Lebensdauer ≤ 300 s, gültige Signatur.
 - **Anmeldedienst**: `OIDC_ISSUER`, `OIDC_AUTH_URL`, `OIDC_TOKEN_URL`,
   `OIDC_JWKS_URL` wie im Profil `me`; fehlende Endpunkte werden aus dem
-  Aussteller abgeleitet. Abbild hört auf Port 8000 (veröffentlicht als 8130).
+  Aussteller abgeleitet. Abbild hört auf Port 8000 und veröffentlicht keinen
+  Port am Host; erreichbar nur über den Rand (MF-50 Nr. 6).
 - **`time_range`**: `{start, end}` als `HH:MM`; ein Ende vor dem Beginn geht
   über Mitternacht.
 - **Laufzeit**: ein Eintrag in `runtime.options` oder `runtime.bounds`, der die

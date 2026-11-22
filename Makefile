@@ -26,7 +26,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup check-env-contract lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -61,6 +61,10 @@ check-golden: ## Copies of the modules' recorded answers match their pinned dige
 .PHONY: check-backup
 check-backup: ## Backup declaration agrees with the compose file
 	$(UV_RUN) python scripts/check_backup.py
+
+.PHONY: check-env-contract
+check-env-contract: ## Compose files and .env.example agree with the variables the image reads
+	$(UV_RUN) python scripts/check_env_contract.py
 
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head

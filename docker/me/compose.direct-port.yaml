@@ -1,0 +1,8 @@
+# Development only: publish me-web on the loopback of this machine, so a local
+# check reaches it without the edge proxy. Never part of an installation: there
+# me-web publishes no host port and is reached through the proxy only (ME-27).
+#   docker compose -f docker/me/compose.yaml -f docker/me/compose.direct-port.yaml up
+services:
+  me-web:
+    ports:
+      - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"

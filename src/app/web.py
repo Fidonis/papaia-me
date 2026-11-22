@@ -19,6 +19,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
+from papaia_kit.catalog import ReturnTarget, resolve_from
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
@@ -38,6 +39,8 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
 SIDEBAR_COOKIE = "pk_sidebar"
 MAX_NAV_ROWS = 30
+# The way back to the calling module (MF-05): `?from=<module>:<target>:<key>`.
+FROM = "from"
 
 env = Environment(
     loader=FileSystemLoader(TEMPLATES),
@@ -85,8 +88,43 @@ def current_session(request: Request) -> Session | None:
 def require_session(request: Request) -> Session:
     session = current_session(request)
     if session is None:
-        raise NeedsLogin(request.url.path)
+        # The way back (MF-05) survives the sign-in: the page is asked for again with it.
+        raise NeedsLogin(keep_from(request, request.url.path))
     return session
+
+
+def return_target(request: Request) -> ReturnTarget | None:
+    """The calling module named by `from`, resolved by the kit against the catalog only.
+
+    The parameter never carries an address: an unknown module or target, any other
+    character or a value too long is dropped without a word (MF-05, interface spec
+    2.5). Without a catalog there is nothing to return to.
+    """
+    values = request.query_params.getlist(FROM)
+    if len(values) != 1:
+        return None
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    if catalog is None:
+        return None
+    return resolve_from(catalog, values[0])
+
+
+def from_value(request: Request) -> str | None:
+    """The `from` value of this request when it resolves, to be passed on unchanged."""
+    target = return_target(request)
+    if target is None:
+        return None
+    # resolve_from accepted it: only [a-z0-9._~:-] and at most 256 characters.
+    return request.query_params[FROM]
+
+
+def keep_from(request: Request, path: str) -> str:
+    """`path` of this area with the way back of the current request (MF-05)."""
+    value = from_value(request)
+    if value is None:
+        return path
+    return f"{path}{'&' if '?' in path else '?'}{FROM}={quote(value, safe=':~-.')}"
 
 
 def lang_of(request: Request, session: Session | None) -> str:
@@ -182,6 +220,9 @@ def render(
         "path": request.url.path,
         "reference_label": states.reference_label(lang),
         "undo_ms": states.UNDO_WINDOW_MS,
+        # Form targets and follow-up links keep the way back (MF-05).
+        "keep": lambda path: keep_from(request, path),
+        "from_value": from_value(request) if session is not None else None,
     }
     context.update(values)
     title, body = _blocks(template, context)
@@ -201,6 +242,10 @@ def render(
     if crumbs is None and request.url.path != "/":
         crumbs = [{"label": shell.texts(lang)["overview"], "href": "/"}, {"label": title}]
     page: dict[str, Any] = {"title": title}
+    target = return_target(request)
+    # A stopped calling module gets no link: the area never shows a dead one (ME-28-A4).
+    if target is not None and target.running:
+        page["back"] = {"module": target.module, "href": target.url}
     if crumbs:
         page["breadcrumb"] = crumbs
     if primary:

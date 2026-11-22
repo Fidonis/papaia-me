@@ -26,7 +26,15 @@ from app.core import states
 from app.core.modules import WriteResult
 from app.core.states import Notice
 from app.forms import error_text
-from app.web import error_page, lang_of, not_found_page, render, require_session, translator
+from app.web import (
+    error_page,
+    keep_from,
+    lang_of,
+    not_found_page,
+    render,
+    require_session,
+    translator,
+)
 
 log = logging.getLogger(__name__)
 PAGE = "/notifications"
@@ -235,7 +243,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
         else:
             session.undo[prefs.KEY] = (dict(loaded.values), states.now())
             session.flash[prefs.KEY] = {"kind": "saved"}
-        return RedirectResponse(PAGE, 303)
+        return RedirectResponse(keep_from(request, PAGE), 303)
     return await _refused(request, session, loaded=loaded, result=result, typed=typed, etag=etag)
 
 

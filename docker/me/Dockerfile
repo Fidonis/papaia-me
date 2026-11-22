@@ -33,14 +33,17 @@ COPY vendor/papaia-kit/0.1.5 /srv/vendor/papaia-kit/0.1.5
 RUN pip install --require-hashes --no-deps -r /srv/requirements.txt && rm -rf /srv/vendor
 COPY src/app /srv/app
 COPY src/prefs /srv/prefs
+# The variables this image reads (MF-50 No. 4, ME-26-A1); the core compares its
+# compose file and .env.example with this file of the pinned image.
+COPY src/app/env-contract.json /app/env-contract.json
 
 LABEL de.fidonis.platform-kit="0.1.5"
 
 LABEL de.fidonis.platform-kit="0.1.5"
 
 USER 10001
-# The core profile `me` publishes me-web as ${ME_EXT_PORT:-8130}:8000; prefs
-# (8080) is reached only inside the platform network.
+# No host port: me-web (8000) is reached through the edge proxy only, prefs
+# (8080) only inside the platform network (MF-50 No. 6, ME-27-A1).
 EXPOSE 8000 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=6 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]

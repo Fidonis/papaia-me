@@ -14,6 +14,7 @@ import re
 import uuid
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
@@ -44,6 +45,7 @@ from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
 from app.web import (
     error_page,
+    keep_from,
     lang_of,
     not_found_page,
     render,
@@ -243,6 +245,13 @@ HELP_TERMS = (
     "aktivitaet",
     "aufgabe",
 )
+
+
+@router.get("/me")
+async def own_area(request: Request) -> Response:
+    """The kit's account menu links `/me` while no catalog is there (interface spec 2.3);
+    in the area itself that is the overview, so the entry is never a dead link (ME-28-A4)."""
+    return RedirectResponse(keep_from(request, "/"), 303)
 
 
 @router.get("/help")
@@ -519,7 +528,9 @@ def _after_write(
     if result.status == "step_up":
         # Keep what was typed, only in the server-side session, until the person is back.
         session.drafts[gv.key] = {"form": form}
-        return RedirectResponse(f"/auth/step-up?next={path}", 303)
+        return RedirectResponse(
+            "/auth/step-up?next=" + quote(keep_from(request, path), safe="/"), 303
+        )
     if result.status == "invalid":
         if create:
             return _group_page(
@@ -713,13 +724,13 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     if action == "undo":
         session.undo.pop(gv.key, None)
         session.flash[gv.key] = {"kind": "undone"}
-        return RedirectResponse(path, 303)
+        return RedirectResponse(keep_from(request, path), 303)
     # The module's token where it hands one (version 2), else the previous values.
     token = _offer_undo(session, gv, result.undo_token)
     if token is None:
         session.undo[gv.key] = (dict(gv.values), states.now())
     session.flash[gv.key] = {"kind": "saved", "undo_token": token}
-    return RedirectResponse(path, 303)
+    return RedirectResponse(keep_from(request, path), 303)
 
 
 async def _search_persons(
@@ -809,7 +820,7 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         "kind": "created",
         "undo_token": _offer_undo(session, gv, result.undo_token),
     }
-    return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
+    return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
 
 
 @router.post("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
@@ -836,7 +847,8 @@ async def item_operation(
         return not_found_page(request)
     if operation in CONFIRM and (form.get("_confirmed") or [""])[-1] != "yes":
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
-        return RedirectResponse(f"/m/{module_name}/{group_id}/items/{item_id}/{operation}", 303)
+        confirm = f"/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+        return RedirectResponse(keep_from(request, confirm), 303)
     values: dict[str, Any] = {}
     if operation == "renew":
         date_fields = [f for f in gv.fields if f.type == "date"]
@@ -883,7 +895,7 @@ async def item_operation(
             "kind": "saved",
             "undo_token": _offer_undo(session, gv, result.undo_token),
         }
-    return RedirectResponse(f"/m/{module_name}/{group_id}", 303)
+    return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
 
 
 @router.get("/m/{module_name}/{group_id}/items/{item_id}/{operation}")

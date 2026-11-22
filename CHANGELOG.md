@@ -256,3 +256,16 @@ semantic versioning.
 - "Meine Daten": summary per module, streamed ZIP export, list of services
   that are not connected.
 - German and English texts, German default; accessibility checks in the tests.
+
+### Fixed
+
+- Wiring into the platform (MF-50 No. 4, 5, 6; MF-05; ME-26, ME-27, ME-28):
+  the variables the image reads are listed once in `src/app/env-contract.json`
+  (in the image `/app/env-contract.json`) and checked against the compose
+  files and `.env.example` by `make check-env-contract`; `LOG_LEVEL` is read;
+  a variable given but not read is named at start without its value. The
+  area's address comes from the catalog entry `me`. `?from=` is resolved with
+  the kit's `resolve_from` into "Zurück zu <Modul>" and passed on through
+  sign-in, forms, confirmation dialogs and the page after saving; `/me` leads
+  to the overview. `me-web` publishes no host port; direct access only with
+  `docker/me/compose.direct-port.yaml` on the loopback.

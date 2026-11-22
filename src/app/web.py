@@ -13,19 +13,27 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
+import papaia_kit
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup
 from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
 
+from app import shell
 from app.auth.session import COOKIE, Session
 from app.config import Settings
 from app.core.registry import Registry
 from app.core.text import pick
 from app.i18n import choose, gettext_for
 
+KIT_VERSION = papaia_kit.__version__
+
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
+SIDEBAR_COOKIE = "pk_sidebar"
+MAX_NAV_ROWS = 30
 
 env = Environment(
     loader=FileSystemLoader(TEMPLATES),
@@ -91,8 +99,27 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         if m.module in hidden:
             continue
         for g in m.groups:
-            out.append(NavGroup(m.module, g.id, pick(g.title, lang)))
+            out.append(NavGroup(m.module, g.id, f"{pick(m.title, lang)}: {pick(g.title, lang)}"))
     return out
+
+
+def frame_nav(request: Request, registry: Registry, session: Session, lang: str) -> dict[str, Any]:
+    """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
+    _ = gettext_for(lang)
+    settings: Settings = request.app.state.settings
+    rows = [
+        {"label": shell.label(item.title, item.group), "href": f"/m/{item.module}/{item.group}"}
+        for item in nav(registry, session, lang)
+    ][:MAX_NAV_ROWS]
+    groups: list[dict[str, Any]] = []
+    if rows:
+        groups.append({"label": _("Settings"), "items": rows})
+    more = [{"label": _("My data"), "href": "/data"}, {"label": _("Search"), "href": "/search"}]
+    if settings.account_console.startswith("https://"):
+        account, service = _("Account and security"), _("sign-in service")
+        more.append({"label": f"{account} ({service})", "href": settings.account_console})
+    groups.append({"label": _("More"), "items": more})
+    return {"current": request.url.path, "groups": groups}
 
 
 def data_class_title(data_class: str) -> dict[str, str]:
@@ -104,6 +131,16 @@ def data_class_title(data_class: str) -> dict[str, str]:
         return {"de": data_class, "en": data_class}
 
 
+def _blocks(template: str, context: dict[str, Any]) -> tuple[str, Markup]:
+    """Title (as plain text) and content of a page template."""
+    tmpl = env.get_template(template)
+    ctx = tmpl.new_context(context)
+    # The blocks come out of the autoescaping environment: every value in them is
+    # already escaped, so the joined output is markup, and the title its text.
+    title = Markup("".join(tmpl.blocks["title"](ctx))).unescape().strip()  # noqa: S704
+    return title, Markup("".join(tmpl.blocks["content"](ctx)))  # noqa: S704
+
+
 def render(
     request: Request,
     template: str,
@@ -111,24 +148,60 @@ def render(
     status_code: int = 200,
     **values: Any,
 ) -> HTMLResponse:
+    """A page: the template's content in the kit's frame (plain without a session)."""
     settings: Settings = request.app.state.settings
     lang = lang_of(request, session)
-    registry: Registry = request.app.state.registry.get()
+    _ = gettext_for(lang)
+    cache = request.app.state.registry
+    registry: Registry = cache.get()
+    crumbs = values.pop("crumbs", None)
+    primary = values.pop("primary", None)
     context: dict[str, Any] = {
         "lang": lang,
-        "_": gettext_for(lang),
+        "_": _,
         "t": lambda text: pick(text, lang),
         "data_class_title": data_class_title,
         "session": session,
         "user_name": session.name if session else "",
         "csrf_token": session.csrf if session else "",
-        "nav": nav(registry, session, lang) if session else [],
-        "active": values.pop("active", ""),
         "account_url": settings.account_console,
         "path": request.url.path,
     }
     context.update(values)
-    html = env.get_template(template).render(context)
+    title, body = _blocks(template, context)
+    title = shell.label(title, _("My area"))
+    if session is None:
+        html = env.get_template("plain.html").render(
+            lang=lang,
+            title=title,
+            body=body,
+            css=KIT_CSS,
+            skip=shell.texts(lang)["skip"],
+            installation=settings.installation_name,
+        )
+        return HTMLResponse(html, status_code=status_code)
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    if crumbs is None and request.url.path != "/":
+        crumbs = [{"label": shell.texts(lang)["overview"], "href": "/"}, {"label": title}]
+    page: dict[str, Any] = {"title": title}
+    if crumbs:
+        page["breadcrumb"] = crumbs
+    if primary:
+        page["primary_action"] = primary
+    doc = shell.document(
+        catalog=catalog,
+        installation=settings.installation_name,
+        person=shell.label(session.name, session.sub),
+        roles=session.roles,
+        lang=lang,
+        language_setting=session.lang or "browser",
+        theme=session.appearance or "system",
+        sidebar=request.cookies.get(SIDEBAR_COOKIE, "pinned"),
+        csrf=session.csrf,
+        page=page,
+        nav=frame_nav(request, registry, session, lang),
+    )
+    html = shell.frame(shell.checked(doc, settings.installation_name), body)
     return HTMLResponse(html, status_code=status_code)
 
 

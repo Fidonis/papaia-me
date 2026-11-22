@@ -8,6 +8,22 @@ semantic versioning.
 
 ### Added
 
+- Kit frame on every page: brand, module switcher, navigation, account menu
+  and page header from `papaia_kit.ui.render_shell` (kit 0.1.5, vendored with
+  its digest in `kit.lock`); the kit's files are served under
+  `/_kit/<version>/`, the logo under `/_kit/brand/logo` with its digest
+  checked. The frame's forms `/_kit/sidebar`, `/_kit/appearance` and
+  `/_kit/language` need session and CSRF token, take one field only and write
+  an audit row. `python -m app.shell --input <file>` renders a shell input for
+  the markup conformance.
+- Overview: one tile per module of the catalog the person may open, running
+  modules she may not open greyed with the installation's contact, and "Meine
+  Aufgaben" with the list and count of the kit's task collector and a hint
+  line per source that does not answer. Help page `/help` with the area's
+  terms from the kit's glossary. Page list part `ui/pages.yaml`.
+- `ME_INSTALLATION_NAME`: name of the installation in page titles while the
+  catalog has no branding.
+
 - Schema migrations of `prefs-db`: `prefs` applies numbered migrations at
   start in one transaction and records them in `prefs_schema`; a database of
   release 0.1.0 is taken over with its rows, a failing step changes nothing
@@ -50,6 +66,10 @@ semantic versioning.
 
 ### Changed
 
+- Sign-out ends on `/_kit/signed-out` (`/auth/signed-out` answers `308`);
+  `Referrer-Policy` is `same-origin` so the frame's forms return to their
+  page. The own stylesheet, theme script, fonts and their build
+  (`make assets`, `docker/assets/`) are removed: the kit's are the only ones.
 - `me-web` in `docker/me/compose.yaml` mounts `/tmp` as a 16 MiB `tmpfs` with
   `noexec`, `nosuid` and `nodev`.
 

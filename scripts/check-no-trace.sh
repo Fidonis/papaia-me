@@ -34,11 +34,8 @@ cd "$repo_root"
 
 if [[ $# -eq 0 ]]; then
   # Only what git would version: ignored and excluded paths are out of scope.
-  # Vendored and generated assets (unmodified, sums in src/app/static/SHA256SUMS)
-  # are third-party text, not our wording.
   mapfile -t files < <(git ls-files -co --exclude-standard -- . ':!:uv.lock' ':!:**/uv.lock' \
-    ':!:*.png' ':!:*.jpg' ':!:*.ico' ':!:*.woff2' ':!:*.mo' ':!:scripts/check-no-trace.sh' \
-    ':!:src/app/static/*.js' ':!:src/app/static/app.css')
+    ':!:*.png' ':!:*.jpg' ':!:*.ico' ':!:*.woff2' ':!:*.mo' ':!:scripts/check-no-trace.sh')
   set -- "${files[@]}"
 fi
 [[ $# -eq 0 ]] && { echo "check-no-trace: nothing to scan."; exit 0; }

@@ -48,12 +48,31 @@ module only.
    module's audience (at most 300 s) and checks the issued token (signature,
    issuer, audience, `azp`, `sub`, `sid`, lifetime) before it is used. The
    module takes the person from `sub`.
-5. **Forms.** A module may narrow the declared options and bounds at runtime;
+5. **Frame and pages.** Every page is the content of `main` in the frame of
+   the platform kit (`papaia_kit.ui.render_shell`): brand, module switcher,
+   navigation, account menu and page header come from the kit and the catalog,
+   so the area reads and looks like every other module. The area ships no
+   stylesheet, script or font of its own; the kit's files are served from the
+   vendored wheel under `/_kit/<kit version>/`, the installation's logo under
+   `/_kit/brand/logo` only while its SHA-256 equals `branding.logo_sha256`.
+   The frame's forms (`/_kit/sidebar`, `/_kit/appearance`, `/_kit/language`)
+   need the session and its CSRF token, accept only their one field, write one
+   audit row without the value and answer `303` back to the page they came
+   from. Signing out ends on `/_kit/signed-out`. The overview lists one tile
+   per module of the catalog the person may open, greys the running ones she
+   may not (with the installation's contact) and shows "Meine Aufgaben": the
+   list and the count of the kit's task collector (`papaia_kit.tasks.collect`,
+   one exchanged token per source, CA `papaia-tasks.pem` in the module CA
+   folder), with a hint line for a source that does not answer. `/help`
+   explains the area's terms from the kit's glossary. The pages are listed for
+   the platform's page list in `ui/pages.yaml` (`papaia.pages-part/1`).
+   Without a catalog branding, titles end in `ME_INSTALLATION_NAME`.
+6. **Forms.** A module may narrow the declared options and bounds at runtime;
    an entry that would widen them is dropped. Pages work without JavaScript and follow WCAG 2.1 AA.
-6. **Partial operation.** A module that does not answer within two seconds is
+7. **Partial operation.** A module that does not answer within two seconds is
    shown as "derzeit nicht erreichbar"; nothing can be saved there, the other
    modules work as usual.
-7. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
+8. **Writes.** Saving sends `If-Match`; a change made elsewhere in between is
    reported and the current version reloaded. Version 2 writes also carry an
    `Idempotency-Key` (a UUID as a structured-field string) and every call an
    `X-Papaia-Correlation-Id`; the answer tells apart stale (with the current
@@ -64,7 +83,7 @@ module only.
    read-only and is logged as `me.declaration_mismatch`. Sensitive groups may ask for a
    fresh sign-in, which the module checks. A writing request whose `Origin` or
    `Sec-Fetch-Site` names another site is refused, in addition to the form token.
-8. **Sensitive operations.** The full export (`/data/export`) and the export
+9. **Sensitive operations.** The full export (`/data/export`) and the export
    of the memory (`/memory/export`) need a sign-in of at most 300 seconds. Both
    start from a confirmation form, never from a plain link. With an older
    sign-in the area shows "Bestätigen Sie, dass Sie es sind" and leads through
@@ -74,14 +93,14 @@ module only.
    the page the operation started from. The module's own check of `auth_time`
    in the exchanged token stays the control: its `step_up_required` leads
    through the same fresh sign-in.
-9. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
+10. **Sign-out.** Signing out here ends the session, drops the exchanged tokens
    and ends the session at the sign-in service. The sign-in service ends
    sessions here through `POST /auth/backchannel-logout` (OpenID Connect
    Back-Channel Logout 1.0); the realm client `papaia-me` names
    `http://me-web:8000/auth/backchannel-logout` as its back-channel logout URL.
    Sign-outs and refusals are written as `papaia.audit/1` lines to the log
    `papaia.audit`.
-10. **Separation per person, no insight for the administration.** The area has
+11. **Separation per person, no insight for the administration.** The area has
    no address and no control to choose another person, and no administration
    view; realm roles change nothing here. A parameter or header naming another
    person is ignored, and an entry id of another person answers "not found"
@@ -202,7 +221,6 @@ falls behind.
 ```
 make bootstrap   # uv sync --locked
 make lint test   # every check; tests run against stand-ins only
-make assets      # rebuild CSS and fonts (Docker)
 make image       # ghcr.io/fidonis/papaia-me:<version>, local only; listens on 8000
 ```
 

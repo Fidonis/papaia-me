@@ -247,7 +247,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     # The entered values come back so the person only confirms once more.
     assert "Bitte noch einmal" in page
     # The search runs again, so the chosen person is offered and checked.
-    assert 'value="p-ben" id="deputies--delegate-1" class="radio radio-sm" checked' in page
+    assert 'value="p-ben" id="deputies--delegate-1" checked' in page
     token = csrf(client, "/m/flow/deputies")
     form["csrf_token"] = token
     r = client.post("/m/flow/deputies/items", data=form)

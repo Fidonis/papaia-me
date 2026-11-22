@@ -21,7 +21,7 @@ dependencies = [
     "jsonschema>=4.23",
     # Shared contract package: token exchange client, audit event check,
     # check chain, audit writer, error envelope.
-    "papaia-kit==0.1.2",
+    "papaia-kit==0.1.5",
     # Driver of prefs-db (PostgreSQL), pure Python, BSD-3-Clause.
     "pg8000>=1.31",
     "pyjwt>=2.10",
@@ -38,7 +38,7 @@ package = false
 [tool.uv.sources]
 # The kit is vendored with its SHA-256 in kit.lock; it is never resolved from
 # a package index.
-papaia-kit = { path = "vendor/papaia-kit/0.1.2/papaia_kit-0.1.2-py3-none-any.whl" }
+papaia-kit = { path = "vendor/papaia-kit/0.1.5/papaia_kit-0.1.5-py3-none-any.whl" }
 
 [dependency-groups]
 dev = [
@@ -84,7 +84,7 @@ ignore_missing_imports = true
 
 # The page checks walk parsed HTML; a missing element fails the test anyway.
 [[tool.mypy.overrides]]
-module = ["test_a11y", "test_render"]
+module = ["test_a11y", "test_render", "test_shell_pages"]
 disable_error_code = ["union-attr", "call-overload", "index", "arg-type"]
 
 [tool.pytest.ini_options]

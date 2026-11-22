@@ -1,0 +1,123 @@
+"""'Meine Aufgaben' on the overview: one list, one count, from the kit's collector.
+
+The list is merged in exactly one place, `papaia_kit.tasks.collect()` (RE-71,
+PLT-81); the area shows its items and its count and keeps nothing. The
+collector exchanges the person's token once per installed source for exactly
+that source's audience and reads only `GET /api/v1/me/tasks` and
+`/api/v1/me/tasks/summary`. Sources that do not answer are left out with the
+kit's hint line; nothing older is shown in their place. A task is never
+decided here: each item links to its source.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+from papaia_kit import tasks as pk_tasks
+from papaia_kit.catalog import Catalog
+from papaia_kit.errors import normalize_correlation_id
+from papaia_kit.exchange import ExchangeClient, ExchangeError
+
+from app.auth.session import Session
+from app.auth.tokens import SessionEnded, TokenKeeper
+
+
+class LoopGetTransport:
+    """The collector's transport over an HTTP client of the area's event loop.
+
+    The collector is synchronous and reads its sources in worker threads; each
+    request goes back to the loop that owns the client, without redirects, with
+    the platform's trust and at most the kit's body limit.
+    """
+
+    def __init__(self, http: httpx.AsyncClient, loop: asyncio.AbstractEventLoop) -> None:
+        self.http = http
+        self.loop = loop
+
+    async def _get(self, url: str, headers: Mapping[str, str], seconds: float) -> tuple[int, bytes]:
+        try:
+            async with self.http.stream("GET", url, headers=dict(headers), timeout=seconds) as r:
+                body = b""
+                async for chunk in r.aiter_bytes():
+                    body += chunk
+                    if len(body) > pk_tasks.MAX_BODY:
+                        raise OSError("task source answer too large")
+                return r.status_code, body
+        except httpx.HTTPError as exc:
+            raise OSError(f"task source request failed: {exc.__class__.__name__}") from None
+
+    def get(self, url: str, headers: Mapping[str, str], timeout: float) -> tuple[int, bytes]:
+        future = asyncio.run_coroutine_threadsafe(self._get(url, headers, timeout), self.loop)
+        return future.result(timeout + 1)
+
+
+@dataclass(frozen=True)
+class TaskItem:
+    title: str
+    source: str
+    href: str | None
+    due_at: str | None
+
+
+@dataclass(frozen=True)
+class MyTasks:
+    items: tuple[TaskItem, ...]
+    count: int
+    overdue: int
+    hints: tuple[str, ...]
+
+
+def _href(catalog: Catalog, item: Mapping[str, Any]) -> str | None:
+    """The task's address in its source: the source's public address plus `href`."""
+    surface = catalog.surface(str(item["source"]))
+    href = str(item["href"])
+    if surface is None or not href.startswith("/") or href.startswith("//"):
+        return None
+    return surface.public_url.rstrip("/") + href
+
+
+def shown(collected: pk_tasks.Collected, catalog: Catalog, lang: str) -> MyTasks:
+    labels = {s.name: s.label for s in pk_tasks.SOURCES}
+    items = tuple(
+        TaskItem(
+            title=str(item["title"][lang]),
+            source=labels.get(str(item["source"]), str(item["source"])),
+            href=_href(catalog, item),
+            due_at=item.get("due_at"),
+        )
+        for item in collected.tasks
+    )
+    return MyTasks(items, collected.count, collected.overdue, collected.hints(lang))
+
+
+async def my_tasks(
+    session: Session,
+    *,
+    catalog: Catalog | None,
+    keeper: TokenKeeper,
+    http: httpx.AsyncClient,
+    lang: str,
+) -> MyTasks:
+    """The person's tasks from every installed source, or none without a catalog."""
+    if catalog is None:
+        return MyTasks((), 0, 0, ())
+    subject = await keeper.area_token(session)
+    exchange: ExchangeClient = keeper.exchange_client
+    transport = LoopGetTransport(http, asyncio.get_running_loop())
+    try:
+        collected = await asyncio.to_thread(
+            pk_tasks.collect,
+            subject,
+            catalog=catalog,
+            exchange=exchange,
+            http=transport,
+            correlation_id=normalize_correlation_id(None),
+        )
+    except ExchangeError as exc:
+        # The collector raises only what concerns the person: sign in again.
+        raise SessionEnded("the provider no longer accepts the session") from exc
+    return shown(collected, catalog, lang)

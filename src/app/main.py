@@ -5,27 +5,31 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
+import papaia_kit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.audit import AuditLog
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore
 from app.auth.tokens import SessionEnded, TokenKeeper
-from app.config import Settings
+from app.config import Settings, module_tls
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.registry import RegistryCache
-from app.routers import auth, data, pages
+from app.routers import auth, data, kit, pages
 from app.web import NeedsLogin, current_session, error_page, login_redirect, translator
 
-STATIC = Path(__file__).resolve().parent / "static"
+KIT_VERSION = papaia_kit.__version__
+
+# Files of the kit under a versioned path never change; they may be cached.
+KIT_ASSETS = f"/_kit/{KIT_VERSION}/"
+# Task sources are reached with the platform CA only, never with a module's own CA.
+TASKS_TRUST = "papaia-tasks"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Fetch metadata of a request the browser made from this origin or by the person
 # (address bar, bookmark); anything else is another site.
@@ -124,9 +128,11 @@ def _security_headers(app: FastAPI, csp: str) -> None:
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = csp
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # Pages of this origin learn the page a form came from (the frame's forms
+        # answer 303 back to it); no other origin ever receives the address.
+        response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Frame-Options"] = "DENY"
-        if not request.url.path.startswith("/static/"):
+        if not request.url.path.startswith(KIT_ASSETS):
             # Every page may carry personal data: no browser, proxy or HTTP/1.0
             # cache keeps it (ME-36-A3), and "Back" after a sign-out finds nothing.
             response.headers["Cache-Control"] = "no-store"
@@ -147,8 +153,17 @@ def create_app(
         # Module calls: one client per module, trusting the platform CA and that
         # module's own CA file only.
         module_http = ModuleHttp(settings, transport)
-        async with httpx.AsyncClient(transport=transport, follow_redirects=False) as http:
+        async with (
+            httpx.AsyncClient(transport=transport, follow_redirects=False) as http,
+            httpx.AsyncClient(
+                transport=transport,
+                follow_redirects=False,
+                trust_env=False,
+                verify=module_tls(settings, TASKS_TRUST),
+            ) as tasks_http,
+        ):
             app.state.oidc = oidc = OIDCClient(settings, http)
+            app.state.tasks_http = tasks_http
             app.state.modules = ModuleClient(
                 settings,
                 module_http,
@@ -218,6 +233,6 @@ def create_app(
 
     app.include_router(auth.router)
     app.include_router(data.router)
+    app.include_router(kit.router)
     app.include_router(pages.router)
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

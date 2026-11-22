@@ -17,6 +17,9 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
+from papaia_kit.catalog import Catalog, visible_modules
+from papaia_kit.ui.glossary import load_glossary
+from papaia_kit.ui.messages import no_access_texts
 from starlette.datastructures import FormData
 
 from app.auth.csrf import csrf_ok
@@ -33,6 +36,7 @@ from app.core.modules import (
 )
 from app.core.registry import Module, Registry
 from app.core.summary import sentence
+from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
 from app.i18n import LANGS
@@ -136,15 +140,112 @@ async def home(request: Request) -> Response:
             }
         )
     connected = sum(1 for v in views if v.state != "forbidden")
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    tasks = await my_tasks(
+        session,
+        catalog=catalog,
+        keeper=_client(request).keeper,
+        http=request.app.state.tasks_http,
+        lang=lang,
+    )
     return render(
         request,
         "home.html",
         session,
-        active="home",
+        modules=module_tiles(catalog, session.roles, lang),
+        tasks=tasks,
         tiles=tiles,
         connected=connected,
         others=len(registry.not_connected),
         rejected=registry.rejected,
+    )
+
+
+# Surfaces of the catalog that are modules for the person (glossary "Modul",
+# plus Chat); the manager is a tool of the administration, not a tile.
+TILE_SURFACES = ("chat", "studio", "data", "flow", "assistant", "me")
+
+
+def module_tiles(
+    catalog: Catalog | None, roles: tuple[str, ...], lang: str
+) -> list[dict[str, Any]]:
+    """One tile per module the person sees, then the others greyed (PLT-66, PLT-58).
+
+    Titles, symbols and sentences come from the catalog only. Showing or greying
+    a tile grants nothing: each module checks rights on every request.
+    """
+    if catalog is None:
+        return []
+    visible = visible_modules(catalog, roles)
+    seen = {s.id for s in visible}
+    branding = catalog.branding or {}
+    contact = (branding.get("contact") or {}).get("name") or None
+    tiles = []
+    for s in visible:
+        if s.id not in TILE_SURFACES:
+            continue
+        tiles.append(
+            {
+                "state": "open",
+                "title": s.title[lang],
+                "icon": s.icon,
+                "href": s.public_url,
+                "new_tab": s.opens_in == "new_tab",
+                "summary": (s.data.get("summary") or {}).get(lang),
+                "example": (s.data.get("example") or {}).get(lang),
+            }
+        )
+    for s in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
+        if s.id in seen or s.id not in TILE_SURFACES or not s.running:
+            continue
+        _, text, todo = no_access_texts(lang, module=s.title[lang], contact=contact)
+        tiles.append(
+            {
+                "state": "no_access",
+                "title": s.title[lang],
+                "icon": s.icon,
+                "href": None,
+                "new_tab": False,
+                "summary": text,
+                "example": todo,
+            }
+        )
+    return tiles
+
+
+# -- help --------------------------------------------------------------------------------
+
+# Terms of the help page (MF-07), in this order; texts from the kit's glossary.
+HELP_TERMS = (
+    "gedaechtnis",
+    "erinnerung",
+    "benachrichtigungskanal",
+    "anbindung",
+    "zugangskonto",
+    "vollmacht",
+    "vertretung",
+    "aktivitaet",
+    "aufgabe",
+)
+
+
+@router.get("/help")
+async def help_page(request: Request) -> Response:
+    session = require_session(request)
+    lang = lang_of(request, session)
+    glossary = load_glossary()
+    terms = [glossary.by_id[term].lang(lang) for term in HELP_TERMS]
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    branding = (catalog.branding if catalog is not None else None) or {}
+    contact = branding.get("contact") or {}
+    return render(
+        request,
+        "help.html",
+        session,
+        terms=terms,
+        contact=contact,
     )
 
 
@@ -234,7 +335,6 @@ def _group_page(
         "group.html",
         session,
         status_code,
-        active=gv.key,
         gv=gv,
         module=gv.module,
         group=g,
@@ -744,7 +844,7 @@ async def search(request: Request, q: str = "") -> Response:
                                 "text": pick(f.hint, lang),
                             }
                         )
-    return render(request, "search.html", session, active="search", q=q[:100], hits=hits)
+    return render(request, "search.html", session, q=q[:100], hits=hits)
 
 
 @router.post("/language")

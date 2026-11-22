@@ -23,6 +23,7 @@ from papaia_kit.catalog import ReturnTarget, resolve_from
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
+from papaia_kit.ui import extend_environment
 
 from app import shell
 from app.auth.session import COOKIE, Session
@@ -37,6 +38,8 @@ log = logging.getLogger(__name__)
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
+# The kit's symbols, served by routers/kit.py from the vendored kit.
+KIT_SPRITE = f"/_kit/{KIT_VERSION}/icons/sprite.svg"
 SIDEBAR_COOKIE = "pk_sidebar"
 MAX_NAV_ROWS = 30
 # The way back to the calling module (MF-05): `?from=<module>:<target>:<key>`.
@@ -49,6 +52,9 @@ env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+# The kit's macros (`{% import "pk/components.html" as pk with context %}`): the
+# kit's loader comes after the area's own, so an own template of the same name wins.
+extend_environment(env, sprite=KIT_SPRITE)
 
 
 class NeedsLogin(Exception):  # noqa: N818 - a redirect, not a failure
@@ -242,6 +248,7 @@ def render(
             title=title,
             body=body,
             css=KIT_CSS,
+            kit_version=KIT_VERSION,
             skip=shell.texts(lang)["skip"],
             module=shell.own_module()["title"][lang],
             installation=settings.installation_name,

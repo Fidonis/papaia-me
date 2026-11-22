@@ -1,8 +1,10 @@
 {# What a write left behind: "Gespeichert." with "Rückgängig" while the window is open
    (pattern 4 undo), the receipt of a final action (pattern 4 receipt), or a message. #}
+{% from "pk/components.html" import icon as pk_icon %}
 {% if outcome %}
 {% if outcome.undo %}
-<div id="notice" class="pk-toast" role="status" data-pk-undo-ms="{{ undo_ms }}" tabindex="-1" autofocus>
+<div id="notice" class="pk-toast" role="status" data-pk-tone="success" data-pk-undo-ms="{{ undo_ms }}" tabindex="-1" autofocus>
+  {{ pk_icon("circle-check") }}
   <span>{{ outcome.text }}</span>
   {% if outcome.undo.get('token') %}
   <form method="post" action="/undo">
@@ -22,6 +24,6 @@
 {% elif outcome.receipt %}
 <div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{% if outcome.text %}{{ outcome.text }} {% endif %}{{ outcome.receipt.before }}<time datetime="{{ outcome.receipt.iso }}">{{ outcome.receipt.stamp }}</time>{{ outcome.receipt.between }}<code>{{ outcome.receipt.correlation_id }}</code></div>
 {% elif outcome.text %}
-<div id="notice" role="status" tabindex="-1" autofocus><div class="pk-toast" data-pk-tone="success">{{ outcome.text }}</div></div>
+<div id="notice" role="status" tabindex="-1" autofocus><div class="pk-toast" data-pk-tone="success">{{ pk_icon("circle-check") }}<p class="pk-message-text">{{ outcome.text }}</p></div></div>
 {% endif %}
 {% endif %}

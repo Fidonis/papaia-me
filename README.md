@@ -428,7 +428,9 @@ The tests use a stand-in sign-in service and stand-in modules in process
 (`tests/standins/`); no stack is needed. The tests of `prefs` run on SQLite;
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
 (database and user `prefs`) they also run against PostgreSQL. The kit is
-vendored under `vendor/papaia-kit/` with its digest in `kit.lock`. The recorded answers of the other
+vendored under `vendor/papaia-kit/<version>/` (0.2.0) with its digest and
+source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
+that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
 from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).
@@ -489,6 +491,23 @@ kit's `pk-audit` and `pk-conform` against a running area. Violations of the
 levels "moderate" and "minor" that may pass for now are listed with a ticket
 in `ui/a11y-known.yaml`; "critical" and "serious" always block. The list is
 empty.
+
+The design check of the kit (`pk-conform --design`: fonts, spacing scale,
+target gaps, primary actions, line length, reflow and axe) runs on the
+overview and the settings page `/groups/platform` in both themes at 1440, 390
+and 320 px. `make design KIT=<kit checkout>` serves the area with the
+stand-ins of the tests on `127.0.0.1` (`tests/design_serve.py`, Anna signed in),
+runs the kit's tool from a checkout of the kit at the commit in `kit.lock`
+(with `npm ci` in its `js/` folder and a Chromium for `playwright-core`) and
+lets `scripts/check_design.py` decide: a design finding passes only when
+`ui/design-known.yaml` lists it with the ticket of the page rebuild that
+removes it, and an entry that matches nothing fails as stale. CI runs the
+same check in the job `design`; it reads the kit with the repository secret
+`PAPAIA_KIT_READ_TOKEN` (read access to the kit repository only).
+
+Pages render with the kit's Jinja2 macros available
+(`{% import "pk/components.html" as pk with context %}`,
+`papaia_kit.ui.extend_environment`); the area's own templates come first.
 
 ### Suites against a running stack
 

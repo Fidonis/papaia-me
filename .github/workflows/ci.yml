@@ -22,6 +22,7 @@ env:
   OSV_SCANNER_VERSION: "2.7.0"
   # sha256 of osv-scanner_linux_amd64 of that release; change it together with the version.
   OSV_SCANNER_SHA256: "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
+  NODE_VERSION: "22"
 
 jobs:
   # make lint holds the wording check, the license check of the locked
@@ -74,6 +75,49 @@ jobs:
           persist-credentials: false
       - name: make image
         run: make image
+
+  # pk-conform --design of the vendored kit on the overview and the settings page
+  # /groups/platform in both themes (PLT-83, oberfl 3.8). The kit ships no npm
+  # package yet, so its browser tool comes from a read-only checkout of the kit at
+  # the commit in kit.lock. Findings that only the page rebuild removes are listed
+  # in ui/design-known.yaml; scripts/check_design.py decides.
+  design:
+    name: Design check (kit pk-conform --design)
+    runs-on: [self-hosted, org-ci]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Kit commit from kit.lock
+        id: kit
+        run: |
+          commit="$(sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p' kit.lock)"
+          test -n "${commit}"
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fidonis/papaia-kit
+          ref: ${{ steps.kit.outputs.commit }}
+          path: .kit
+          # Fine-grained token with contents:read on Fidonis/papaia-kit only.
+          token: ${{ secrets.PAPAIA_KIT_READ_TOKEN }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install
+        run: |
+          uv sync --locked
+          npm ci --prefix .kit/js --ignore-scripts
+          node .kit/js/node_modules/playwright-core/cli.js install chromium
+      - name: pk-conform --design
+        run: scripts/design-check.sh .kit 65460 "${RUNNER_TEMP}/design-report.json"
 
   secrets:
     name: Secret scan (full history)

@@ -66,6 +66,11 @@ def make_settings(config_dir: Path, **overrides: object) -> Settings:
 
 @pytest.fixture
 def world(tmp_path: Path) -> World:
+    return make_world(tmp_path)
+
+
+def make_world(tmp_path: Path) -> World:
+    """The stand-ins of the tests, with the area's configuration below `tmp_path`."""
     idp = IdP()
     flow = StandInModule(
         idp=idp,

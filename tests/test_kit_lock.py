@@ -6,6 +6,8 @@ import hashlib
 import tomllib
 from pathlib import Path
 
+import papaia_kit
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -33,3 +35,26 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert f"papaia-kit=={version}" in pyproject["project"]["dependencies"]
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
+
+
+def test_vendored_kit_is_0_2_0() -> None:
+    # The design layer, the component macros and the design checks come with 0.2.0.
+    lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
+    assert lock["version"] == "0.2.0"
+    assert lock["commit"] == "6615576eda993dca833e39f44c94a496e5bb0230"
+    folders = sorted(p.name for p in (ROOT / "vendor" / "papaia-kit").iterdir())
+    assert folders == ["0.2.0"], "only the vendored version stays in vendor/"
+    assert papaia_kit.__version__ == "0.2.0"
+
+
+def test_image_installs_and_labels_the_locked_kit() -> None:
+    lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
+    version = lock["version"]
+    wheel = lock["files"][0]
+    dockerfile = (ROOT / "docker" / "me" / "Dockerfile").read_text(encoding="utf-8")
+    assert f"COPY vendor/papaia-kit/{version} /srv/vendor/papaia-kit/{version}\n" in dockerfile
+    labels = [line for line in dockerfile.splitlines() if "platform-kit=" in line]
+    assert labels == [f'LABEL de.fidonis.platform-kit="{version}"']
+    requirements = (ROOT / "docker" / "me" / "requirements.txt").read_text(encoding="utf-8")
+    assert f"./{wheel['path']} \\\n    --hash=sha256:{wheel['sha256']}" in requirements
+    assert "papaia-kit/0.1." not in requirements

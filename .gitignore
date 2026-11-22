@@ -15,6 +15,11 @@ htmlcov/
 # --- Node (only for the one-off CSS build in docker/) ----------------------
 node_modules/
 
+# --- Design check (make design, CI job design) ----------------------------
+# Kit checkout of the CI job and the report of pk-conform --design.
+.kit/
+design-report.json
+
 # --- Secrets and local configuration -------------------------------------
 .env
 .env.*

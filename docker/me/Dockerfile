@@ -29,7 +29,7 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin me
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
-COPY vendor/papaia-kit/0.1.5 /srv/vendor/papaia-kit/0.1.5
+COPY vendor/papaia-kit/0.2.0 /srv/vendor/papaia-kit/0.2.0
 RUN pip install --require-hashes --no-deps -r /srv/requirements.txt && rm -rf /srv/vendor
 COPY src/app /srv/app
 COPY src/prefs /srv/prefs
@@ -37,9 +37,7 @@ COPY src/prefs /srv/prefs
 # compose file and .env.example with this file of the pinned image.
 COPY src/app/env-contract.json /app/env-contract.json
 
-LABEL de.fidonis.platform-kit="0.1.5"
-
-LABEL de.fidonis.platform-kit="0.1.5"
+LABEL de.fidonis.platform-kit="0.2.0"
 
 USER 10001
 # No host port: me-web (8000) is reached through the edge proxy only, prefs

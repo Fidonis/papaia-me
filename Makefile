@@ -107,6 +107,13 @@ lint-docker: ## hadolint for every Dockerfile (container, no local install neede
 test: ## Unit, contract, rights and accessibility tests (stand-ins only, no stack)
 	$(UV_RUN) pytest
 
+# The kit's browser tool comes from a kit checkout at the commit in kit.lock (KIT=),
+# with `npm ci` run in its js/ folder and a Chromium for playwright-core.
+.PHONY: design
+design: ## Design check of the overview and a settings page, both themes (KIT=<kit checkout>, optional PORT=, REPORT=)
+	@test -n "$(KIT)" || { echo "usage: make design KIT=<kit checkout> [PORT=65460] [REPORT=design-report.json]"; exit 2; }
+	scripts/design-check.sh "$(KIT)" "$(or $(PORT),65460)" "$(or $(REPORT),design-report.json)"
+
 # The suites of tests/acceptance take only addresses and test persons (see README).
 .PHONY: conformance
 conformance: ## Check a running module API against its declaration (URL=, DECLARATION=, tokens in the environment)

@@ -175,6 +175,16 @@ semantic versioning.
 
 ### Changed
 
+- Kit 0.2.0 (design layer, component macros, design checks) replaces 0.1.5:
+  wheel under `vendor/papaia-kit/0.2.0/`, `kit.lock`, `uv.lock`, the image's
+  requirements and label. The area's Jinja2 environment offers the kit's
+  macros (`papaia_kit.ui.extend_environment`). Error messages and toasts carry
+  the kit's symbols and tone as 0.2.0 requires; the page without a session
+  carries `<meta name="papaia-kit">` too. New: `make design` and the CI job
+  `design` run the kit's `pk-conform --design` on the overview and
+  `/groups/platform` in both themes; findings that wait for the page rebuild
+  are listed in `ui/design-known.yaml` (PLT-83, PLT-24).
+
 - Sign-out ends on `/_kit/signed-out` (`/auth/signed-out` answers `308`);
   `Referrer-Policy` is `same-origin` so the frame's forms return to their
   page. The own stylesheet, theme script, fonts and their build

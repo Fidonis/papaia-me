@@ -2,6 +2,7 @@
 {% block title %}{{ _("Reminders") }}{% endblock %}
 {% block content %}
 {% from "_reminder.html" import said, fields with context %}
+{% from "pk/components.html" import icon as pk_icon %}
 {# MF-15: the reminders of the assistant in the three groups of the display table of
    states (d&a 2.7). Every value is escaped; the text is plain text with its lines. #}
 {% if not source %}
@@ -18,6 +19,7 @@
 {% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
 {% elif outcome %}
 <div id="notice" class="pk-toast" role="status" data-pk-tone="success"{% if outcome.undo %} data-pk-undo-ms="{{ undo_ms }}"{% endif %} tabindex="-1" autofocus>
+  {{ pk_icon("circle-check") }}
   <span>{{ said(outcome.line) }}</span>
   {% if outcome.undo %}
   <form method="post" action="/undo">

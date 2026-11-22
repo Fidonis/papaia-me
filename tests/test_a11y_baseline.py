@@ -615,9 +615,14 @@ def test_no_outline_is_removed_on_an_interactive_element() -> None:
     css = KIT_CSS.read_text(encoding="utf-8")
     for head, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"outline:\s*(none|0)\b", body):
-            # The only exception is the skip target `main`, focused by script or
-            # the skip link and never a control.
-            assert head.strip() == "#pk-main:focus", head
+            if head.strip() == "#pk-main:focus":
+                # The skip target `main`, focused by script or the skip link and never a control.
+                continue
+            # Kit 0.2.0: a card or tile link draws its ring on `::after`, around the
+            # whole card; the ring moves, it is not removed.
+            for selector in (s.strip() for s in head.split(",")):
+                moved = _rules(css, f"{selector}::after")
+                assert any("outline: var(--pk-focus-ring)" in rule for rule in moved), selector
 
 
 @pytest.mark.concept("3.4")

@@ -34,8 +34,8 @@ eingerichtete Stufung (Level of Authentication) nicht als Nachweis.
 - Eigenes Netz mit `--subnet 10.247.77.0/24`, Port nur auf `127.0.0.1` veröffentlicht.
   Behälter und Netz wurden nach der Messung entfernt.
 - Realm `papaia`, angelegt über die Admin-Schnittstelle:
-  - Client `papaia-me` mit den Werten der Realm-Vorlage des Kerns (Zweig
-    `feat/personal-settings`): vertraulich, Code-Fluss, `pkce.code.challenge.method=S256`,
+  - Client `papaia-me` mit den Werten der Realm-Vorlage des Kerns (Stand vom
+    20.11.2026, vor dem Integrationsstand): vertraulich, Code-Fluss, `pkce.code.challenge.method=S256`,
     `standard.token.exchange.enabled=true`, `access.token.lifespan=300`,
     `fullScopeAllowed=true`; Weiterleitung `http://127.0.0.1/cb`. Ohne Login-Theme und
     ohne Rollen-Mapper.
@@ -43,7 +43,7 @@ eingerichtete Stufung (Level of Authentication) nicht als Nachweis.
   - Testperson `anna` mit Passwort, ohne zweiten Faktor.
   - Zielgruppen-Scopes, optionale Scopes von `papaia-me` und die Ein-Zielgruppe-Richtlinien
     mit dem Code des Kerns selbst: `_sync_token_exchange` aus
-    `tools/lib/keycloak_role_sync.py` (Zweig `feat/personal-settings`), aufgerufen mit
+    `tools/lib/keycloak_role_sync.py` (Stand vom 20.11.2026), aufgerufen mit
     `{"papaia-me": ["assist-api", "flow"]}`; Ergebnis: 6 Schreibvorgänge.
 
 ## Befehle

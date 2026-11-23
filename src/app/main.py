@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import envcontract
 from app.audit import AuditLog
 from app.auth.oidc import OIDCClient
-from app.auth.session import COOKIE, PendingSeal, SessionStore
+from app.auth.session import COOKIE, PendingSeal, SessionStore, expire_cookie
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, audit_tls, module_tls
 from app.core.activity import AuditReader
@@ -268,7 +268,7 @@ def create_app(
         if session is not None:
             request.app.state.sessions.drop(session.id)
         response = login_redirect(request.url.path)
-        response.delete_cookie(COOKIE, path="/")
+        expire_cookie(response, COOKIE, "/", secure=request.app.state.settings.secure_cookies)
         return response
 
     @app.exception_handler(StarletteHTTPException)

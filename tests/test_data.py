@@ -12,6 +12,7 @@ import re
 import zipfile
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,6 +20,7 @@ from bs4 import BeautifulSoup, Tag
 from fastapi import FastAPI
 from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from test_shell_pages import CONTACT, write_catalog
 
 from app.core.export import Part, build_archive
@@ -136,6 +138,65 @@ def _index(archive: zipfile.ZipFile) -> dict[str, Any]:
     return index
 
 
+SCHEMAS = Path(__file__).resolve().parents[1] / "docs" / "schemas"
+
+
+def schema_problems(name: str, document: Any) -> list[str]:
+    """Places where `document` leaves the format description docs/schemas/<name>."""
+    schema = json.loads((SCHEMAS / name).read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = Draft202012Validator(schema).iter_errors(document)
+    return sorted("/" + "/".join(map(str, e.absolute_path)) + ": " + e.message for e in errors)
+
+
+def export_index_problems(index: Any) -> list[str]:
+    return schema_problems("export-index.schema.json", index)
+
+
+@pytest.mark.concept("ME-10-A5")
+def test_the_index_of_the_archive_follows_its_format_description(
+    anna: TestClient, world: World
+) -> None:
+    """ME-10-A5 (area side): index.json of the archive of A1 is valid against its schema."""
+    archive = zipfile.ZipFile(io.BytesIO(export_zip(anna).content))
+    index = _index(archive)
+    assert export_index_problems(index) == []
+    # Each module file the index names is in the archive; its format is the module's.
+    for row in index["modules"]:
+        assert (row["file"] in archive.namelist()) == (row["status"] == "ok")
+
+
+@pytest.mark.concept("ME-10-A5")
+def test_the_format_description_of_the_index_refuses_what_it_does_not_name() -> None:
+    good = {
+        "created_at": "2026-11-23T10:00:00+01:00",
+        "installation": "Test",
+        "complete": True,
+        "modules": [
+            {
+                "module": "flow",
+                "title": {"de": "Abläufe"},
+                "contract_version": 2,
+                "status": "ok",
+                "file": "flow.json",
+                "schema": None,
+                "bytes": 10,
+            }
+        ],
+        "not_connected": [],
+    }
+    assert export_index_problems(good) == []
+    unknown = json.loads(json.dumps(good))
+    unknown["modules"][0]["extra"] = 1
+    left_out = json.loads(json.dumps(good))
+    left_out["modules"][0].update(status="truncated", reason="too_large")
+    assert export_index_problems(unknown) != []
+    # A part that is not in the archive names no file and has a reason.
+    assert export_index_problems(left_out) != []
+    left_out["modules"][0].update(file=None, bytes=0)
+    assert export_index_problems(left_out) == []
+
+
 @pytest.mark.concept("3.5")
 def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, world: World) -> None:
     """ME-10-A1, and the ticket's case: a module is down, the other parts are all there."""
@@ -187,7 +248,7 @@ def test_nothing_of_the_export_is_stored(anna: TestClient, world: World) -> None
     ]
 
 
-@pytest.mark.concept("3.6")
+@pytest.mark.concept("3.6", "ME-10-A4")
 def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
     world.flow.export_padding = 5000
     settings = make_settings(world.config_dir, max_export_bytes=2048)
@@ -201,8 +262,10 @@ def test_oversized_module_export_is_left_out_and_said_so(world: World) -> None:
     assert modules["flow"]["status"] == "truncated"
     assert modules["assist"]["status"] == "ok"
     assert "flow.json" not in archive.namelist() and "assist.json" in archive.namelist()
+    assert index["complete"] is False
     readme = archive.read("LIESMICH.txt").decode()
     assert "Der Export von Abläufe war größer als 2 KiB." in readme
+    assert export_index_problems(index) == []
 
 
 @pytest.mark.concept("3.5")

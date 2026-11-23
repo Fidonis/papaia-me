@@ -483,7 +483,14 @@ source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
 that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
-from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).
+from its pin or when the copies of one module come from more than one commit
+(`make check-golden FLOW=<checkout>` also reads the pinned commits). The core's
+decision record for the area (papaia ADR 0020) is pinned the same way under
+`tests/golden/core/`; `make check-contract` checks that it, the manifests of
+Flow and Assist and the docs of this repository name one contract generation
+and one decision record
+([docs/vertragsannahmen.md](docs/vertragsannahmen.md)). The files of the
+export are described in `docs/schemas/`.
 [docs/traceability.md](docs/traceability.md) names, for every MUSS criterion,
 the tests that prove it or the joint full-stack test; `make test` checks the
 table against the tests.

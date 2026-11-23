@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Fidonis/papaia-me/docs/schemas/memory-export.schema.json",
+  "title": "Export of the memory (gedaechtnis-<date>.json)",
+  "description": "The memory of the person in every module that holds one (ME-10, MF-14): the rows of the category memory_entries from each module's export, unchanged; the rows themselves are described in the module's repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["created_at", "category", "complete", "modules"],
+  "properties": {
+    "created_at": {"type": "string", "format": "date-time", "maxLength": 40},
+    "category": {"const": "memory_entries"},
+    "complete": {
+      "description": "True only when every module holding a memory delivered its rows.",
+      "type": "boolean"
+    },
+    "modules": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["module", "title", "status", "entries"],
+        "properties": {
+          "module": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+          "title": {
+            "type": "object",
+            "maxProperties": 8,
+            "propertyNames": {"pattern": "^[a-z]{2}$"},
+            "additionalProperties": {"type": "string", "maxLength": 80}
+          },
+          "status": {"enum": ["included", "none", "invalid", "too_large", "unreachable", "forbidden", "missing"]},
+          "entries": {"type": "array"}
+        }
+      }
+    }
+  }
+}

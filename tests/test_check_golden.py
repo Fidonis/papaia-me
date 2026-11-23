@@ -93,11 +93,64 @@ GET = b'{"request": {"method": "GET"}}\n'
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
+@pytest.mark.concept("ME-29-A3")
 def test_the_copies_of_this_repository_match_their_pins() -> None:
     result = run(ROOT)
     assert result.code == 0, result.err
-    for module in ("flow", "assist"):
+    for module in ("flow", "assist", "core"):
         assert f"check_golden: {module}:" in result.out
+
+
+def pins(module: str) -> list[list[str]]:
+    lines = (ROOT / "tests/golden" / module / "PIN").read_text(encoding="utf-8").splitlines()
+    return [line.split() for line in lines if line and not line.startswith("#")]
+
+
+@pytest.mark.concept("ME-29-A2")
+def test_the_records_of_flow_assistant_and_core_are_pinned_to_fixed_states() -> None:
+    """Each neighbour's copies name that neighbour's repository at one full commit."""
+    repositories = {"flow": FLOW, "assist": "Fidonis/papaia-assist", "core": "Fidonis/papaia"}
+    for module, repository in repositories.items():
+        sources = {line[2].split(":", 1)[0] for line in pins(module)}
+        assert len(sources) == 1, module
+        (source,) = sources
+        name, _, commit = source.partition("@")
+        assert name == repository and len(commit) == 40  # noqa: PLR2004
+    core = {line[1] for line in pins("core")}
+    assert core == {"0020-mein-bereich-and-the-preference-store-as-core-profile.md"}
+
+
+@pytest.mark.concept("ME-29-A3")
+def test_the_copy_of_flows_manifest_is_its_add_on_manifest_of_the_pinned_state() -> None:
+    manifest = [line for line in pins("flow") if line[1] == "papaia-app.yaml"]
+    assert len(manifest) == 1
+    assert manifest[0][2].endswith(":deploy/papaia-addon/papaia-app.yaml")
+
+
+@pytest.mark.concept("ME-29-A2")
+def test_an_altered_copy_of_the_cores_records_fails_the_run(tmp_path: Path) -> None:
+    repo = this_repository(tmp_path)
+    record = (
+        repo / "tests/golden/core/0020-mein-bereich-and-the-preference-store-as-core-profile.md"
+    )
+    record.write_text(
+        record.read_text(encoding="utf-8").replace("generation 8", "generation 9"), encoding="utf-8"
+    )
+    result = run(repo)
+    assert result.code == 1
+    assert f"core: tests/golden/core/{record.name} does not match its pin" in result.err
+
+
+@pytest.mark.concept("ME-29-A3")
+def test_copies_of_two_states_of_one_module_fail_the_run(tmp_path: Path) -> None:
+    other = "f" * 40
+    pin = pin_line(GET, "get.json", COMMIT, "a/get.json") + pin_line(
+        b"{}\n", "put.json", other, "a/put.json"
+    )
+    repo = small_repository(tmp_path, pin, {"get.json": GET, "put.json": b"{}\n"})
+    result = run(repo)
+    assert result.code == 1
+    assert f"flow: pins of {FLOW} name 2 commits" in result.err
 
 
 def test_every_module_directory_carries_a_pin_for_every_copy() -> None:
@@ -110,6 +163,7 @@ def test_every_module_directory_carries_a_pin_for_every_copy() -> None:
         assert pinned == {p.name for p in module.iterdir() if p.name != "PIN"}
 
 
+@pytest.mark.concept("ME-29-A2")
 def test_an_altered_copy_fails_the_run(tmp_path: Path) -> None:
     repo = this_repository(tmp_path)
     copy = repo / "tests/golden/flow/get.json"
@@ -183,6 +237,7 @@ def test_a_symlinked_copy_fails(tmp_path: Path) -> None:
     assert "tests/golden/flow/get.json is not a regular file" in result.err
 
 
+@pytest.mark.concept("ME-29-A2")
 def test_the_pin_is_checked_against_the_pinned_commit_not_the_checkout(tmp_path: Path) -> None:
     checkout, commit = provider(tmp_path, {"rec/get.json": GET})
     pin = "# recorded answers of Flow\n" + pin_line(GET, "get.json", commit, "rec/get.json")

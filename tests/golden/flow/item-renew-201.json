@@ -1,25 +1,27 @@
 {
   "body": {
-    "etag": "\"<etag>\"",
-    "fields": {
-      "delegate": {
-        "display": "Xaver Ernst",
-        "id": "P-xaver"
+    "item": {
+      "etag": "\"<etag>\"",
+      "fields": {
+        "delegate": {
+          "display": "Xaver Ernst",
+          "id": "P-xaver"
+        },
+        "folder": "/sales",
+        "reason": "personal settings",
+        "until": "<today+30>"
       },
-      "folder": "/sales",
-      "reason": "personal settings",
-      "until": "<today+30>"
+      "id": "<item-2>",
+      "operations": [
+        "end",
+        "renew"
+      ],
+      "state": "active"
     },
-    "id": "<item-2>",
-    "operations": [
-      "end",
-      "renew"
-    ],
-    "renews": "<item-1>",
-    "role": "delegator",
-    "state": "active"
+    "operation_id": "<operation-id>"
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/json",
     "location": "/api/v1/me/settings/deputies/items/<item-2>"
   },

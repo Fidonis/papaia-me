@@ -28,7 +28,10 @@ jobs:
   # make lint holds the wording check, the license check of the locked
   # environment and of the base images, and check-golden: the copies of the
   # other modules' recorded answers must match the digests pinned in
-  # tests/golden/<module>/PIN, so an altered copy fails this job.
+  # tests/golden/<module>/PIN (Flow, Assist and the core's decision record
+  # for the area, each from one commit), so an altered copy fails this job; check-contract
+  # compares the contract generation and decision record of the core copy with
+  # the manifests of Flow and Assist and the docs.
   lint:
     name: Lint and repository checks
     runs-on: [self-hosted, org-ci]

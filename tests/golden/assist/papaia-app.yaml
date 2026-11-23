@@ -9,10 +9,17 @@ requires:
   #  3  `smtp-relay` attachable
   #  7  `exposes:`, rendering of `services.json`, declared roles, `models.needs`;
   #     `keycloak`, `litellm`, `papaia-audit` attachable
-  #  8  `personal_settings:`
+  #  8  `personal_settings:`; `prefs` attachable
   # 11  `pki:`, internal TLS under the `kritis` security profile
   # 12  add-on ingress `integration.nginx`
-  addon_api: [12]
+  # 13  `volumes[]` with `backup: include|exclude` and a reason, read by `backup`
+  addon_api: [13]
+  # Flow is an optional neighbour (workflow start, notices): the core installs,
+  # starts and upgrades the assistant after Flow when Flow is there, and without
+  # it the assistant runs all the same. Me is a profile of the core and always
+  # comes before every add-on.
+  addons:
+    - {name: papaia-flow, optional: true}
 # Fallback for cores that do not read `requires` yet: 1.10.0 is the first core
 # serving addon_api 12.
 papaia_compat: ">=1.10.0"
@@ -41,9 +48,10 @@ networks:
   # Created by this add-on's compose file (internal: no way out). The core
   # attaches the services the assistant calls: the proxy reaches assist-api,
   # the identity provider signs in and exchanges tokens, the model gateway
-  # answers, papaia-audit takes the audit events, the mail relay sends.
+  # answers, papaia-audit takes the audit events, the mail relay sends, the
+  # preference store of My area tells how a person wants to be notified.
   app_network: "${PAPAIA_PROJECT:-papaia}-papaia-assist-net"
-  attach: [nginx-proxy-manager, keycloak, litellm, papaia-audit, smtp-relay]
+  attach: [nginx-proxy-manager, keycloak, litellm, papaia-audit, smtp-relay, prefs]
 
 # Certificates of the platform PKI for internal TLS (contract papaia.platform-pki/1;
 # generation 11). Used only while PAPAIA_PKI_DIR is set; the assistant issues none
@@ -109,6 +117,11 @@ env_prompts:
     hint: "Credentials tab of the client assist-gate in the papaia realm"
     secret: true
 
+  PAPAIA_ASSIST_NOTIFY_CLIENT_SECRET:
+    label: "Client secret of svc-assist-notify"
+    hint: "Credentials tab of the service account svc-assist-notify (role prefs-read); reads the notification preference of a person"
+    secret: true
+
   PAPAIA_ASSIST_MODEL_MAX_CLASS:
     label: "Highest data class the model may see"
     hint: "internal for a model outside the house; confidential only for a model you run yourself"
@@ -123,6 +136,13 @@ env_prompts:
     default: "20"
     pattern: "^([0-9]|[1-4][0-9]|50)$"
 
+  PAPAIA_ASSIST_MEMORY_PER_STEP:
+    label: "Memory entries in one model request at most"
+    hint: "1 to 100; the newest entries the room allows come first"
+    type: text
+    default: "20"
+    pattern: "^([1-9]|[1-9][0-9]|100)$"
+
   PAPAIA_ASSIST_MEMORY_MAX_DAYS:
     label: "Days a memory entry lives at most"
     hint: "1 to 1095 (36 months); a shorter value also holds for older entries"
@@ -136,6 +156,13 @@ env_prompts:
     type: text
     default: "30"
     pattern: "^([0-9]|[1-8][0-9]|90)$"
+
+  PAPAIA_ASSIST_MEMORY_SUGGESTIONS:
+    label: "Suggestions to remember"
+    hint: "on or off; when on, the assistant may suggest remembering, always as a card and only in learning mode ask"
+    type: text
+    default: "off"
+    pattern: "^(on|off)$"
 
 # Offer to the platform catalog (section exposes v1, generation 7). Two entries:
 # the pages of the assistant (module switcher and the manager's module list) and
@@ -226,6 +253,7 @@ personal_settings:
   data:
     summary: /api/v2/me/data/summary
     export: /api/v2/me/data/export
+    activity: /api/v2/me/data/activity
     erasure: self
     categories:
       - {id: memory, erasure: self, erasure_endpoint: /api/v2/me/data/memory/erase}
@@ -238,8 +266,8 @@ personal_settings:
     - id: assistant
       title: {de: "Ihr Assistant", en: "Your assistant"}
       description:
-        de: "Wie Ihr Assistant heißt, spricht und Sie erreicht."
-        en: "What your assistant is called, how it speaks and how it reaches you."
+        de: "Wie Ihr Assistant heißt und spricht. Wie er Sie erreicht, legen Sie unter ‚Benachrichtigungen‘ fest."
+        en: "What your assistant is called and how it speaks. How it reaches you is set under 'Notifications'."
       data_class: personal
       sensitive: false
       settings:
@@ -259,14 +287,6 @@ personal_settings:
             - {value: brief, title: {de: "Knapp", en: "Brief"}}
             - {value: friendly, title: {de: "Freundlich", en: "Friendly"}}
           title: {de: "Ton", en: "Tone"}
-        - key: contact
-          type: choice
-          default: chat
-          options:
-            - {value: chat, title: {de: "Im Chat", en: "In the chat"}}
-            - {value: mail, title: {de: "Per E-Mail", en: "By mail"}}
-            - {value: workplace, title: {de: "Am Arbeitsplatz", en: "At the workplace"}}
-          title: {de: "Kontaktweg", en: "How it reaches you"}
         - key: proactivity
           type: choice
           default: on_request
@@ -503,12 +523,28 @@ personal_settings:
               - {value: raum, title: {de: "Aus einem Raum", en: "From a room"}}
               - {value: oeffentlich, title: {de: "Öffentlich", en: "Public"}}
             title: {de: "Etikett", en: "Label"}
+          - key: status
+            type: choice
+            editable: false
+            options:
+              - {value: aktiv, title: {de: "Wird verwendet", en: "In use"}}
+              - value: gesperrt
+                title:
+                  de: "Wird nicht mehr verwendet, weil Sie die Quelle nicht mehr sehen dürfen."
+                  en: "No longer used, because you may no longer see the source."
+            title: {de: "Verwendung", en: "Use"}
           - {key: expires, type: date, max_days: 1095, editable: false, title: {de: "Läuft ab am", en: "Expires on"}}
-      operations: [update, delete]
+      operations: [create, update, delete]
       delete_all: true
+      # Wording of F-ASS-05; "Eintrag anlegen" works without the model (ME-48, ASS-47-A3).
       empty_hint:
-        de: "Noch nichts gemerkt. Sagen Sie im Chat etwa: Merk dir, ich mag kurze Antworten."
-        en: "Nothing remembered yet. Say in the chat, for example: remember that I like short answers."
+        de: >-
+          Assistant hat sich noch nichts für Sie gemerkt. Legen Sie hier einen Eintrag an oder
+          schreiben Sie im Gespräch zum Beispiel ‚Merk dir: Kunde Z möchte vormittags angerufen
+          werden.‘
+        en: >-
+          Assistant has not remembered anything for you yet. Create an entry here or write in the
+          conversation, for example 'Remember: customer Z wants to be called in the morning.'
     - id: reminders
       kind: collection
       role: reminders
@@ -562,10 +598,21 @@ personal_settings:
       empty_hint:
         de: >-
           Sie haben keine Erinnerungen geplant. Legen Sie hier eine an oder schreiben Sie im
-          Gespräch etwa: Erinnere mich morgen um 9 an die Rechnung.
+          Gespräch zum Beispiel ‚Erinnere mich morgen um 9 an die Rechnung.‘
         en: >-
           You have no reminders planned. Create one here or write in the conversation, for
-          example: remind me tomorrow at 9 about the invoice.
+          example 'Remind me tomorrow at 9 about the invoice.'
+
+# What a backup of the platform takes of the assistant (generation 13; read by
+# `papaia-ctl backup`): every volume of the compose file, with what it holds.
+# The same choice stands at the entry `assist.me` for the kit's manifest check.
+volumes:
+  - name: assist-db-data
+    backup: include
+    reason: "database: memory, reminders, rooms, settings, delegations (sealed), governance chain"
+  - name: assist-delegation-key
+    backup: exclude
+    reason: "sealing key of the delegations; made anew after a restore, persons grant them again"
 
 integration:
   # Ingress of generation 12: the core renders the proxy host of the host key

@@ -21,8 +21,17 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
+from starlette.responses import Response
 
 COOKIE = "papaia_me_session"
+
+
+def expire_cookie(response: Response, name: str, path: str, *, secure: bool) -> None:
+    """Remove a cookie of the area with the attributes it was set with: the removal
+    carries HttpOnly, Secure and SameSite like every other cookie (ME-27-A3)."""
+    response.delete_cookie(name, path=path, secure=secure, httponly=True, samesite="lax")
+
+
 # One cookie per sign-in in progress: `<LOGIN_COOKIE>_<digest of the state>`.
 LOGIN_COOKIE = "papaia_me_login"
 LOGIN_TTL = 600

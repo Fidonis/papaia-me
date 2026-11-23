@@ -8,4 +8,4 @@
 #
 # sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
 
-sha256:a71e20d7fd4b1ffa91571a6913f2cdd1e1d0de707f65f5f6f143caba1a9d060f  papaia-app.yaml  Fidonis/papaia-assist@8ecbbb727d3f5b7fe1c01e60fd15a99be65af24d:deploy/papaia-addon/papaia-app.yaml
+sha256:3a75da61824468c475bdb6bcfc01c9461f34a22d49152aa830c8f2c1b3c7edc0  papaia-app.yaml  Fidonis/papaia-assist@33aee2f219ac9703e47f7b11a521de5c86913af3:deploy/papaia-addon/papaia-app.yaml

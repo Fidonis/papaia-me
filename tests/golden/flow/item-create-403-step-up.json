@@ -1,17 +1,14 @@
 {
   "body": {
-    "cause": "Naming or renewing a deputy lets another person act for you. Flow accepts that only within five minutes of a sign-in.",
-    "code": "FLOW-ME-STEP-UP-REQUIRED",
-    "contract_code": "step_up_required",
+    "code": "step_up_required",
+    "correlation_id": "<correlation-id>",
     "detail": "sign in again; at most 300 s ago",
     "max_age": 300,
-    "max_age_s": 300,
-    "next": "Sign in again and repeat the change.",
-    "status": 403,
-    "title": "Please sign in again.",
-    "type": "urn:papaia:flow:error:FLOW-ME-STEP-UP-REQUIRED"
+    "module_code": "FLOW-ME-STEP-UP-REQUIRED",
+    "status": 403
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {

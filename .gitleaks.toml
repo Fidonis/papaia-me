@@ -1,0 +1,13 @@
+# Secret scan configuration: the default rules of gitleaks, plus exceptions for
+# test data that is not a secret, each bound to its path and its exact value.
+# Exceptions found by fingerprint are in .gitleaksignore.
+[extend]
+useDefault = true
+
+# Flow's recorded answers name the Idempotency-Key its test sent; the keys are
+# the fixed names golden-put-<status> of the recording, not credentials.
+[[allowlists]]
+description = "Idempotency keys of Flow's recorded answers"
+condition = "AND"
+paths = ['''^tests/golden/flow/put-(200|412|422|428)\.json$''']
+regexes = ['''^golden-put-(200|412|422|428)$''']

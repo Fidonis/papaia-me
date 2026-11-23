@@ -554,6 +554,29 @@ def test_studio_and_data_appear_with_their_settings_and_my_data(
         assert categories(card)["Einstellungen"]["Anzahl"] == "1"
 
 
+@pytest.mark.concept("ME-01-A3")
+def test_me_01_a3_a_word_only_in_a_studio_group_title_leads_to_that_group(
+    client: TestClient, world: World
+) -> None:
+    standin = StandInModule(
+        idp=world.idp,
+        audience="papaia-studio",
+        base_path="/api/v1/me/settings",
+        groups={"general": {"start_page": False}},
+    )
+    world.net.add("studio-api", standin.app())
+    studio = _declaration("studio", "Studio", "papaia-studio")
+    studio["groups"][0]["title"] = {"de": "Favoritenleiste", "en": "Favourites bar"}
+    _registry(world, keep=("flow", "assist"), extra=[studio])
+    sign_in(client, world.idp, "anna")
+    found = BeautifulSoup(client.get("/search?q=favoritenleiste").text, "html.parser")
+    hits = [a["href"] for a in found.select("main li a")]
+    assert hits == ["/m/studio/general"]
+    group = BeautifulSoup(client.get(hits[0]).text, "html.parser")
+    legend = group.select_one("fieldset#group-general legend")
+    assert legend is not None and legend.get_text(strip=True) == "Favoritenleiste"
+
+
 def test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works(
     client: TestClient, world: World
 ) -> None:

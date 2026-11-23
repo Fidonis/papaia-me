@@ -217,6 +217,9 @@ msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert. Die aktuell
 msgid "This module offers no overview."
 msgstr "Dieses Modul bietet keine Übersicht an."
 
+msgid "This group has a kind of setting this area cannot offer as a form. It is shown read-only; change it in %(module)s."
+msgstr "Diese Gruppe enthält eine Art von Einstellung, die Mein Bereich nicht als Formular anbieten kann. Sie wird nur angezeigt; ändern Sie sie in %(module)s."
+
 msgid "This module uses a contract version that is not supported here."
 msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird."
 
@@ -905,6 +908,9 @@ msgstr "Modul"
 
 msgid "Note (optional)"
 msgstr "Anmerkung (freiwillig)"
+
+msgid "Open %(module)s"
+msgstr "%(module)s öffnen"
 
 msgid "Open in the mail program"
 msgstr "In E-Mail-Programm öffnen"

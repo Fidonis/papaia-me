@@ -1,0 +1,12 @@
+# The decision record of the core that ships Mein Bereich as the core profile
+# me (papaia ADR 0020), pinned to the integration state of papaia it was taken
+# from. It names the contract generation from which `me-web` is attachable and
+# `personal_settings:` is valid. The core's generation table ADDON_API is not
+# copied (its wording names products this repository does not name);
+# `make check-contract CORE=<checkout>` reads it at the pinned commit.
+# Checked by scripts/check_golden.py on every run and read by
+# scripts/check_contract.py; take new states with
+# `scripts/check_golden.py --update --core DIR`, never by hand.
+#
+# sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
+sha256:150d10f3bff803e5cf6af399705281569a4c458d3be4e70a093dd4e531ef8d7c  0020-mein-bereich-and-the-preference-store-as-core-profile.md  Fidonis/papaia@6daa1209bb7a9f2584901fc5d8db3e72aa91cc6b:docs/adr/0020-mein-bereich-and-the-preference-store-as-core-profile.md

@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from test_data import schema_problems
 
 from app.auth import fresh
 from app.auth.session import Session
@@ -216,6 +217,14 @@ def test_me_33_a1_the_memory_export_holds_only_the_memory(anna: TestClient, worl
     assert body["modules"][0]["entries"] == MEMORY
     # The other parts of the module's export are not in it.
     assert "person_settings" not in r.text and "Fido" not in r.text
+
+
+@pytest.mark.concept("ME-10-A5")
+def test_the_memory_export_follows_its_format_description(anna: TestClient) -> None:
+    """ME-10-A5 (area side): the area's second export file is valid against its schema."""
+    r = start(anna, "/memory/export.json")
+    assert r.status_code == 200
+    assert schema_problems("memory-export.schema.json", json.loads(r.content)) == []
 
 
 @pytest.mark.concept("3.6")

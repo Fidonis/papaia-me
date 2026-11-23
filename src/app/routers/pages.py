@@ -43,7 +43,7 @@ from app.core.modules import (
 from app.core.prefs import WELCOME_KEY
 from app.core.prefs import Answer as PrefsAnswer
 from app.core.prefs import PrefsClient as PlatformPrefs
-from app.core.registry import Module, Registry
+from app.core.registry import Module, Registry, surface_of
 from app.core.reminders import is_reminders
 from app.core.states import Notice
 from app.core.summary import sentence
@@ -489,7 +489,30 @@ def _group_page(
         form_etag=form_etag or gv.etag or "",
         # A UUID: version 2 modules take nothing else (Idempotency-Key, D-08).
         idempotency_key=str(uuid.uuid4()),
+        foreign_type=_foreign_type(request, gv, lang, _),
     )
+
+
+def _foreign_type(
+    request: Request, gv: GroupView, lang: str, _: Callable[[str], str]
+) -> dict[str, Any] | None:
+    """A group with a field type the area has no form for is shown read-only, with a
+    link into the module where it can be changed (ME-17-A2); other groups stay usable."""
+    if gv.state != "ok" or not gv.module.foreign_fields(gv.group):
+        return None
+    cache = request.app.state.registry
+    surface = surface_of(cache.catalog.get() if cache.catalog is not None else None, gv.module)
+    name = pick(gv.module.title, lang)
+    return {
+        "text": _(
+            "This group has a kind of setting this area cannot offer as a form. "
+            "It is shown read-only; change it in %(module)s."
+        )
+        % {"module": name},
+        "href": surface.public_url if surface is not None else None,
+        "new_tab": surface is not None and surface.opens_in == "new_tab",
+        "label": _("Open %(module)s") % {"module": name},
+    }
 
 
 def _state_notice(gv: GroupView, lang: str, _: Callable[[str], str]) -> Notice | None:

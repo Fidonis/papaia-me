@@ -3,131 +3,132 @@
     "categories": [
       {
         "count": 0,
+        "data_class": "personal",
         "id": "runs",
+        "purpose": {
+          "de": "Damit Sie und die Fachbereiche sehen, was ein Ablauf getan hat.",
+          "en": "So you and the departments see what a workflow did."
+        },
+        "retention": {
+          "de": "Bis die Frist der Installation für Laufdaten abläuft.",
+          "en": "Until the period of the installation for run data ends."
+        },
         "title": {
-          "de": "Gestartete Abläufe",
-          "en": "Workflows you started"
+          "de": "Gestartete Läufe",
+          "en": "Runs you started"
         },
         "truncated": false
       },
       {
         "count": 0,
+        "data_class": "personal",
+        "id": "decisions",
+        "purpose": {
+          "de": "Als Nachweis, wer was freigegeben hat.",
+          "en": "As evidence of who approved what."
+        },
+        "retention": {
+          "de": "Solange die Nachweispflicht der Installation gilt, danach ohne Ihren Namen.",
+          "en": "As long as the duty of evidence of the installation lasts, then without your name."
+        },
+        "title": {
+          "de": "Freigaben und Entscheidungen",
+          "en": "Approvals and decisions"
+        },
+        "truncated": false
+      },
+      {
+        "count": 2,
+        "data_class": "personal",
+        "id": "deputies",
+        "purpose": {
+          "de": "Damit jemand für Sie entscheiden kann, solange Sie fort sind.",
+          "en": "So someone can decide for you while you are away."
+        },
+        "retention": {
+          "de": "Bis zum Ende der Vertretung, danach als Nachweis nach der Frist der Installation.",
+          "en": "Until the deputy ends, then as evidence for the period of the installation."
+        },
+        "title": {
+          "de": "Vertretungen und Übergaben",
+          "en": "Deputies and hand-overs"
+        },
+        "truncated": false
+      },
+      {
+        "count": 1,
+        "data_class": "personal",
+        "id": "permissions",
+        "purpose": {
+          "de": "Damit Flow weiß, was Sie dürfen.",
+          "en": "So Flow knows what you may do."
+        },
+        "retention": {
+          "de": "Bis sie entzogen werden, danach als Nachweis nach der Frist der Installation.",
+          "en": "Until they are revoked, then as evidence for the period of the installation."
+        },
+        "title": {
+          "de": "Berechtigungen und Benennungen",
+          "en": "Permissions and designations"
+        },
+        "truncated": false
+      },
+      {
+        "count": 0,
+        "data_class": "personal",
         "id": "notifications",
+        "purpose": {
+          "de": "Damit Abläufe Sie erreichen.",
+          "en": "So workflows reach you."
+        },
+        "retention": {
+          "de": "Bis Sie sie löschen oder der Lauf nach seiner Frist gelöscht wird.",
+          "en": "Until you delete them or the run is deleted after its period."
+        },
         "title": {
-          "de": "Benachrichtigungen",
-          "en": "Notifications"
+          "de": "Benachrichtigungen an Sie",
+          "en": "Notifications sent to you"
         },
         "truncated": false
       },
       {
         "count": 1,
-        "id": "notification_settings",
+        "data_class": "personal",
+        "id": "settings",
+        "purpose": {
+          "de": "Damit Flow Ihre Wünsche kennt.",
+          "en": "So Flow knows your wishes."
+        },
+        "retention": {
+          "de": "Bis Sie sie ändern.",
+          "en": "Until you change them."
+        },
         "title": {
-          "de": "Einstellungen der Benachrichtigungen",
-          "en": "Notification settings"
+          "de": "Ihre Einstellungen",
+          "en": "Your settings"
         },
         "truncated": false
       },
       {
         "count": 2,
-        "id": "rate_limit",
-        "title": {
-          "de": "Zähler der Aufrufbegrenzung",
-          "en": "Counters of the rate limit"
+        "data_class": "personal",
+        "id": "records",
+        "purpose": {
+          "de": "Zur Sicherheit und als Nachweis bearbeiteter Anträge.",
+          "en": "For security and as evidence of handled requests."
         },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "approval_tasks",
-        "title": {
-          "de": "Freigabeaufgaben",
-          "en": "Approval tasks"
+        "retention": {
+          "de": "Nach 90 Tagen nur noch als Zahlen ohne Personen, Anträge drei Jahre.",
+          "en": "After 90 days only as counts without persons, requests for three years."
         },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "approval_votes",
         "title": {
-          "de": "Abgegebene Freigaben",
-          "en": "Approval votes"
-        },
-        "truncated": false
-      },
-      {
-        "count": 2,
-        "id": "delegations",
-        "title": {
-          "de": "Vertretungen",
-          "en": "Deputies"
-        },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "handovers",
-        "title": {
-          "de": "Übergaben",
-          "en": "Hand-overs"
-        },
-        "truncated": false
-      },
-      {
-        "count": 1,
-        "id": "bindings",
-        "title": {
-          "de": "Berechtigungen",
-          "en": "Permissions"
-        },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "designations",
-        "title": {
-          "de": "Benennungen als Dateneigner oder Datenschutz",
-          "en": "Designations"
-        },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "access_log",
-        "title": {
-          "de": "Zugriffsprotokoll",
-          "en": "Access log"
-        },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "requests",
-        "title": {
-          "de": "Frühere Auskunftsanträge",
-          "en": "Earlier requests for information"
-        },
-        "truncated": false
-      },
-      {
-        "count": 0,
-        "id": "approval_evidence",
-        "title": {
-          "de": "Nachweise von Freigaben",
-          "en": "Evidence of approvals"
+          "de": "Protokolle und frühere Anträge",
+          "en": "Records and earlier requests"
         },
         "truncated": false
       }
     ],
-    "contract": 1,
-    "erasure": "request",
-    "module": "papaia-flow",
-    "through_request": [
-      "run_payloads",
-      "state_entries",
-      "governance",
-      "approval_evidence_by_key"
-    ]
+    "contract": 2
   },
   "headers": {
     "cache-control": "no-store",

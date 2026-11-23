@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Fidonis/papaia-me/docs/schemas/export-index.schema.json",
+  "title": "index.json of the archive \"Alle Daten exportieren\"",
+  "description": "Contents of the export archive of Mein Bereich (MF-31, ME-10): creation time, installation, per module its contract version, status, file and size, and the services that are not connected. Each <module>.json of the archive is the module's own export, described in the module's repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["created_at", "installation", "complete", "modules", "not_connected"],
+  "properties": {
+    "created_at": {"type": "string", "format": "date-time", "maxLength": 40},
+    "installation": {"type": "string", "maxLength": 200},
+    "complete": {
+      "description": "True only when every module delivered its file and no service is missing.",
+      "type": "boolean"
+    },
+    "modules": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {"$ref": "#/$defs/module"}
+    },
+    "not_connected": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {"$ref": "#/$defs/not_connected"}
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "A text per language.",
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": {"pattern": "^[a-z]{2}$"},
+      "additionalProperties": {"type": "string", "maxLength": 300}
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "title", "contract_version", "status", "file", "schema", "bytes"],
+      "properties": {
+        "module": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+        "title": {"$ref": "#/$defs/text"},
+        "contract_version": {"type": "integer", "minimum": 1},
+        "status": {
+          "description": "ok: the file is in the archive; truncated: the export was larger than the limit and is left out; missing: the module has no export or sent no valid one; unavailable: the module did not answer or asked for a fresh sign-in.",
+          "enum": ["ok", "truncated", "missing", "unavailable"]
+        },
+        "file": {
+          "oneOf": [
+            {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}\\.json$"},
+            {"type": "null"}
+          ]
+        },
+        "schema": {
+          "description": "The module's export schema is not in the catalog; its repository holds it.",
+          "type": "null"
+        },
+        "bytes": {"type": "integer", "minimum": 0},
+        "reason": {
+          "enum": ["no_export", "invalid", "too_large", "no_answer", "step_up_required", null]
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "ok"}}},
+          "then": {"properties": {"file": {"type": "string"}}, "not": {"required": ["reason"]}},
+          "else": {"properties": {"file": {"type": "null"}, "bytes": {"const": 0}}, "required": ["reason"]}
+        }
+      ]
+    },
+    "not_connected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "hint"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+        "title": {"$ref": "#/$defs/text"},
+        "hint": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

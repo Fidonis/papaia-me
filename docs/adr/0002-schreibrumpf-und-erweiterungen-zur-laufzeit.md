@@ -13,7 +13,7 @@ superseded_by: 0003
 
 ## Kontext
 
-Der Vertrag v1 des Kerns (ADR 0015 dort) beschreibt Schreibrümpfe als
+Der Vertrag v1 des Kerns (papaia ADR 0020) beschreibt Schreibrümpfe als
 `{"values": {...}}` und `{"fields": {...}}` und verlangt, dass der Bereich einen
 Laufzeiteintrag, der die Erklärung erweitert, verwirft und nie anbietet. Die
 angeschlossenen Module Flow und Assist nehmen beim Schreiben das Werteobjekt

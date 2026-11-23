@@ -22,6 +22,12 @@
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
 {% endif %}
+{% if foreign_type %}
+<div class="pk-alert" role="status" data-pk-tone="info" id="foreign-type">
+  {{ pk_icon("info") }}
+  <p class="pk-message-text">{{ foreign_type.text }}{% if foreign_type.href %} <a href="{{ foreign_type.href }}"{% if foreign_type.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ foreign_type.label }}</a>{% endif %}</p>
+</div>
+{% endif %}
 {% if dropped_text %}
 <div class="pk-alert" role="status" data-pk-tone="info">
   {{ pk_icon("info") }}

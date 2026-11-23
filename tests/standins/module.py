@@ -5,8 +5,8 @@ per group, answers 422 with field pointers, asks for a fresh sign-in on
 sensitive groups and records every request it receives, so tests can show what
 the area sends. Switches make it answer like a broken or hostile module.
 
-Every style answers in the shapes of the contract (core
-`docs/personal-settings-contract.md`): the plain values object as the body of a
+Every style answers in the shapes of the contract (papaia ADR 0020, contract
+text in the kit): the plain values object as the body of a
 write, collections with `count` in the group answer and items with `fields`,
 `state` and `etag`, persons as `{id, display}`, titled summary categories, and
 the person search. `style` only changes the error envelope the contract allows:

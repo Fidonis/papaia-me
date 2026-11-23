@@ -11,8 +11,10 @@ bytes and the fixed state of the module it was taken from:
 Lines starting with `#` and empty lines are comments.
 
 Without options the check reads only this repository: every copy is pinned,
-every pinned copy is present and its digest equals the pin. An altered copy
-fails the run. No checkout of another module is looked for.
+every pinned copy is present and its digest equals the pin, and the copies a
+directory takes from one repository name one commit of it, so they are one
+state of that module and not a mix. An altered copy fails the run. No checkout
+of another module is looked for.
 
 With --flow, --assist or --core DIR (a git checkout of that module) the check
 also reads every file pinned to that repository at its pinned commit and
@@ -154,6 +156,20 @@ def modules(problems: list[str]) -> list[Module]:
     return found
 
 
+def check_one_state(module: Module, problems: list[str]) -> None:
+    """The copies a directory takes from one repository come from one commit of it."""
+    commits: dict[str, set[str]] = {}
+    for pin in module.pins:
+        commits.setdefault(pin.repository, set()).add(pin.commit)
+    for repository, found in sorted(commits.items()):
+        if len(found) > 1:
+            shown_commits = ", ".join(sorted(c[:12] for c in found))
+            problems.append(
+                f"{module.name}: pins of {repository} name {len(found)} commits ({shown_commits});"
+                " one state only"
+            )
+
+
 def check_copies(module: Module, problems: list[str]) -> None:
     """Every copy pinned, every pinned copy present and equal to its digest."""
     pinned = {pin.name for pin in module.pins}
@@ -280,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     for module in found:
         before = len(problems)
         check_copies(module, problems)
+        check_one_state(module, problems)
         if len(problems) == before:
             print(f"check_golden: {module.name}: {len(module.pins)} copies match their pins")
         for repository, checkout in checkouts.items():

@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 import yaml
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from papaia_kit import data_classes, schemas_dir
-from papaia_kit.catalog import Catalog, ServicesReader, State
+from papaia_kit.catalog import Catalog, ServicesReader, State, Surface
 
 from app.core.pattern import pattern_ways
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, localized
@@ -67,6 +67,10 @@ ERASURE = ("none", "self", "request")
 OPERATIONS_V1 = ("create", "end", "renew")
 OPERATIONS = ("create", "update", "delete", "end", "renew")
 ROLES = ("reachability", "language", "memory", "reminders", "delegation", "accounts")
+# Roles one module at most may declare: the page "Benachrichtigungen" shows one
+# setting of reachability for all modules (ME-07-A1), so a second declaration
+# stops the render step instead of being guessed between (ME-07-A2).
+SINGLE_ROLES = ("reachability",)
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 MODULE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
@@ -100,6 +104,17 @@ class DeclarationError(ValueError):
     def __init__(self, message: str, pointers: tuple[str, ...] = ()) -> None:
         super().__init__(message)
         self.pointers = pointers
+
+
+class RoleConflictError(DeclarationError):
+    """Two or more modules declare a role only one may hold; names all of them."""
+
+    def __init__(self, role: str, modules: tuple[str, ...]) -> None:
+        super().__init__(
+            f"role {role!r} is declared by {' and '.join(modules)}; only one module may declare it"
+        )
+        self.role = role
+        self.modules = modules
 
 
 @dataclass(frozen=True)
@@ -210,6 +225,10 @@ class Module:
 
     def group(self, gid: str) -> Group | None:
         return next((g for g in self.groups if g.id == gid), None)
+
+    def foreign_fields(self, group: Group) -> bool:
+        """The group is read-only only because it has a field type without a form here."""
+        return self.supported and any(not f.supported for f in group.fields if f.editable)
 
 
 @dataclass(frozen=True)
@@ -647,6 +666,28 @@ def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
     )
 
 
+def _bare(provider: str) -> str:
+    return provider.removeprefix("core:").removeprefix("papaia-")
+
+
+def surface_of(catalog: Catalog | None, module: Module) -> Surface | None:
+    """The module's own running surface in the catalog, for a link into it (ME-17-A2).
+
+    The surface belongs to the provider of the module's `me` entry (version 2) or to
+    the add-on named like the module; only an http(s) address is linked."""
+    if catalog is None:
+        return None
+    entry = catalog.entry(module.exposes) if module.exposes else None
+    name = _bare(entry.provider if entry is not None else module.module)
+    for surface in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
+        owner = catalog.entry(surface.entry_id)
+        if owner is None or _bare(owner.provider) != name or not surface.running:
+            continue
+        if urlsplit(surface.public_url).scheme in ("http", "https"):
+            return surface
+    return None
+
+
 REGISTRY_FORMAT = 1
 
 
@@ -688,6 +729,14 @@ def with_catalog_titles(registry: Registry, catalog: Catalog | None) -> Registry
         for n in registry.not_connected
     )
     return replace(registry, modules=modules, not_connected=others)
+
+
+def check_roles(modules: tuple[Module, ...] | list[Module]) -> None:
+    """Refuse a set of modules in which two declare the same single role (ME-07-A2)."""
+    for role in SINGLE_ROLES:
+        holders = tuple(m.module for m in modules if any(g.role == role for g in m.groups))
+        if len(holders) > 1:
+            raise RoleConflictError(role, holders)
 
 
 def parse_registry(
@@ -743,6 +792,8 @@ def parse_registry(
             )
         except DeclarationError as exc:
             log.warning("%s: not_connected entry left out: %s", source, exc)
+    # Raises RoleConflictError: the whole registry is refused, none of the holders guessed.
+    check_roles(modules)
     return with_catalog_titles(Registry(tuple(modules), tuple(others), tuple(rejected)), catalog)
 
 
@@ -768,7 +819,13 @@ def _read(path: Path, catalog: Catalog | None) -> Registry | None:
     if not isinstance(raw, Mapping):
         log.warning("registry %s is not a mapping", path.name)
         return None
-    return parse_registry(raw, catalog, path.name)
+    try:
+        return parse_registry(raw, catalog, path.name)
+    except RoleConflictError as exc:
+        # The render step of the core refuses this registry; the area does the same
+        # and keeps its last valid state (ME-07-A2, ME-18-A2).
+        log.error("registry %s refused: %s", path.name, exc)  # noqa: TRY400 - no trace needed
+        return None
 
 
 def load_registry(path: Path, catalog: Catalog | None = None) -> Registry:

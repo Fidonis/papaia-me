@@ -1,10 +1,37 @@
 # Vertragsannahmen
 
-Abgleich mit dem Vertrag v1 des Kerns (`docs/personal-settings-contract.md`,
-ADR 0015 mit Nachtrag vom 20.11.2026 im Repository `papaia`, Zweig
-`feat/personal-settings`). Flow und Assist sprechen seit diesem Stand die
-Formen des Vertrags; der Bereich hat keine Sonderformen mehr (ADR 0003).
-Stand: 20.11.2026.
+Abgleich mit dem Vertrag des Kerns. Seine Nummer ist papaia ADR 0020; er gilt
+ab Vertragsgeneration 8 (`personal_settings:` gültig, `me-web` und `prefs`
+anbindbar). Stand des Kerns: Zweig `releases/1.10.0` des Repositorys `papaia`,
+Commit `6daa1209bb7a`. Vertragstext und Schema der Erklärungen liegen im Kit
+(ADR 0006); Flow und Assist sprechen die Formen des Vertrags, der Bereich hat
+keine Sonderformen mehr (ADR 0003). Stand: 23.11.2026.
+
+## Ein Stand des Kerns
+
+`tests/golden/core/` hält eine gepinnte Kopie von papaia ADR 0020 aus diesem
+Stand; der Eintrag nennt die Generation, ab der `me-web` anbindbar ist.
+`scripts/check_golden.py` prüft ihre Prüfsumme und dass alle Kopien eines
+Nachbarn aus einem Commit stammen; `scripts/check_contract.py` (Teil von
+`make lint`) prüft:
+
+- der Eintrag trägt seine Nummer und nennt genau eine Generation;
+- die gepinnten Manifeste von Flow und Assist führen `personal_settings:` unter
+  derselben Generation und verlangen mindestens diese;
+- dieses Dokument nennt Generation, Nummer und den gepinnten Commit; keine
+  Datei dieses Repositorys nennt eine andere Nummer oder Generation oder die
+  früheren Verweise auf den Vertrag (Nummer, Zweig und Datei vor dem
+  Integrationsstand).
+
+Mit `make check-contract CORE=<Checkout des Kerns>` liest die Prüfung zusätzlich
+die Generationstabelle `ADDON_API` des Kerns am gepinnten Commit: genau eine
+Generation nennt `personal_settings:` und `me-web`, es ist dieselbe, und sie
+verweist auf denselben Eintrag. Die Tabelle wird nicht kopiert, weil ihr
+Wortlaut Produkte nennt, die dieses Repository nicht nennt.
+
+Ein neuer Stand des Kerns wird mit
+`scripts/check_golden.py --update --core <Checkout>` übernommen; danach
+werden Commit und, falls geändert, Generation und Nummer hier angepasst.
 
 ## Übernommen aus dem Vertrag des Kerns
 

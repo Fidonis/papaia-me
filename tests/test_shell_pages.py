@@ -48,7 +48,7 @@ from app.routers import (
     reminders,
 )
 from app.shell import render_input
-from conftest import World, audit_rows, sign_in
+from conftest import World, audit_rows, csrf, sign_in
 from standins.idp import PEOPLE
 
 KIT_VERSION = papaia_kit.__version__
@@ -499,6 +499,58 @@ def test_without_task_sources_the_block_says_so(client: TestClient, world: World
     block = page(client, "/").select_one('section[aria-labelledby="tasks"]')
     assert block.select_one("[data-me-count]").get_text(strip=True) == "0"
     assert "Keine offenen Aufgaben." in block.get_text()
+
+
+def _with_unknown_field_type(world: World) -> None:
+    """Flow's notifications group gets a field of a type the area has no form for."""
+    path = world.settings.registry_path
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    flow = next(m for m in raw["modules"] if m["module"] == "flow")
+    flow["groups"][0]["settings"].append(
+        {"key": "colour", "type": "colour_picker", "title": {"de": "Farbe", "en": "Colour"}}
+    )
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+
+@pytest.mark.concept("ME-17-A2")
+def test_an_unknown_field_type_shows_the_group_read_only_with_a_link_into_the_add_on(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    _with_unknown_field_type(world)
+    sign_in(client, world.idp, "anna")
+    doc = page(client, "/m/flow/notifications")
+    fieldset = doc.select_one("fieldset#group-notifications")
+    assert fieldset is not None and fieldset.has_attr("disabled")
+    note = doc.select_one("#foreign-type")
+    assert note is not None and note.get("role") == "status"
+    assert "nur angezeigt" in note.get_text()
+    link = note.find("a")
+    assert link is not None and link["href"] == "https://flow.example.test/"
+    assert link.get_text(strip=True) == "Flow öffnen"
+    # Saving is refused on the server as well; the module is not called.
+    r = client.post(
+        "/m/flow/notifications",
+        data={"csrf_token": csrf(client, "/m/flow/notifications"), "_action": "save"},
+    )
+    assert r.status_code != 303  # noqa: PLR2004
+    assert not [s for s in world.flow.seen if s.method == "PUT"]
+    # The other groups of the module and of the other modules stay usable.
+    for path, group in (("/m/flow/deputies", "deputies"), ("/m/assist/assistant", "assistant")):
+        other = page(client, path)
+        assert other.select_one("#foreign-type") is None
+        assert not other.select_one(f"fieldset#group-{group}").has_attr("disabled")
+
+
+@pytest.mark.concept("ME-17-A2")
+def test_without_a_surface_of_the_module_the_note_names_it_without_a_link(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    write_catalog(world.config_dir, without=("flow",))
+    _with_unknown_field_type(world)
+    sign_in(client, world.idp, "anna")
+    note = page(client, "/m/flow/notifications").select_one("#foreign-type")
+    assert note is not None and note.find("a") is None
+    assert "in Abläufe" in note.get_text()
 
 
 def test_search_finds_a_group_by_its_title(client: TestClient, world: World) -> None:

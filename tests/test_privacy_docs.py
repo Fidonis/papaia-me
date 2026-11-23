@@ -18,12 +18,15 @@ with the code:
 from __future__ import annotations
 
 import ast
+import json
+import logging
 import re
 from pathlib import Path
 
 import pytest
 import yaml
 
+from app.audit import AuditLog
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
 from app.routers import activity, auth, data, groups, memory, notifications, pages
 from prefs import main as prefs_main
@@ -365,6 +368,74 @@ def test_no_metric_and_no_per_person_route_exists() -> None:
     paths = _area_paths() | _prefs_paths()
     assert not [p for p in paths if re.search(r"metric|usage|stats|admin|report", p)]
     assert "`/metrics`" in _block("gesperrt")
+
+
+# ─── access log and record of processing (ME-35-A4, ME-37-A3) ─────────────
+
+OPERATIONS_GUIDE = ROOT / "docs" / "betrieb-installation-upgrade-sicherung.md"
+_GUIDE_BLOCK = re.compile(
+    r"<!-- abgleich: zugriffsprotokoll -->\n(.*?)<!-- ende abgleich -->", re.S
+)
+
+
+class _Rows(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[dict[str, object]] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.rows.append(json.loads(record.getMessage()))
+
+
+def _written_fields() -> set[str]:
+    """Every field a row of `me-web` can carry: rows of every kind the area writes."""
+    handler = _Rows()
+    logger = logging.getLogger("papaia.audit")
+    logger.addHandler(handler)
+    level = logger.level
+    logger.setLevel(logging.INFO)
+    try:
+        audit = AuditLog("papaia-me")
+        audit.operation(
+            operation="data_erase",
+            effect="delete",
+            result="denied",
+            sub="p-1",
+            role="caller",
+            error_code="step_up_required",
+            count=2,
+        )
+        audit.session_taken_over(actor="p-2", person="p-1")
+        audit.exchange_rejected(
+            sub="p-1", audience="flow", reason="two_audiences", correlation_id=None
+        )
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    assert len(handler.rows) == 3, "a row was refused by the schema"  # noqa: PLR2004
+    return {key for row in handler.rows for key in row}
+
+
+@pytest.mark.concept("ME-35-A4")
+def test_the_operations_guide_names_purpose_fields_and_retention_of_the_access_log() -> None:
+    guide = _text(OPERATIONS_GUIDE)
+    section = guide.split("## Zugriffsprotokoll", 1)[1].split("\n## ", 1)[0]
+    for part in ("**Zweck.**", "**Felder**", "**Empfohlene Aufbewahrungsfrist.**"):
+        assert part in section, part
+    assert "12 Monate" in section and "PAPAIA_AUDIT_RETENTION_MONTHS" in section
+    block = _GUIDE_BLOCK.search(guide)
+    assert block is not None
+    assert _first_column(block.group(1)) == _written_fields()
+
+
+@pytest.mark.concept("ME-37-A3")
+def test_the_draft_record_of_processing_names_purpose_storage_and_log_fields() -> None:
+    record = _text(DOCUMENT).split("## 5 Verarbeitung", 1)[1].split("\n## ", 1)[0]
+    assert "Verzeichnis der Verarbeitungstätigkeiten" in record
+    assert "**Zweck von `me-web`:** Bedienung." in record
+    assert "**Keine eigene Speicherung**" in record
+    assert "**Felder im Audit-Log von `me-web`:**" in record
+    assert "betrieb-installation-upgrade-sicherung.md#zugriffsprotokoll" in record
 
 
 # ─── review sheet ────────────────────────────────────────────────────────

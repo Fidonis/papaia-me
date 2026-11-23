@@ -32,7 +32,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-contract check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -63,6 +63,10 @@ check-release: ## One version in pyproject.toml, Makefile, Dockerfile label and 
 # pins; with a checkout of that module the pins are also read at their commits.
 check-golden: ## Copies of the modules' recorded answers match their pinned digests
 	$(UV_RUN) python scripts/check_golden.py $(if $(FLOW),--flow "$(FLOW)") $(if $(ASSIST),--assist "$(ASSIST)") $(if $(CORE),--core "$(CORE)")
+
+.PHONY: check-contract
+check-contract: ## One contract generation and one decision record of the core in the copies and the docs (CORE=<checkout> also reads ADDON_API)
+	$(UV_RUN) python scripts/check_contract.py $(if $(CORE),--core "$(CORE)")
 
 .PHONY: check-backup
 check-backup: ## Backup declaration agrees with the compose file

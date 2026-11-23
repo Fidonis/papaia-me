@@ -157,6 +157,13 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
 - **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
 - **Empfänger:** intern die Module der Plattform; extern niemand.
+- **Felder im Audit-Log von `me-web`:** Zeitpunkt, Vorgangskennung, schreibender Dienst,
+  laufende Nummer, Art der Zeile, Ergebnis, auslösende Seite, Kennung der Person (`sub`), Art
+  der Kennung, Client von Mein Bereich, Ziel (Katalogeintrag), Vorgang, Wirkung und, wo es
+  zutrifft, Fehlercode, Anzahl, betroffene Person oder Modul des Token-Tauschs; nie Werte,
+  Texte oder Tokens. Die Feldnamen und die empfohlene Frist stehen in der
+  [Betriebsdoku](../betrieb-installation-upgrade-sicherung.md#zugriffsprotokoll-audit-log-von-me-web)
+  (ME-35-A4, ME-37-A3).
 
 Speicherort:
 

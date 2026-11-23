@@ -1,4 +1,4 @@
-"""Replay of the answers Flow recorded on its own routes (contract 3), and the
+"""Replay of the answers Flow recorded on its own routes (contract version 2), and the
 declarations of Flow and Assist as their add-on manifests carry them.
 
 tests/golden/<module>/ holds copies of the modules' recorded exchanges and of
@@ -18,6 +18,7 @@ import asyncio
 import datetime as dt
 import json
 import re
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,15 @@ from test_contract_v2 import catalog, me_entry
 
 from app.auth.session import Session
 from app.core.fields import from_module
-from app.core.modules import QUERY_MIN, GroupView, Item, ModuleClient, Person
+from app.core.modules import (
+    QUERY_MIN,
+    GroupView,
+    Item,
+    ModuleClient,
+    Person,
+    contract_code,
+    new_idempotency_key,
+)
 from app.core.registry import V2_TYPES, Module, parse_module
 from conftest import World
 
@@ -224,6 +233,7 @@ def test_flow_put_sends_the_recorded_body_and_understands_each_answer(
             method="PUT",
             path="/api/v1/me/settings/notifications",
             body=exchange("flow", "put-428")["request"]["body"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert result.status == "stale"
@@ -240,6 +250,7 @@ def test_flow_put_sends_the_recorded_body_and_understands_each_answer(
             path=recorded["request"]["path"],
             body=recorded["request"]["body"],
             if_match=recorded["request"]["headers"]["if-match"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert result.status == "invalid"
@@ -263,7 +274,8 @@ def test_flow_deputy_is_named_renewed_and_ended(world: World, flow: Module) -> N
     }
     for name, status in [("item-create-403-step-up", "step_up"), ("item-create-201", "ok")]:
         replay = Replay("flow", name)
-        key = exchange("flow", name)["request"]["headers"]["idempotency-key"]
+        # Flow records its own key names; the form of the area carries a UUID.
+        key = str(uuid.uuid4())
 
         def create(c: ModuleClient, s: Session, k: str = key) -> Any:
             return c.create_item(s, flow, gv.group, values, fields=gv.fields, idempotency_key=k)
@@ -327,12 +339,13 @@ def test_flow_early_refusals_are_understood(world: World, flow: Module) -> None:
             method="POST",
             path=recorded["request"]["path"],
             body=recorded["request"]["body"],
-            idempotency_key=recorded["request"]["headers"]["idempotency-key"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert deputies.collection
-    # Nothing was written; the person is told the step does not fit and reloads.
-    assert result.status == "not_now"
+    # Version 2: a key used for another request is a conflict; nothing was written.
+    assert contract_code(recorded["body"]) == "conflict"
+    assert result.status == "conflict"
     created = exchange("flow", "item-create-201")
     assert created["headers"]["location"] == "/api/v1/me/settings/deputies/items/item-1"
 
@@ -352,7 +365,7 @@ def test_flow_person_search_is_understood(world: World, flow: Module) -> None:
     refused = exchange("flow", "persons-400")
     short = refused["request"]["path"].split("q=", 1)[1]
     assert len(short) < QUERY_MIN
-    assert refused["body"]["contract_code"] == "malformed_request"
+    assert contract_code(refused["body"]) == "malformed_request"
     nothing = run(world, Replay("flow"), lambda c, s: c.persons(s, flow, deputies, short))
     assert nothing.status == "too_short"
 

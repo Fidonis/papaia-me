@@ -87,6 +87,63 @@ Bereich zeigt das Formular nach der Anmeldung leer.
 Einstellungen **aller** Personen auf diesen Stand zurück. Änderungen nach der Sicherung
 sind dann weg; die Personen sollten darüber informiert werden.
 
+## Zugriffsprotokoll (Audit-Log von `me-web`)
+
+**Zweck.** Mein Bereich schreibt eine Zeile je Vorgang, der etwas ändert, sendet, löscht
+oder abgelehnt wird: Abmeldung, Export, jeder Schreibvorgang in einem Modul oder in `prefs`,
+jede Ablehnung (fremde Seite, abgelehnter Token-Tausch, übernommene Sitzung). Die Zeilen
+belegen, wer wann was in Mein Bereich ausgelöst hat, und tragen dieselbe Vorgangskennung,
+die die Person in der Quittung sieht und die das Modul erhält (ME-35-A2). Lesen ohne
+Ablehnung erzeugt keine Zeile. Welche Vorgänge es gibt, listet die
+[Unterlage für Betriebsrat und Datenschutz](privacy/mein-bereich.md#3-was-protokolliert-wird).
+
+**Weg.** `me-web` schreibt jede Zeile als eine JSON-Zeile im Format `papaia.audit/1` in sein
+Container-Log (Logger `papaia.audit`); jede Zeile wird vorher gegen das Schema des Kits
+geprüft. Die Zustellung des Kerns liest sie von dort und legt sie im zentralen Audit
+(`papaia-audit`) ab. `me-web` hat keine Datenbank und kein Volume; `prefs` stellt seine
+eigenen Zeilen über eine Warteschlange in `prefs-db` zu.
+
+**Felder** einer Zeile von `me-web`:
+
+<!-- abgleich: zugriffsprotokoll -->
+| Feld | Inhalt |
+|---|---|
+| `format` | immer `papaia.audit/1` |
+| `time` | Zeitpunkt in UTC, auf Millisekunden |
+| `correlation_id` | Vorgangskennung, dieselbe wie in der Quittung und beim Modul |
+| `writer` | immer `papaia-me/me-web` |
+| `source_seq` | laufende Nummer der Zeile seit dem Start von `me-web` |
+| `event` | `operation`, `login_failed` oder `exchange_rejected` |
+| `result` | `allowed`, `denied` oder `error` |
+| `role` | wer den Vorgang auslöste: `caller` (die Person) oder `server` (Mein Bereich) |
+| `sub` | Kennung der Person beim Anmeldedienst, nie ihr Name |
+| `identity_kind` | immer `person`; Mein Bereich hat kein Dienstkonto |
+| `service_account` | immer leer |
+| `azp` | der Client von Mein Bereich (`papaia-me`) |
+| `catalog_id` | Katalogeintrag des Ziels: `me.session` oder das Modul, in das geschrieben wurde |
+| `operation` | Name des Vorgangs, z. B. `logout`, `data_export`, `me.write` |
+| `effect` | `read`, `write`, `send`, `delete` oder `check` |
+| `error_code` | Grund einer Ablehnung, z. B. `foreign_origin`, `step_up_required` |
+| `detail` | nur `count`: Anzahl gelöschter Einträge |
+| `object_ref` | nur bei übernommener Sitzung: die Person, deren Sitzung es war |
+| `aud` | nur bei abgelehntem Token-Tausch: das Modul, für das getauscht werden sollte |
+<!-- ende abgleich -->
+
+Eine Zeile enthält **nie** Werte, Texte, Suchbegriffe, Feldinhalte, Tokens oder Adressen mit
+Abfrageteil (ME-35-A1). Das Schema des Kits hat dafür keinen Platz.
+
+**Empfohlene Aufbewahrungsfrist.**
+
+- Im zentralen Audit **12 Monate**: die Voreinstellung von `PAPAIA_AUDIT_RETENTION_MONTHS`
+  des Kerns (zulässig 6 bis 36 Monate). Kürzer nur, wenn Verantwortlicher und
+  Datenschutzbeauftragte Person es festlegen; länger nur mit Begründung im Verzeichnis
+  der Verarbeitungstätigkeiten.
+- Im Container-Log von `me-web` **höchstens 7 Tage**: Es ist nur der Weg zur Zustellung,
+  kein Archiv. Der Betrieb begrenzt es mit der Log-Rotation des Docker-Hosts.
+
+Lesen dürfen das zentrale Audit nur Personen mit der Rolle Audit-Prüfung, Namen nur mit
+Begründung und zweiter Person (Regel des Kerns).
+
 ## Prüfen
 
 | Befehl | Prüft |

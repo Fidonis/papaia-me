@@ -8,6 +8,15 @@ semantic versioning.
 
 ### Changed
 
+- The copies of Flow and Assist under `tests/golden/` are taken anew from the
+  heads of their `releases/0.1.0` branches; Flow records contract version 2.
+  `make check-golden` fails when the copies of one module come from more than
+  one commit.
+- Removing a cookie (sign-in, sign-out, ended session) sends the same
+  HttpOnly, Secure and SameSite attributes as setting it.
+- The docs cite the core's contract as papaia ADR 0020; the references to the
+  record number, branch and file before the integration state are gone.
+
 - CI runs the PostgreSQL variants of the prefs store tests against a
   `postgres:18.3` service pinned by digest and fails on a skipped test
   (`make test-postgres`), and runs the backup check on every push
@@ -42,6 +51,19 @@ semantic versioning.
   values for notifications, deputies and the assistant.
 
 ### Added
+
+- Proof of the remaining module-side MUSS criteria (MEB-039): two
+  declarations of the role `reachability` stop the reading of the registry
+  with a message naming both modules, and the last valid state stays
+  (ME-07-A2); a group with a field type the area has no form for shows a note
+  with a link into the module's own surface (ME-17-A2); JSON Schemas for
+  `index.json` and the memory export in `docs/schemas/` (ME-10-A5); a test of
+  the security headers of every page and the attributes of every cookie
+  (ME-27-A3); `make check-contract` and a pinned copy of the core's decision
+  record papaia ADR 0020 in `tests/golden/core/` (ME-23-A1, ME-25-A1, ME-29-A2); the operations
+  guide names purpose, fields and retention of the access log (ME-35-A4), and
+  the draft record of processing names the fields of the audit log
+  (ME-37-A3).
 
 - "In meinem Namen" names, per connected system, the services that may act
   there without a person, as information without a control ("Flow handelt

@@ -2,17 +2,27 @@ name: papaia-flow
 version: 0.1.0
 addon_repo: papaia-flow
 requires:
-  # 2: networks.app_network carries a ${PAPAIA_PROJECT:-papaia} template that
-  # the core resolves against its .env. `actions` (maintenance actions) and
-  # the `knowledge:` declaration belong to later generations; cores without
-  # them ignore the unknown keys, and README.md gives the manual commands.
-  # ADDON_API_KNOWLEDGE_GENERATION: @UNDECIDED@ (see README.md, "Knowledge map")
-  # 4: me-web (the personal settings area) is attachable; generation 4 is a
-  # superset of 2, so the template above keeps working.
-  addon_api: 4
-# Fallback for cores that do not read `requires` yet: 1.3.0 is the first core
-# serving addon_api 2.
-papaia_compat: ">=1.3.0"
+  # Contract generations of the core this manifest builds on. Generations are
+  # additive; every module of the platform requires 12. Generations 7 to 12
+  # carry the wording of the core's table, without its references to decision
+  # records of the core; of the earlier ones only the part this manifest uses
+  # is named.
+  #  2  `networks.app_network` may be the `${PAPAIA_PROJECT:-papaia}-<name>-net` template
+  #  4  `actions`
+  #  6  `knowledge:`
+  #  7  `exposes:` (also `exposes.yaml` of core profiles), rendering of `services.json` and
+  #      `groups.json`, declared roles, exchange scopes `aud-<addon>`, service accounts,
+  #      `models.needs`; `keycloak`, `litellm`, `papaia-audit`, `papaia-egress` attachable
+  #  8  `personal_settings:`; `me-web` and `prefs` attachable
+  # 11  `pki:`, internal TLS under the `kritis` security profile
+  # 12  add-on ingress `integration.nginx`
+  # 13  `volumes[]` with `backup: include|exclude` and a reason, read by `backup`
+  # 14  reserved `actions` `erasure-replay` and `post-restore`, run by `restore`
+  #      before the add-on starts
+  addon_api: [14]
+# Fallback for cores that do not read `requires` yet: 1.10.0 is the first core
+# serving addon_api 12.
+papaia_compat: ">=1.10.0"
 description: "Workflows with approvals, run identities and audit for the papaia platform"
 
 components:
@@ -28,7 +38,7 @@ components:
     role: sidecar
     kind: upstream
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "18.3"
+    version: "18.7"
     # PostgreSQL names no patch level beyond the minor; the catalog rule reads
     # two parts as floating.
     pinned: false
@@ -38,7 +48,7 @@ components:
     role: sidecar
     kind: upstream
     image_var: PAPAIA_FLOW_LINK_IMAGE
-    version: "1.8.0.3"
+    version: "1.8.1.3"
     source: https://github.com/alpine-docker/socat
   - id: prometheus
     name: Prometheus (metrics and SLO rules of Flow)
@@ -56,13 +66,22 @@ networks:
   # librechat uses the MCP surface "use" with the person's own token; me-web,
   # the personal settings area, calls the settings routes of flow-api with a
   # token for the audience flow only (ADR 0124).
-  attach: [nginx-proxy-manager, keycloak, librechat, me-web]
+  # litellm is the model gateway; only the link flow-model-link reaches it
+  # from Flow's network, for flow-worker (FL-32).
+  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm]
+  # The only way out (generation 7, ADR 0131): flow-egress asks the exit of the platform,
+  # which joins this network, for every tunnel. No target is declared, so a
+  # fresh installation reaches nothing outside; the operator adds the hosts
+  # of approved connections and of the SIEM here (README.md, "Outbound").
+  egress:
+    network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-egress"
+    allow: []
 
 # Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
-# ADR 0128; later add-on generation, cores without it ignore the key). Used only
-# while PAPAIA_PKI_DIR is set; Flow issues none of them itself. flow-db is the
-# TLS server of the database links; control, API and ingress verify it with the
-# CA bundle; the relay for other modules presents its server certificate.
+# ADR 0128; generation 11). Used only while PAPAIA_PKI_DIR is set; Flow issues
+# none of them itself. flow-db is the TLS server of the database links; control,
+# API and ingress verify it with the CA bundle; the relay for other modules
+# presents its server certificate.
 pki:
   services:
     - name: flow-db
@@ -70,8 +89,11 @@ pki:
       server: {dns: [flow-db]}
     - name: flow-control
       uid: 10001
+    # flow-api presents its server certificate on the way in from the core's
+    # proxy (FLOW_API_EDGE_PORT); the main listener keeps Flow's own CA.
     - name: flow-api
       uid: 10001
+      server: {dns: [flow-api]}
     - name: flow-ingress
       uid: 10001
     - name: flow-module-relay
@@ -81,7 +103,6 @@ pki:
 local_ca_env:
   flow-control: [SSL_CERT_FILE]
   flow-api: [SSL_CERT_FILE]
-  flow-idp-setup: [SSL_CERT_FILE]
   flow-doctor: [SSL_CERT_FILE]
 
 env_prompts:
@@ -89,6 +110,12 @@ env_prompts:
     label: "papAIa config directory"
     hint: "Path to the directory created by the core setup (PAPAIA_CONFIG_DIR)"
     default_from_core: PAPAIA_CONFIG_DIR
+    type: text
+
+  PAPAIA_BACKUP_DIR:
+    label: "papAIa backup target"
+    hint: "Backup target of the core; Flow writes its erasure journal to erasure-journal/flow.jsonl there"
+    default_from_core: PAPAIA_BACKUP_DIR
     type: text
 
   OIDC_ISSUER:
@@ -106,6 +133,14 @@ env_prompts:
   PAPAIA_FLOW_PUBLIC_URL:
     label: "Flow URL"
     hint: "Origin of the API and the MCP surfaces, e.g. https://flow.example.com"
+    type: url
+    pattern: "^https://[^/]+$"
+
+  # The catalog of the core takes the public address of the host key flow
+  # from FLOW_HOST (ui[].public_url); `papaia-ctl proxy list` names it.
+  FLOW_HOST:
+    label: "Flow host in the platform catalog"
+    hint: "Public https origin of the host the core's proxy serves for Flow, e.g. https://flow.example.com"
     type: url
     pattern: "^https://[^/]+$"
 
@@ -213,26 +248,161 @@ env_prompts:
     type: text
     pattern: "^(https://[^\\s]+)?$"
 
-# Offer to the platform services catalogue (papaia.platform-services/1, later
-# add-on generation; cores without it ignore the key): other modules start runs
-# and send signals as the person through the relay flow-module-relay (profile
-# flow-modules, ADR 0127) with a token exchanged for the audience flow.
+# Offer to the platform catalog (section exposes v1, generation 7; ADR 0130):
+# the Flow API for other modules, declared once. Other modules start runs,
+# send signals and read the tasks of the signed-in person with a token
+# exchanged for the audience flow. The address is the relay flow-module-relay
+# (profile flow-modules, ADR 0127), never flow-api itself. Method, path and
+# body of each operation are those of flow-api; flow-api checks the rights of
+# the person on every call.
 exposes:
+  # Flow in the module list of the platform and in the manager (FLO-49,
+  # PLT-31): name, description, version and the roles the realm sync creates.
+  # The core sets the state on `addon start|stop`; Flow never declares it.
+  # The address follows the host key of `integration.nginx`; flow-api serves
+  # the console there (ADR 0147).
+  - id: flow.console
+    kind: ui
+    title: {de: "Flow", en: "Flow"}
+    description:
+      de: "Wiederkehrende Arbeit nach festen Regeln, mit Freigaben, Aufgaben und Nachweis."
+      en: "Recurring work by fixed rules, with approvals, tasks and evidence."
+    identity: [person]
+    ui:
+      - id: flow
+        title: {de: "Flow", en: "Flow"}
+        summary: {de: "Wiederkehrende Arbeit nach festen Regeln", en: "Recurring work by fixed rules"}
+        example: {de: "Urlaubsantrag mit Freigabe der Teamleitung", en: "Leave request approved by the team lead"}
+        icon: flow
+        order: 30
+        host_key: flow
+        path: /
+        visible_for_roles: [flow-member, flow-author, flow-reviewer, flow-admin]
+        # Named targets of the address scheme; addresses carry ids only.
+        targets:
+          task: {pattern: "/tasks/{task_id}", after_done: /tasks}
+          tasks: {pattern: /tasks}
+          run: {pattern: "/runs/{run_id}"}
+          workflow: {pattern: "/workflows/{workflow_id}"}
+          form: {pattern: "/forms/{form_id}"}
+          delegation: {pattern: /delegation}
+        admin_url: /admin
+        opens_in: same_tab
+    # Model needs of the step "Sprachmodell" (generation 7; FL-32, M-01 to
+    # M-03): aliases of the platform gateway only, never a model. The core
+    # makes Flow's own key for exactly these aliases at `addon start`
+    # (PAPAIA_MODEL_KEY); a step names the alias. papaia-structured carries
+    # steps with an output schema; papaia-chat may lack structured output,
+    # then the schema is checked in Flow alone. max_class is the highest
+    # class Flow sends; the catalog states what each alias may receive.
+    models:
+      needs:
+        - {alias: papaia-chat, features: [chat], min_context: 8192, max_class: confidential}
+        - alias: papaia-structured
+          features: [chat, json_schema]
+          min_context: 8192
+          max_class: confidential
+    roles:
+      - name: flow-member
+        title: {de: "Flow-Mitglied", en: "Flow member"}
+      - name: flow-author
+        title: {de: "Flow-Autorin oder -Autor", en: "Flow author"}
+      - name: flow-reviewer
+        title: {de: "Flow-Prüferin oder -Prüfer", en: "Flow reviewer"}
+      - name: flow-admin
+        title: {de: "Flow-Verwaltung", en: "Flow administrator"}
+
   - id: flow.runs
-    kind: flow_provider
+    kind: rest
     title: {de: "Abläufe starten (Flow)", en: "Start workflows (Flow)"}
     description:
-      de: "Startet Abläufe und sendet Signale im Namen der angemeldeten Person."
-      en: "Starts workflows and sends signals as the signed-in person."
-    url: "http://papaia-flow-api:8080"
-    auth: oidc_bearer
+      de: "Startet Abläufe, sendet Signale und nennt offene Aufgaben der angemeldeten Person."
+      en: "Starts workflows, sends signals and lists open tasks of the signed-in person."
+    address: {service: flow-module-relay, port: 8080}
     audience: flow
-    token_exchange: true
-    max_class: confidential
-    data_owner_group: flow-admin
-    consumable: true
+    identity: [person]
+    operations:
+      - name: start_run
+        version: 1
+        title: {de: "Ablauf starten", en: "Start workflow"}
+        description:
+          de: "Startet einen Lauf der aktiven Version eines Ablaufs."
+          en: "Starts a run of the active version of a workflow."
+        via: rest
+        method: POST
+        path: /api/v1/runs
+        effect: write
+        retry: at_most_once
+        input_schema:
+          type: object
+          additionalProperties: false
+          required: [workflow]
+          properties:
+            workflow: {type: string, pattern: "^[a-z][a-z0-9-]{0,62}$"}
+            input: {type: object}
+            # Start from a conversation with the assistant (ADR 0150).
+            channel: {type: string, pattern: "^conversation$"}
+        output_schema: {type: object}
+        data_class_max: confidential
+        resource: {type: workflow, id_field: workflow}
+        rights_check: server
+        timeout: 30s
+      - name: send_signal
+        version: 1
+        title: {de: "Signal an Ablauf senden", en: "Send signal to workflow"}
+        description:
+          de: "Weckt die Läufe eines Ablaufs, die auf dieses Signal und diese Zuordnung warten."
+          en: "Wakes the runs of a workflow that wait for this signal and correlation."
+        via: rest
+        method: POST
+        path: /api/v1/workflows/{name}/signals
+        effect: write
+        retry: at_most_once
+        input_schema:
+          type: object
+          additionalProperties: false
+          required: [name, signal, correlation]
+          properties:
+            name: {type: string, pattern: "^[a-z][a-z0-9-]{0,62}$"}
+            signal: {type: string, pattern: "^[A-Za-z0-9._-]{1,64}$"}
+            correlation: {type: string, minLength: 1, maxLength: 512}
+            payload: {type: object}
+        output_schema: {type: object}
+        data_class_max: confidential
+        resource: {type: workflow, id_field: name}
+        rights_check: server
+        timeout: 30s
+      - name: list_tasks
+        version: 1
+        title: {de: "Meine Aufgaben", en: "My tasks"}
+        description:
+          de: "Nennt, was in Flow auf die angemeldete Person wartet; entschieden wird in Flow."
+          en: "Lists what waits for the signed-in person in Flow; decisions are made in Flow."
+        via: rest
+        method: GET
+        path: /api/v1/me/tasks
+        effect: read
+        retry: safe
+        input_schema: {type: object, additionalProperties: false}
+        output_schema:
+          type: object
+          required: [format, tasks]
+          properties:
+            format: {const: papaia.task-item/1}
+            tasks: {type: array, items: {type: object}}
+        data_class_max: personal
+        rights_check: server
+        timeout: 30s
+  # The module API of the personal area (contract v2, D-08; ADR 0142): me-web
+  # calls flow-api with a token for the audience flow, for persons only.
+  - id: flow.me
+    kind: me
+    title: {de: "Abläufe in Mein Bereich", en: "Workflows in my area"}
+    address: {service: flow-api, port: 8444, scheme: https, path: /api/v1/me/settings}
+    audience: flow
+    identity: [person]
 
-# Knowledge map: one delegating entry for all workflows (ADR 0070). Which
+# Knowledge map (generation 6): one delegating entry for all workflows (ADR 0070). Which
 # workflows exist is answered live by find_workflows on the MCP surface "use"
 # with the asking person's own rights; the map never lists workflows.
 knowledge:
@@ -265,25 +435,33 @@ knowledge:
       required_roles: []
       governance_proposal: {classification: internal, personal_data: none}
 
-# Personal settings area (contract v1, ADR 0124): what a person sets here
-# about themselves. Flow stores and checks the values; the area only shows
-# them. Options marked runtime come from Flow and only narrow. This is the
-# only declaration of Flow: the core renders it from the manifest of the
-# active add-on, under the add-on's name and the client of idp-setup.
+# Personal settings area (contract v2, D-08; ADR 0124, ADR 0142; generation 8):
+# what a person sets here about themselves and what Flow holds about them.
+# Flow stores and checks the values; the area only shows them. Options marked
+# runtime come from Flow and only narrow. Address and audience come from the
+# entry flow.me of exposes. This is the only declaration of Flow: the core
+# renders it from the manifest of the active add-on, under the add-on's name.
 personal_settings:
-  api: 1
+  api: 2
   module: papaia-flow
   title: {de: "Abläufe", en: "Workflows"}
-  endpoint:
-    service: flow-api
-    scheme: https
-    port: 8444
-    base_path: /api/v1/me/settings
-    audience: flow
+  exposes: flow.me
   data:
     summary: /api/v1/me/data/summary
     export: /api/v1/me/data/export
-    erasure: request
+    erasure: self
+    # Run data, decisions and records go after the periods of the
+    # installation (summary: purpose and retention); the person deletes the
+    # notifications sent to them. A request through the data protection
+    # officer stays open for everything else (ADR 0087).
+    categories:
+      - {id: runs, erasure: none}
+      - {id: decisions, erasure: none}
+      - {id: deputies, erasure: none}
+      - {id: permissions, erasure: none}
+      - {id: notifications, erasure: self, erasure_endpoint: /api/v1/me/data/notifications/erase}
+      - {id: settings, erasure: none}
+      - {id: records, erasure: none}
   groups:
     - id: notifications
       title: {de: "Benachrichtigungen", en: "Notifications"}
@@ -324,6 +502,7 @@ personal_settings:
           title: {de: "Sprache der Benachrichtigungen", en: "Language of notifications"}
     - id: deputies
       kind: collection
+      role: delegation
       sensitive: true
       title: {de: "Vertretung", en: "Deputy"}
       description:
@@ -343,33 +522,143 @@ personal_settings:
             title: {de: "Anlass", en: "Reason"}
       operations: [create, end, renew]
 
+# The public key of the console's client flow-console (ADR 0147): flow-pki-init
+# writes it to keys/ of the add-on's configuration folder, the core's realm
+# sync registers it with private_key_jwt. The private key stays in flow-api's
+# directory of the volume flow-pki; the client has no secret.
+client_keys:
+  - client: flow-console
+    jwks_file: keys/flow-console.jwks.json
+
 integration:
   librechat: integration/librechat/librechat.yaml
-  nginx: integration/infra/nginx/papaia-flow.conf
+  # Ingress of the core (generation 12): the core creates the proxy host of the
+  # host key flow and forwards it to the way in of flow-api, which passes the
+  # console (/, /auth/ limited per client address, /assets/), the API, the MCP
+  # surfaces and security.txt only. No host port, no fragment.
+  nginx:
+    - host_key: flow
+      service: flow-api
+      port: 8080
+      websocket: false
+      max_body: "2m"
 
-# Maintenance actions (later add-on generation; on older cores run the
-# commands from README.md). Fixed arguments only.
+# Every place where Flow keeps secrets (PLT-65, FLO-53): kind, where the
+# values lie, where the key lies and how the store is backed up. A value is
+# write-only: no route of the API returns it, and it is in no export or
+# bundle. No contract generation of the core defines this key so far; it is
+# read by deploy/tests/test_secret_stores_static.py, which compares the list
+# with the schemas of the migrations and the directories of the compose
+# project.
+secret_stores:
+  - id: connection-secrets
+    kind: envelope
+    storage: >-
+      Database schema flow_secrets: one data key per connection (AES-256-GCM), wrapped by a
+      master key; every value sealed with the data key of its connection (ADR 0051).
+    schemas: [flow_secrets]
+    key_env: FLOW_SECRET_KEYS
+    key_location: >-
+      Master keys as files <kid>.key (32 bytes, mode 0600) on the volume flow-pki, read by
+      flow-control only; outside the database.
+    backup: >-
+      The sealed values are part of the database backup; the master keys are backed up with
+      the volume flow-pki and kept apart from the database dump (docs/operations/backup.md).
+  - id: subject-tokens
+    kind: derived-key
+    storage: >-
+      Database schema flow_broker, unlogged table subject_tokens: the session token of the
+      person of a caller run, sealed with AES-256-GCM under a key derived per run, deleted
+      when the section ends (ADR 0055).
+    schemas: [flow_broker]
+    key_env: FLOW_SECRET_KEYS
+    key_location: >-
+      Derived per run from the master key of the store connection-secrets; outside the
+      database.
+    backup: >-
+      Not backed up: the table is unlogged and excluded from dumps with
+      --no-unlogged-table-data (docs/operations/backup.md).
+  - id: signing-secrets
+    kind: file
+    storage: >-
+      Signing secrets of the deliveries of the shipped providers as files <provider>.secret
+      (mode 0600) on the volume flow-pki, created by flow-pki-init, read by flow-ingress; each
+      provider reads the copy of its own secret.
+    directory_env: FLOW_SIGNING_SECRETS
+    key_location: >-
+      The files are the secrets; they lie on the volume flow-pki only, never in the database
+      and never in an environment value.
+    backup: >-
+      Not part of the restore point: flow-pki-init creates missing files again on the next
+      start.
+
+# What a backup of the platform takes of Flow (generation 13; FLO-50-A4,
+# ISB-P05, ADR 0160): every volume of the compose project, with what it
+# holds. The database, the keyring of the secret store and the certificate
+# authority (flow-pki), the file store and the outbox of the federation go
+# into every restore point; the delegation key and the local copy of the
+# erasure journal never do. deploy/tests/test_ops_stack_static.py keeps this
+# list equal to the volumes of docker-compose.yml.
+volumes:
+  - name: flow-pgdata
+    backup: include
+    reason: "database: workflows, versions, runs, schedules, connections (sealed), governance chain"
+  - name: flow-pki
+    backup: include
+    reason: "keyring of the secret store, certificate authority and keys of the services"
+  - name: flow-files
+    backup: include
+    reason: "file store of provider-files"
+  - name: flow-federation
+    backup: include
+    reason: "outbox of the federation: the signed governance events for the receiver"
+  - name: flow-block
+    backup: include
+    reason: "block protocol of the governance chain, restored together with the database"
+  - name: flow-siem
+    backup: include
+    reason: "spool of the SIEM export"
+  - name: flow-egress
+    backup: include
+    reason: "targets of flow-egress, written by flow-control"
+  - name: flow-prometheus
+    backup: exclude
+    reason: "metrics of Flow; collected again after the start"
+  - name: flow-delegation-key
+    backup: exclude
+    reason: "Vollmachten gelten nach Wiederherstellung nicht"
+  - name: papaia-erasure
+    backup: exclude
+    reason: "local copy of the erasure journal; the journal is kept at the backup target"
+
+# Maintenance actions (generation 4). Fixed arguments only.
 actions:
-  idp-setup:
-    service: flow-idp-setup
-    args: []
-    description: "Bring the realm into the state Flow needs (clients, scopes, person_id, token exchange)"
   doctor:
     service: flow-doctor
     args: []
-    description: "Check realm, providers and egress; read only"
+    description: "Check catalog entry, roles, realm scope and halt folder; read only, no credential"
   federation-key:
     service: flow-federation-key
     args: []
     description: "Print the public key of the federated governance events for the receiver"
+  # Reserved (generation 14, ADR 0160): run by papaia-ctl restore and rollback
+  # only, never by `addon run`. The journal first, then the holder's step.
+  erasure-replay:
+    service: flow-lifecycle
+    args: ["erasure-replay"]
+    description: "Apply Flow's erasure journal again after a restore"
+  post-restore:
+    service: flow-lifecycle
+    args: ["post-restore"]
+    description: "New delegation key; delegations from the restore point end, person runs halt"
 
 install_notes:
   - >-
-    Run the action idp-setup once (papaia-ctl addon run papaia-flow idp-setup), or the
-    command in README.md "Realm". It creates the client flow with private_key_jwt, the
-    scope person-id with the Keycloak user id as person_id, token exchange and the
-    downscoping policy; a mapper that fills person_id from anything else is reported.
-  - "Add the Flow host in nginx-proxy-manager using integration/infra/nginx/papaia-flow.conf."
+    The installer of the core sets Flow up without further steps: the realm sync creates
+    Flow's clients, roles and the scope aud-flow from this manifest, the core's proxy
+    serves the host of integration.nginx (papaia-ctl proxy list names it), and the action
+    doctor (papaia-ctl addon run papaia-flow doctor) checks the result without any
+    credential. No token is put on the host.
   - >-
     Set PAPAIA_FLOW_BOOTSTRAP_ADMIN to the Keycloak user id of the first administrator;
     the binding is created only while none exists.
@@ -387,6 +676,3 @@ install_notes:
     For a SIEM, set PAPAIA_FLOW_SIEM_TARGET and put CA, client certificate and key or token
     into $PAPAIA_CONFIG_DIR/addons/papaia-flow/siem/ (readable by uid 10001). The export
     leaves only through flow-egress, which opens exactly these targets (ADR 0098).
-  - >-
-    The actions read a realm administration token from
-    $PAPAIA_CONFIG_DIR/addons/papaia-flow/admin-token; delete the file afterwards.

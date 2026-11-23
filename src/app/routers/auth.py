@@ -37,6 +37,7 @@ from app.auth.session import (
     PendingLogin,
     PendingSeal,
     SessionStore,
+    expire_cookie,
     login_cookie,
 )
 from app.config import Settings
@@ -94,7 +95,7 @@ def _start(
     # A browser keeps a few sign-ins in progress (several tabs); older ones go.
     started = seal.started(request.cookies)
     for _created, name in started[: max(0, len(started) - LOGIN_PER_BROWSER + 1)]:
-        response.delete_cookie(name, path="/auth")
+        expire_cookie(response, name, "/auth", secure=request.app.state.settings.secure_cookies)
     response.set_cookie(
         login_cookie(state),
         sealed,
@@ -156,7 +157,7 @@ def _step_up_cancelled(request: Request, seal: PendingSeal, state: str) -> Respo
         return None
     session.flash[pending.cancel] = CANCELLED
     response = RedirectResponse(pending.cancel, 303)
-    response.delete_cookie(cookie, path="/auth")
+    expire_cookie(response, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
     return response
 
 
@@ -181,7 +182,9 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     if pending is None or not code:
         refused: Response = error_page(request, 400, _("Sign-in failed"), failed)
         if sealed:
-            refused.delete_cookie(cookie, path="/auth")
+            expire_cookie(
+                refused, cookie, "/auth", secure=request.app.state.settings.secure_cookies
+            )
         return refused
     try:
         tokens = await oidc.exchange_code(code, pending.verifier, pending.nonce)
@@ -206,7 +209,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
                 "someone else is not accepted; the attempt has been recorded."
             ),
         )
-        taken.delete_cookie(cookie, path="/auth")
+        expire_cookie(taken, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
         return taken
     auth_time = int(claims.get("auth_time") or 0)
     if pending.step_up_session is not None:
@@ -234,7 +237,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         session.auth_time = auth_time
         session.module_tokens.clear()
         response = RedirectResponse(pending.next, 302)
-        response.delete_cookie(cookie, path="/auth")
+        expire_cookie(response, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
         return response
 
     old = sessions.from_cookie(request.cookies.get(COOKIE))
@@ -255,7 +258,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     )
     response = RedirectResponse(pending.next, 302)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN
-    response.delete_cookie(cookie, path="/auth")
+    expire_cookie(response, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
     response.set_cookie(
         COOKIE,
         sessions.sign(session.id),
@@ -298,7 +301,7 @@ async def logout(
     )
     response = RedirectResponse(SIGNED_OUT, 303)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_OUT
-    response.delete_cookie(COOKIE, path="/")
+    expire_cookie(response, COOKIE, "/", secure=request.app.state.settings.secure_cookies)
     return response
 
 

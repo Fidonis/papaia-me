@@ -36,6 +36,7 @@ from app.core.registry import (
     DeclarationError,
     Group,
     RegistryCache,
+    RoleConflictError,
     load_registry,
     parse_field,
     parse_module,
@@ -205,6 +206,55 @@ def test_v1_and_v2_modules_are_served_side_by_side() -> None:
     assert not origin.editable
     text = next(f for f in memory.fields if f.key == "text")
     assert text.content and text.max_length == 2000  # noqa: PLR2004
+
+
+def _reachability(module: str, entry: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A declaration whose settings group claims the role `reachability`, and its entry."""
+    raw = declaration()
+    raw["module"] = module
+    raw["exposes"] = entry
+    raw["groups"][0]["role"] = "reachability"
+    return raw, me_entry(entry, f"http://{module}:8080/api/me", module)
+
+
+@pytest.mark.concept("ME-07-A2")
+def test_two_reachability_declarations_stop_the_render_naming_both_modules() -> None:
+    first, first_entry = _reachability("papaia-first", "first.me")
+    second, second_entry = _reachability("papaia-second", "second.me")
+    with pytest.raises(RoleConflictError) as caught:
+        parse_registry({"modules": [first, second]}, catalog(first_entry, second_entry))
+    message = str(caught.value)
+    assert "reachability" in message
+    assert "papaia-first" in message and "papaia-second" in message
+    assert caught.value.modules == ("papaia-first", "papaia-second")
+
+
+@pytest.mark.concept("ME-07-A2")
+def test_one_reachability_declaration_is_read() -> None:
+    first, first_entry = _reachability("papaia-first", "first.me")
+    reg = parse_registry({"modules": [first, declaration()]}, catalog(first_entry, PROBE))
+    assert [m.module for m in reg.modules] == ["papaia-first", "papaia-probe"]
+
+
+@pytest.mark.concept("ME-07-A2")
+def test_a_registry_with_two_reachability_declarations_keeps_the_last_valid_state(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    first, first_entry = _reachability("papaia-first", "first.me")
+    second, second_entry = _reachability("papaia-second", "second.me")
+    registry = tmp_path / "registry.json"
+    services = tmp_path / "services.json"
+    registry.write_text(json.dumps({"modules": [first]}), encoding="utf-8")
+    services.write_text(json.dumps(catalog_doc(first_entry, second_entry)), encoding="utf-8")
+    cache = RegistryCache(registry, services)
+    assert [m.module for m in cache.get().modules] == ["papaia-first"]
+    registry.write_text(json.dumps({"modules": [first, second]}), encoding="utf-8")
+    with caplog.at_level(logging.ERROR, logger="app.core.registry"):
+        assert [m.module for m in cache.get().modules] == ["papaia-first"]
+    assert "registry.json refused" in caplog.text
+    assert "papaia-first and papaia-second" in caplog.text
+    # Read without a last valid state, such a registry shows no module at all.
+    assert load_registry(registry, catalog(first_entry, second_entry)).modules == ()
 
 
 @pytest.mark.concept("ME-18-A4")

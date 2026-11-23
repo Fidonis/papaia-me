@@ -306,7 +306,9 @@ def test_switcher_lists_exactly_the_visible_modules(
     assert current is not None and current["href"] == "https://me.example.test/"
     brand = doc.select_one(".pk-brand a")
     assert brand["href"] == "https://me.example.test/"
-    assert brand["aria-label"] == "Musterfirma, Übersicht"
+    assert brand["aria-label"] == "Musterfirma Testinstallation, Übersicht"
+    # WCAG 2.5.3 (label in name): the accessible name starts with the visible text.
+    assert brand["aria-label"].startswith(brand.get_text(" ", strip=True) + ", ")
     assert doc.select_one("img.pk-brand-logo")["src"].startswith("/_kit/brand/logo?v=")
 
 

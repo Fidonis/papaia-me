@@ -8,6 +8,10 @@ semantic versioning.
 
 ### Changed
 
+- Kit 0.2.2 vendored (MEB-031): the brand link's accessible name starts with
+  its visible text, installation name and suffix ("Musterfirma
+  Testinstallation, Übersicht"), WCAG 2.5.3. The design check no longer
+  reports `label-content-name-mismatch` on every page.
 - Kit 0.2.1 vendored (MEB-030): description lists follow the width of their
   card, the sidebar column reaches the end of the page, the welcome step has
   no outline at rest and an unreachable card states its state before its

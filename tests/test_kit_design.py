@@ -1,4 +1,4 @@
-"""Kit 0.2.1 in Mein Bereich: version stamp, kit macros and the design gate.
+"""Kit 0.2.2 in Mein Bereich: version stamp, kit macros and the design gate.
 
 PLT-83 (A5: meta `papaia-kit` on every page), PLT-24-A2 (stamp equal to the
 bill of materials), oberfl 3.6 and 3.7. The browser run of `pk-conform
@@ -31,7 +31,7 @@ from conftest import World, sign_in
 from standins.idp import PEOPLE
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 STYLESHEET = f"/_kit/{VERSION}/css/papaia-kit.css"
 
 # One address per page of ui/pages.yaml that the stand-ins can serve to Anna.
@@ -86,7 +86,7 @@ def stamp(html: str) -> tuple[str, str]:
 # -- version stamp ----------------------------------------------------------------------
 
 
-def test_the_area_carries_kit_0_2_1() -> None:
+def test_the_area_carries_kit_0_2_2() -> None:
     assert lock_version() == VERSION
     assert web.KIT_VERSION == VERSION
     assert web.KIT_CSS == STYLESHEET

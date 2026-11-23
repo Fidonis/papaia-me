@@ -2,29 +2,35 @@
 # Design check of Mein Bereich with the kit's browser tool (PLT-83, oberfl 3.8).
 #
 # Serves the area with the stand-ins of the tests on 127.0.0.1 (tests/design_serve.py),
-# runs `pk-conform --design` of the kit on the pages of check_design.DESIGN_PAGES
+# runs `pk-conform --design` of the vendored kit on the pages of check_design.DESIGN_PAGES
 # (overview, settings, entry lists) in both themes, and lets scripts/check_design.py decide with
 # ui/design-known.yaml. Known accessibility findings come from ui/a11y-known.yaml.
+# pk-conform comes from .pk/ (scripts/design-tools.sh), the contract files it reads
+# (--kit-dir) from the installed kit wheel (papaia_kit/_data).
 #
-# Usage: scripts/design-check.sh KIT_DIR PORT REPORT
-#   KIT_DIR  checkout of the kit at the commit in kit.lock, with `npm ci` run in js/
+# Usage (from the repository root): scripts/design-check.sh PORT REPORT
 #   PORT     free port on 127.0.0.1 for the area
 #   REPORT   where the JSON report of pk-conform is written
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "usage: scripts/design-check.sh KIT_DIR PORT REPORT" >&2
+if [[ $# -ne 2 ]]; then
+  echo "usage: scripts/design-check.sh PORT REPORT" >&2
   exit 2
 fi
-kit_dir=$1
-port=$2
-report=$3
-if [[ ! -f "${kit_dir}/js/bin/pk-conform.ts" ]]; then
-  echo "design-check: ${kit_dir} is not a kit checkout" >&2
+port=$1
+report=$2
+conform=.pk/package/bin/pk-conform.ts
+if [[ ! -f "${conform}" ]]; then
+  echo "design-check: ${conform} is missing, run scripts/design-tools.sh first" >&2
   exit 2
 fi
 if ! [[ "${port}" =~ ^[0-9]{4,5}$ ]] || ((port < 1024 || port > 65535)); then
   echo "design-check: port must be between 1024 and 65535" >&2
+  exit 2
+fi
+kit_dir=$(uv run --locked python -c 'from importlib.resources import files; print(files("papaia_kit") / "_data")')
+if [[ ! -f "${kit_dir}/contract/specimen-expected.light.json" ]]; then
+  echo "design-check: the installed kit carries no contract files" >&2
   exit 2
 fi
 
@@ -54,7 +60,7 @@ while IFS= read -r page; do pages+=(--page "${page}"); done < <(
 
 # Exit 1 of pk-conform means findings; the gate below decides on them. 2 and 3 are errors.
 status=0
-node "${kit_dir}/js/bin/pk-conform.ts" --design \
+node "${conform}" --design \
   --base-url "http://127.0.0.1:${port}" "${pages[@]}" \
   --themes light,dark --lang de --storage-state "${state}" \
   --known ui/a11y-known.yaml --kit-dir "${kit_dir}" --report "${report}" || status=$?

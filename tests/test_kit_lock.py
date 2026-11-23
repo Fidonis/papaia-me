@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import io
+import json
+import tarfile
 import tomllib
+from importlib.resources import files
 from pathlib import Path
 
 import papaia_kit
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -14,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def test_kit_lock_folder_and_uv_lock_agree() -> None:
     lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
     version = lock["version"]
-    files = lock["files"]
-    assert files, "kit.lock lists no file"
+    files = [entry for entry in lock["files"] if entry["path"].endswith(".whl")]
+    assert files, "kit.lock lists no wheel"
     vendored = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "vendor").rglob("*.whl"))
     assert vendored == sorted(entry["path"] for entry in files)
 
@@ -61,3 +66,41 @@ def test_image_installs_and_labels_the_locked_kit() -> None:
     requirements = (ROOT / "docker" / "me" / "requirements.txt").read_text(encoding="utf-8")
     assert f"./{wheel['path']} \\\n    --hash=sha256:{wheel['sha256']}" in requirements
     assert "papaia-kit/0.1." not in requirements
+
+
+def test_kit_lock_names_the_npm_package_with_its_digest() -> None:
+    # pk-conform of the design check comes from `npm pack` of the kit's js/ folder at
+    # the locked commit, vendored next to the wheel (scripts/design-tools.sh).
+    lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
+    version = lock["version"]
+    vendored = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "vendor").rglob("*.tgz"))
+    (entry,) = [e for e in lock["files"] if e["path"].endswith(".tgz")]
+    assert vendored == [entry["path"]] == [f"vendor/papaia-kit/{version}/papaia-kit-{version}.tgz"]
+    data = (ROOT / entry["path"]).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == entry["sha256"]
+
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        names = set(tar.getnames())
+        manifest = tar.extractfile("package/package.json")
+        assert manifest is not None
+        package = json.loads(manifest.read())
+    assert package["name"] == "@papaia/kit"
+    assert package["version"] == version
+    assert {"package/LICENSE", "package/bin/pk-conform.ts"} <= names
+    assert all(name.startswith("package/") for name in names)
+
+    # The peers are installed in the versions the kit pins (contract/specimen.yaml).
+    contract = files("papaia_kit") / "_data" / "contract"
+    specimen = yaml.safe_load((contract / "specimen.yaml").read_text(encoding="utf-8"))
+    design = ROOT / "scripts" / "design"
+    tools = json.loads((design / "package.json").read_text(encoding="utf-8"))
+    assert tools["dependencies"] == {
+        "axe-core": specimen["tools"]["axe_core"],
+        "playwright-core": specimen["tools"]["playwright"],
+    }
+    assert package["peerDependencies"] == tools["dependencies"]
+    tools_lock = json.loads((design / "package-lock.json").read_text(encoding="utf-8"))
+    for name, pinned in tools["dependencies"].items():
+        locked = tools_lock["packages"][f"node_modules/{name}"]
+        assert locked["version"] == pinned
+        assert locked["integrity"].startswith("sha512-")

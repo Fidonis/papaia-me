@@ -76,11 +76,12 @@ jobs:
       - name: make image
         run: make image
 
-  # pk-conform --design of the vendored kit on the overview and the settings page
-  # /groups/platform in both themes (PLT-83, oberfl 3.8). The kit ships no npm
-  # package yet, so its browser tool comes from a read-only checkout of the kit at
-  # the commit in kit.lock. Findings that only the page rebuild removes are listed
-  # in ui/design-known.yaml; scripts/check_design.py decides.
+  # pk-conform --design of the vendored kit on the overview, the settings pages
+  # and the entry lists in both themes (PLT-83, oberfl 3.8). pk-conform comes from
+  # the kit's npm package vendored next to the wheel (digest in kit.lock), its
+  # contract files from the installed wheel; the job needs no repository secret
+  # (tests/test_ci_design.py). Findings that only the page rebuild removes are
+  # listed in ui/design-known.yaml; scripts/check_design.py decides.
   design:
     name: Design check (kit pk-conform --design)
     runs-on: [self-hosted, org-ci]
@@ -88,20 +89,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      - name: Kit commit from kit.lock
-        id: kit
-        run: |
-          commit="$(sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p' kit.lock)"
-          test -n "${commit}"
-          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Fidonis/papaia-kit
-          ref: ${{ steps.kit.outputs.commit }}
-          path: .kit
-          # Fine-grained token with contents:read on Fidonis/papaia-kit only.
-          token: ${{ secrets.PAPAIA_KIT_READ_TOKEN }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
@@ -114,10 +101,9 @@ jobs:
       - name: Install
         run: |
           uv sync --locked
-          npm ci --prefix .kit/js --ignore-scripts
-          node .kit/js/node_modules/playwright-core/cli.js install chromium
+          scripts/design-tools.sh
       - name: pk-conform --design
-        run: scripts/design-check.sh .kit 65460 "${RUNNER_TEMP}/design-report.json"
+        run: scripts/design-check.sh 65460 "${RUNNER_TEMP}/design-report.json"
 
   secrets:
     name: Secret scan (full history)

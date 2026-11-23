@@ -42,6 +42,10 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | gitleaks | MIT | Secret scan in CI; release binary pinned by version and sha256 in the workflow |
 | cosign | Apache-2.0 | Signs and verifies the image in the release workflow; release 2.4.1 installed by the pinned installer action |
 | osv-scanner | Apache-2.0 | Vulnerability scan of `uv.lock` in CI; release binary pinned by version and sha256 |
+| @papaia/kit (npm package, 0.2.2) | Apache-2.0 | `pk-conform` of the design check (`make design`, CI job `design`); `npm pack` of the kit at the commit in `kit.lock`, vendored next to the wheel with its sha256 there, kit license inside; excluded from the image |
+| playwright-core | Apache-2.0 | Browser driver of `pk-conform`; 1.65.1 as the kit pins it, locked with its integrity in `scripts/design/package-lock.json` |
+| axe-core | MPL-2.0 (unmodified) | Accessibility rules run by `pk-conform`; 4.14.1 as the kit pins it, locked like playwright-core |
+| Chromium | BSD-3-Clause and others | Browser build of playwright-core 1.65.1, downloaded by `scripts/design-tools.sh` for the design check only |
 
 ## Container images
 

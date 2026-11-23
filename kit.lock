@@ -6,6 +6,14 @@
 # of kit <version> at the commit below. tests/test_kit_lock.py checks that this
 # file, the folder and uv.lock agree. Check by hand with:
 #   shasum -a 256 vendor/papaia-kit/0.2.2/papaia_kit-0.2.2-py3-none-any.whl
+#
+# The npm package next to it carries the kit's browser tools (pk-conform) for the
+# design check (scripts/design-tools.sh checks its digest before unpacking). It is
+# `npm pack` (npm 11.19.0) of the kit's js/ folder at the same commit, with the
+# kit's LICENSE copied into js/ first:
+#   git archive <commit> js LICENSE | tar -x -C <dir>
+#   cp <dir>/LICENSE <dir>/js/ && (cd <dir>/js && npm pack)
+#   shasum -a 256 vendor/papaia-kit/0.2.2/papaia-kit-0.2.2.tgz
 
 version = "0.2.2"
 commit = "f45bf964422eecaa42f17c3bf2603f5099b747e2"
@@ -14,3 +22,7 @@ source_date_epoch = 1795392036
 [[files]]
 path = "vendor/papaia-kit/0.2.2/papaia_kit-0.2.2-py3-none-any.whl"
 sha256 = "9e54c6db9d7ec8bcef5e9e5548e9cde81ecda40065677dae351875bcb575a250"
+
+[[files]]
+path = "vendor/papaia-kit/0.2.2/papaia-kit-0.2.2.tgz"
+sha256 = "e91a2dd05a11b138c0328badb325f7ae0ab5a72791aeeac89e3dd4bb67330862"

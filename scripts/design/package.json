@@ -1,0 +1,11 @@
+{
+  "name": "papaia-me-design-check",
+  "version": "0.0.0",
+  "description": "Browser tools of the design check, in the versions the kit pins in contract/specimen.yaml.",
+  "license": "Apache-2.0",
+  "private": true,
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.65.1"
+  }
+}

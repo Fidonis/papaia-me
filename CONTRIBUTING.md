@@ -6,7 +6,9 @@ below.
 1. Create a branch with a prefix (`feat/`, `fix/`, `docs/`, `chore/`, `ci/`,
    `refactor/`, `test/`).
 2. Write the test first, then the change.
-3. Run `make lint test`; both must be green.
+3. Run `make lint test`; both must be green. A change of a page also needs
+   `make design` green (needs Node 22 or later; it installs the kit's vendored
+   browser tool into `.pk/`, no credential needed).
 4. Commit with Conventional Commits in English and sign off every commit
    (`git commit -s`, Developer Certificate of Origin 1.1).
 5. A new dependency needs an entry in

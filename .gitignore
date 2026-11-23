@@ -16,8 +16,9 @@ htmlcov/
 node_modules/
 
 # --- Design check (make design, CI job design) ----------------------------
-# Kit checkout of the CI job and the report of pk-conform --design.
-.kit/
+# Unpacked kit package with its peers (scripts/design-tools.sh) and the
+# report of pk-conform --design.
+.pk/
 design-report.json
 
 # --- Secrets and local configuration -------------------------------------

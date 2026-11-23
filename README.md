@@ -504,15 +504,18 @@ target gaps, primary actions, line length, reflow and axe) runs on the
 overview, "Meine Daten" (`/data`), the search, the help, the settings pages
 `/groups/platform` and `/notifications` and the entry lists `/delegations` and
 `/integrations` in both themes at 1440, 390
-and 320 px. `make design KIT=<kit checkout>` serves the area with the
-stand-ins of the tests on `127.0.0.1` (`tests/design_serve.py`, Anna signed in),
-runs the kit's tool from a checkout of the kit at the commit in `kit.lock`
-(with `npm ci` in its `js/` folder and a Chromium for `playwright-core`) and
-lets `scripts/check_design.py` decide: a design finding passes only when
-`ui/design-known.yaml` lists it with the ticket of the page rebuild that
-removes it, and an entry that matches nothing fails as stale. CI runs the
-same check in the job `design`; it reads the kit with the repository secret
-`PAPAIA_KIT_READ_TOKEN` (read access to the kit repository only).
+and 320 px. `make design` installs the kit's tool into `.pk/`
+(`scripts/design-tools.sh`: the kit's npm package vendored next to the wheel,
+checked against its SHA-256 in `kit.lock`, with `playwright-core` and
+`axe-core` in the versions the kit pins, locked in
+`scripts/design/package-lock.json`, and a Chromium for `playwright-core`),
+serves the area with the stand-ins of the tests on `127.0.0.1`
+(`tests/design_serve.py`, Anna signed in), runs `pk-conform --design` with the
+contract files of the installed kit wheel and lets `scripts/check_design.py`
+decide: a design finding passes only when `ui/design-known.yaml` lists it with
+the ticket of the page rebuild that removes it, and an entry that matches
+nothing fails as stale. CI runs the same check in the job `design`, which
+needs no repository secret.
 
 Pages render with the kit's Jinja2 macros available
 (`{% import "pk/components.html" as pk with context %}`,

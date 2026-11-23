@@ -177,10 +177,33 @@ def test_design_known_list_is_well_formed() -> None:
         assert entry.ticket in {"MEB-028", "MEB-029"}, entry.ticket
 
 
+def listed(path: str) -> str | None:
+    """The path of ui/pages.yaml that `path` is an address of (`{name}`: one segment)."""
+    for template in sorted(page_paths()):
+        entry = check_design.KnownEntry("font", template, "MEB-038", "a page of the list")
+        if entry.matches("font", path):
+            return template
+    return None
+
+
 def test_design_pages_are_pages_of_the_list() -> None:
-    assert set(check_design.DESIGN_PAGES) <= page_paths()
+    pages = check_design.DESIGN_PAGES + check_design.DIALOG_PAGES
+    assert all(listed(p) for p in pages), pages
     assert "/" in check_design.DESIGN_PAGES
     assert any(p.startswith("/groups/") or p.startswith("/m/") for p in check_design.DESIGN_PAGES)
+
+
+def test_design_pages_cover_the_lists_with_data_and_their_dialogs() -> None:
+    """Memory, reminders, connections and delegations with data, and the delete,
+    call-off and revoke dialogs (ME-R11): the pages the design run reviews."""
+    assert {"/memory", "/reminders", "/integrations", "/delegations"} <= set(
+        check_design.DESIGN_PAGES
+    )
+    assert {listed(p) for p in check_design.DIALOG_PAGES} == {
+        "/memory/{entry_id}/delete",
+        "/reminders/{reminder_id}/cancel",
+        "/delegations/{module}/{delegation}/{purpose}/revoke",
+    }
 
 
 GOOD = """\
@@ -424,5 +447,54 @@ def test_design_serve_shows_a_drawn_logo_and_demo_data(tmp_path: Path) -> None:
             page = c.get("/delegations").text
             assert "Postfach-Import" in page
             assert "Flow handelt nicht in Ihrem Namen." in page
+    finally:
+        PEOPLE["anna"].roles = ()
+
+
+def _signed_in(app: Any, world: World, port: int) -> TestClient:
+    client = TestClient(app, base_url=f"http://127.0.0.1:{port}", follow_redirects=False)
+    client.__enter__()
+    sign_in(client, world.idp, "anna")
+    return client
+
+
+def test_design_serve_shows_memory_reminders_connections_and_delegations_with_data(
+    tmp_path: Path,
+) -> None:
+    """Every list of ME-03..06, ME-12, ME-14 and ME-48 has entries in the design run,
+    and every dialog address of check_design.DESIGN_PAGES opens its dialog."""
+    try:
+        app, world = design_serve.build(tmp_path, 65462)
+        c = _signed_in(app, world, 65462)
+        try:
+            memory = BeautifulSoup(c.get("/memory").text, "html.parser")
+            assert len(memory.select("main [data-entry]")) >= 3  # noqa: PLR2004
+            reminders = BeautifulSoup(c.get("/reminders").text, "html.parser")
+            assert len(reminders.select("main [data-reminder]")) >= 3  # noqa: PLR2004
+            integrations = BeautifulSoup(c.get("/integrations").text, "html.parser")
+            found = integrations.select("li[data-me-connection]")
+            assert len(found) >= 2  # noqa: PLR2004
+            assert all("Verbunden" in card.get_text() for card in found)
+            delegations = c.get("/delegations").text
+            assert "nicht erreichbar" not in delegations
+            doc = BeautifulSoup(delegations, "html.parser")
+            revokes = {str(a["href"]) for a in doc.select("main a[href$='/revoke']")}
+            assert {r.split("/")[2] for r in revokes} == {"flow", "papaia-assist"}
+            for path in check_design.DIALOG_PAGES:
+                r = c.get(path)
+                assert r.status_code == 200, path
+                page = BeautifulSoup(r.text, "html.parser")
+                # The dialog of pattern 4 or 5: "Abbrechen" has the focus, the action follows.
+                cancel = page.select_one("main button[autofocus]")
+                assert cancel is not None and cancel.get_text(strip=True) == "Abbrechen", path
+                assert len(page.select("main button[type=submit]")) >= 2, path  # noqa: PLR2004
+            # The overview names every module as its tile does and has no self tile.
+            home = BeautifulSoup(c.get("/").text, "html.parser")
+            names = [n.get_text(" ", strip=True) for n in home.select(".pk-tile-name")]
+            assert "Mein Bereich" not in names
+            assert "Öffnet" not in home.get_text()
+            assert "keine Beschreibung" not in home.get_text()
+        finally:
+            c.__exit__(None, None, None)
     finally:
         PEOPLE["anna"].roles = ()

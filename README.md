@@ -61,7 +61,12 @@ module only.
    from; language and appearance are written to `prefs` (item 6). Signing out
    ends on `/_kit/signed-out`. The overview lists one tile
    per module of the catalog the person may open, greys the running ones she
-   may not (with the installation's contact) and shows "Meine Aufgaben": the
+   may not (with the installation's contact); Mein Bereich itself has no tile.
+   A tile's sentence is the catalog's summary of the surface, else the
+   description of its entry. Every page names a module by the title of its
+   surface in the catalog (the provider of the surface is the declaration's
+   `module` or `papaia-<module>`); only a module without a surface keeps the
+   title of its declaration. The overview also shows "Meine Aufgaben": the
    list and the count of the kit's task collector (`papaia_kit.tasks.collect`,
    one exchanged token per source, CA `papaia-tasks.pem` in the module CA
    folder), with a hint line for a source that does not answer. `/help`
@@ -551,9 +556,12 @@ empty.
 The design check of the kit (`pk-conform --design`: fonts, spacing scale,
 target gaps, primary actions, line length, reflow and axe) runs on the
 overview, "Meine Daten" (`/data`), the search, the help, the settings pages
-`/groups/platform` and `/notifications` and the entry lists `/delegations` and
-`/integrations` in both themes at 1440, 390
-and 320 px. `make design` installs the kit's tool into `.pk/`
+`/groups/platform` and `/notifications`, and the entry lists `/memory`,
+`/reminders`, `/delegations` and `/integrations` with data, together with the
+dialogs to delete a memory entry, call off a reminder and revoke a delegation,
+in both themes at 1440, 390
+and 320 px. The design server gives Anna memory entries, reminders, two
+connections and a delegation at Flow and at the assistant (synthetic). `make design` installs the kit's tool into `.pk/`
 (`scripts/design-tools.sh`: the kit's npm package vendored next to the wheel,
 checked against its SHA-256 in `kit.lock`, with `playwright-core` and
 `axe-core` in the versions the kit pins, locked in

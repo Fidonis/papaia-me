@@ -72,7 +72,6 @@ def test_modules_are_kit_tiles_with_symbol_purpose_and_lock(
         "Chat (öffnet in neuem Tab)",
         "Flow",
         "Assistant",
-        "Mein Bereich",
         "Studio",
         "Data",
     ]
@@ -148,7 +147,7 @@ def test_groups_are_cards_in_a_grid_in_the_fixed_order(
     assert "Benachrichtigungen" in titles and "Dokumente" in titles
     by_title = {c.select_one("h3").get_text(strip=True): c for c in cards}
     notify = by_title["Benachrichtigungen"]
-    assert notify.select_one(".pk-card-foot").get_text(strip=True) == "Abläufe"
+    assert notify.select_one(".pk-card-foot").get_text(strip=True) == "Flow"
     action = notify.select_one(".pk-card-head a.pk-btn")
     assert action.get_text(strip=True) == "Ändern"
     assert action["href"] == "/m/flow/notifications"
@@ -183,12 +182,10 @@ def test_an_unreachable_module_is_an_unavailable_card_within_five_seconds(
             "pk-card-status",
             "pk-card-body",
         ]
-    # The group pages stay reachable as plain links, recognisable as links.
-    links = cards["Dokumente"].select(".pk-card-body ul > li > a")
-    assert [(a.get_text(strip=True), a["href"]) for a in links] == [
-        ("Posteingang", "/m/docs/inbox")
-    ]
-    assert not cards["Dokumente"].select(".pk-list")
+    # The group pages stay reachable through the card's one action (notice pattern).
+    action = cards["Dokumente"].select_one(".pk-card-head a.pk-btn")
+    assert (action.get_text(strip=True), action["href"]) == ("Ansehen", "/groups/docs")
+    assert not cards["Dokumente"].select(".pk-card-body ul, .pk-list")
     del world.net.delay["assist-api"]
 
 

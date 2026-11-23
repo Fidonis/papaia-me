@@ -93,7 +93,8 @@ TASKS = [
 def surface(sid: str, title: str, order: int, roles: list[str], **extra: Any) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "id": sid,
-        "provider": f"papaia-{sid}",
+        # The assistant's surface `assistant` belongs to the add-on papaia-assist.
+        "provider": "papaia-assist" if sid == "assistant" else f"papaia-{sid}",
         "version": "1.0.0",
         "kind": "ui",
         "title": {"de": title, "en": title},
@@ -321,7 +322,7 @@ def test_navigation_follows_the_frame(client: TestClient, world: World, platform
     assert rows[0] == ("Übersicht", "/")
     assert ("Meine Daten", "/data") in rows
     assert ("Suchen", "/search") in rows
-    assert ("Abläufe: Benachrichtigungen", "/m/flow/notifications") in rows
+    assert ("Flow: Benachrichtigungen", "/m/flow/notifications") in rows
     assert [a["href"] for a in nav.select('a[aria-current="page"]')] == ["/data"]
     account = [li.get_text(" ", strip=True) for li in doc.select("details.pk-account > ul > li")]
     assert [a.split(" ")[0] for a in account] == ["Sprache", "Mein", "Hilfe", "Abmelden"]
@@ -349,7 +350,8 @@ def test_overview_shows_a_tile_per_visible_module_and_greys_the_others(
     tiles = {
         next(t.select_one("h3").stripped_strings): t for t in modules.select("li[data-me-tile]")
     }
-    assert list(tiles) == ["Chat", "Flow", "Assistant", "Mein Bereich", "Studio", "Data"]
+    # Mein Bereich is the page itself and has no tile of its own.
+    assert list(tiles) == ["Chat", "Flow", "Assistant", "Studio", "Data"]
     flow = tiles["Flow"]
     assert flow["data-me-tile"] == "open"
     assert flow.select_one("a")["href"] == "https://flow.example.test/"

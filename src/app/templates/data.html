@@ -56,7 +56,8 @@
 {% if not_connected %}
 {% call pk.list(_("Without single view")) %}
 {% for n in not_connected %}
-{{ pk.list_row((t(n.title) | shown) ~ ((": " ~ (t(n.hint) | shown)) if n.hint else ""), symbol="lock", meta=way) }}
+{#- "<service> – <data>" as the row, the way to the data as its own sentence. -#}
+{{ pk.list_row((t(n.title) | shown) ~ ((" – " ~ (t(n.hint) | shown)) if n.hint else ""), symbol="lock", meta=way) }}
 {% endfor %}
 {% endcall %}
 {% else %}

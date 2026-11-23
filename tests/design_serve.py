@@ -27,16 +27,43 @@ from typing import Any
 
 import httpx
 import uvicorn
+import yaml
 from fastapi import FastAPI
 from papaia_kit.catalog import content_hash
+from test_connections import DOCS_WRITE, PAPERLESS, QDRANT, TEAM_READ
+from test_contract_v2 import declaration, me_entry
+from test_memory import MEMORY_GROUP, THREE
+from test_reminders import REMINDERS_GROUP, annas
 from test_shell_pages import ANNA_ROLES, tasks_app, write_catalog
 
 from app.main import create_app
-from conftest import World, make_settings, make_world
+from conftest import FIXTURES, World, make_settings, make_world
+from standins.assistant import MODULE, AssistantModule
 from standins.idp import PEOPLE
+from standins.mcp import StandInMcp
+from standins.memory import BASE, Entry
 
 HOST = "127.0.0.1"
 PERSON = "anna"
+# The assistant's module API of contract version 2 (memory, reminders, settings).
+ASSIST_HOST = "assist-me"
+ASSIST_ADDRESS = f"http://{ASSIST_HOST}:8080{BASE}"
+# Delegations Anna gave Flow and the assistant (synthetic ids of the stand-ins).
+FLOW_DELEGATION = "flow-anna-1"
+ASSIST_DELEGATION = "assist-anna-1"
+GRANTED = "2026-11-01T08:00:00+00:00"
+LAST_USE = "2026-11-20T09:30:00+00:00"
+ASSISTANT_SUMMARY = {
+    "de": "Mails sortieren, Termine finden und Zusagen im Blick behalten.",
+    "en": "Sort mail, find slots and keep track of commitments.",
+}
+ASSISTANT_SETTINGS = {
+    "name": "Fido",
+    "proactivity": 2,
+    "topics": ["mail"],
+    "focus_time": None,
+    "holiday": None,
+}
 
 
 def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
@@ -57,17 +84,103 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
             "fields": {"delegate": "p-ben", "folder": "sales", "until": "2026-12-23"},
         }
     ]
-    world.assist.set(
-        anna,
-        "assistant",
-        {"name": "Fido", "proactivity": 2, "topics": ["mail"], "focus_time": None, "holiday": None},
-    )
+    world.flow.held = {
+        anna: [
+            {
+                "id": FLOW_DELEGATION,
+                "purposes": ["flow.run"],
+                "granted_at": GRANTED,
+                "last_redeemed_at": LAST_USE,
+                "state": "active",
+            }
+        ]
+    }
+    world.net.add("flow-api", world.flow.app())
+    assistant = AssistantModule(world.idp, MODULE, ASSISTANT_SETTINGS)
+    assistant.rest.set(anna, "assistant", {**ASSISTANT_SETTINGS, "proactivity": 3})
+    assistant.memory.entries[anna] = [Entry(**vars(e)) for e in THREE]
+    assistant.reminders.reminders[anna] = annas()
+    assistant.held[anna] = [
+        {
+            "id": ASSIST_DELEGATION,
+            "purposes": ["assist.event", "assist.tools"],
+            "granted_at": GRANTED,
+            "last_redeemed_at": None,
+        }
+    ]
+    world.net.add(ASSIST_HOST, assistant.app())
+    write_registry(world.config_dir)
+    for host, audience, scopes in (
+        ("paperless-mcp", "mcp-paperless", DOCS_WRITE),
+        ("qdrant-mcp", "mcp-qdrant", TEAM_READ),
+    ):
+        world.net.add(host, StandInMcp(world.idp, audience, {anna: scopes}).app())
     world.net.add("flow-tasks", tasks_app([]))
     world.net.down.add("data-tasks")
     services = write_catalog(world.config_dir)
     add_service_system(services)
+    add_entries(services, me_entry("assist.me", ASSIST_ADDRESS, MODULE), PAPERLESS, QDRANT)
+    describe(services, "assistant", ASSISTANT_SUMMARY)
     world.settings = make_settings(world.config_dir, public_url=f"http://{HOST}:{port}")
     return create_app(world.settings, transport=world.net), world
+
+
+def assistant_declaration() -> dict[str, Any]:
+    """The assistant's declaration of contract version 2: its settings, the memory
+    and the reminders, at the catalog entry `assist.me` (synthetic, like the rest)."""
+    fixture = yaml.safe_load((FIXTURES / "registry.yaml").read_text(encoding="utf-8"))
+    v1 = next(m for m in fixture["modules"] if m["module"] == "assist")
+    settings = json.loads(json.dumps(v1["groups"][0]))
+    for f in settings["settings"]:
+        if "pattern" in f:
+            f["pattern"] = "^" + f["pattern"] + "$"
+    raw = declaration()
+    raw["module"] = MODULE
+    raw["exposes"] = "assist.me"
+    raw["title"] = {"de": "Assistant", "en": "Assistant"}
+    raw["groups"] = [
+        settings,
+        json.loads(json.dumps(MEMORY_GROUP)),
+        json.loads(json.dumps(REMINDERS_GROUP)),
+    ]
+    raw["data"] = {
+        "summary": f"{BASE}/data/summary",
+        "export": f"{BASE}/data/export",
+        "erasure": "self",
+        "categories": [
+            {"id": "memory", "erasure": "self", "erasure_endpoint": f"{BASE}/data/memory/erase"}
+        ],
+    }
+    return raw
+
+
+def write_registry(config_dir: Path) -> None:
+    """The registry of the tests with the assistant as one module of contract version 2."""
+    path = config_dir / "personal-settings" / "registry.yaml"
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["modules"] = [
+        assistant_declaration() if m["module"] == "assist" else m for m in doc["modules"]
+    ]
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def describe(path: Path, surface: str, summary: dict[str, str]) -> None:
+    """The catalog's sentence for a surface, as the module declares it (`ui[].summary`)."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for entry in doc["services"]:
+        for ui in entry.get("ui", []):
+            if ui["id"] == surface:
+                ui["summary"] = summary
+                entry.pop("content_hash")
+                entry["content_hash"] = content_hash(entry)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def add_entries(path: Path, *entries: dict[str, Any]) -> None:
+    """Further catalog entries: the assistant's `me` entry and two connections."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["services"].extend(entries)
+    path.write_text(json.dumps(doc), encoding="utf-8")
 
 
 def add_service_system(path: Path) -> None:

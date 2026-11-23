@@ -52,7 +52,8 @@ CHECKS = frozenset(
     }
 )
 # The overview, "Meine Daten", the search, the help, the settings pages and the entry
-# lists of ui/pages.yaml that need no path parameter (MEB-027, MEB-028, MEB-029).
+# lists of ui/pages.yaml that need no path parameter (MEB-027, MEB-028, MEB-029); the
+# design server fills the lists with data (MEB-038).
 DESIGN_PAGES = (
     "/",
     "/data",
@@ -60,8 +61,20 @@ DESIGN_PAGES = (
     "/help",
     "/groups/platform",
     "/notifications",
+    "/memory",
+    "/reminders",
     "/delegations",
     "/integrations",
+)
+# The dialogs to delete a memory entry, call off a reminder and revoke a delegation,
+# with the ids of the design server's stand-ins (tests/design_serve.py). Without
+# script they are pages with the dialog already open; pk-conform 0.2.2 opens the
+# first dialog of a page with showModal() and stops on one that is open, so these
+# are reviewed in the screenshots of the pull request, not in this gate.
+DIALOG_PAGES = (
+    "/memory/11/delete",
+    "/reminders/r1/cancel",
+    "/delegations/flow/flow-anna-1/flow.run/revoke",
 )
 
 _FIELDS: dict[str, re.Pattern[str]] = {

@@ -144,7 +144,7 @@ modules:
 not_connected:
   - id: chat
     title: {de: "Chat-Oberfläche", en: "Chat interface"}
-    hint: {de: "Gespräche: Auskunft über die Datenschutzbeauftragten.", en: "Conversations: ask the data protection officer."}
+    hint: {de: "Gespräche", en: "Conversations"}
   - id: identity
     title: {de: "Anmeldedienst", en: "Sign-in service"}
-    hint: {de: "Name, Passwort, Sitzungen: in der Kontoverwaltung.", en: "Name, password, sessions: in the account console."}
+    hint: {de: "Name, Passwort, Sitzungen", en: "Name, password, sessions"}

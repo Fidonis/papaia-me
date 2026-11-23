@@ -50,7 +50,7 @@ def surface(sid: str, targets: dict[str, Any], title: str | None = None) -> dict
         "ui": [
             {
                 "id": sid,
-                "title": {"de": sid, "en": sid},
+                "title": {"de": title or sid, "en": title or sid},
                 "icon": sid,
                 "order": 10,
                 "public_url": f"https://{sid}.example.test/",
@@ -102,7 +102,7 @@ def write_catalog(
         "delegations": {"idle_days": idle_days, "max_days": max_days},
         "services": [
             surface("flow", {"delegation": {"pattern": "/delegation"}}, title="Flow"),
-            surface("assistant", {"delegation": {"pattern": "/delegation"}}),
+            surface("assistant", {"delegation": {"pattern": "/delegation"}}, title="Assistant"),
             surface("me", {"delegations": {"pattern": "/delegations"}}),
             *extra,
         ],
@@ -186,7 +186,7 @@ def test_the_page_lists_each_purpose_per_module_with_grant_last_use_and_end(
     page = doc(client)
     assert text_at(page, "h2#delegations-heading") == "Vollmachten"
     modules = [h.get_text(strip=True) for h in page.select("section[data-me-holder] h3")]
-    assert modules == ["Abläufe", "Assistant"]
+    assert modules == ["Flow", "Assistant"]
     shown = rows(page)
     assert len(shown) == 3  # noqa: PLR2004 - one row per purpose
     flow, event, tools = shown
@@ -302,7 +302,7 @@ def test_a_holder_answer_with_unhashable_purposes_leaves_the_other_holder_workin
     held.net.add("assist-api", held.assist.app())
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistant": "ok"}
+    assert states == {"Flow": "ok", "Assistant": "ok"}
     assert len(rows(page)) == 1
     assert doc(client, FLOW_GRANT).select_one("dialog") is not None
     token = csrf(client, FLOW_GRANT)
@@ -323,7 +323,7 @@ def test_an_unexpected_parse_error_marks_only_that_holder_invalid(
     monkeypatch.setattr("app.core.modules.parse_grants", parse)
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistant": "invalid"}
+    assert states == {"Flow": "ok", "Assistant": "invalid"}
     assert len(rows(page)) == 1
 
 
@@ -347,7 +347,7 @@ def test_a_holder_that_is_down_is_named_and_the_other_still_shows(
     held.net.down.add("assist-api")
     page = doc(client)
     states = {text_at(s, "h3"): s["data-me-holder"] for s in page.select("section[data-me-holder]")}
-    assert states == {"Abläufe": "ok", "Assistant": "unreachable"}
+    assert states == {"Flow": "ok", "Assistant": "unreachable"}
     assert len(rows(page)) == 1
 
 
@@ -356,7 +356,7 @@ def test_a_holder_that_refuses_the_person_is_not_shown(client: TestClient, held:
     held.assist.forbidden = True
     page = doc(client)
     modules = [h.get_text(strip=True) for h in page.select("section[data-me-holder] h3")]
-    assert modules == ["Abläufe"]
+    assert modules == ["Flow"]
 
 
 # -- granting and renewing at the holder -----------------------------------------------
@@ -389,7 +389,7 @@ def test_revoking_asks_first_and_sends_nothing_before_the_confirmation(
     dialog = page.select_one("dialog")
     assert dialog is not None
     title = text_at(dialog, "h2")
-    assert title == "Vollmacht ‚Schritte Ihrer Abläufe ausführen‘ für Abläufe entziehen?"
+    assert title == "Vollmacht ‚Schritte Ihrer Abläufe ausführen‘ für Flow entziehen?"
     assert "Ihre Abläufe halten beim nächsten Schritt an, der in Ihrem Namen läuft." in (
         dialog.get_text(" ")
     )

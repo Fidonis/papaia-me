@@ -19,7 +19,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
-from papaia_kit.catalog import Catalog, visible_modules
+from papaia_kit.catalog import Catalog, Surface, visible_modules
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.ui.glossary import load_glossary
 from papaia_kit.ui.macros import symbol_names
@@ -262,8 +262,20 @@ def welcome_step(
 
 
 # Surfaces of the catalog that are modules for the person (glossary "Modul",
-# plus Chat); the manager is a tool of the administration, not a tile.
-TILE_SURFACES = ("chat", "studio", "data", "flow", "assistant", "me")
+# plus Chat); the manager is a tool of the administration, not a tile, and
+# Mein Bereich is the page itself, so it has no tile here.
+TILE_SURFACES = ("chat", "studio", "data", "flow", "assistant")
+
+
+def tile_purpose(catalog: Catalog, s: Surface, lang: str) -> str | None:
+    """What the module is for, from the catalog: the surface's summary, else the
+    description of its entry; None when the catalog has neither."""
+    summary = (s.data.get("summary") or {}).get(lang)
+    if summary:
+        return str(summary)
+    entry = catalog.entry(s.entry_id)
+    description = ((entry.data.get("description") or {}) if entry else {}).get(lang)
+    return str(description) if description else None
 
 
 def module_tiles(
@@ -286,7 +298,7 @@ def module_tiles(
         if s.id not in TILE_SURFACES:
             continue
         name = shown(s.title[lang])
-        purpose = (s.data.get("summary") or {}).get(lang)
+        purpose = tile_purpose(catalog, s, lang)
         example = (s.data.get("example") or {}).get(lang)
         tiles.append(
             {
@@ -295,7 +307,9 @@ def module_tiles(
                 "symbol": s.icon if s.icon in symbols else "go",
                 "href": s.public_url,
                 "new_tab": s.opens_in == "new_tab",
-                "purpose": shown(purpose) if purpose else _("Opens %(module)s.") % {"module": name},
+                "purpose": shown(purpose)
+                if purpose
+                else _("No description is provided for this module."),
                 "example": shown(example) if example else None,
             }
         )

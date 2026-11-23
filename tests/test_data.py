@@ -111,8 +111,8 @@ def test_services_without_overview_are_named_with_the_way_to_information(
     section = _near(page, "Ohne Einzelanzeige", "section", parent=True)
     items = [" ".join(li.get_text(" ").split()) for li in section.select("li")]
     assert len(items) == 2
-    assert items[0].startswith("Chat-Oberfläche: Gespräche")
-    assert items[1].startswith("Anmeldedienst: Name, Passwort, Sitzungen")
+    assert items[0].startswith("Chat-Oberfläche – Gespräche")
+    assert items[1].startswith("Anmeldedienst – Name, Passwort, Sitzungen")
     for text in items:
         assert text.endswith(
             "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über "

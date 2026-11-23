@@ -47,18 +47,14 @@
 {% endcall %}
 {% endfor %}
 {% else %}
-{% call pk.card(module_title, "tile-" ~ tile.module.module, unavailable=tile.state in ("unreachable", "invalid")) %}
+{#- The kit's notice pattern: the state line of the card, its consequence as one
+    paragraph and the way on as the card's one action, to the module's groups. -#}
+{% call pk.card(module_title, "tile-" ~ tile.module.module, action={"label": _("View"), "href": "/groups/" ~ tile.module.module}, unavailable=tile.state in ("unreachable", "invalid")) %}
 {% if tile.state in ("unreachable", "invalid") %}
 <p>{{ tile.consequence }}</p>
 {% else %}
 {{ pk.alert(_("This module uses a contract version that is not supported here."), tone="warning") }}
 {% endif %}
-{#- The group pages stay reachable; plain links, so they read as links. -#}
-<ul>
-{% for g in tile.groups %}
-<li><a href="{{ g.href }}">{{ t(g.view.group.title) | shown }}</a></li>
-{% endfor %}
-</ul>
 {% endcall %}
 {% endif %}
 {% endfor %}

@@ -650,6 +650,46 @@ def parse_module(raw: object, catalog: Catalog | None = None) -> Module:
 REGISTRY_FORMAT = 1
 
 
+def catalog_title(
+    catalog: Catalog | None, name: str, exposes: str | None = None, surface: str | None = None
+) -> dict[str, str] | None:
+    """The display name of a module in the catalog: the title of its first surface.
+
+    A surface belongs to the module when its entry's provider is the module's
+    add-on name: the declaration's `module`, or `papaia-<module>` for a platform
+    module declared by its short name (kit `contract/conformance.md`, module
+    name), or the provider of the `me` entry it exposes. `surface` also accepts
+    a surface of that id (services without a single view are named by it). The
+    switcher, the tiles and every page then use the same name (ME-40, E-14).
+    """
+    if catalog is None:
+        return None
+    providers = {name, f"papaia-{name.removeprefix('papaia-')}"}
+    entry = catalog.entry(exposes) if exposes else None
+    if entry is not None and not entry.provider.startswith("core:"):
+        providers.add(entry.provider)
+    for s in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
+        owner = catalog.entry(s.entry_id)
+        if s.id == surface or (owner is not None and owner.provider in providers):
+            return {"de": s.title["de"], "en": s.title["en"]}
+    return None
+
+
+def with_catalog_titles(registry: Registry, catalog: Catalog | None) -> Registry:
+    """`registry` with each module and service named as the catalog names it."""
+    if catalog is None:
+        return registry
+    modules = tuple(
+        replace(m, title=catalog_title(catalog, m.module, m.exposes) or m.title)
+        for m in registry.modules
+    )
+    others = tuple(
+        replace(n, title=catalog_title(catalog, n.id, surface=n.id) or n.title)
+        for n in registry.not_connected
+    )
+    return replace(registry, modules=modules, not_connected=others)
+
+
 def parse_registry(
     raw: object, catalog: Catalog | None = None, source: str = "registry"
 ) -> Registry:
@@ -703,7 +743,7 @@ def parse_registry(
             )
         except DeclarationError as exc:
             log.warning("%s: not_connected entry left out: %s", source, exc)
-    return Registry(tuple(modules), tuple(others), tuple(rejected))
+    return with_catalog_titles(Registry(tuple(modules), tuple(others), tuple(rejected)), catalog)
 
 
 def _read(path: Path, catalog: Catalog | None) -> Registry | None:

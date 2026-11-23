@@ -288,6 +288,12 @@
         "default": "de"
       },
       {
+        "name": "PREFS_DISABLED_CHANNELS",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
         "name": "SSL_CERT_FILE",
         "required": false,
         "format": "path",

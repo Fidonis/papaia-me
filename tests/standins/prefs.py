@@ -1,12 +1,14 @@
 """A stand-in of the preference store `prefs` for the area's tests (D-02).
 
-It answers `GET` and `PUT /api/v1/preferences/me` the way the service does and
-keeps records in memory. The person comes from the token's `sub` only; the
-token must carry the audience `papaia-prefs` alone and an `azp` released for
-it. A write needs a strong `If-Match` and a stale one gives 412. Every change is
-checked with the store's own rules (`prefs.model`), so a value the area sends
-is accepted or refused exactly as the store would. The real service with its
-check chain, database and audit is tested in tests/test_prefs.py.
+It answers `GET` and `PUT /api/v1/preferences/me` and `GET /api/v1/channels`
+the way the service does and keeps records in memory. The person comes from
+the token's `sub` only; the token must carry the audience `papaia-prefs`
+alone and an `azp` released for it. A write needs a strong `If-Match` and a
+stale one gives 412. Every change is checked with the store's own rules
+(`prefs.model`), so a value the area sends is accepted or refused exactly as
+the store would, including a newly chosen channel the operator switched off
+(`disabled`, ME-07-A7). The real service with its check chain, database and
+audit is tested in tests/test_prefs.py.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from prefs import model
 from standins.idp import IdP
 
 ME = "/api/v1/preferences/me"
+CHANNELS = "/api/v1/channels"
 AUDIENCE = "papaia-prefs"
 
 
@@ -44,6 +47,8 @@ class StandInPrefs:
     fail_next: int | None = None
     # Answer every request with this status instead (a broken service).
     fail_with: int | None = None
+    # Channels the operator switched off (`PREFS_DISABLED_CHANNELS`).
+    disabled: frozenset[str] = frozenset()
 
     def record(self, sub: str) -> dict[str, Any]:
         if sub not in self.records:
@@ -125,8 +130,26 @@ class StandInPrefs:
                 merged = model.merge(self.records[sub], change)
             except (model.InvalidPreferencesError, PermissionError):
                 return JSONResponse({"class": "invalid_input"}, 400)
+            if model.newly_disabled(self.records[sub], merged, self.disabled):
+                return JSONResponse(
+                    {"class": "invalid_input", "contract_code": "channel_disabled"}, 422
+                )
             self.records[sub] = merged
             self.etags[sub] = "e-" + uuid.uuid4().hex[:8]
             return self._answer(sub)
+
+        @app.get(CHANNELS)
+        async def channels(request: Request) -> Response:
+            if self.fail_with is not None:
+                return JSONResponse({"class": "internal"}, self.fail_with)
+            who = self._principal(request)
+            if who is None:
+                return JSONResponse({"class": "unauthenticated"}, 401)
+            self.calls.append(("GET channels", *who))
+            body = {
+                "channels": model.channel_states(self.disabled),
+                "effective_channel": model.effective_channel(self.record(who[0]), self.disabled),
+            }
+            return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
         return app

@@ -8,7 +8,9 @@ of the audience `papaia-prefs` when the page is asked for and writes them with
 store's own rules first (`prefs.model`); the store checks again and decides.
 Calls are bounded in time and size like the module calls (concept 3.6, 3.7).
 Each write leaves one `papaia.audit/1` row of the caller with the correlation
-id it sent, never a value.
+id it sent, never a value. The states of the channels come from
+`GET /api/v1/channels` of `prefs`: a channel the operator switched off is shown
+but cannot be chosen (ME-07-A7).
 """
 
 from __future__ import annotations
@@ -39,6 +41,9 @@ log = logging.getLogger(__name__)
 AUDIENCE = "papaia-prefs"
 CATALOG_ID = "prefs"
 PATH = "/api/v1/preferences/me"
+CHANNELS_PATH = "/api/v1/channels"
+# Contract code of `prefs` for a write that chooses a switched-off channel.
+CHANNEL_DISABLED = "channel_disabled"
 # The key of this page in the session's flash and undo entries.
 KEY = "prefs/reachability"
 FIELDS = model.NOTIFICATION_FIELDS
@@ -179,6 +184,46 @@ def parse_form(form: Mapping[str, Sequence[str]]) -> tuple[dict[str, Any], dict[
     return values, {}
 
 
+def switched_off(
+    before: Mapping[str, Any], values: Mapping[str, Any], disabled: frozenset[str]
+) -> dict[str, str]:
+    """Errors for channel fields the form newly sets to a switched-off channel (ME-07-A7).
+
+    A choice already stored is kept; `prefs` decides the same way."""
+    return {name: CHANNEL_DISABLED for name in model.newly_disabled(before, values, disabled)}
+
+
+def keep_switched_off(
+    form: Mapping[str, Sequence[str]], stored: Mapping[str, Any], disabled: frozenset[str]
+) -> dict[str, list[str]]:
+    """The form with a stored, switched-off channel put back where the browser left it out.
+
+    A browser does not send a disabled option, so a channel field whose stored
+    value the operator switched off arrives empty. That choice is kept as it is
+    (ME-07-A7); every other missing field stays missing and `parse_form` names it."""
+    out = {key: list(values) for key, values in form.items()}
+    for name in ("preferred_channel", "fallback_channel"):
+        value = stored.get(name)
+        if not out.get(name) and isinstance(value, str) and value in disabled:
+            out[name] = [value]
+    return out
+
+
+def disabled_channels(body: object) -> frozenset[str] | None:
+    """The switched-off channels of a channels answer; None when it breaks the rules."""
+    if not isinstance(body, dict) or not isinstance(body.get("channels"), list):
+        return None
+    disabled = set()
+    for row in body["channels"]:
+        if not isinstance(row, dict) or row.get("channel") not in CHANNELS:
+            return None
+        if row.get("state") == "disabled":
+            disabled.add(row["channel"])
+        elif row.get("state") != "enabled":
+            return None
+    return frozenset(disabled)
+
+
 def move(values: dict[str, Any], channel: str, direction: str) -> dict[str, Any]:
     """The order "Reihenfolge" (ME-42-A5): moving a channel up or down swaps the
     preferred and the fallback channel; without a fallback there is nothing to swap."""
@@ -263,8 +308,9 @@ class PrefsClient:
         body: Any = None,
         if_match: str | None = None,
         correlation_id: str,
+        path: str = PATH,
     ) -> tuple[int, bytes, str | None]:
-        url = self.s.prefs_url.rstrip("/") + PATH
+        url = self.s.prefs_url.rstrip("/") + path
         if not url.startswith("https://") and self.s.security_profile == "kritis":
             log.warning("prefs: plain http refused under kritis")
             raise ConnectionError("plain http")
@@ -327,6 +373,25 @@ class PrefsClient:
             return Preferences("unreachable")
         return Preferences("ok", values, etag)
 
+    async def disabled(self, session: Session) -> frozenset[str]:
+        """Channels the operator switched off; none when `prefs` cannot tell.
+
+        Without an answer every option stays open: `prefs` refuses a switched-off
+        channel on save anyway."""
+        try:
+            status, raw, _ = await self._send(
+                session, "GET", correlation_id=new_correlation_id(), path=CHANNELS_PATH
+            )
+        except ConnectionError:
+            return frozenset()
+        if status != 200:  # noqa: PLR2004
+            return frozenset()
+        try:
+            states = disabled_channels(json.loads(raw))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            states = None
+        return states or frozenset()
+
     async def write(self, session: Session, values: dict[str, Any], etag: str) -> WriteResult:
         """`PUT /api/v1/preferences/me` with the five fields and `If-Match`."""
         correlation_id = new_correlation_id()
@@ -369,7 +434,19 @@ def _result(status: int, raw: bytes, tag: str | None) -> WriteResult:
         return WriteResult("forbidden")
     if status == 429:  # noqa: PLR2004
         return WriteResult("rate_limited")
-    if status == 400:  # noqa: PLR2004
+    if status == 422 and _contract_code(raw) == CHANNEL_DISABLED:  # noqa: PLR2004
+        # Switched off between reading the page and saving it.
+        return WriteResult("invalid", errors={"": CHANNEL_DISABLED})
+    if status in (400, 422):
         # The store refused what the area had already checked: a rule of a newer store.
         return WriteResult("invalid", errors={"": "invalid"})
     return WriteResult("unreachable")
+
+
+def _contract_code(raw: bytes) -> str | None:
+    try:
+        body = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    code = body.get("contract_code") if isinstance(body, dict) else None
+    return code if isinstance(code, str) else None

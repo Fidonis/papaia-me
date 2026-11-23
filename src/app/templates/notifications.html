@@ -15,10 +15,19 @@
 {% macro error(key) -%}
 {% if key in errors %}<p id="{{ key | replace('.', '-') }}-error" class="pk-field-error">{{ errors[key] }}</p>{% endif %}
 {%- endmacro %}
+{% from "pk/components.html" import icon as pk_icon %}
 <p>{{ _("How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”.") }}</p>
 
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+
+{% if channel_notice %}
+{# The stored preferred channel is switched off by the administration (ME-07-A7). #}
+<div class="pk-alert" role="status" data-pk-tone="warning">
+  {{ pk_icon("warning") }}
+  <p class="pk-message-text">{{ channel_notice }}</p>
+</div>
 {% endif %}
 
 {% if error_summary %}
@@ -33,7 +42,6 @@
 <div role="status"></div>
 {% endif %}
 
-{% from "pk/components.html" import icon as pk_icon %}
 {% set v = values or {} %}
 {% set qh = v.get("quiet_hours") or {} %}
 <form method="post" action="{{ keep("/notifications") }}" novalidate>
@@ -47,16 +55,16 @@
 
     <fieldset class="pk-field" id="preferred_channel" role="radiogroup">
       <legend>{{ _("Preferred channel") }}</legend>
-      {% for value, title in channels %}
-      <label for="preferred_channel-{{ value }}"><input type="radio" id="preferred_channel-{{ value }}" name="preferred_channel" value="{{ value }}"{% if v.get("preferred_channel") == value %} checked{% endif %}{{ described("preferred_channel") }}> {{ title }}</label>
+      {% for value, title, off in channels %}
+      <label for="preferred_channel-{{ value }}"><input type="radio" id="preferred_channel-{{ value }}" name="preferred_channel" value="{{ value }}"{% if v.get("preferred_channel") == value %} checked{% endif %}{% if off %} disabled{% endif %}{{ described("preferred_channel") }}> {{ title }}{% if off %} <small>{{ _("Switched off by the administration.") }}</small>{% endif %}</label>
       {% endfor %}
       {{ error("preferred_channel") }}
     </fieldset>
 
     <fieldset class="pk-field" id="fallback_channel" role="radiogroup">
       <legend>{{ _("Fallback channel") }}</legend>
-      {% for value, title in channels + [("none", _("No fallback channel"))] %}
-      <label for="fallback_channel-{{ value }}"><input type="radio" id="fallback_channel-{{ value }}" name="fallback_channel" value="{{ value }}"{% if v.get("fallback_channel") == value %} checked{% endif %}{{ described("fallback_channel", "fallback-hint") }}> {{ title }}</label>
+      {% for value, title, off in channels + [("none", _("No fallback channel"), false)] %}
+      <label for="fallback_channel-{{ value }}"><input type="radio" id="fallback_channel-{{ value }}" name="fallback_channel" value="{{ value }}"{% if v.get("fallback_channel") == value %} checked{% endif %}{% if off %} disabled{% endif %}{{ described("fallback_channel", "fallback-hint") }}> {{ title }}{% if off %} <small>{{ _("Switched off by the administration.") }}</small>{% endif %}</label>
       {% endfor %}
       <p id="fallback-hint">{{ _("If you have not opened or confirmed a reminder after %(n)s minutes, it comes exactly once more through the fallback channel.") | format(n=v.get("fallback_after", 10)) }}</p>
       {{ error("fallback_channel") }}

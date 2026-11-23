@@ -264,6 +264,35 @@ seen per surface; the sign-in claims `locale` and `zoneinfo` are not.
 - Every refusal after the token check (also of a read) leaves one
   `papaia.audit/1` row with the caller's identity and the correlation id; the
   `sub` named in the path is not recorded. Allowed reads leave no row.
+
+#### Channels switched off by the operator
+
+`PREFS_DISABLED_CHANNELS` (comma-separated, empty by default) switches
+`chat_window` or `mail` off for the whole installation, for example when the
+platform has no mail relay or no assistant. An unknown or repeated name stops
+the start. Only the operator changes it; no route of `prefs` does.
+
+- `GET /api/v1/channels` answers a person and the notify service accounts
+  (same rules as the read above: `svc-assist-notify`, `svc-flow-notify`,
+  `svc-studio-notify` with `prefs-read`) with every channel and its state:
+  `{"channel": "mail", "state": "disabled", "reason": "operator"}` or
+  `{"channel": "chat_window", "state": "enabled"}`. A person's answer adds
+  `effective_channel`; service accounts get the states only, with
+  `Cache-Control: private, max-age=300`. The route takes no query parameters.
+- The effective channel is the preferred channel when it is enabled, else the
+  fallback channel when it is enabled, else `none` (messages appear only in
+  the person's task and reminder lists). Readers in other modules apply the
+  same rule to the preferences they read.
+- A `PUT /api/v1/preferences/me` that sets `preferred_channel` or
+  `fallback_channel` to a switched-off channel it did not hold before is
+  refused with `422`, code `PK-INPUT-001`, contract code `channel_disabled`,
+  and one audit row. A choice stored before the switch is kept, so other
+  fields can still be saved.
+- The page "Benachrichtigungen" shows a switched-off option greyed out with
+  "Von der Verwaltung abgeschaltet."; if the stored preferred channel is off,
+  a hint at the top names the effective channel.
+- Recorded answers for readers in other modules are in
+  `tests/recorded/channels/`; `tests/test_prefs_channels.py` replays them.
 - Every write attempt leaves one `papaia.audit/1` row with the correlation id,
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS

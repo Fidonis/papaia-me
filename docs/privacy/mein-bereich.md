@@ -98,6 +98,7 @@ jeder Schreibvorgang und jede Ablehnung.
 | `write_other` | jemand versucht, die Vorlieben einer anderen Person zu schreiben; immer abgelehnt | PLT-84-A4 |
 | `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |
 | `read_notifications` | ein Dienst für Benachrichtigungen liest Felder einer Person und wird abgelehnt | PLT-84-A3 |
+| `read_channels` | das Lesen der Kanalzustände (welche Kanäle die Verwaltung abgeschaltet hat) wird abgelehnt, z. B. für ein Dienstkonto ohne Leserecht oder bei unzulässigen Angaben | ME-07-A7 |
 <!-- ende abgleich -->
 
 Jede Berichtigung oder Löschung eines Gedächtniseintrags ergibt eine Zeile mit dem Vorgang

@@ -50,6 +50,15 @@ semantic versioning.
   by `tests/test_traceability.py`, and a test that a module deactivated and
   rendered again disappears from the running area while all others stay
   unchanged (ME-01-A2, MEB-036).
+- Operator-disabled notification channels: `PREFS_DISABLED_CHANNELS` switches
+  `chat_window` or `mail` off for the installation (checked at start). `prefs`
+  answers `GET /api/v1/channels` with each channel and its state for the
+  person and for the notify service accounts, refuses a write that newly
+  chooses a switched-off channel (`422`, contract code `channel_disabled`) and
+  keeps a stored choice. The page "Benachrichtigungen" greys the option out
+  with "Von der Verwaltung abgeschaltet." and, when the preferred channel is
+  off, names the channel messages take instead.
+
 - Reminders pages (`/reminders`, `/reminders/{reminder_id}`, `/reminders/new`,
   MF-15, ME-06, ME-48, ASS-47): the assistant's reminders collection (role
   `reminders`, contract version 2) in the three groups of the display table

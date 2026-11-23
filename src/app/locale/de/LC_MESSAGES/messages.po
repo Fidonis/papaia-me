@@ -1371,3 +1371,15 @@ msgstr "Die Begrüßung führt Sie noch einmal durch die Übersicht."
 
 msgid "What waits for you in the modules, with its due date. Each task opens in its module."
 msgstr "Was in den Modulen auf Sie wartet, mit Fälligkeit. Jede Aufgabe öffnet sich in ihrem Modul."
+
+msgid "Switched off by the administration."
+msgstr "Von der Verwaltung abgeschaltet."
+
+msgid "Switched off by the administration. Choose another channel."
+msgstr "Von der Verwaltung abgeschaltet. Wählen Sie einen anderen Kanal."
+
+msgid "Your preferred channel “%(channel)s” is switched off. Until you choose another one, messages arrive through %(effective)s."
+msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen Nachrichten über %(effective)s."
+
+msgid "Your preferred channel “%(channel)s” is switched off. Until you choose another one, messages arrive only under “My tasks” and in the list “Reminders”."
+msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen Nachrichten nur unter ‚Meine Aufgaben‘ und in der Liste ‚Erinnerungen‘."

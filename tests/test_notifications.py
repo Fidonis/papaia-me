@@ -397,3 +397,178 @@ def test_undo_after_the_window_writes_nothing(
     assert r.status_code == 409
     assert puts(world) == writes
     assert world.prefs.records[ANNA]["quiet_hours"]["enabled"] is True
+
+
+# -- ME-07-A7: channels the operator switched off (stand-in operator setting) ----------
+
+OFF_TEXT = "Von der Verwaltung abgeschaltet."
+
+
+def _radio(page: str, name: str, value: str) -> str:
+    start = page.index(f'id="{name}-{value}"')
+    return page[page.rindex("<input", 0, start) : page.index(">", start)]
+
+
+@pytest.mark.concept("ME-07-A7", "MF-40")
+def test_a7_a_switched_off_channel_cannot_be_chosen(client: TestClient, world: World) -> None:
+    world.prefs.disabled = frozenset({"chat_window"})
+    sign_in(client, world.idp, "anna")
+    page = html.unescape(client.get(PAGE).text)
+    for name in ("preferred_channel", "fallback_channel"):
+        assert " disabled" in _radio(page, name, "chat_window"), name
+        assert " disabled" not in _radio(page, name, "mail"), name
+    assert page.count(OFF_TEXT) == 2  # noqa: PLR2004
+    # The preferred channel (mail) is on: no warning at the top.
+    assert "ist abgeschaltet" not in page
+    assert ("GET channels", ANNA, "papaia-me") in world.prefs.calls
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_a_chosen_channel_that_is_switched_off_shows_the_hint_and_the_effective_channel(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.post(PAGE, data=form(client)).status_code == 303
+    # Anna chose mail with the fallback "Gespräch mit Assistant"; then the operator
+    # switches mail off.
+    world.prefs.disabled = frozenset({"mail"})
+    page = html.unescape(client.get(PAGE).text)
+    assert (
+        "Ihr Vorzugskanal ‚E-Mail‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen "
+        "Nachrichten über Gespräch mit Assistant."
+    ) in page
+    assert page.index("ist abgeschaltet") < page.index('action="/notifications"')
+    assert " disabled" in _radio(page, "preferred_channel", "mail")
+    # The stored choice is kept as it is.
+    assert world.prefs.records[ANNA]["preferred_channel"] == "mail"
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_without_a_fallback_the_hint_names_my_tasks_and_reminders(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.post(PAGE, data=form(client, fallback_channel="none")).status_code == 303
+    world.prefs.disabled = frozenset({"mail"})
+    page = html.unescape(client.get(PAGE).text)
+    assert (
+        "Ihr Vorzugskanal ‚E-Mail‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen "
+        "Nachrichten nur unter ‚Meine Aufgaben‘ und in der Liste ‚Erinnerungen‘."
+    ) in page
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_a_form_that_chooses_a_switched_off_channel_is_refused_before_sending(
+    client: TestClient, world: World
+) -> None:
+    world.prefs.set(ANNA, fallback_channel="none")
+    world.prefs.disabled = frozenset({"chat_window"})
+    sign_in(client, world.idp, "anna")
+    # A crafted form: the browser does not send a disabled option.
+    r = client.post(PAGE, data=form(client, fallback_channel="chat_window"))
+    assert r.status_code == 422
+    page = html.unescape(r.text)
+    assert "Von der Verwaltung abgeschaltet. Wählen Sie einen anderen Kanal." in page
+    assert puts(world) == 0
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_a_switch_between_reading_and_saving_is_refused_by_the_store(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, world.idp, "anna")
+    data = form(client, preferred_channel="chat_window", fallback_channel="mail")
+
+    async def not_yet(_self: object, _session: object) -> frozenset[str]:
+        # The area still saw every channel on when it checked the form.
+        return frozenset()
+
+    monkeypatch.setattr(notifications.PrefsClient, "disabled", not_yet)
+    world.prefs.disabled = frozenset({"mail"})
+    r = client.post(PAGE, data=data)
+    assert r.status_code == 422
+    assert "Von der Verwaltung abgeschaltet. Wählen Sie einen anderen Kanal." in html.unescape(
+        r.text
+    )
+    assert puts(world) == 1
+    assert world.prefs.records[ANNA]["fallback_channel"] == "chat_window"
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_leaving_a_switched_off_channel_saves(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    client.post(PAGE, data=form(client))
+    world.prefs.disabled = frozenset({"mail"})
+    data = form(client, preferred_channel="chat_window", fallback_channel="none")
+    assert client.post(PAGE, data=data).status_code == 303
+    assert world.prefs.records[ANNA]["preferred_channel"] == "chat_window"
+    assert "ist abgeschaltet" not in html.unescape(client.get(PAGE).text)
+
+
+@pytest.mark.concept("ME-07-A7")
+@pytest.mark.parametrize(
+    ("off", "missing"), [("mail", "preferred_channel"), ("chat_window", "fallback_channel")]
+)
+def test_a7_a_stored_switched_off_channel_does_not_block_other_fields(
+    client: TestClient, world: World, off: str, missing: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.post(PAGE, data=form(client)).status_code == 303
+    world.prefs.disabled = frozenset({off})
+    page = html.unescape(client.get(PAGE).text)
+    assert " checked" in _radio(page, missing, off)
+    assert " disabled" in _radio(page, missing, off)
+    # The browser leaves out the disabled (checked) option; only the time zone changes.
+    data = form(client, time_zone="Europe/Vienna", **{missing: None})
+    assert missing not in data
+    r = client.post(PAGE, data=data)
+    assert r.status_code == 303, html.unescape(r.text)
+    record = world.prefs.records[ANNA]
+    assert record["time_zone"] == "Europe/Vienna"
+    assert record["preferred_channel"] == "mail"
+    assert record["fallback_channel"] == "chat_window"
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_a_missing_channel_is_only_kept_when_its_stored_value_is_switched_off(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.post(PAGE, data=form(client)).status_code == 303
+    world.prefs.disabled = frozenset({"chat_window"})
+    # Mail is on, so a form without the preferred channel stays incomplete.
+    r = client.post(PAGE, data=form(client, preferred_channel=None))
+    assert r.status_code == 422
+    assert "Bitte dieses Feld ausfüllen." in html.unescape(r.text)
+    assert puts(world) == 1
+
+
+@pytest.mark.concept("ME-07-A7")
+def test_a7_a_refused_save_reads_the_channel_states_once(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.prefs.disabled = frozenset({"chat_window"})
+    before = sum(1 for c in world.prefs.calls if c[0] == "GET channels")
+    world.prefs.set(ANNA, fallback_channel="none")
+    r = client.post(PAGE, data=form(client, fallback_channel="chat_window"))
+    assert r.status_code == 422
+    assert "Von der Verwaltung abgeschaltet. Wählen Sie" in html.unescape(r.text)
+    after = sum(1 for c in world.prefs.calls if c[0] == "GET channels")
+    assert after - before == 2  # noqa: PLR2004  one for the form page, one for the save
+
+
+def test_keep_switched_off_fills_only_a_missing_field_with_a_stored_switched_off_value() -> None:
+    stored = {"preferred_channel": "mail", "fallback_channel": "chat_window"}
+    off = frozenset({"mail"})
+    assert notifications.keep_switched_off({}, stored, off) == {"preferred_channel": ["mail"]}
+    sent = {"preferred_channel": ["chat_window"]}
+    assert notifications.keep_switched_off(sent, stored, off) == sent
+    assert notifications.keep_switched_off({}, stored, frozenset()) == {}
+    assert notifications.keep_switched_off({}, {"preferred_channel": None}, off) == {}
+
+
+def test_without_channel_states_every_option_stays_open(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.prefs.disabled = frozenset({"mail"})
+    world.prefs.fail_with = 503
+    page = html.unescape(client.get(PAGE).text)
+    assert OFF_TEXT not in page

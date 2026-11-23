@@ -5,8 +5,11 @@ channel, fallback channel, fallback delay, quiet hours and time zone. The page
 works as a plain form without script (concept 3.4): the order of the channels
 moves with form buttons, a save puts the five fields with the ETag the form
 was built from, a conflict (412) shows the current values, and "Rückgängig"
-writes the previous values back within the kit's window (MF-21). Delivery and
-the test message are not part of this page.
+writes the previous values back within the kit's window (MF-21). A channel
+the operator switched off is shown greyed out and cannot be chosen; when the
+stored preferred channel is off, a hint at the top names the channel messages
+take instead (ME-07-A7). Delivery and the test message are not part of this
+page.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from app.web import (
     require_session,
     translator,
 )
+from prefs import model
 
 log = logging.getLogger(__name__)
 PAGE = "/notifications"
@@ -67,11 +71,34 @@ def _errors(errors: dict[str, str], _: Callable[[str], str]) -> dict[str, str]:
         ),
         "no_days": _("Choose at least one day."),
         "same_times": _("Start and end must not be the same."),
+        "channel_disabled": _("Switched off by the administration. Choose another channel."),
     }
     return {key: own.get(code) or error_text(code, None, _) for key, code in errors.items()}
 
 
-def _page(
+def _channel_notice(
+    values: dict[str, Any] | None,
+    disabled: frozenset[str],
+    titles: dict[str, str],
+    _: Callable[[str], str],
+) -> str | None:
+    """The hint when the stored preferred channel is switched off (ME-07-A7)."""
+    if not values or values.get("preferred_channel") not in disabled:
+        return None
+    channel = titles[values["preferred_channel"]]
+    effective = model.effective_channel(values, disabled)
+    if effective in titles:
+        return _(
+            "Your preferred channel “%(channel)s” is switched off. Until you choose another "
+            "one, messages arrive through %(effective)s."
+        ) % {"channel": channel, "effective": titles[effective]}
+    return _(
+        "Your preferred channel “%(channel)s” is switched off. Until you choose another "
+        "one, messages arrive only under “My tasks” and in the list “Reminders”."
+    ) % {"channel": channel}
+
+
+async def _page(
     request: Request,
     session: Session,
     loaded: prefs.Preferences,
@@ -82,6 +109,7 @@ def _page(
     form_etag: str | None = None,
     notice: Notice | None = None,
     outcome: dict[str, Any] | None = None,
+    disabled: frozenset[str] | None = None,
 ) -> Response:
     lang = lang_of(request, session)
     _ = translator(request)
@@ -92,6 +120,10 @@ def _page(
         state_notice = states.stopped(lang, _store_name(_), writing=False)
     texts = _errors(errors or {}, _)
     channel_titles = {"chat_window": _("Conversation with Assistant"), "mail": _("Email")}
+    if loaded.state != "ok":
+        disabled = frozenset()
+    elif disabled is None:
+        disabled = await _client(request).disabled(session)
     order = []
     if shown is not None:
         for channel in (shown.get("preferred_channel"), shown.get("fallback_channel")):
@@ -111,7 +143,8 @@ def _page(
         writable=writable,
         errors=texts,
         error_summary=summary,
-        channels=[(c, channel_titles[c]) for c in prefs.CHANNELS],
+        channels=[(c, channel_titles[c], c in disabled) for c in prefs.CHANNELS],
+        channel_notice=_channel_notice(loaded.values, disabled, channel_titles, _),
         fallback_after=prefs.FALLBACK_AFTER,
         days=list(
             zip(
@@ -152,7 +185,7 @@ async def notifications_page(request: Request) -> Response:
     if loaded.state == "forbidden":
         return not_found_page(request)
     flash = session.flash.pop(prefs.KEY, None)
-    return _page(
+    return await _page(
         request, session, loaded, outcome=_outcome(session, flash, lang_of(request, session), _)
     )
 
@@ -182,7 +215,10 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
             "me.write_refused module=prefs state=%s correlation_id=%s", loaded.state, correlation_id
         )
         notice = states.stopped(lang, _store_name(_), writing=True, correlation_id=correlation_id)
-        return _page(request, session, loaded, status_code=503, notice=notice)
+        return await _page(request, session, loaded, status_code=503, notice=notice)
+    # Read once per request; the checks below and the page shown again use the same states.
+    disabled = await client.disabled(session)
+    form = prefs.keep_switched_off(form, loaded.values, disabled)
     action = (form.get("_action") or ["save"])[-1]
     typed = prefs.submitted(form)
     seen = (form.get("_etag") or [""])[-1]
@@ -193,37 +229,47 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
         parts = action.split(":")
         if len(parts) == 3 and parts[2] in ("up", "down"):  # noqa: PLR2004
             typed = prefs.move(typed, parts[1], parts[2])
-        return _page(
+        return await _page(
             request,
             session,
             loaded,
             values=typed,
             form_etag=etag,
             notice=Notice("info", _("Order changed, not saved yet.")),
+            disabled=disabled,
         )
     if action == "undo":
         previous = session.undo.get(prefs.KEY)
         if previous is None:
-            return _page(
+            return await _page(
                 request,
                 session,
                 loaded,
                 status_code=409,
                 notice=Notice("info", _("There is nothing to undo.")),
+                disabled=disabled,
             )
         if not states.within_window(previous[1]):
             # MF-21: past the window the server writes nothing, whatever the page shows.
             session.undo.pop(prefs.KEY, None)
-            return _page(
-                request, session, loaded, status_code=409, notice=states.undo_expired(lang, _)
+            return await _page(
+                request,
+                session,
+                loaded,
+                status_code=409,
+                notice=states.undo_expired(lang, _),
+                disabled=disabled,
             )
         values = dict(previous[0])
         typed = dict(loaded.values)
         etag = loaded.etag
     elif action == "save":
         values, errors = prefs.parse_form(form)
+        if not errors:
+            # A newly chosen channel the operator switched off (ME-07-A7); prefs decides too.
+            errors = prefs.switched_off(loaded.values, values, disabled)
         if errors:
-            return _page(
+            return await _page(
                 request,
                 session,
                 loaded,
@@ -231,6 +277,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
                 values=typed,
                 errors=errors,
                 form_etag=etag,
+                disabled=disabled,
             )
     else:
         return error_page(request, 400, _("Error"), _("The request failed."))
@@ -261,7 +308,7 @@ async def _refused(
     if result.status == "forbidden":
         return not_found_page(request)
     if result.status == "invalid":
-        return _page(
+        return await _page(
             request,
             session,
             loaded,
@@ -276,8 +323,8 @@ async def _refused(
     if result.status == "stale":
         # The current values, read again; the person changes them once more.
         fresh = await _client(request).read(session)
-        return _page(request, session, fresh, status_code=409, notice=notice)
-    return _page(
+        return await _page(request, session, fresh, status_code=409, notice=notice)
+    return await _page(
         request,
         session,
         loaded,

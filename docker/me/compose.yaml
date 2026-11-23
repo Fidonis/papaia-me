@@ -62,6 +62,7 @@ services:
       PREFS_AZP_ALLOWLIST_FILE: /run/papaia/security/azp-allowlist.json
       PREFS_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
       PREFS_DEFAULT_CHANNEL: ${PREFS_DEFAULT_CHANNEL:-mail}
+      PREFS_DISABLED_CHANNELS: ${PREFS_DISABLED_CHANNELS:-}
     secrets: [prefs-db-password, audit-client.crt, audit-client.key, platform-ca.crt]
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/security/azp-allowlist.json:/run/papaia/security/azp-allowlist.json:ro

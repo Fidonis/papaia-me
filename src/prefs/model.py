@@ -107,6 +107,54 @@ def defaults(*, channel: str, time_zone: str) -> Preferences:
     }
 
 
+def parse_disabled_channels(raw: str) -> frozenset[str]:
+    """The channels the operator switched off: a comma list of channel names (ME-07-A7).
+
+    Empty means none. An unknown, repeated or empty name is refused, so a typo
+    stops the start instead of leaving a channel on.
+    """
+    if not raw.strip():
+        return frozenset()
+    names = [name.strip() for name in raw.split(",")]
+    if any(name not in CHANNELS for name in names) or len(set(names)) != len(names):
+        raise ValueError("PREFS_DISABLED_CHANNELS names a channel more than once or not at all")
+    return frozenset(names)
+
+
+def channel_states(disabled: frozenset[str]) -> list[dict[str, str]]:
+    """Every channel with its state, in the order of CHANNELS (`GET /api/v1/channels`)."""
+    return [
+        {"channel": c, "state": "disabled", "reason": "operator"}
+        if c in disabled
+        else {"channel": c, "state": "enabled"}
+        for c in CHANNELS
+    ]
+
+
+def effective_channel(values: Mapping[str, Any], disabled: frozenset[str]) -> str:
+    """The channel messages take now: the preferred one, else the fallback, else none.
+
+    The stored choice stays as the person made it; only the effect changes
+    while the operator keeps a channel switched off (ME-07-A7).
+    """
+    for name in ("preferred_channel", "fallback_channel"):
+        channel = values.get(name)
+        if channel in CHANNELS and channel not in disabled:
+            return str(channel)
+    return FALLBACK_NONE
+
+
+def newly_disabled(
+    before: Mapping[str, Any], after: Mapping[str, Any], disabled: frozenset[str]
+) -> list[str]:
+    """Channel fields the change sets to a switched-off channel they did not hold before."""
+    return [
+        name
+        for name in ("preferred_channel", "fallback_channel")
+        if after.get(name) in disabled and after.get(name) != before.get(name)
+    ]
+
+
 def surface_of(azp: str) -> str | None:
     """The welcome key a client may write: `papaia-<surface>` writes `<surface>`."""
     match = _SURFACE_CLIENT.fullmatch(azp)

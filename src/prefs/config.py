@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from prefs.model import DEFAULT_CHANNELS, valid_time_zone
+from prefs.model import DEFAULT_CHANNELS, parse_disabled_channels, valid_time_zone
 
 Dialect = Literal["sqlite", "postgres"]
 
@@ -64,6 +64,8 @@ class PrefsSettings:
     default_time_zone: str = "Europe/Berlin"
     default_channel: str = "mail"
     lang: str = "de"
+    # Channels the operator switched off for the installation (ME-07-A7).
+    disabled_channels: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if not self.issuer.startswith("https://"):
@@ -74,6 +76,8 @@ class PrefsSettings:
             raise ValueError("PREFS_DEFAULT_CHANNEL must be 'mail' or 'chat_window'")
         if self.lang not in ("de", "en"):
             raise ValueError("PREFS_LANG must be 'de' or 'en'")
+        if not self.disabled_channels <= set(DEFAULT_CHANNELS):
+            raise ValueError("PREFS_DISABLED_CHANNELS names an unknown channel")
 
     @property
     def jwks(self) -> str:
@@ -117,4 +121,5 @@ class PrefsSettings:
             default_time_zone=get("PREFS_DEFAULT_TIME_ZONE", "Europe/Berlin"),
             default_channel=get("PREFS_DEFAULT_CHANNEL", "mail"),
             lang=get("PREFS_LANG", "de"),
+            disabled_channels=parse_disabled_channels(get("PREFS_DISABLED_CHANNELS")),
         )

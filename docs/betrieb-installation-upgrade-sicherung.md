@@ -38,6 +38,15 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   Protokoll.
 - Nach der Installation zeigt die Übersicht alle aktiven Module, sobald deren Erklärung in
   der gerenderten Registry steht.
+- **Benachrichtigungskanäle abschalten.** Gibt es keinen Mail-Ausgang oder keinen Assistant,
+  schaltet die Verwaltung den Kanal für die ganze Installation ab:
+  `PREFS_DISABLED_CHANNELS=mail` (bzw. `chat_window`, beide durch Komma getrennt). Ein
+  unbekannter oder doppelter Name verhindert den Start von `prefs`. Wirksam wird die
+  Einstellung nach einem Neustart von `prefs`. Danach ist der Kanal auf der Seite
+  „Benachrichtigungen“ ausgegraut („Von der Verwaltung abgeschaltet.“) und nicht mehr
+  wählbar. Hatte eine Person ihn gewählt, bleibt ihre Wahl gespeichert. Die Seite zeigt ihr
+  dann einen Hinweis und nennt den Kanal, über den Nachrichten jetzt kommen. Personen
+  können die Einstellung nicht ändern.
 
 ## Upgrade
 

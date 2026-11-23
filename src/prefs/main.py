@@ -10,6 +10,11 @@
   of a person, only for the notify service accounts with the realm role
   `prefs-read` (D-02, RE-09, PLT-84-A3); `locale`, `appearance`,
   `welcome_seen` and any other attribute are refused (403).
+- `GET /api/v1/channels`: every channel with its state (`enabled`, or
+  `disabled` with the reason `operator` when `PREFS_DISABLED_CHANNELS` names
+  it; ME-07-A7). The person's token also gets the effective channel of their
+  own record; the notify service accounts get the states alone. Nobody
+  switches a channel through the interface: that is the operator's setting.
 
 Every request passes the check chain of the kit first: signature, issuer,
 audience `papaia-prefs` alone, `azp` released in the allow list, the identity
@@ -68,6 +73,7 @@ MAX_BODY_BYTES = 16 * 1024
 JWKS_TIMEOUT = 3.0
 ME = "/api/v1/preferences/me"
 OF_PERSON = "/api/v1/preferences/{sub}"
+CHANNELS = "/api/v1/channels"
 READ_ROLE = "prefs-read"
 # The service accounts that read notification preferences (D-02 route table,
 # RE-09, RE-74). The realm role alone is not enough: an account outside this
@@ -81,6 +87,11 @@ _SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@|+-]{0,254}")
 _INPUT = "PK-INPUT-001"
 _CONFLICT = "PK-CONFLICT-001"
 _ACCESS = "PK-ACCESS-001"
+# Contract code of a write that chooses a channel the operator switched off.
+CHANNEL_DISABLED = "channel_disabled"
+
+# A refusal of `store`: kit code, HTTP status and the optional contract code.
+Refusal = tuple[str, int, str | None]
 
 
 def _timestamp(now: float) -> str:
@@ -214,6 +225,7 @@ class Service:
         effect: Effect,
         *,
         kind: IdentityKind = IdentityKind.PERSON,
+        also: IdentityKind | None = None,
         role: str | None = None,
     ) -> Principal:
         config = ServerConfig(
@@ -242,7 +254,7 @@ class Service:
                 effect=effect,
                 correlation_id=request.headers.get(CORRELATION_HEADER),
                 origin_header=request.headers.get("x-papaia-origin-azp"),
-                identity_kinds=frozenset({kind}),
+                identity_kinds=frozenset({kind} if also is None else {kind, also}),
                 no_role_required=role is None,
                 roles=frozenset() if role is None else frozenset({role}),
             ),
@@ -278,10 +290,21 @@ class Service:
         return {name: current[name] for name in fields}
 
     # -- records -------------------------------------------------------------------
+    def channels(self, principal: Principal) -> dict[str, Any]:
+        """Channel states; for a person also the effective channel of their record."""
+        disabled = self.settings.disabled_channels
+        body: dict[str, Any] = {"channels": model.channel_states(disabled)}
+        if principal.identity_kind is IdentityKind.PERSON:
+            body["effective_channel"] = model.effective_channel(self.read(principal.sub), disabled)
+        return body
+
     def store(
         self, principal: Principal, change: dict[str, Any], expected: str
-    ) -> dict[str, Any] | tuple[str, int]:
-        """Apply `change` if the record is still at `expected`; else (code, status).
+    ) -> dict[str, Any] | Refusal:
+        """Apply `change` if the record is still at `expected`; else a refusal.
+
+        A change that newly chooses a channel the operator switched off is
+        refused (ME-07-A7); a stored choice of such a channel is kept.
 
         The record and its audit row are written in one transaction; a refusal
         writes nothing here and is recorded by the caller.
@@ -290,12 +313,14 @@ class Service:
             stored = self.database.get(conn, principal.sub)
             current = self.view(stored)
             if current["etag"] != expected:
-                return _CONFLICT, 412
+                return _CONFLICT, 412, None
             before = model.load(current, current)
             try:
                 after = model.merge(before, change)
             except model.InvalidPreferencesError:
-                return _INPUT, 400
+                return _INPUT, 400, None
+            if model.newly_disabled(before, after, self.settings.disabled_channels):
+                return _INPUT, 422, CHANNEL_DISABLED
             fields = model.changed_fields(before, after)
             etag, updated = current["etag"], current["updated_at"]
             if fields or stored is None:
@@ -309,7 +334,7 @@ class Service:
                     updated_at=updated,
                 )
                 if not written:
-                    return _CONFLICT, 412
+                    return _CONFLICT, 412, None
             self.writer.write(
                 conn,
                 self._row(
@@ -380,8 +405,22 @@ def _problem(envelope: ErrorEnvelope) -> JSONResponse:
     )
 
 
-def _refuse(code: str, status: int, correlation_id: object, lang: str) -> JSONResponse:
-    return _problem(build_envelope(code, correlation_id=correlation_id, lang=lang, status=status))
+def _refuse(
+    code: str,
+    status: int,
+    correlation_id: object,
+    lang: str,
+    contract_code: str | None = None,
+) -> JSONResponse:
+    return _problem(
+        build_envelope(
+            code,
+            correlation_id=correlation_id,
+            lang=lang,
+            status=status,
+            contract_code=contract_code,
+        )
+    )
 
 
 def _parse_body(raw: bytes) -> object:
@@ -416,9 +455,9 @@ def _routes(app: FastAPI, service: Service) -> None:
         except AuthzDenied as error:
             return _problem(error.envelope)
 
-        def refused(code: str, status: int) -> JSONResponse:
+        def refused(code: str, status: int, contract_code: str | None = None) -> JSONResponse:
             service.record_alone(principal, operation="write_own", error_code=code)
-            return _refuse(code, status, principal.correlation_id, lang)
+            return _refuse(code, status, principal.correlation_id, lang, contract_code)
 
         expected = _if_match(request.headers.get("if-match"))
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -491,6 +530,44 @@ def _routes(app: FastAPI, service: Service) -> None:
         return _refuse("PK-INTERNAL-001", 500, cid, lang)
 
 
+def _channel_routes(app: FastAPI, service: Service) -> None:
+    lang = service.settings.lang
+
+    @app.get(CHANNELS)
+    def read_channels(request: Request) -> Response:
+        # A person reads the states and their effective channel; of the service
+        # accounts only the notify readers with `prefs-read` (D-02 route table).
+        try:
+            principal = service.check(
+                request,
+                "read_channels",
+                Effect.READ,
+                kind=IdentityKind.PERSON,
+                also=IdentityKind.SERVICE,
+            )
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+
+        def refused(code: str, status: int) -> JSONResponse:
+            service.record_alone(
+                principal, operation="read_channels", error_code=code, effect=Effect.READ
+            )
+            return _refuse(code, status, principal.correlation_id, lang)
+
+        is_service = principal.identity_kind is IdentityKind.SERVICE
+        if is_service and (principal.azp not in NOTIFY_READERS or READ_ROLE not in principal.roles):
+            return refused(_ACCESS, 403)
+        if request.query_params:
+            return refused(_INPUT, 400)
+        return JSONResponse(
+            service.channels(principal),
+            headers={
+                "Cache-Control": READER_CACHE if is_service else "no-store",
+                CORRELATION_HEADER: principal.correlation_id,
+            },
+        )
+
+
 def create_app(
     settings: PrefsSettings | None = None,
     *,
@@ -532,4 +609,5 @@ def create_app(
         title="papaia prefs", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
     _routes(app, service)
+    _channel_routes(app, service)
     return app

@@ -1,13 +1,13 @@
 # Findings of the secret scan that are test data, not secrets (gitleaks fingerprints).
 # tests/test_contract_v2.py: a stand-in module address, an example idempotency key
 # (a UUID) and a made-up undo token of the contract v2 tests.
-1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:442
-1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:461
-1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:545
+113ebb24986fb54771f6b9c12754d3994324a04d:tests/test_contract_v2.py:generic-api-key:442
+113ebb24986fb54771f6b9c12754d3994324a04d:tests/test_contract_v2.py:generic-api-key:461
+113ebb24986fb54771f6b9c12754d3994324a04d:tests/test_contract_v2.py:generic-api-key:545
 700bc41e743f1e6b22d700e1e4b7d6c2a5eed96f:tests/test_contract_v2.py:generic-api-key:404
 700bc41e743f1e6b22d700e1e4b7d6c2a5eed96f:tests/test_contract_v2.py:generic-api-key:423
 700bc41e743f1e6b22d700e1e4b7d6c2a5eed96f:tests/test_contract_v2.py:generic-api-key:507
 # src/app/core/notifications.py: KEY is the page's flash and undo slot name
 # ("prefs/reachability"), not a credential.
 1f8f57d9a599162d531597e1172883964b1c4303:src/app/core/notifications.py:generic-api-key:43
-2b3716d1a5cfc031e22dc0b1f8024adf89bea166:src/app/core/notifications.py:generic-api-key:43
+a336c47f577353f50e9d1763323e583ffc64b6d0:src/app/core/notifications.py:generic-api-key:43

@@ -11,3 +11,9 @@
 # ("prefs/reachability"), not a credential.
 1f8f57d9a599162d531597e1172883964b1c4303:src/app/core/notifications.py:generic-api-key:43
 a336c47f577353f50e9d1763323e583ffc64b6d0:src/app/core/notifications.py:generic-api-key:43
+# The same findings in the commits before the identity rewrite of the release
+# branch; other branches of the repository still contain those commits.
+1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:442
+1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:461
+1a07ef4c909eaadaaff4218e9f7fcc214801c0eb:tests/test_contract_v2.py:generic-api-key:545
+2b3716d1a5cfc031e22dc0b1f8024adf89bea166:src/app/core/notifications.py:generic-api-key:43

@@ -478,7 +478,7 @@ The tests use a stand-in sign-in service and stand-in modules in process
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
 (database and user `prefs`) they also run against PostgreSQL;
 `make test-postgres` runs them this way and fails on a single skipped test. The kit is
-vendored under `vendor/papaia-kit/<version>/` (0.2.2) with its digest and
+vendored under `vendor/papaia-kit/<version>/` (0.1.0, MIT) with its digest and
 source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
 that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and

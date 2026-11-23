@@ -20,15 +20,16 @@ semantic versioning.
   41 fixable HIGH and CRITICAL findings in Debian packages (OpenSSL, GnuTLS,
   Kerberos, PCRE2, Perl, APT, libcap2).
 
-- Kit 0.2.2 vendored (MEB-031): the brand link's accessible name starts with
-  its visible text, installation name and suffix ("Musterfirma
-  Testinstallation, Übersicht"), WCAG 2.5.3. The design check no longer
-  reports `label-content-name-mismatch` on every page.
-- Kit 0.2.1 vendored (MEB-030): description lists follow the width of their
-  card, the sidebar column reaches the end of the page, the welcome step has
-  no outline at rest and an unreachable card states its state before its
-  body. The design check also fails on squeezed text (`narrow-text`) and on
-  outlines without focus (`outline`).
+- Kit 0.1.0, the first public kit release (MIT license), vendored: wheel and
+  npm package of the kit's reproducible release build, copied unchanged with
+  their sha256 into `kit.lock` next to the release commit; `uv.lock`, the
+  image's requirements and label and the third-party list follow. The brand
+  link's accessible name starts with its visible text, installation name and
+  suffix ("Musterfirma Testinstallation, Übersicht"), WCAG 2.5.3; description
+  lists follow the width of their card, the sidebar column reaches the end of
+  the page, the welcome step has no outline at rest and an unreachable card
+  states its state before its body. The design check also fails on squeezed
+  text (`narrow-text`) and on outlines without focus (`outline`).
 - "Meine Daten" shows each category of a module as its own heading with a
   description list (count, purpose, retention, deletion) instead of one value
   joined by dots; the module cards are stacked.
@@ -161,7 +162,7 @@ semantic versioning.
   "Abbrechen", and a receipt with the id afterwards.
 
 - Kit frame on every page: brand, module switcher, navigation, account menu
-  and page header from `papaia_kit.ui.render_shell` (kit 0.1.5, vendored with
+  and page header from `papaia_kit.ui.render_shell` (vendored with
   its digest in `kit.lock`); the kit's files are served under
   `/_kit/<version>/`, the logo under `/_kit/brand/logo` with its digest
   checked. The frame's forms `/_kit/sidebar`, `/_kit/appearance` and
@@ -188,7 +189,7 @@ semantic versioning.
   end with every restart, one instance only.
 
 - Personal-area contract version 2 next to version 1: declarations are checked
-  against the kit's schema `me-contract.v2` (kit 0.1.2, vendored with its
+  against the kit's schema `me-contract.v2` (vendored with its
   digest in `kit.lock`); modules of version 2 are taken from the platform
   catalog `platform/services.json` (entry of kind `me`, kit catalog reader,
   `ME_CATALOG_FILE`). A declaration without its catalog entry, or an entry
@@ -239,7 +240,7 @@ semantic versioning.
   states. `make design` covers `/notifications`, `/delegations` and
   `/integrations` too; `ui/design-known.yaml` is empty.
 - The overview, "Meine Daten", the search and the help are built from the
-  macros of kit 0.2.0 (MF-06, MF-07, ME-01, PLT-71): module tiles with symbol,
+  macros of the kit (MF-06, MF-07, ME-01, PLT-71): module tiles with symbol,
   purpose and lock, "Meine Aufgaben" as list rows with weekday and count,
   groups as cards (`unavailable` for a module that does not answer), one card
   per module on "Meine Daten", search hits as list rows with an empty state,
@@ -248,11 +249,10 @@ semantic versioning.
   recorded as seen in `prefs` (`welcome_seen.me`), started again from the help.
 - The design check also runs on `/data`, `/search` and `/help`.
 
-- Kit 0.2.0 (design layer, component macros, design checks) replaces 0.1.5:
-  wheel under `vendor/papaia-kit/0.2.0/`, `kit.lock`, `uv.lock`, the image's
-  requirements and label. The area's Jinja2 environment offers the kit's
-  macros (`papaia_kit.ui.extend_environment`). Error messages and toasts carry
-  the kit's symbols and tone as 0.2.0 requires; the page without a session
+- The kit's design layer, component macros and design checks: the area's
+  Jinja2 environment offers the kit's macros
+  (`papaia_kit.ui.extend_environment`). Error messages and toasts carry the
+  kit's symbols and tone as the kit requires; the page without a session
   carries `<meta name="papaia-kit">` too. New: `make design` and the CI job
   `design` run the kit's `pk-conform --design` on the overview and
   `/groups/platform` in both themes; findings that wait for the page rebuild
@@ -287,7 +287,7 @@ semantic versioning.
   service for `max_age=300`. A module's `step_up_required` on the export is
   honoured. Each export and each refusal is written as a `papaia.audit/1` line.
 
-- Token exchange goes through the platform kit (`papaia_kit.exchange` 0.1.1,
+- Token exchange goes through the platform kit (`papaia_kit.exchange`,
   vendored with its digest in `kit.lock`): one audience per request, refused
   locally otherwise; the answer is checked against the exchange contract and
   then by the area (signature, issuer, lifetime).
@@ -361,7 +361,7 @@ semantic versioning.
   (optionally narrowed with `fields=`); `locale`, `appearance`, `welcome_seen`,
   any other attribute and every write by a service account are refused with
   `forbidden_or_not_found` and audited.
-- papaia-kit 0.1.1, vendored with its digest (`kit.lock`).
+- papaia-kit, vendored with its digest (`kit.lock`).
 
 - Sign-in with authorisation code flow and PKCE, server-side session, CSRF
   protection, sign-out at the sign-in service.

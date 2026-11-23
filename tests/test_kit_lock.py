@@ -5,8 +5,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
+import subprocess
 import tarfile
 import tomllib
+from importlib import metadata
 from importlib.resources import files
 from pathlib import Path
 
@@ -42,17 +45,97 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
 
 
-def test_vendored_kit_is_0_2_2() -> None:
-    # The design layer, the component macros and the design checks come with 0.2.0;
-    # 0.2.1 fixes the description list, the unavailable card, the welcome target and
-    # the sidebar column and adds the design checks narrow-text and outline; 0.2.2
-    # names the brand link by its visible text (WCAG 2.5.3).
+# Release record of kit 0.1.0, the first public kit release (MIT): the build of
+# the tag commit on the kit's releases/0.1.0 with `make release`, checked with
+# `make release-verify TAG=v0.1.0`.
+KIT_RELEASE = {
+    "version": "0.1.0",
+    "commit": "0ce412759e840ce6f8dfce0c6ad14e7180ac8a55",
+    "source_date_epoch": 1795451882,
+    "files": {
+        "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl": (
+            "6ce3870703605ec0a710256abe74d94c29e2f8bbac681294477471ef36419299"
+        ),
+        "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz": (
+            "4925ab93bfe883623cd37ac314dff00dc655d2944dbc10ebc70d540f287e9c5d"
+        ),
+    },
+}
+
+# Kit versions that were never released: the internal milestones before the first
+# public release. A file that names one of them next to the kit is stale.
+_INTERNAL = r"0\.1\.[1-9]|0\.2\.[0-9]|0\.[12]\.x"
+_KIT_LINE = re.compile(
+    rf"(?<![a-z])kit(?![a-z]).*?(?<![0-9.])({_INTERNAL})(?![0-9])", re.IGNORECASE
+)
+_KIT_PATH = re.compile(rf"papaia[-_]kit[-_/=]+({_INTERNAL})(?![0-9])")
+
+
+def test_vendored_kit_is_the_release_0_1_0() -> None:
     lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
-    assert lock["version"] == "0.2.2"
-    assert lock["commit"] == "f45bf964422eecaa42f17c3bf2603f5099b747e2"
+    assert lock["version"] == KIT_RELEASE["version"]
+    assert lock["commit"] == KIT_RELEASE["commit"]
+    assert lock["source_date_epoch"] == KIT_RELEASE["source_date_epoch"]
+    assert {e["path"]: e["sha256"] for e in lock["files"]} == KIT_RELEASE["files"]
+    for path, digest in KIT_RELEASE["files"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     folders = sorted(p.name for p in (ROOT / "vendor" / "papaia-kit").iterdir())
-    assert folders == ["0.2.2"], "only the vendored version stays in vendor/"
-    assert papaia_kit.__version__ == "0.2.2"
+    assert folders == ["0.1.0"], "only the vendored version stays in vendor/"
+    assert papaia_kit.__version__ == "0.1.0"
+    assert metadata.version("papaia-kit") == "0.1.0"
+
+
+def test_vendored_kit_is_mit_licensed() -> None:
+    assert metadata.metadata("papaia-kit")["License-Expression"] == "MIT"
+    rows = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8").splitlines()
+    wheel = [r for r in rows if r.startswith("| papaia-kit |")]
+    npm = [r for r in rows if r.startswith("| @papaia/kit ")]
+    assert len(wheel) == 1 and wheel[0].startswith("| papaia-kit | 0.1.0 | MIT |")
+    assert len(npm) == 1 and npm[0].startswith("| @papaia/kit (npm package, 0.1.0) | MIT |")
+
+
+def test_no_file_names_an_internal_kit_version() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode()
+    found = []
+    for name in filter(None, tracked.split("\0")):
+        path = ROOT / name
+        if name.startswith("vendor/") or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if _KIT_PATH.search(line) or _KIT_LINE.search(line):
+                found.append(f"{name}:{number}")
+    assert found == []
+
+
+def test_internal_kit_version_patterns() -> None:
+    # Built from their parts, so that this file names no internal version itself.
+    internal = [f"0.{minor}.{patch}" for minor, patch in ((1, 1), (1, 5), (2, 0), (2, 2), (2, 9))]
+    for number in internal:
+        for line in (
+            f"- Kit {number} vendored",
+            f"COPY vendor/papaia-kit/{number} /srv",
+            f'"papaia-kit=={number}",',
+            f"./vendor/papaia-kit/{number}/papaia_kit-{number}-py3-none-any.whl",
+            f"(`papaia_kit.exchange` {number}, vendored",
+        ):
+            assert _KIT_PATH.search(line) or _KIT_LINE.search(line), line
+    series = "0.{}.x"
+    assert _KIT_LINE.search(f"kit {series.format(2)} and {series.format(1)}")
+    for line in (
+        "- Kit 0.1.0 vendored",
+        "COPY vendor/papaia-kit/0.1.0 /srv",
+        'compose.replace("papaia-me:0.1.0", "papaia-me:0.1.1")',
+        "| jsonschema | 4.26.0 | MIT | Transitive (papaia-kit: audit) |",
+        "kit 10.2.1 or 0.2.10",
+        f"a toolkit {internal[3]}",
+    ):
+        assert not (_KIT_PATH.search(line) or _KIT_LINE.search(line)), line
 
 
 def test_image_installs_and_labels_the_locked_kit() -> None:
@@ -65,7 +148,7 @@ def test_image_installs_and_labels_the_locked_kit() -> None:
     assert labels == [f'LABEL de.fidonis.platform-kit="{version}"']
     requirements = (ROOT / "docker" / "me" / "requirements.txt").read_text(encoding="utf-8")
     assert f"./{wheel['path']} \\\n    --hash=sha256:{wheel['sha256']}" in requirements
-    assert "papaia-kit/0.1." not in requirements
+    assert requirements.count("vendor/papaia-kit/") == 1
 
 
 def test_kit_lock_names_the_npm_package_with_its_digest() -> None:

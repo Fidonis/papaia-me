@@ -388,7 +388,8 @@ is lost. Run exactly one instance of `me-web` and of `prefs`.
   database container, loaded with `pg_restore --single-transaction`, then
   `prefs` restarts). `make check-backup` (part of `make lint`) checks the
   declaration against the compose file; `make backup-check PROJECT= PORT=`
-  runs the dump and the load against PostgreSQL.
+  runs the dump and the load against PostgreSQL (`PORT=0` lets Docker choose
+  the loopback port; CI runs it this way on every push).
 - Operations guide (German):
   [docs/betrieb-installation-upgrade-sicherung.md](docs/betrieb-installation-upgrade-sicherung.md).
 
@@ -431,6 +432,7 @@ falls behind.
 make bootstrap   # uv sync --locked
 make lint test   # every check; tests run against stand-ins only
 make image       # ghcr.io/fidonis/papaia-me:<version>, local only; listens on 8000
+make image-scan  # fails on fixable HIGH and CRITICAL findings of that image
 ```
 
 The version is set in `pyproject.toml` only. A tag `vX.Y.Z` publishes the
@@ -440,7 +442,8 @@ how to check a published image: [docs/release.md](docs/release.md).
 The tests use a stand-in sign-in service and stand-in modules in process
 (`tests/standins/`); no stack is needed. The tests of `prefs` run on SQLite;
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
-(database and user `prefs`) they also run against PostgreSQL. The kit is
+(database and user `prefs`) they also run against PostgreSQL;
+`make test-postgres` runs them this way and fails on a single skipped test. The kit is
 vendored under `vendor/papaia-kit/<version>/` (0.2.2) with its digest and
 source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
 that version. The recorded answers of the other
@@ -451,10 +454,18 @@ from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits)
 the tests that prove it or the joint full-stack test; `make test` checks the
 table against the tests.
 
-CI runs `make lint` (wording, licenses, base images, one version, pinned recordings, ruff,
-mypy, yamllint, shellcheck, hadolint), `make test`, the image build, a secret
-scan of the full history (`make secrets`), a vulnerability scan of `uv.lock`
-(`make vulns`) and, on pull requests, the sign-off, commit and title checks. Settings are read from the
+CI runs `make lint` (wording, licenses, base images, one version, pinned recordings,
+scan exceptions, ruff, mypy, yamllint, shellcheck, hadolint), `make test`, the
+PostgreSQL job (`make test-postgres` against a `postgres:18.3` service with the
+digest of `docker/me/compose.yaml`, then `make backup-check PORT=0`), the image
+build with an image scan (`make image-scan-fixture` must find the known
+findings of an old fixture image, `make image-scan` must find no fixable HIGH
+or CRITICAL finding in the built image), a secret scan of the full history
+(`make secrets`), a vulnerability scan of `uv.lock` (`make vulns`) and, on pull
+requests, the sign-off, commit and title checks. The scanner image is pinned by
+version and digest in the `Makefile` (`SCAN_IMAGE`); an exception goes into
+`docker/me/scan-exceptions.yaml` with the advisory, the reason and an expiry at
+most a year ahead, and `make lint` fails once it has expired. Settings are read from the
 environment, see [`.env.example`](.env.example).
 
 ### Wiring into the platform

@@ -8,6 +8,18 @@ semantic versioning.
 
 ### Changed
 
+- CI runs the PostgreSQL variants of the prefs store tests against a
+  `postgres:18.3` service pinned by digest and fails on a skipped test
+  (`make test-postgres`), and runs the backup check on every push
+  (`make backup-check PORT=0`, Docker chooses the port).
+- CI and the release workflow scan the built image and fail on fixable HIGH and
+  CRITICAL findings (`make image-scan`, scanner pinned by digest); exceptions
+  need a reason and an expiry (`docker/me/scan-exceptions.yaml`, checked in
+  `make lint`). A fixture image with known findings proves that the scan fails.
+- Base image `python:3.12.16-slim-bookworm` (was 3.12.12): the old base carried
+  41 fixable HIGH and CRITICAL findings in Debian packages (OpenSSL, GnuTLS,
+  Kerberos, PCRE2, Perl, APT, libcap2).
+
 - Kit 0.2.2 vendored (MEB-031): the brand link's accessible name starts with
   its visible text, installation name and suffix ("Musterfirma
   Testinstallation, Übersicht"), WCAG 2.5.3. The design check no longer

@@ -13,6 +13,12 @@ SHELLCHECK_IMAGE ?= docker.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a
 # A local shellcheck is used when installed; otherwise the pinned container.
 SHELLCHECK ?= $(shell command -v shellcheck 2>/dev/null || echo 'docker run --rm -v "$(CURDIR):/mnt" -w /mnt $(SHELLCHECK_IMAGE)')
 HADOLINT_IMAGE ?= docker.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+# Image scanner (make image-scan), pinned by version and digest of the
+# multi-arch index.
+SCAN_IMAGE ?= docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+# An old image with known fixable HIGH and CRITICAL findings: the scan must
+# fail on it (make image-scan-fixture), so a gate that passes everything is noticed.
+SCAN_FIXTURE_IMAGE ?= docker.io/library/alpine:3.14.0@sha256:adab3844f497ab9171f070d4cae4114b5aec565ac772e2f2579405b78be67c96
 
 .PHONY: help
 help: ## List available targets
@@ -26,7 +32,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup check-env-contract lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -65,6 +71,10 @@ check-backup: ## Backup declaration agrees with the compose file
 .PHONY: check-env-contract
 check-env-contract: ## Compose files and .env.example agree with the variables the image reads
 	$(UV_RUN) python scripts/check_env_contract.py
+
+.PHONY: check-scan-exceptions
+check-scan-exceptions: ## Every image scan exception has a reason and an expiry that has not passed
+	$(UV_RUN) python scripts/check_scan_exceptions.py
 
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head
@@ -107,6 +117,14 @@ lint-docker: ## hadolint for every Dockerfile (container, no local install neede
 test: ## Unit, contract, rights and accessibility tests (stand-ins only, no stack)
 	$(UV_RUN) pytest
 
+# The PostgreSQL variants skip without a database; here a skip fails the run.
+.PHONY: test-postgres
+test-postgres: ## prefs store and migration tests on PostgreSQL, no skip allowed (PREFS_TEST_POSTGRES=host:port, PREFS_TEST_POSTGRES_PASSWORD)
+	@test -n "$${PREFS_TEST_POSTGRES:-}" && test -n "$${PREFS_TEST_POSTGRES_PASSWORD:-}" || { echo "usage: PREFS_TEST_POSTGRES=<host:port> PREFS_TEST_POSTGRES_PASSWORD=<password> make test-postgres"; exit 2; }
+	@mkdir -p build
+	$(UV_RUN) pytest -p no:cacheprovider --junitxml=build/prefs-postgres.xml tests/test_prefs.py tests/test_prefs_migrations.py
+	$(UV_RUN) python scripts/check_junit_skips.py build/prefs-postgres.xml
+
 # The kit's browser tool comes from the vendored npm package in kit.lock
 # (scripts/design-tools.sh installs it with its peers and Chromium into .pk/).
 .PHONY: design-tools
@@ -129,7 +147,7 @@ acceptance: ## Drive the area in a running stack (ME=, PERSONS=, passwords in th
 	$(UV_RUN) python tests/acceptance/me_suite.py --me "$(ME)" $(foreach p,$(PERSONS),--person "$(p)") $(if $(CA_FILE),--ca-file "$(CA_FILE)") $(if $(JUNIT),--junit "$(JUNIT)")
 
 .PHONY: backup-check
-backup-check: ## Dump and load prefs-db with the declared commands (needs Docker; PROJECT=, PORT=, optional SUBNET=, PYTEST=1)
+backup-check: ## Dump and load prefs-db with the declared commands (needs Docker; PROJECT=, PORT= or PORT=0 for a free one, optional SUBNET=, PYTEST=1)
 	@test -n "$(PROJECT)" && test -n "$(PORT)" || { echo "usage: make backup-check PROJECT=<compose project> PORT=<host port>"; exit 2; }
 	$(UV_RUN) python scripts/live_backup_check.py --project "$(PROJECT)" --port "$(PORT)" $(if $(SUBNET),--subnet "$(SUBNET)") $(if $(PYTEST),--pytest)
 
@@ -145,3 +163,15 @@ IMAGE ?= ghcr.io/fidonis/papaia-me:$(VERSION)
 image: ## Build the image ghcr.io/fidonis/papaia-me:<version> (local only, never pushed)
 	docker build -f docker/me/Dockerfile --build-arg VERSION=$(VERSION) \
 		--build-arg REVISION=$$(git rev-parse HEAD) -t $(IMAGE) .
+
+# Scanner database cache, container name and report are optional:
+# SCAN_CACHE=<dir>, SCAN_NAME=<container name>, REPORT=<file>.
+SCAN_ARGS = --scanner "$(SCAN_IMAGE)" $(if $(SCAN_CACHE),--cache "$(SCAN_CACHE)") $(if $(SCAN_NAME),--name "$(SCAN_NAME)") $(if $(REPORT),--report "$(REPORT)")
+
+.PHONY: image-scan
+image-scan: ## Scan the built image; fails on fixable HIGH and CRITICAL findings (docker/me/scan-exceptions.yaml)
+	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) --image "$(IMAGE)"
+
+.PHONY: image-scan-fixture
+image-scan-fixture: ## The scan must find fixable HIGH and CRITICAL findings in the fixture image
+	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) --image "$(SCAN_FIXTURE_IMAGE)" --pull --expect-findings

@@ -84,4 +84,5 @@ sind dann weg; die Personen sollten darüber informiert werden.
 |---|---|
 | `make check-backup` | Erklärung `docker/me/backup.yaml` passt zur Compose-Datei; `me-web` ohne schreibbare Einbindung |
 | `make test` | Schritte des Schemas, Übernahme von 0.1.0, zweites Upgrade, Ablehnung einer neueren Datenbank, Wiederherstellung (SQLite) |
-| `make backup-check PROJECT=<name> PORT=<port> [SUBNET=<cidr>] [PYTEST=1]` | Abzug und Einspielen mit den erklärten Befehlen gegen PostgreSQL in einem eigenen Compose-Projekt, Vergleich der Einträge; mit `PYTEST=1` zusätzlich die PostgreSQL-Fälle der Tests. Braucht Docker; das Projekt wird am Ende mit seinen Volumes entfernt |
+| `make test-postgres` (mit `PREFS_TEST_POSTGRES=<host>:<port>` und `PREFS_TEST_POSTGRES_PASSWORD`) | Dieselben Schritte gegen PostgreSQL; ein übersprungener Test lässt den Lauf scheitern. Läuft in der CI bei jedem Push |
+| `make backup-check PROJECT=<name> PORT=<port> [SUBNET=<cidr>] [PYTEST=1]` | Abzug und Einspielen mit den erklärten Befehlen gegen PostgreSQL in einem eigenen Compose-Projekt, Vergleich der Einträge; mit `PYTEST=1` zusätzlich die PostgreSQL-Fälle der Tests. `PORT=0` lässt Docker einen freien Port wählen (so in der CI bei jedem Push). Braucht Docker; das Projekt wird am Ende mit seinen Volumes entfernt |

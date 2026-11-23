@@ -1,0 +1,12 @@
+# Exceptions of the image scan (scripts/image_scan.py, make image-scan).
+#
+# The scan fails on every HIGH or CRITICAL finding that has a fixed version.
+# An entry here is a reviewed decision and needs all three fields:
+#
+#   - id: CVE-2025-12345           # CVE, GHSA, DSA or DLA identifier
+#     statement: why the finding does not apply or cannot be fixed yet
+#     expired_at: 2027-02-01       # unquoted date, at most 366 days ahead
+#
+# After its date an entry no longer suppresses the finding and `make lint`
+# fails until it is reviewed again or removed (scripts/check_scan_exceptions.py).
+vulnerabilities: []

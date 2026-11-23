@@ -31,15 +31,19 @@ The workflow, in this order:
 1. `scripts/check_release.py --tag vX.Y.Z`: the tag names the project
    version, `CHANGELOG.md` has a dated section for it, the license list names
    the container images. Any deviation stops the release before a build.
-2. Builds both architectures and pushes the multi-arch index with an SPDX SBOM
+2. Builds the image for the runner's architecture and scans it (`make image`,
+   `make image-scan`). A fixable HIGH or CRITICAL finding that is not an
+   unexpired exception in `docker/me/scan-exceptions.yaml` stops the release
+   before anything is pushed.
+3. Builds both architectures and pushes the multi-arch index with an SPDX SBOM
    and a minimal provenance attestation per architecture.
-3. Signs the index digest with the release key (`cosign sign --key`, cosign
+4. Signs the index digest with the release key (`cosign sign --key`, cosign
    2.4.1). The signature is stored in `ghcr.io/fidonis/papaia-signatures`
    (`COSIGN_REPOSITORY`), the repository the core reads image signatures from.
-4. Checks the signature twice, with `cosign verify` and with
+5. Checks the signature twice, with `cosign verify` and with
    `scripts/verify_signature.py`, and checks that both architectures carry an
    SBOM.
-5. Writes the pin `ghcr.io/fidonis/papaia-me:X.Y.Z@sha256:<digest>` and the
+6. Writes the pin `ghcr.io/fidonis/papaia-me:X.Y.Z@sha256:<digest>` and the
    key fingerprint into the job summary. The core takes this pin into the
    profile `me` and the suite bill of materials.
 

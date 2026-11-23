@@ -65,16 +65,73 @@ jobs:
       - name: make test
         run: make test
 
-  image:
-    name: Image build
+  # The PostgreSQL variants of the prefs store tests (migrations, upgrade,
+  # persistence; ME-45) skip without a database. Here they get the image of
+  # `prefs-db` from docker/me/compose.yaml (tests/test_ci_postgres.py keeps the
+  # two equal) and a single skip fails the job. The backup check dumps and loads
+  # the database with the declared commands (ME-46) on a port Docker chooses.
+  # The password exists only for this job's loopback database.
+  postgres:
+    name: PostgreSQL store tests and backup check
     runs-on: [self-hosted, org-ci]
     timeout-minutes: 20
+    services:
+      prefs-db:
+        image: docker.io/library/postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
+        env:
+          POSTGRES_DB: prefs
+          POSTGRES_USER: prefs
+          POSTGRES_PASSWORD: prefs-ci-job-only
+        ports:
+          - "127.0.0.1::5432"
+        options: >-
+          --health-cmd "pg_isready -U prefs -d prefs"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: PostgreSQL tests (no skip)
+        env:
+          PREFS_TEST_POSTGRES: 127.0.0.1:${{ job.services.prefs-db.ports['5432'] }}
+          PREFS_TEST_POSTGRES_PASSWORD: prefs-ci-job-only
+        run: make test-postgres
+      - name: Backup and restore of prefs-db
+        run: make backup-check PROJECT=ci-prefs-${{ github.run_id }}-${{ github.run_attempt }} PORT=0
+
+  # The scan of the built image fails on fixable HIGH and CRITICAL findings;
+  # exceptions with reason and expiry in docker/me/scan-exceptions.yaml. The
+  # fixture run first shows that the gate finds what it should.
+  image:
+    name: Image build
+    runs-on: [self-hosted, org-ci]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
       - name: make image
         run: make image
+      - name: The scan fails on an image with known fixable findings
+        run: make image-scan-fixture SCAN_CACHE="${RUNNER_TEMP}/image-scan-cache"
+      - name: Image scan (fixable HIGH and CRITICAL)
+        run: make image-scan SCAN_CACHE="${RUNNER_TEMP}/image-scan-cache" REPORT="${RUNNER_TEMP}/image-scan.json"
 
   # pk-conform --design of the vendored kit on the overview, the settings pages
   # and the entry lists in both themes (PLT-83, oberfl 3.8). pk-conform comes from

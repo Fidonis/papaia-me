@@ -14,6 +14,9 @@ run against the same database before it is removed. The project is always
 removed at the end (`down -v`). The output names counts and versions only; the
 generated database password is never printed.
 
+With `--port 0` Docker chooses the loopback port and the check reads it back
+after every start, so checks on a shared host (CI runners) do not collide.
+
 Usage::
 
     uv run python scripts/live_backup_check.py --project NAME --port PORT [--subnet CIDR] [--pytest]
@@ -76,7 +79,7 @@ def _compose_file(folder: Path, project: str, port: int, image: str, subnet: str
                 },
                 "secrets": ["db-password"],
                 "volumes": [f"{SERVICE}:/var/lib/postgresql"],
-                "ports": [f"127.0.0.1:{port}:5432"],
+                "ports": [f"127.0.0.1:{port}:5432" if port else "127.0.0.1::5432"],
                 "healthcheck": {
                     "test": ["CMD", "pg_isready", "-U", "prefs", "-d", "prefs"],
                     "interval": "2s",
@@ -110,6 +113,15 @@ def _compose(compose: Path, *args: str, stdin: bytes | None = None) -> bytes:
     return done.stdout
 
 
+def _published_port(compose: Path) -> int:
+    """The loopback port Docker gave the database (`--port 0`)."""
+    answer = _compose(compose, "port", SERVICE, "5432").decode(errors="replace").strip()
+    host, _, port = answer.rpartition(":")
+    if host != "127.0.0.1" or not port.isdigit() or not 0 < int(port) < 65536:  # noqa: PLR2004
+        raise SystemExit(f"unexpected published port of {SERVICE}: {answer[:80]!r}")
+    return int(port)
+
+
 def _rows(database: Database) -> list[tuple[str, str, str, str]]:
     with database.transaction() as conn:
         rows, _ = Database.run(
@@ -123,16 +135,21 @@ def run(project: str, port: int, *, subnet: str | None, with_pytest: bool) -> di
     with tempfile.TemporaryDirectory(prefix="prefs-backup-") as tmp:
         folder = Path(tmp)
         compose = _compose_file(folder, project, port, declared["image"], subnet)
-        settings = DatabaseSettings(
-            dialect="postgres",
-            host="127.0.0.1",
-            port=port,
-            password_file=folder / "db-password",
-        )
-        database = Database(settings)
         exec_args = ("exec", "-T", SERVICE)
-        try:
+
+        def start() -> tuple[Database, int]:
             _compose(compose, "up", "-d", "--wait")
+            bound = port or _published_port(compose)
+            settings = DatabaseSettings(
+                dialect="postgres",
+                host="127.0.0.1",
+                port=bound,
+                password_file=folder / "db-password",
+            )
+            return Database(settings), bound
+
+        try:
+            database, bound = start()
             first = migrate(database)
             with database.transaction() as conn:
                 for sub, document in PERSONS.items():
@@ -148,7 +165,7 @@ def run(project: str, port: int, *, subnet: str | None, with_pytest: bool) -> di
             dump = _compose(compose, *exec_args, *declared["dump"])
 
             _compose(compose, "down", "-v")
-            _compose(compose, "up", "-d", "--wait")
+            database, bound = start()
             empty = migrate(database)
             empty_rows = len(_rows(database))
 
@@ -159,7 +176,7 @@ def run(project: str, port: int, *, subnet: str | None, with_pytest: bool) -> di
             if with_pytest:
                 env = {
                     **os.environ,
-                    "PREFS_TEST_POSTGRES": f"127.0.0.1:{port}",
+                    "PREFS_TEST_POSTGRES": f"127.0.0.1:{bound}",
                     "PREFS_TEST_POSTGRES_PASSWORD": (folder / "db-password").read_text(),
                 }
                 done = subprocess.run(  # noqa: S603 - fixed arguments
@@ -200,12 +217,15 @@ def run(project: str, port: int, *, subnet: str | None, with_pytest: bool) -> di
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", required=True, help="Compose project name of the check")
-    parser.add_argument("--port", required=True, type=int, help="host port on 127.0.0.1")
+    parser.add_argument(
+        "--port", required=True, type=int, help="host port on 127.0.0.1; 0 lets Docker choose"
+    )
     parser.add_argument("--subnet", help="IPv4 subnet of the check's network (CIDR)")
     parser.add_argument("--pytest", action="store_true", help="also run the PostgreSQL tests")
     args = parser.parse_args(argv)
-    if not PROJECT.fullmatch(args.project) or not 1024 <= args.port <= 65535:  # noqa: PLR2004
-        parser.error("project must match [a-z0-9][a-z0-9_-]* and port lie in 1024..65535")
+    port_ok = args.port == 0 or 1024 <= args.port <= 65535  # noqa: PLR2004
+    if not PROJECT.fullmatch(args.project) or not port_ok:
+        parser.error("project must match [a-z0-9][a-z0-9_-]* and port be 0 or lie in 1024..65535")
     if args.subnet is not None:
         try:
             ipaddress.IPv4Network(args.subnet)

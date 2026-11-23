@@ -4,7 +4,7 @@
 # its vendored wheel. The services run as an unprivileged user and need no
 # capability. `me-web` (default entry point) reads the registry read-only from
 # /registry; `prefs` starts with `python -m prefs` and listens on 8080.
-FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
+FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
 
 # The version comes from pyproject.toml (make image, release workflow); a build
 # without it fails, so no image carries an empty or made-up version label.

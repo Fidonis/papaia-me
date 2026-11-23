@@ -50,6 +50,14 @@ jobs:
         run: |
           uv run --locked python scripts/check_release.py --tag "${TAG}"
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+      # Same gate as CI before anything is pushed: a fixable HIGH or CRITICAL
+      # finding stops the release (docker/me/scan-exceptions.yaml). It runs
+      # before setup-buildx, which would send `docker build` to the builder
+      # container instead of the local image store.
+      - name: Build and scan the image
+        run: |
+          make image IMAGE=papaia-me-scan:${{ github.run_id }}
+          make image-scan IMAGE=papaia-me-scan:${{ github.run_id }} SCAN_CACHE="${RUNNER_TEMP}/image-scan-cache"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

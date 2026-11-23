@@ -75,7 +75,9 @@ def _settings(kind: str, tmp_path: Path) -> DatabaseSettings:
         return DatabaseSettings(dialect="sqlite", sqlite_file=tmp_path / "prefs.sqlite3")
     target = os.environ.get("PREFS_TEST_POSTGRES")
     if not target:
-        pytest.skip("PREFS_TEST_POSTGRES not set; PostgreSQL runs only in the live check")
+        pytest.skip(
+            "PREFS_TEST_POSTGRES not set; PostgreSQL runs in `make test-postgres` (CI job postgres)"
+        )
     host, _, port = target.rpartition(":")
     password_file = tmp_path / "db-password"
     password_file.write_text(os.environ["PREFS_TEST_POSTGRES_PASSWORD"], encoding="utf-8")

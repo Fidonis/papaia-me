@@ -8,6 +8,13 @@ semantic versioning.
 
 ### Changed
 
+- The copies of Flow and Assist under `tests/golden/` are refreshed from the
+  heads of their `releases/0.1.0` branches: Flow's summary names the retention
+  periods in force and Flow's delegation list and revocation are copied; the
+  data summary Assist records in version 2 is copied for the first time. A
+  contract test requires purpose and retention in German and English for every
+  category of every connected module, and replays the per-purpose revocation of
+  Flow's delegation without a fresh sign-in (ME-09-A1, ME-14-A2, ME-14-A5).
 - The copies of Flow and Assist under `tests/golden/` are taken anew from the
   heads of their `releases/0.1.0` branches; Flow records contract version 2.
   `make check-golden` fails when the copies of one module come from more than

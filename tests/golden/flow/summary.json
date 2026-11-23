@@ -10,8 +10,8 @@
           "en": "So you and the departments see what a workflow did."
         },
         "retention": {
-          "de": "Bis die Frist der Installation für Laufdaten abläuft.",
-          "en": "Until the period of the installation for run data ends."
+          "de": "Inhalte 7 Tage nach einem erfolgreichen Ende, 30 Tage nach jedem anderen Ende (für manche Datenklassen kürzer); die Angaben zum Lauf 90 Tage.",
+          "en": "Contents for 7 days after a successful end, 30 days after any other end (shorter for some data classes); the details of the run for 90 days."
         },
         "title": {
           "de": "Gestartete Läufe",
@@ -28,8 +28,8 @@
           "en": "As evidence of who approved what."
         },
         "retention": {
-          "de": "Solange die Nachweispflicht der Installation gilt, danach ohne Ihren Namen.",
-          "en": "As long as the duty of evidence of the installation lasts, then without your name."
+          "de": "10 Jahre als Nachweis, mit einem Pseudonym statt Ihres Namens.",
+          "en": "10 years as evidence, with a pseudonym instead of your name."
         },
         "title": {
           "de": "Freigaben und Entscheidungen",
@@ -46,8 +46,8 @@
           "en": "So someone can decide for you while you are away."
         },
         "retention": {
-          "de": "Bis zum Ende der Vertretung, danach als Nachweis nach der Frist der Installation.",
-          "en": "Until the deputy ends, then as evidence for the period of the installation."
+          "de": "Bis zum Ende der Vertretung, höchstens 90 Tage; danach als Nachweis.",
+          "en": "Until the deputy ends, at most 90 days; then as evidence."
         },
         "title": {
           "de": "Vertretungen und Übergaben",
@@ -64,8 +64,8 @@
           "en": "So Flow knows what you may do."
         },
         "retention": {
-          "de": "Bis sie entzogen werden, danach als Nachweis nach der Frist der Installation.",
-          "en": "Until they are revoked, then as evidence for the period of the installation."
+          "de": "Bis sie entzogen werden, danach als Nachweis.",
+          "en": "Until they are revoked, then as evidence."
         },
         "title": {
           "de": "Berechtigungen und Benennungen",
@@ -82,8 +82,8 @@
           "en": "So workflows reach you."
         },
         "retention": {
-          "de": "Bis Sie sie löschen oder der Lauf nach seiner Frist gelöscht wird.",
-          "en": "Until you delete them or the run is deleted after its period."
+          "de": "Bis Sie sie löschen, höchstens 90 Tage nach dem Ende des Laufs.",
+          "en": "Until you delete them, at most 90 days after the run ended."
         },
         "title": {
           "de": "Benachrichtigungen an Sie",
@@ -118,8 +118,8 @@
           "en": "For security and as evidence of handled requests."
         },
         "retention": {
-          "de": "Nach 90 Tagen nur noch als Zahlen ohne Personen, Anträge drei Jahre.",
-          "en": "After 90 days only as counts without persons, requests for three years."
+          "de": "Nach 90 Tagen nur noch als Zahlen ohne Personen, Anträge 3 Jahre.",
+          "en": "After 90 days only as counts without persons, requests for 3 years."
         },
         "title": {
           "de": "Protokolle und frühere Anträge",

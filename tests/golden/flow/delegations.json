@@ -1,0 +1,31 @@
+{
+  "body": {
+    "delegations": [
+      {
+        "expires_at": "2027-01-31T09:00:00+00:00",
+        "granted_at": "2026-11-02T09:00:00+00:00",
+        "id": "<item-3>",
+        "idle_expires_at": "2027-01-31T09:00:00+00:00",
+        "last_redeemed_at": null,
+        "max_expires_at": "2027-05-01T09:00:00+00:00",
+        "module": "flow",
+        "purposes": [
+          "flow.run"
+        ],
+        "reason": null,
+        "redemptions": 0,
+        "revoked_at": null,
+        "state": "active"
+      }
+    ]
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/delegations"
+  },
+  "status": 200
+}

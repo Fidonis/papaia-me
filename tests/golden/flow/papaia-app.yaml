@@ -68,7 +68,10 @@ networks:
   # token for the audience flow only (ADR 0124).
   # litellm is the model gateway; only the link flow-model-link reaches it
   # from Flow's network, for flow-worker (FL-32).
-  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm]
+  # prefs is the preference store of the core (generation 8, W-16): only the
+  # link flow-prefs-link reaches it, for flow-control, which reads the
+  # notification preference of a person with svc-flow-notify (FL-25).
+  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs]
   # The only way out (generation 7, ADR 0131): flow-egress asks the exit of the platform,
   # which joins this network, for every tunnel. No target is declared, so a
   # fresh installation reaches nothing outside; the operator adds the hosts
@@ -168,6 +171,15 @@ env_prompts:
     type: text
     pattern: "^(dev|test|prod)$"
 
+  # Every fixed subnet, address and proxy address of the bundle derives from
+  # this base (OPS-22); Docker refuses a range a network of the host has.
+  PAPAIA_FLOW_SUBNET_BASE:
+    label: "Address range of Flow's networks"
+    hint: "First two octets of a private /16 no other network of the host uses (10.x, 172.16-31 or 192.168), e.g. 10.231"
+    type: text
+    default: "10.231"
+    pattern: '^(?:10\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)$'
+
   PAPAIA_FLOW_TENANT:
     label: "Tenant id"
     type: text
@@ -176,6 +188,20 @@ env_prompts:
   PAPAIA_FLOW_BOOTSTRAP_ADMIN:
     label: "First administrator (Keycloak user id)"
     hint: "person_id of the first administrator: the Keycloak user id (ADR 0069). Used only while no binding exists"
+    type: text
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+
+  # Responsible persons of the service account svc-flow-notify (security
+  # 1.9): the realm sync records them at the account.
+  PAPAIA_FLOW_NOTIFY_OWNER:
+    label: "Owner of the notification account (Keycloak user id)"
+    hint: "Person responsible for the service account svc-flow-notify, which reads notification preferences"
+    type: text
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+
+  PAPAIA_FLOW_NOTIFY_DEPUTY:
+    label: "Deputy of the notification account (Keycloak user id)"
+    hint: "Deputy of the owner of svc-flow-notify; another person than the owner"
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -202,6 +228,12 @@ env_prompts:
     hint: "public, internal, partner_contact or personal (ADR 0060)"
     type: text
     pattern: "^(public|internal|partner_contact|personal)$"
+
+  PAPAIA_FLOW_BUILD_MAX_CLASS:
+    label: "Highest data class per build role"
+    hint: "role=class for flow-author, flow-admin, flow-deployer; a role not named keeps confidential (ADR 0167)"
+    type: text
+    pattern: "^(flow-(author|admin|deployer)=[a-z_]{6,19}(,flow-(author|admin|deployer)=[a-z_]{6,19}){0,2})?$"
 
   PAPAIA_FLOW_DB_PASSWORD:
     label: "Database owner password"
@@ -393,6 +425,23 @@ exposes:
         data_class_max: personal
         rights_check: server
         timeout: 30s
+    # The service account of the notifications (FL-25, W-16, ADR 0153): the
+    # realm sync of the core creates it with the read right on the
+    # notification preference and nothing else, and keeps its key in the
+    # core's configuration directory; flow-pki-init copies the key for
+    # flow-control. No workflow runs as this account.
+    service_accounts:
+      - id: svc-flow-notify
+        purpose:
+          de: "Benachrichtigungsvorliebe lesen"
+          en: "Read notification preferences"
+        owner_sub: ${PAPAIA_FLOW_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_FLOW_NOTIFY_DEPUTY}
+        roles: [prefs-read]
+        audiences: [papaia-prefs]
+        effects: [read]
+        realm_management_roles: []
+        credential: private_key_jwt
   # The module API of the personal area (contract v2, D-08; ADR 0142): me-web
   # calls flow-api with a token for the audience flow, for persons only.
   - id: flow.me
@@ -530,6 +579,14 @@ client_keys:
   - client: flow-console
     jwks_file: keys/flow-console.jwks.json
 
+# The clients of Flow that may ask for the scope flow:approval.decide (SE-48 b):
+# the console only, which asks for it for one decision at a time and never for
+# its session (ADR 0147). flow-api accepts a token with the scope on the
+# decision of an approval alone. The realm sync creates the scope and gives it
+# to these clients as an optional scope; no other client gets it. Read by
+# deploy/tests/test_decision_clients_static.py like secret_stores below.
+decision_clients: [flow-console]
+
 integration:
   librechat: integration/librechat/librechat.yaml
   # Ingress of the core (generation 12): the core creates the proxy host of the
@@ -662,6 +719,15 @@ install_notes:
   - >-
     Set PAPAIA_FLOW_BOOTSTRAP_ADMIN to the Keycloak user id of the first administrator;
     the binding is created only while none exists.
+  - >-
+    Set PAPAIA_FLOW_NOTIFY_OWNER and PAPAIA_FLOW_NOTIFY_DEPUTY to two persons responsible
+    for the service account svc-flow-notify; the realm sync creates it with the read right
+    on the notification preference only. Flow reads the preference from prefs of the
+    profile me at http://prefs:8080 without further setting. For a core without the
+    profile me set PAPAIA_FLOW_PREFS_URL to an empty value: the defaults apply and
+    GET /api/v1/services says so. After
+    papaia-ctl service-account rotate svc-flow-notify, restart Flow so that it takes the
+    new key.
   - >-
     For a works council, copy integration/papaia-flow/codetermination.example.toml to
     $PAPAIA_CONFIG_DIR/addons/papaia-flow/codetermination.toml with the purpose categories

@@ -8,8 +8,8 @@ lets the area's module client meet one recorded exchange: the request the
 area sends must be the one the module recorded, and the area must understand
 the recorded answer. Recorded by the modules over their
 own test apps, not on a live system. Assist declares contract version 2 and
-records its answers on its version 1 routes only, so only its declaration is
-read here (tests/golden/assist/PIN).
+records only its data summary in version 2, so its declaration is read here and
+its summary in tests/test_purpose_retention.py (tests/golden/assist/PIN).
 """
 
 from __future__ import annotations

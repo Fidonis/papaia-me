@@ -1,11 +1,12 @@
 # The declaration of papaia Assist (`personal_settings:` of its add-on
-# manifest, contract version 2), pinned to the state it was taken from.
-# Assist records its answers on its version 1 routes only
-# (tests/golden/personal-settings/ there); the area speaks version 2 with it,
-# so those recordings are not copied here until Assist records version 2.
+# manifest, contract version 2) and its recorded data summary of version 2
+# (`v2-summary.json` there, kept here as `summary.json`), pinned to the state
+# they were taken from. Assist records its other answers on its version 1
+# routes only; those are not copied here until Assist records them in version 2.
 # Checked by scripts/check_golden.py on every run; take new states with
 # `scripts/check_golden.py --update --<module> DIR`, never by hand.
 #
 # sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
 
-sha256:3a75da61824468c475bdb6bcfc01c9461f34a22d49152aa830c8f2c1b3c7edc0  papaia-app.yaml  Fidonis/papaia-assist@33aee2f219ac9703e47f7b11a521de5c86913af3:deploy/papaia-addon/papaia-app.yaml
+sha256:4e7dbbfac02e466d061e75d74cb90579a38632b4a6b90e6478e5dbc013ee2a86  papaia-app.yaml  Fidonis/papaia-assist@5f9a103ae0080cbd97602f238ff9768d14fa167e:deploy/papaia-addon/papaia-app.yaml
+sha256:a185945f337a2142251ee3ca27b634c800cb4048096e83d009e08d1fb68c5e89  summary.json  Fidonis/papaia-assist@5f9a103ae0080cbd97602f238ff9768d14fa167e:tests/golden/personal-settings/v2-summary.json

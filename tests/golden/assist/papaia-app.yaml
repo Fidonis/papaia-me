@@ -62,6 +62,8 @@ pki:
       uid: 10001
       server: {dns: [assist-api]}
       client: true
+    # Server for the signed events of assist-api; client for its answers to the
+    # chat window's channel at assist-api, the database and the model gateway.
     - name: assist-core
       uid: 10001
       server: {dns: [assist-core]}

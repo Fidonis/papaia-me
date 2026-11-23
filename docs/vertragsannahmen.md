@@ -121,10 +121,17 @@ Assist). `tests/test_golden_modules.py` liest beide Erklärungen (Assist mit
 Vertragsversion 2, Adresse und Audience aus seinem `exposes:`-Eintrag der Art
 `me`) und spielt die Aufzeichnungen von Flow gegen den Modul-Client ab: Der
 Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort verstehen.
-Assist zeichnet seine Antworten nur auf den Routen der Version 1 auf
-(`tests/golden/personal-settings/` dort), der Bereich spricht mit Assist
-Version 2; diese Aufzeichnungen werden erst kopiert, wenn Assist Version 2
-aufzeichnet. Eine Kopie der Registry des Kerns gibt es nicht: Der Kern
+Von Assist liegt die Übersicht „Meine Daten" in Version 2 vor
+(`tests/golden/personal-settings/v2-summary.json` dort, hier `summary.json`);
+seine übrigen Antworten zeichnet Assist nur auf den Routen der Version 1 auf,
+sie werden erst kopiert, wenn Assist sie in Version 2 aufzeichnet.
+`tests/test_purpose_retention.py` verlangt von jedem Modul, dessen Erklärung
+hier liegt und eine Übersicht erklärt, eine aufgezeichnete Übersicht, in der
+jede Kategorie Zweck und Aufbewahrung auf Deutsch und Englisch nennt (ME-09-A1);
+eine Kopie ohne diese Angaben lässt den Lauf scheitern. Dieselbe Datei spielt
+die Vollmachten von Flow ab (`delegations.json`, `delegation-revoke-200.json`,
+`delegation-revoke-404.json`): Entziehen je Zweck ohne frische Anmeldung, ohne
+Body, mit genau einer Audit-Zeile (ME-14-A2, ME-14-A5). Eine Kopie der Registry des Kerns gibt es nicht: Der Kern
 (`releases/1.10.0`) rendert `personal-settings/registry.yaml` noch nicht, und
 die frühere Quelle lag auf einem abgelösten Entwurfszweig des Kerns. Jedes Verzeichnis `tests/golden/<modul>/` trägt eine Datei `PIN`:
 je Kopie eine Zeile mit SHA-256 der Kopie, Dateiname und festgelegtem Stand der

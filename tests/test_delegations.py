@@ -20,10 +20,10 @@ from typing import Any, cast
 import pytest
 from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
-from papaia_kit.catalog import content_hash
+from papaia_kit.catalog import content_hash, parse_services
 from papaia_kit.catalog.delegations import DelegationLifetime
 
-from app.core.delegations import HOLDERS, parse_grants
+from app.core.delegations import HOLDERS, parse_grants, service_identities
 from app.core.registry import Module, RegistryCache
 from conftest import World, audit_rows, csrf, sign_in
 from standins.idp import PEOPLE
@@ -37,13 +37,13 @@ FLOW_GRANT = f"/delegations/flow/{FLOW_ID}/flow.run/revoke"
 FLOW_MODULE = cast("Module", SimpleNamespace(module="flow"))
 
 
-def surface(sid: str, targets: dict[str, Any]) -> dict[str, Any]:
+def surface(sid: str, targets: dict[str, Any], title: str | None = None) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "id": sid,
         "provider": f"papaia-{sid}",
         "version": "1.0.0",
         "kind": "ui",
-        "title": {"de": sid, "en": sid},
+        "title": {"de": title or sid, "en": title or sid},
         "identity": ["person"],
         "trust": "platform",
         "state": "running",
@@ -64,7 +64,32 @@ def surface(sid: str, targets: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def write_catalog(config_dir: Path, *, idle_days: int, max_days: int) -> Path:
+def connection(
+    cid: str, title: str, identity: list[str], azp: list[str] | None = None
+) -> dict[str, Any]:
+    """A connected system (`kind: mcp`) of the catalog, as the core renders it."""
+    entry: dict[str, Any] = {
+        "id": cid,
+        "provider": cid.split(".", maxsplit=1)[0],
+        "version": "1.0.0",
+        "kind": "mcp",
+        "title": {"de": title, "en": title},
+        "identity": identity,
+        "trust": "addon",
+        "state": "running",
+        "address": f"http://{cid.split('.', maxsplit=1)[0]}-mcp:8000/mcp",
+        "audience": f"mcp-{cid.split('.', maxsplit=1)[0]}",
+        "operations": [],
+    }
+    if azp is not None:
+        entry["azp"] = azp
+    entry["content_hash"] = content_hash(entry)
+    return entry
+
+
+def write_catalog(
+    config_dir: Path, *, idle_days: int, max_days: int, extra: tuple[dict[str, Any], ...] = ()
+) -> Path:
     doc = {
         "format": "papaia.platform-services/1",
         "generated_at": "2026-11-22T10:00:00Z",
@@ -76,9 +101,10 @@ def write_catalog(config_dir: Path, *, idle_days: int, max_days: int) -> Path:
         },
         "delegations": {"idle_days": idle_days, "max_days": max_days},
         "services": [
-            surface("flow", {"delegation": {"pattern": "/delegation"}}),
+            surface("flow", {"delegation": {"pattern": "/delegation"}}, title="Flow"),
             surface("assistant", {"delegation": {"pattern": "/delegation"}}),
             surface("me", {"delegations": {"pattern": "/delegations"}}),
+            *extra,
         ],
         "models": [],
     }
@@ -465,3 +491,144 @@ def test_a_holder_that_fails_the_revocation_names_it_with_the_correlation_id(
     assert r.status_code == 502  # noqa: PLR2004
     assert "Die Vollmacht wurde nicht entzogen." in r.text
     assert "cid-test-1" in r.text
+
+
+# -- service identities (ME-14-A4) -------------------------------------------------------
+
+# Clients of the platform that may call a connected system without a person; the
+# area names the module a client belongs to, never the client itself.
+SERVICE_SYSTEMS = (
+    surface("studio", {}, title="Studio"),
+    connection(
+        "paperless.documents",
+        "Dokumente",
+        ["person", "service"],
+        ["flow-engine", "papaia-studio-gateway", "nightly-import", "flow-console"],
+    ),
+    connection("qdrant.collections", "Wissenssammlungen", ["person"], ["flow-engine"]),
+    connection("mail.inbox", "Postfach", ["service"], ["flow-engine"]),
+    connection("wiki.pages", "Wiki", ["person", "service"]),
+)
+NOT_IN_YOUR_NAME = "handelt nicht in Ihrem Namen."
+
+
+def services_section(page: BeautifulSoup) -> Tag | None:
+    return page.select_one('section[aria-labelledby="services-heading"]')
+
+
+def with_services(held: World, clock: list[float], *extra: dict[str, Any]) -> None:
+    """The core renders the catalog anew; the area reads it on its next look."""
+    write_catalog(held.config_dir, idle_days=90, max_days=180, extra=extra)
+    clock[0] += 31
+
+
+@pytest.mark.concept("ME-14-A4")
+def test_me_14_a4_each_connected_system_names_its_service_identities_as_information(
+    client: TestClient, held: World, clock: list[float]
+) -> None:
+    with_services(held, clock, *SERVICE_SYSTEMS)
+    r = client.get("/delegations")
+    assert r.status_code == 200
+    page = BeautifulSoup(r.text, "html.parser")
+    section = services_section(page)
+    assert section is not None
+    assert text_at(section, "h2") == "Dienste ohne Person"
+    systems = {
+        text_at(li, ".pk-list-primary"): [
+            p.get_text(" ", strip=True) for p in li.select(".pk-list-meta")
+        ]
+        for li in section.select("li[data-me-service-system]")
+    }
+    # Per connected system that admits a service identity, in catalog order; one line
+    # per module, a client the catalog names no module for as one more service.
+    assert systems == {
+        "Postfach": [f"Flow {NOT_IN_YOUR_NAME}"],
+        "Dokumente": [
+            f"Flow {NOT_IN_YOUR_NAME}",
+            f"Studio {NOT_IN_YOUR_NAME}",
+            f"Ein weiterer Dienst der Installation {NOT_IN_YOUR_NAME}",
+        ],
+    }
+    assert list(systems) == ["Postfach", "Dokumente"]
+    # Information only: no control of any kind.
+    controls = "a, button, form, input, select, textarea, summary, details, [tabindex]"
+    assert section.select(controls) == []
+    # Only names from the catalog: no client, audience, address or scope reaches the page.
+    for technical in (
+        "flow-engine",
+        "flow-console",
+        "papaia-studio-gateway",
+        "nightly-import",
+        "mcp-paperless",
+        "paperless-mcp",
+        "paperless.documents",
+        "Wissenssammlungen",
+        "Wiki",
+    ):
+        assert technical not in section.get_text(" "), technical
+    for technical in ("flow-engine", "papaia-studio-gateway", "nightly-import", "mcp-paperless"):
+        assert technical not in r.text, technical
+    # The delegations stay where they were, with their own controls.
+    assert len(rows(page)) == 3  # noqa: PLR2004
+
+
+@pytest.mark.concept("ME-14-A4")
+def test_me_14_a4_without_delegations_the_services_still_show_beside_the_empty_state(
+    client: TestClient, held: World, clock: list[float]
+) -> None:
+    held.flow.held = {}
+    held.assist.held = {}
+    held.net.add("flow-api", held.flow.app())
+    held.net.add("assist-api", held.assist.app())
+    with_services(held, clock, *SERVICE_SYSTEMS)
+    page = doc(client)
+    assert "Niemand handelt in Ihrem Namen." in page.get_text(" ")
+    section = services_section(page)
+    assert section is not None
+    assert len(section.select("li[data-me-service-system]")) == 2  # noqa: PLR2004
+
+
+@pytest.mark.concept("ME-14-A4")
+def test_me_14_a4_without_a_service_identity_in_the_catalog_there_is_no_such_section(
+    client: TestClient, held: World, clock: list[float]
+) -> None:
+    with_services(
+        held,
+        clock,
+        connection("qdrant.collections", "Wissenssammlungen", ["person"], ["flow-engine"]),
+    )
+    page = doc(client)
+    assert services_section(page) is None
+    assert "Dienste ohne Person" not in page.get_text(" ")
+
+
+@pytest.mark.concept("ME-14-A4")
+def test_me_14_a4_the_services_read_in_english(
+    client: TestClient, held: World, clock: list[float]
+) -> None:
+    with_services(held, clock, *SERVICE_SYSTEMS)
+    r = client.post("/_kit/language", data={"pk_csrf": csrf(client), "language": "en"})
+    assert r.status_code == 303  # noqa: PLR2004
+    page = doc(client)
+    section = services_section(page)
+    assert section is not None
+    assert text_at(section, "h2") == "Services without a person"
+    texts = [p.get_text(" ", strip=True) for p in section.select(".pk-list-meta")]
+    assert "Flow does not act in your name." in texts
+    assert "Another service of the installation does not act in your name." in texts
+
+
+@pytest.mark.concept("ME-14-A4")
+def test_me_14_a4_service_identities_are_read_from_the_catalog_entries_only(
+    tmp_path: Path,
+) -> None:
+    path = write_catalog(tmp_path, idle_days=90, max_days=180, extra=SERVICE_SYSTEMS)
+    catalog = parse_services(path.read_bytes())
+    found = [
+        (s.id, [n["de"] if n else None for n in s.services]) for s in service_identities(catalog)
+    ]
+    assert found == [
+        ("mail.inbox", ["Flow"]),
+        ("paperless.documents", ["Flow", "Studio", None]),
+    ]
+    assert service_identities(None) == []

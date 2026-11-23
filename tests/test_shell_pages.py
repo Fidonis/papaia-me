@@ -19,6 +19,7 @@ from typing import Any
 
 import papaia_kit
 import pytest
+import yaml
 from bs4 import BeautifulSoup
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -397,6 +398,75 @@ def test_a_module_left_out_of_the_catalog_disappears_without_restart(
     assert "Flow" in tiles(before) and "Flow" not in tiles(after)
     assert [t for t in tiles(before) if t != "Flow"] == tiles(after)
     assert [s for s in switcher(before) if s != "Flow"] == switcher(after)
+
+
+def _render_without(world: World, module: str, surface_id: str) -> None:
+    """The installer's step after deactivating a module: catalog and registry rendered anew."""
+    write_catalog(world.config_dir, without=(surface_id,))
+    path = world.settings.registry_path
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["modules"] = [m for m in raw["modules"] if m["module"] != module]
+    # The core writes the registry as JSON (contract 1.3).
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+
+def _overview(doc: BeautifulSoup) -> dict[str, Any]:
+    return {
+        "tiles": [
+            next(h.stripped_strings) for h in doc.select('section[aria-labelledby="modules"] h3')
+        ],
+        "switcher": [a.get_text(" ", strip=True) for a in doc.select("details.pk-switcher li a")],
+        "nav": [(a.get_text(" ", strip=True), a["href"]) for a in doc.select("nav.pk-nav a")],
+        # Every settings card with its whole markup: "unchanged" means the same card.
+        "cards": {
+            str(card["aria-labelledby"]): str(card)
+            for card in doc.select('section[aria-labelledby="settings"] article.pk-card')
+        },
+    }
+
+
+@pytest.mark.concept("ME-01-A2")
+def test_me_01_a2_a_module_removed_and_rendered_again_leaves_me_and_the_rest_unchanged(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    """ME-01-A2: deactivated through the installer and rendered again, the module is gone
+    from every place of the overview; all other modules show as before, and the running
+    area needed no restart, no new build and no change of its own settings."""
+    app_settings = client.app.state.settings  # type: ignore[attr-defined]
+    now = [0.0]
+    client.app.state.registry = RegistryCache(  # type: ignore[attr-defined]
+        world.settings.registry_path, platform, clock=lambda: now[0]
+    )
+    sign_in(client, world.idp, "anna")
+    before = _overview(page(client, "/"))
+    assert "Flow" in before["tiles"] and "Flow" in before["switcher"]
+    assert any(href.startswith("/m/flow/") for _label, href in before["nav"])
+    assert any(key.startswith("tile-flow") for key in before["cards"])
+    assert client.get("/m/flow/notifications").status_code == 200
+
+    _render_without(world, "flow", "flow")
+    now[0] += 31
+    after = _overview(page(client, "/"))
+
+    assert "Flow" not in after["tiles"] and "Flow" not in after["switcher"]
+    assert not [href for _label, href in after["nav"] if href.startswith("/m/flow/")]
+    assert not [key for key in after["cards"] if key.startswith("tile-flow")]
+    assert client.get("/m/flow/notifications").status_code == 404
+    data = page(client, "/data")
+    assert data.find("h3", string="Flow") is None
+    # All the others are unchanged, card for card.
+    assert after["tiles"] == [t for t in before["tiles"] if t != "Flow"]
+    assert after["switcher"] == [s for s in before["switcher"] if s != "Flow"]
+    assert after["nav"] == [r for r in before["nav"] if not r[1].startswith("/m/flow/")]
+    # "Was die Plattform über mich weiß" counts the connected modules: one less now.
+    assert "3 Module angeschlossen" in before["cards"].pop("tile-data")
+    assert "2 Module angeschlossen" in after["cards"].pop("tile-data")
+    assert after["cards"] == {
+        k: v for k, v in before["cards"].items() if not k.startswith("tile-flow")
+    }
+    assert client.get("/m/assist/assistant").status_code == 200
+    # The same running area, with the settings it started with (frozen).
+    assert client.app.state.settings is app_settings  # type: ignore[attr-defined]
 
 
 def test_my_tasks_come_from_the_kit_collector_with_one_count(

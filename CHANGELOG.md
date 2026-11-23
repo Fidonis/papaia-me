@@ -30,6 +30,14 @@ semantic versioning.
 
 ### Added
 
+- "In meinem Namen" names, per connected system, the services that may act
+  there without a person, as information without a control ("Flow handelt
+  nicht in Ihrem Namen.", ME-14-A4, MEB-036). Only titles from the platform
+  catalog are shown.
+- Traceability table of the MUSS criteria (`docs/traceability.md`), checked
+  by `tests/test_traceability.py`, and a test that a module deactivated and
+  rendered again disappears from the running area while all others stay
+  unchanged (ME-01-A2, MEB-036).
 - Reminders pages (`/reminders`, `/reminders/{reminder_id}`, `/reminders/new`,
   MF-15, ME-06, ME-48, ASS-47): the assistant's reminders collection (role
   `reminders`, contract version 2) in the three groups of the display table

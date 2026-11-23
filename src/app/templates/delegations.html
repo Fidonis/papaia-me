@@ -58,4 +58,27 @@
   </section>
   {% endfor %}
 </section>
+
+{% if services %}
+{# ME-14-A4: per connected system, the services that may act there without a person.
+   Information only, from the catalog: no link, no button, no form. #}
+<section id="services" aria-labelledby="services-heading">
+  <div class="pk-section-head">
+    <h2 id="services-heading">{{ _("Services without a person") }}</h2>
+  </div>
+  <p>{{ _("These services work in your installation but do not act in your name.") }}</p>
+  <ul class="pk-list" aria-labelledby="services-heading">
+    {% for system in services %}
+    <li class="pk-list-row" data-me-service-system>
+      <div class="pk-list-body">
+        <p class="pk-list-primary">{{ system.title }}</p>
+        {% for line in system.lines %}
+        <p class="pk-list-meta">{{ line }}</p>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

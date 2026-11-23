@@ -28,6 +28,7 @@ from typing import Any
 import httpx
 import uvicorn
 from fastapi import FastAPI
+from papaia_kit.catalog import content_hash
 from test_shell_pages import ANNA_ROLES, tasks_app, write_catalog
 
 from app.main import create_app
@@ -63,9 +64,33 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
     )
     world.net.add("flow-tasks", tasks_app([]))
     world.net.down.add("data-tasks")
-    write_catalog(world.config_dir)
+    services = write_catalog(world.config_dir)
+    add_service_system(services)
     world.settings = make_settings(world.config_dir, public_url=f"http://{HOST}:{port}")
     return create_app(world.settings, transport=world.net), world
+
+
+def add_service_system(path: Path) -> None:
+    """A connected system that only services of the installation call (ME-14-A4), so
+    "In meinem Namen" shows its information section; synthetic, like the rest."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    entry: dict[str, Any] = {
+        "id": "mailbox.import",
+        "provider": "mailbox",
+        "version": "1.0.0",
+        "kind": "mcp",
+        "title": {"de": "Postfach-Import", "en": "Mailbox import"},
+        "identity": ["service"],
+        "trust": "addon",
+        "state": "running",
+        "address": "http://mailbox-mcp:8000/mcp",
+        "audience": "mcp-mailbox",
+        "azp": ["flow-engine", "papaia-studio-gateway"],
+        "operations": [],
+    }
+    entry["content_hash"] = content_hash(entry)
+    doc["services"].append(entry)
+    path.write_text(json.dumps(doc), encoding="utf-8")
 
 
 def sign_in(base_url: str, world: World, username: str = PERSON) -> httpx.Cookies:

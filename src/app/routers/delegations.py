@@ -32,6 +32,7 @@ from app.core.delegations import (
     find,
     holders,
     lifetime_of,
+    service_identities,
 )
 from app.core.modules import ModuleClient
 from app.core.registry import Registry
@@ -131,6 +132,19 @@ async def delegations_page(request: Request) -> Response:
                 "grant_url": grant,
             }
         )
+    # Information only (ME-14-A4): names from the catalog, no control.
+    services = [
+        {
+            "title": pick(system.title, lang),
+            "lines": [
+                _("%(service)s does not act in your name.") % {"service": pick(title, lang)}
+                if title is not None
+                else _("Another service of the installation does not act in your name.")
+                for title in system.services
+            ],
+        }
+        for system in service_identities(catalog)
+    ]
     flash = session.flash.pop(PAGE, None)
     receipt = None
     if isinstance(flash, dict) and isinstance(flash.get("cid"), str):
@@ -141,6 +155,7 @@ async def delegations_page(request: Request) -> Response:
         session,
         sections=sections,
         empty=not any(s["rows"] for s in sections),
+        services=services,
         receipt=receipt,
     )
 

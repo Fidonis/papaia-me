@@ -420,5 +420,9 @@ def test_design_serve_shows_a_drawn_logo_and_demo_data(tmp_path: Path) -> None:
                 if dt.get_text(strip=True) == "Anzahl"
             ]
             assert counts and any(n != "0" for n in counts)
+            # "In meinem Namen" shows the services of a connected system (ME-14-A4).
+            page = c.get("/delegations").text
+            assert "Postfach-Import" in page
+            assert "Flow handelt nicht in Ihrem Namen." in page
     finally:
         PEOPLE["anna"].roles = ()

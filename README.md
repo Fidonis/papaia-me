@@ -212,6 +212,12 @@ module only.
    "Vollmacht erteilen" and "Erneuern" lead to the holder's grant page
    (`flow:delegation`, `assistant:delegation`) with
    `return_to=me:delegations:-`; the password is asked there, once.
+   Below the delegations, "Dienste ohne Person" names, per connected system
+   (catalog entry of kind `mcp` whose `identity` admits `service`), the
+   modules whose clients (`azp`) may act there without a person: "<Modul>
+   handelt nicht in Ihrem Namen." This is information only, with no control;
+   the names are the titles of the catalog, never a client id, audience,
+   address or scope (ME-14-A4).
 
 ## Preference store `prefs`
 
@@ -441,6 +447,9 @@ that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
 from its pin (`make check-golden FLOW=<checkout>` also reads the pinned commits).
+[docs/traceability.md](docs/traceability.md) names, for every MUSS criterion,
+the tests that prove it or the joint full-stack test; `make test` checks the
+table against the tests.
 
 CI runs `make lint` (wording, licenses, base images, one version, pinned recordings, ruff,
 mypy, yamllint, shellcheck, hadolint), `make test`, the image build, a secret

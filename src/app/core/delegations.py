@@ -19,6 +19,15 @@ Expiry dates come from the installation's delegation lifetime in the platform
 catalog with the kit's `DelegationLifetime`, never from a number of the area
 or of the holder (E-22, `contract/platform-services.md` 2.6): a changed setting
 changes the page without a code change.
+
+Service identities (ME-14-A4) come from the platform catalog alone: a connected
+system (`kind: mcp`) whose `identity` admits `service` may be called without a
+person by the clients its `azp` approves. The page names, per system, the module
+each such client belongs to, as information without a control. A client belongs
+to the module whose add-on name (the catalog entry's `provider` without the
+`papaia-` prefix) starts its id, as in `flow-engine` or `papaia-studio-gateway`;
+a client the catalog names no module for is "another service of the
+installation". Client ids, audiences, addresses and scopes never reach the page.
 """
 
 from __future__ import annotations
@@ -202,6 +211,63 @@ def _row(
                 idle_until=lifetime.expires_at(granted, used) if holder.shows_idle else None,
             )
         )
+    return out
+
+
+@dataclass(frozen=True)
+class ServiceSystem:
+    """A connected system that admits a service identity, with the modules acting there."""
+
+    id: str
+    title: Mapping[str, str]
+    # Titles of the modules whose clients may act without a person, in catalog
+    # order of the clients; None stands for clients the catalog names no module for.
+    services: tuple[Mapping[str, str] | None, ...]
+
+
+def _module_names(catalog: Catalog) -> list[tuple[str, Mapping[str, str]]]:
+    """(add-on name, title) of the modules with a surface, longest name first."""
+    out: dict[str, Mapping[str, str]] = {}
+    for entry in catalog.entries.values():
+        if entry.kind != "ui":
+            continue
+        name = entry.provider.removeprefix("core:").removeprefix("papaia-")
+        title = entry.data.get("title")
+        if name and isinstance(title, Mapping):
+            out.setdefault(name, title)
+    return sorted(out.items(), key=lambda item: (-len(item[0]), item[0]))
+
+
+def _module_of(client: str, names: list[tuple[str, Mapping[str, str]]]) -> Mapping[str, str] | None:
+    bare = client.removeprefix("papaia-")
+    for name, title in names:
+        if bare == name or bare.startswith(name + "-"):
+            return title
+    return None
+
+
+def service_identities(catalog: Catalog | None) -> list[ServiceSystem]:
+    """Per connected system that admits a service identity, who may act there without a
+    person (ME-14-A4), ordered by entry id; systems without an approved client are left out."""
+    if catalog is None:
+        return []
+    names = _module_names(catalog)
+    out: list[ServiceSystem] = []
+    for entry in sorted(catalog.entries.values(), key=lambda e: e.id):
+        data = entry.data
+        if entry.kind != "mcp" or "service" not in (data.get("identity") or ()):
+            continue
+        services: list[Mapping[str, str] | None] = []
+        for client in data.get("azp") or ():
+            title = _module_of(client, names) if isinstance(client, str) else None
+            if title not in services:
+                services.append(title)
+        if not services:
+            continue
+        # Named modules first, "another service" once at the end.
+        named = [t for t in services if t is not None]
+        unnamed: list[Mapping[str, str] | None] = [None] if None in services else []
+        out.append(ServiceSystem(entry.id, data["title"], (*named, *unnamed)))
     return out
 
 

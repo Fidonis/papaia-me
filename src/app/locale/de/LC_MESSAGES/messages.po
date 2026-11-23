@@ -517,6 +517,18 @@ msgstr "Niemand handelt in Ihrem Namen."
 msgid "You grant authorisations where you need them, for example when you create a reminder on arrival."
 msgstr "Vollmachten erteilen Sie dort, wo Sie sie brauchen, zum Beispiel beim Anlegen einer Erinnerung bei Eingang."
 
+msgid "Services without a person"
+msgstr "Dienste ohne Person"
+
+msgid "These services work in your installation but do not act in your name."
+msgstr "Diese Dienste arbeiten in Ihrer Installation, handeln aber nicht in Ihrem Namen."
+
+msgid "%(service)s does not act in your name."
+msgstr "%(service)s handelt nicht in Ihrem Namen."
+
+msgid "Another service of the installation does not act in your name."
+msgstr "Ein weiterer Dienst der Installation handelt nicht in Ihrem Namen."
+
 msgid "Granted on %(date)s"
 msgstr "Erteilt am %(date)s"
 

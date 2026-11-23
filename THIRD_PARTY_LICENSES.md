@@ -54,6 +54,7 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | `python` | 3.12.16-slim-bookworm, pinned by digest in `docker/me/Dockerfile` | PSF-2.0 (interpreter); Debian base with GPL system programs (aggregation, not linked by the module) | Runtime of `me-web` and `prefs`; Python 3.12 on Debian 12 like papaia Assist, patch release kept free of fixable HIGH and CRITICAL findings (`make image-scan`) |
 | `postgres` | 18.3, pinned by digest in `docker/me/compose.yaml` | PostgreSQL License | Database `prefs-db` of the local check; the core profile `me` brings its own pin |
 | `hadolint/hadolint` | v2.15.1, pinned by digest in the Makefile | GPL-3.0 | Lint tool, runs only in development and CI |
+| `registry` | 2.8.3, pinned by digest in `scripts/release_dry_run.py` | Apache-2.0 | Local registry of the release dry run (`make release-dry-run`) on 127.0.0.1; runs only in development, never shipped |
 
 ## Front end assets
 

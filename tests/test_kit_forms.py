@@ -1,4 +1,4 @@
-"""Settings, confirmation and state pages built from the kit's form components (MEB-029).
+"""Settings, confirmation and state pages built from the kit's form components.
 
 MF-44, oberfl 3.5 patterns 2, 4, 5 and 8; ME-42-A4, ME-42-A5, PLT-62-A4, PLT-61-A9.
 The markup is checked against the kit: fields as `pk-field` (label, control,

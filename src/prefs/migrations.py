@@ -7,9 +7,10 @@ failing step leaves the database as it was. The same path serves a fresh
 installation (every step), an upgrade (the missing steps) and a restore of an
 older dump (the steps after the dump's version).
 
-Migration 1 is the schema of release 0.1.0, which created its tables on every
-start without recording a version. Its statements only create what is
-missing, so such a database is taken over with its rows as they are.
+Migration 1 is the schema as `prefs` created it before schema versioning, on
+every start and without recording a version. Its statements only create what
+is missing, so a database created before schema versioning is taken over with
+its rows as they are.
 
 A database recorded at a version this release does not know, or with another
 name for a known version, is refused: that state was written by a later or a

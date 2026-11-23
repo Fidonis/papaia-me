@@ -601,7 +601,7 @@ def test_only_notify_accounts_with_the_read_role_read(
     assert r.status_code == status, r.text
     assert "quiet_hours" not in r.text
     reads = [row["result"] for row in store.audit_rows() if row["effect"] == "read"]
-    # A refusal before the identity is known goes to the service log (kit KIT-005).
+    # A refusal before the identity is known goes to the service log (kit contract/authz.md).
     assert reads == (["denied"] if status == 403 else [])
 
 

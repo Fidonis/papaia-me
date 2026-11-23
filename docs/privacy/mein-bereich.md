@@ -11,6 +11,9 @@ Die Unterlage liefert Tatsachen. Die rechtliche Prüfung und die Entscheidung ü
 Rechtsgrundlagen bleiben Sache des Verantwortlichen. Rechtsquelle: Verordnung (EU) 2016/679
 (Datenschutz-Grundverordnung, DSGVO), <https://eur-lex.europa.eu/eli/reg/2016/679/oj>.
 
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](../requirement-ids.md).
+
 **Kurz gesagt:** Mein Bereich ist die Seite, auf der jede angemeldete Person ihre eigenen
 Einstellungen und Daten aus allen Modulen an einer Stelle sieht und ändert. Mein Bereich
 speichert diese Werte nicht selbst; jedes Modul hält und prüft seine Daten. Eigene Daten hat

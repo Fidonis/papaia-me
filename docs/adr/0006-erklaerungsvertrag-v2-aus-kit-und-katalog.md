@@ -12,6 +12,9 @@ superseded_by: null
 
 # 0006. Erklärungsvertrag Version 2 aus dem Kit, Module aus dem Katalog
 
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](../requirement-ids.md).
+
 ## Kontext
 
 Version 2 des Erklärungsvertrags (Schema `me-contract.v2.schema.json`,

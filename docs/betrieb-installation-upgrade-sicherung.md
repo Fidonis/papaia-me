@@ -4,7 +4,14 @@ Diese Seite richtet sich an den Betrieb. Sie beschreibt, was Mein Bereich (`me-w
 der Einstellungsdienst `prefs` bei Installation, Upgrade, Sicherung und Wiederherstellung
 tun und was dabei für die Personen gilt. Die Schritte selbst führt der Installer des Kerns
 aus (Profil `me`); dessen öffentliche Anleitung beschreibt Aktivieren, Adresse und
-Deaktivieren.
+Deaktivieren:
+[Mein Bereich (`me`) in der Anleitung des Kerns](https://github.com/Fidonis/papaia/blob/main/README.md#mein-bereich-me).
+
+papaia Me 0.1.0 ist das erste Release. Ein Upgrade von einem früheren Release gibt es
+deshalb nicht; die Abschnitte zum Upgrade gelten für spätere Releases.
+
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](requirement-ids.md).
 
 ## Was wo liegt
 
@@ -53,7 +60,8 @@ Bereich zeigt das Formular nach der Anmeldung leer.
 - **Schema von `prefs-db`.** `prefs` bringt die Datenbank beim Start auf den Stand seiner
   Version: nummerierte Schritte, jeder genau einmal, alle in einem Vorgang; jeder Schritt
   wird in `prefs_schema` vermerkt. Schlägt ein Schritt fehl, bleibt die Datenbank, wie sie
-  war, und `prefs` startet nicht. Eine Datenbank von Version 0.1.0 (ohne Vermerk) wird mit
+  war, und `prefs` startet nicht. Eine Datenbank, die vor der Schemaversionierung angelegt
+  wurde (von Entwicklungsständen vor dem ersten Release, ohne `prefs_schema`), wird mit
   ihren Einträgen übernommen.
 - **Zweites Upgrade auf dieselbe Version** ändert nichts.
 - **Datenbank einer neueren Version** (zum Beispiel nach dem Zurückgehen auf ein älteres
@@ -149,6 +157,6 @@ Begründung und zweiter Person (Regel des Kerns).
 | Befehl | Prüft |
 |---|---|
 | `make check-backup` | Erklärung `docker/me/backup.yaml` passt zur Compose-Datei; `me-web` ohne schreibbare Einbindung |
-| `make test` | Schritte des Schemas, Übernahme von 0.1.0, zweites Upgrade, Ablehnung einer neueren Datenbank, Wiederherstellung (SQLite) |
+| `make test` | Schritte des Schemas, Übernahme einer Datenbank von vor der Schemaversionierung, zweites Upgrade, Ablehnung einer neueren Datenbank, Wiederherstellung (SQLite) |
 | `make test-postgres` (mit `PREFS_TEST_POSTGRES=<host>:<port>` und `PREFS_TEST_POSTGRES_PASSWORD`) | Dieselben Schritte gegen PostgreSQL; ein übersprungener Test lässt den Lauf scheitern. Läuft in der CI bei jedem Push |
 | `make backup-check PROJECT=<name> PORT=<port> [SUBNET=<cidr>] [PYTEST=1]` | Abzug und Einspielen mit den erklärten Befehlen gegen PostgreSQL in einem eigenen Compose-Projekt, Vergleich der Einträge; mit `PYTEST=1` zusätzlich die PostgreSQL-Fälle der Tests. `PORT=0` lässt Docker einen freien Port wählen (so in der CI bei jedem Push). Braucht Docker; das Projekt wird am Ende mit seinen Volumes entfernt |

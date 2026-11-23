@@ -176,7 +176,7 @@ def test_the_notify_accounts_read_the_channel_states_only(mail_off: Store, azp: 
         ({"azp": "svc-assist-notify", "person": False}, 403, True),
         ({"azp": "papaia-me", "roles": ["prefs-read"], "aud": "papaia-me"}, 401, True),
         # Refused before the identity is verified: the row goes to the service
-        # log (kit KIT-005), as on every other route.
+        # log (kit contract/authz.md), as on every other route.
         ({"azp": "papaia-studio", "person": False, "roles": ["prefs-read"]}, 401, False),
     ],
     ids=["not-a-reader", "no-role", "foreign-audience", "not-released"],

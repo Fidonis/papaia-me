@@ -14,7 +14,7 @@ from dataclasses import dataclass
 PLANNED, WAITING, CLOSED = "planned", "waiting", "closed"
 GROUPS = (PLANNED, WAITING, CLOSED)
 
-# Card actions and the contract operation behind each (ASSIST-018 mapping).
+# Card actions and the contract operation behind each (the reminder states of the assistant module).
 OPERATION = {
     "change": "update",
     "cancel": "end",

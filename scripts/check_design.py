@@ -6,7 +6,7 @@ rules (font, spacing scale, target gap, primary action, measure, reflow) and
 axe in both themes; it accepts known axe findings below "serious" through
 `--known ui/a11y-known.yaml` but no known design findings. This gate reads its
 report (`papaia.pk-design/1`) and `ui/design-known.yaml`, which lists the
-design findings that only the page rebuild removes, each with its ticket:
+design findings that only a page rebuild removes, each with its issue:
 
 - a design finding passes only when an entry names its check and page (the
   page as in ui/pages.yaml; `{name}` stands for one path segment);
@@ -52,8 +52,8 @@ CHECKS = frozenset(
     }
 )
 # The overview, "Meine Daten", the search, the help, the settings pages and the entry
-# lists of ui/pages.yaml that need no path parameter (MEB-027, MEB-028, MEB-029); the
-# design server fills the lists with data (MEB-038).
+# lists of ui/pages.yaml that need no path parameter; the design server fills the
+# lists with data.
 DESIGN_PAGES = (
     "/",
     "/data",
@@ -80,8 +80,8 @@ DIALOG_PAGES = (
 _FIELDS: dict[str, re.Pattern[str]] = {
     "check": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"),
     "page": re.compile(r"/[A-Za-z0-9._~/{}-]{0,200}"),
-    # An issue (`<repo>#<number>`) or, until the issue exists, the plan's ticket id.
-    "ticket": re.compile(r"[A-Za-z0-9._/-]{1,80}#[0-9]{1,7}|[A-Z]{2,6}-[0-9]{3}[a-z]?"),
+    # The issue (`<repo>#<number>`) of the change that removes the finding.
+    "ticket": re.compile(r"[A-Za-z0-9._/-]{1,80}#[0-9]{1,7}"),
     "reason": re.compile(r".{10,500}"),
 }
 _LINE = re.compile(r"(- |  )([a-z_]+):(?: (.*))?")

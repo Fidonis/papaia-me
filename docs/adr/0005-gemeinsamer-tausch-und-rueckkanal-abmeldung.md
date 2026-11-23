@@ -12,6 +12,9 @@ superseded_by: null
 
 # 0005. Tausch über das Kit, signierte Sitzung, Rückkanal-Abmeldung und Herkunftsprüfung
 
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](../requirement-ids.md).
+
 ## Kontext
 
 Mein Bereich soll den Token-Tausch und die Abmeldung der Plattform teilen

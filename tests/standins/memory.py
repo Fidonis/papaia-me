@@ -1,5 +1,5 @@
 """Stand-in for the memory of the assistant behind the module API of contract version 2
-(kit `contract/me-contract.md`; the module's side is ASSIST-012).
+(kit `contract/me-contract.md`; the module's side is the assistant's memory).
 
 It serves the collection `memory_entries` (role `memory`): the group answer with
 `etag` and `count`, the pages of items with `limit`, `page_token` and the search

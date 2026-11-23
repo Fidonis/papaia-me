@@ -5,6 +5,9 @@ Dieser Bogen hält fest, dass Betriebsrat und Datenschutz die
 benannte Personen gedacht, die unabhängig voneinander prüfen. Der Bogen wird beim Betreiber
 ausgefüllt und dort aufbewahrt; ins Repository gehört nur die leere Vorlage.
 
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](../requirement-ids.md).
+
 So wird geprüft:
 
 1. Jeden Abschnitt der Unterlage lesen und am Testsystem oder an der laufenden Installation

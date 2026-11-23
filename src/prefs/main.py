@@ -179,8 +179,8 @@ class Service:
         """Sink of the check chain: a refusal is recorded in a transaction of its own.
 
         Rows the audit format has no place for yet (a refusal before the token's
-        identity is verified, the origin header event; kit contract/authz.md,
-        KIT-005) go to the service log instead. They never carry the token.
+        identity is verified, the origin header event; kit contract/authz.md)
+        go to the service log instead. They never carry the token.
         """
         if not _storable(row):
             log.warning("audit row kept in the log: %s", json.dumps(row, sort_keys=True))

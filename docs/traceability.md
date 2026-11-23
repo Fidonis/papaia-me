@@ -5,6 +5,8 @@ and the tests that prove it. The criteria are those of the frozen requirement
 list of Me, in the wording of the change list; criteria the module
 specification adds to a MUSS requirement (ME-03-A5, ME-04-A4, ME-06-A6,
 ME-06-A7, ME-07-A8, ME-12-A5, ME-27-A4) have a row as well.
+The form of the criterion names and the other references (`MF`, `PLT`) are
+explained in [Requirement references](requirement-ids.md).
 
 `tests/test_traceability.py` checks this table: every MUSS requirement has its
 criteria, no cell is empty, every named test exists, and every test tagged with
@@ -24,14 +26,20 @@ row.
 Some module tests need PostgreSQL (`PREFS_TEST_POSTGRES`) and are skipped
 without it.
 
+Release 0.1.0 appears before papaia Studio and papaia Data are released. The
+part of a criterion that needs one of them is deferred until their release and
+then proven in the joint test with both modules; the note of such a row says
+"Deferred until Studio and Data are released", and the release notes of 0.1.0
+(`CHANGELOG.md`) name the same criteria.
+
 ## Criteria
 
 | Criterion | Proof | Tests | Note |
 | --- | --- | --- | --- |
-| ME-01-A1 | Module test + joint test | `tests/test_shell_pages.py::test_overview_shows_a_tile_per_visible_module_and_greys_the_others`<br>`tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data`<br>`tests/test_names.py::test_tile_card_navigation_and_data_page_use_the_catalog_name` | Real Assistant, Flow, Studio and Data: joint test. |
+| ME-01-A1 | Module test + joint test | `tests/test_shell_pages.py::test_overview_shows_a_tile_per_visible_module_and_greys_the_others`<br>`tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data`<br>`tests/test_names.py::test_tile_card_navigation_and_data_page_use_the_catalog_name` | Real Assistant, Flow, Studio and Data: joint test. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-01-A2 | Module test | `tests/test_shell_pages.py::test_me_01_a2_a_module_removed_and_rendered_again_leaves_me_and_the_rest_unchanged`<br>`tests/test_shell_pages.py::test_a_module_left_out_of_the_catalog_disappears_without_restart`<br>`tests/test_wiring.py::test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works` | Catalog and registry rendered anew while the area runs. |
-| ME-01-A3 | Module test + joint test | `tests/test_wiring.py::test_me_01_a3_a_word_only_in_a_studio_group_title_leads_to_that_group`<br>`tests/test_shell_pages.py::test_search_finds_a_group_by_its_title`<br>`tests/test_modules.py::test_search_finds_titles_and_hints_of_all_modules` | A group of the real Studio: joint test. |
-| ME-02-A1 | Module test + joint test | `tests/test_modules.py::test_save_puts_the_whole_group_with_if_match`<br>`tests/test_platform_settings.py::test_a_change_in_me_is_what_flow_reads_without_a_new_sign_in` | The value read back in each real module: joint test. |
+| ME-01-A3 | Module test + joint test | `tests/test_wiring.py::test_me_01_a3_a_word_only_in_a_studio_group_title_leads_to_that_group`<br>`tests/test_shell_pages.py::test_search_finds_a_group_by_its_title`<br>`tests/test_modules.py::test_search_finds_titles_and_hints_of_all_modules` | A group of the real Studio: joint test. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
+| ME-02-A1 | Module test + joint test | `tests/test_modules.py::test_save_puts_the_whole_group_with_if_match`<br>`tests/test_platform_settings.py::test_a_change_in_me_is_what_flow_reads_without_a_new_sign_in` | The value read back in each real module: joint test. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-02-A2 | Module test | `tests/test_modules.py::test_conflict_412_shows_a_clear_message_and_reloads`<br>`tests/test_platform_settings.py::test_the_second_window_gets_a_conflict_and_the_first_value_stays` |  |
 | ME-02-A3 | Module test | `tests/test_modules.py::test_invalid_input_is_not_sent_and_errors_are_linked`<br>`tests/test_modules.py::test_module_422_errors_are_shown_per_field_from_the_catalogue`<br>`tests/test_platform_settings.py::test_a_value_out_of_bounds_is_refused_and_named` |  |
 | ME-02-A4 | Module test | `tests/test_modules.py::test_reset_writes_the_declared_defaults`<br>`tests/test_modules.py::test_undo_writes_the_previous_values_back`<br>`tests/test_platform_settings.py::test_reset_writes_the_defaults_and_undo_brings_the_values_back` |  |
@@ -101,12 +109,12 @@ without it.
 | ME-18-A4 | Module test | `tests/test_contract_v2.py::test_a_newer_generation_is_shown_read_only_with_its_reason` |  |
 | ME-18-A5 | Module test | `tests/test_contract_v2.py::test_runtime_entries_follow_the_kit_vectors`<br>`tests/test_contract_v2.py::test_a_widening_runtime_entry_makes_the_group_read_only` |  |
 | ME-19-A1 | Module test | `tests/test_acceptance.py::test_module_check_passes_against_a_module_that_keeps_the_contract`<br>`tests/test_acceptance.py::test_module_check_fails_when_a_stale_version_is_not_refused`<br>`tests/test_acceptance.py::test_module_check_fails_without_a_fresh_sign_in`<br>`tests/test_acceptance.py::test_module_check_cli_ends_with_failed_and_never_prints_the_token` |  |
-| ME-19-A2 | Joint test | — | The check program against Assistant, Flow, Studio, Data and the register. |
+| ME-19-A2 | Joint test | — | The check program against Assistant, Flow, Studio, Data and the register. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-19-A3 | Joint test | — | A step of the CI of each module repository; its green run is the evidence. |
-| ME-20-A1 | Module test + joint test | `tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data` | Comparison with the settings pages of the real Studio and Data: joint test. |
-| ME-20-A2 | Module test + joint test | `tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data` | An app in Studio and a saved analysis in Data: joint test. |
+| ME-20-A1 | Module test + joint test | `tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data` | Comparison with the settings pages of the real Studio and Data: joint test. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
+| ME-20-A2 | Module test + joint test | `tests/test_wiring.py::test_studio_and_data_appear_with_their_settings_and_my_data` | An app in Studio and a saved analysis in Data: joint test. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-22-A1 | Release evidence | — | `docker pull` of the image pinned in the core on a host without a local build. |
-| ME-22-A2 | Release evidence | `tests/test_check_release.py::test_a_tag_with_its_changelog_section_passes`<br>`tests/test_check_release.py::test_a_tag_without_the_license_list_fails`<br>`tests/test_check_release.py::test_a_tag_without_a_changelog_section_fails` | The tag itself is made at release time. |
+| ME-22-A2 | Release evidence | `tests/test_first_release.py::test_the_tag_v0_1_0_passes_the_release_check`<br>`tests/test_check_release.py::test_a_tag_with_its_changelog_section_passes`<br>`tests/test_check_release.py::test_a_tag_without_the_license_list_fails`<br>`tests/test_check_release.py::test_a_tag_without_a_changelog_section_fails` | The tag itself is made at release time. |
 | ME-22-A3 | Module test | `tests/test_check_release.py::test_the_release_runs_only_for_version_tags`<br>`tests/test_check_release.py::test_every_release_job_is_guarded_by_the_tag_ref`<br>`tests/test_check_release.py::test_ci_never_publishes` | The registry history is release evidence. |
 | ME-23-A1 | Module test + joint test | `tests/test_check_contract.py::test_this_repository_names_one_generation_and_one_record`<br>`tests/test_check_contract.py::test_the_docs_name_the_record_the_generation_and_the_pinned_state`<br>`tests/test_check_contract.py::test_an_old_reference_to_the_contract_fails_the_run`<br>`tests/test_check_contract.py::test_another_record_number_in_the_docs_fails_the_run`<br>`tests/test_check_contract.py::test_a_record_copy_of_another_number_fails_the_run`<br>`tests/test_check_contract.py::test_two_generations_for_the_area_in_the_core_text_fail_the_run`<br>`tests/test_check_contract.py::test_the_cores_table_at_the_pinned_commit_agrees_with_the_record` | `make check-contract` against the pinned copy of papaia ADR 0020 (`tests/golden/core/`); with `CORE=<checkout>` also against the core's `ADDON_API` at the pinned commit. The docs of `papaia-assist`: joint test. |
 | ME-23-A2 | Joint test | — | Fresh installation from the integration state. |
@@ -114,14 +122,14 @@ without it.
 | ME-24-A2 | Module test + joint test | `tests/test_transport.py::test_the_module_context_always_checks_certificate_and_name`<br>`tests/test_transport.py::test_plain_http_is_used_only_when_declared_and_never_under_kritis` | Capture in the module network under `kritis`: joint test. |
 | ME-24-A3 | Module test | `tests/test_wiring.py::test_without_assistant_in_the_registry_its_pages_are_gone_and_the_rest_works` |  |
 | ME-25-A1 | Module test + joint test | `tests/test_check_contract.py::test_this_repository_names_one_generation_and_one_record`<br>`tests/test_check_contract.py::test_the_docs_naming_another_generation_fail_the_run`<br>`tests/test_check_contract.py::test_a_manifest_naming_another_generation_fails_the_run`<br>`tests/test_check_contract.py::test_a_manifest_requiring_a_lower_generation_fails_the_run`<br>`tests/test_check_contract.py::test_a_record_naming_another_generation_fails_the_run`<br>`tests/test_check_contract.py::test_a_core_table_naming_another_generation_or_record_fails_the_run`<br>`tests/test_check_contract.py::test_the_cores_table_at_the_pinned_commit_agrees_with_the_record` | Core text, Flow and Assist manifests and these docs name one generation. Studio's manifest: joint test. |
-| ME-25-A2 | Joint test | — | `addon install` of Flow and Studio. |
+| ME-25-A2 | Joint test | — | `addon install` of Flow and Studio. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-26-A1 | Module test | `tests/test_wiring.py::test_the_check_passes_on_the_files_of_this_repository`<br>`tests/test_wiring.py::test_the_check_fails_on_an_unknown_and_on_a_missing_variable`<br>`tests/test_wiring.py::test_the_check_takes_the_core_files_with_the_contract_of_the_image` |  |
 | ME-26-A2 | Module test + joint test | `tests/test_wiring.py::test_the_core_environment_starts_without_a_note_on_variables`<br>`tests/test_wiring.py::test_create_app_reads_the_environment_once_and_reports_it` | Start with the values the installer wrote: joint test. |
 | ME-27-A1 | Module test + joint test | `tests/test_wiring.py::test_no_service_of_the_compose_file_publishes_a_host_port` | List of running containers: joint test. |
 | ME-27-A2 | Module test + joint test | `tests/test_wiring.py::test_direct_port_access_is_a_separate_file_bound_to_the_loopback` | Call from a second host: joint test. |
 | ME-27-A3 | Module test + joint test | `tests/test_headers.py::test_every_page_carries_the_security_headers`<br>`tests/test_headers.py::test_every_cookie_of_the_area_is_secure_samesite_and_httponly`<br>`tests/test_headers.py::test_the_header_check_fails_on_inline_script_and_on_foreign_frames`<br>`tests/test_headers.py::test_the_cookie_check_fails_on_each_missing_attribute`<br>`tests/test_render.py::test_security_headers`<br>`tests/test_session_logout.py::test_session_cookie_is_httponly_secure_samesite_and_no_token_in_the_url` | Every page of `ui/pages.yaml`. Headers and cookies as the edge proxy delivers them: joint test. |
 | ME-27-A4 | Module test | `tests/test_modules.py::test_save_needs_csrf`<br>`tests/test_session_logout.py::test_a_writing_request_from_another_origin_is_refused`<br>`tests/test_session_logout.py::test_the_csrf_token_is_still_required_from_the_own_origin` | Criterion of the module specification: CSRF token per session. |
-| ME-28-A1 | Joint test | — | The user menus of Manager, Assistant, Flow, Studio, Data and the chat. |
+| ME-28-A1 | Joint test | — | The user menus of Manager, Assistant, Flow, Studio, Data and the chat. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-28-A2 | Module test | `tests/test_shell_pages.py::test_switcher_lists_exactly_the_visible_modules` |  |
 | ME-28-A3 | Module test + joint test | `tests/test_wiring.py::test_the_address_of_the_area_comes_from_the_catalog` | Links of the other modules after the new render: joint test. |
 | ME-28-A4 | Module test + joint test | `tests/test_wiring.py::test_a_stopped_calling_module_gets_no_dead_link`<br>`tests/test_wiring.py::test_the_account_menu_of_the_area_without_a_catalog_has_no_dead_link` | No dead link in the other modules: joint test. |
@@ -133,7 +141,7 @@ without it.
 | ME-30-A2 | Module test + joint test | `tests/test_exchange.py::test_two_audiences_or_an_unregistered_one_are_refused_before_any_request`<br>`tests/test_exchange.py::test_the_realm_stand_in_refuses_a_request_with_two_audiences` | Refusal by the real sign-in service: joint test. |
 | ME-30-A3 | Joint test | `tests/test_exchange.py::test_each_module_gets_a_token_with_exactly_its_own_audience` | The assistant refuses a token exchanged for Flow. |
 | ME-30-A4 | Joint test | — | Client setting "full scope" off at the realm. |
-| ME-30-A5 | Joint test | — | The same person in all modules. |
+| ME-30-A5 | Joint test | — | The same person in all modules. Deferred until Studio and Data are released: their part is proven then in the joint test with both modules (release notes of 0.1.0). |
 | ME-31-A1 | Module test | `tests/test_acceptance.py::test_me_suite_passes_in_a_stub_stack`<br>`tests/test_acceptance.py::test_me_suite_fails_when_a_module_breaks_its_answers`<br>`tests/test_acceptance.py::test_me_suite_fails_with_a_wrong_password`<br>`tests/test_acceptance.py::test_me_suite_fails_when_the_area_does_not_answer` |  |
 | ME-31-A2 | Joint test | — | The suite in the integration stack after a new installation and after the upgrade. |
 | ME-32-A1 | Module test | `tests/test_separation.py::test_no_page_search_or_export_shows_a_marker_of_another_person` |  |
@@ -174,9 +182,9 @@ without it.
 | ME-44-A1 | Joint test | — | New installation on an empty host following the public guide. |
 | ME-44-A2 | Joint test | — | The installer's check reports readiness, module counts and the privacy contact. |
 | ME-44-A3 | Joint test | — | Public guide of the core: activate, address, deactivate. |
-| ME-45-A1 | Module test + joint test | `tests/test_prefs_migrations.py::test_upgrade_from_release_0_1_0_keeps_preferences` | Upgrade of a running installation with test persons: joint test. |
+| ME-45-A1 | Module test + joint test | `tests/test_prefs_migrations.py::test_upgrade_from_before_schema_versioning_keeps_preferences` | Upgrade of a running installation with test persons: joint test. |
 | ME-45-A2 | Module test + joint test | `tests/test_prefs_migrations.py::test_second_upgrade_to_the_same_version_changes_nothing` | Second upgrade and the suite of ME-31: joint test. |
 | ME-45-A3 | Module test + joint test | `tests/test_check_backup.py::test_operations_guide_names_state_restart_and_one_instance` | Upgrade of the area alone signs everyone out: joint test. |
-| ME-46-A1 | Module test + joint test | `tests/test_prefs_migrations.py::test_restore_of_an_older_state_keeps_its_preferences`<br>`tests/test_prefs_migrations.py::test_restore_of_a_dump_from_release_0_1_0_is_upgraded_at_start` | Backup, deletion of the stack with its volumes, restore: joint test. |
+| ME-46-A1 | Module test + joint test | `tests/test_prefs_migrations.py::test_restore_of_an_older_state_keeps_its_preferences`<br>`tests/test_prefs_migrations.py::test_restore_of_a_dump_from_before_schema_versioning_is_upgraded_at_start` | Backup, deletion of the stack with its volumes, restore: joint test. |
 | ME-46-A2 | Module test + joint test | `tests/test_check_backup.py::test_items_are_the_registry_and_the_logical_dump_of_prefs_db`<br>`tests/test_check_backup.py::test_a_volume_of_me_web_is_refused`<br>`tests/test_check_backup.py::test_me_web_is_declared_without_state_and_has_no_volume` | Registry rendered anew after the restore: joint test. |
 | ME-46-A3 | Module test | `tests/test_check_backup.py::test_operations_guide_names_state_restart_and_one_instance` |  |

@@ -33,8 +33,8 @@ BEN = "8b6f2d10-41c4-4e1e-8a6b-5f7d9c2e3b02"
 ANNA_DOC = {"preferred_channel": "chat_window", "time_zone": "Europe/Vienna"}
 BEN_DOC = {"appearance": "dark", "quiet_hours": {"enabled": True, "start": "20:00"}}
 
-# The schema exactly as release 0.1.0 created it on every start (no version record).
-RELEASE_0_1_0 = {
+# The schema as prefs created it on every start before schema versioning (no version record).
+UNVERSIONED_SCHEMA = {
     "sqlite": (
         "CREATE TABLE IF NOT EXISTS preferences ("
         " sub TEXT PRIMARY KEY CHECK (length(sub) BETWEEN 1 AND 255),"
@@ -105,9 +105,9 @@ def database(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Databas
     _drop_all(db)
 
 
-def _release_0_1_0(database: Database) -> None:
+def _unversioned_schema(database: Database) -> None:
     with database.transaction() as conn:
-        for statement in RELEASE_0_1_0[database.dialect]:
+        for statement in UNVERSIONED_SCHEMA[database.dialect]:
             Database.run(conn, statement)
 
 
@@ -164,8 +164,8 @@ def test_migrations_are_numbered_without_gaps() -> None:
 # -- ME-45 / MF-61: upgrade keeps preferences ------------------------------------------
 
 
-def test_upgrade_from_release_0_1_0_keeps_preferences(database: Database) -> None:
-    _release_0_1_0(database)
+def test_upgrade_from_before_schema_versioning_keeps_preferences(database: Database) -> None:
+    _unversioned_schema(database)
     _put(database, ANNA, ANNA_DOC, "e-anna")
     _put(database, BEN, BEN_DOC, "e-ben")
     before = _rows(database)
@@ -179,7 +179,7 @@ def test_upgrade_from_release_0_1_0_keeps_preferences(database: Database) -> Non
 
 
 def test_second_upgrade_to_the_same_version_changes_nothing(database: Database) -> None:
-    _release_0_1_0(database)
+    _unversioned_schema(database)
     _put(database, ANNA, ANNA_DOC, "e-anna")
     migrate(database)
     rows, versions = _rows(database), _versions(database)
@@ -193,7 +193,7 @@ def test_second_upgrade_to_the_same_version_changes_nothing(database: Database) 
 
 
 def test_audit_rows_waiting_for_delivery_survive_the_upgrade(database: Database) -> None:
-    _release_0_1_0(database)
+    _unversioned_schema(database)
     with database.transaction() as conn:
         Database.run(conn, "UPDATE audit_outbox_state SET last_source_seq = 7 WHERE id = 1")
         Database.run(
@@ -210,7 +210,7 @@ def test_audit_rows_waiting_for_delivery_survive_the_upgrade(database: Database)
 def test_a_failing_migration_leaves_the_database_as_it_was(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _release_0_1_0(database)
+    _unversioned_schema(database)
     _put(database, ANNA, ANNA_DOC, "e-anna")
     broken = migrations.Migration(
         version=LATEST + 1,
@@ -262,8 +262,10 @@ def test_restore_of_an_older_state_keeps_its_preferences(tmp_path: Path) -> None
     assert _rows(fresh) == before
 
 
-def test_restore_of_a_dump_from_release_0_1_0_is_upgraded_at_start(database: Database) -> None:
-    _release_0_1_0(database)
+def test_restore_of_a_dump_from_before_schema_versioning_is_upgraded_at_start(
+    database: Database,
+) -> None:
+    _unversioned_schema(database)
     _put(database, ANNA, ANNA_DOC, "e-anna")
     before = _rows(database)
     report = migrate(database)

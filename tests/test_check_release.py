@@ -136,8 +136,13 @@ def test_a_malformed_tag_fails(tmp_path: Path, tag: str) -> None:
     assert any("tag" in e for e in cr.check(root, tag=tag))
 
 
-def test_a_tag_without_a_changelog_section_fails() -> None:
-    errors = cr.check(ROOT, tag="v0.1.0")
+CHANGELOG_UNRELEASED = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Sign-in.\n"
+
+
+def test_a_tag_without_a_changelog_section_fails(tmp_path: Path) -> None:
+    root = copy_repo(tmp_path)
+    (root / "CHANGELOG.md").write_text(CHANGELOG_UNRELEASED)
+    errors = cr.check(root, tag="v0.1.0")
     assert any("CHANGELOG" in e for e in errors)
 
 
@@ -160,8 +165,10 @@ def test_a_tag_without_the_license_list_fails(tmp_path: Path) -> None:
     assert any("THIRD_PARTY_LICENSES" in e for e in cr.check(root, tag="v0.1.0"))
 
 
-def test_the_command_fails_for_a_tag_without_changelog_section() -> None:
-    result = run("--tag", "v0.1.0")
+def test_the_command_fails_for_a_tag_without_changelog_section(tmp_path: Path) -> None:
+    root = copy_repo(tmp_path)
+    (root / "CHANGELOG.md").write_text(CHANGELOG_UNRELEASED)
+    result = run("--tag", "v0.1.0", "--root", str(root))
     assert result.returncode == 1
     assert "CHANGELOG" in result.stderr
 

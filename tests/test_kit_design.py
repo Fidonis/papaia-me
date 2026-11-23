@@ -173,14 +173,16 @@ def test_design_known_list_is_well_formed() -> None:
     for entry in entries:
         assert entry.page in paths, entry.page
         assert entry.check in check_design.CHECKS, entry.check
-        # Only findings the page rebuild removes may wait (MEB-028, MEB-029).
-        assert entry.ticket in {"MEB-028", "MEB-029"}, entry.ticket
+        # Only findings an issue of this repository removes may wait.
+        assert re.fullmatch(r"Fidonis/papaia-me#[0-9]+", entry.ticket), entry.ticket
 
 
 def listed(path: str) -> str | None:
     """The path of ui/pages.yaml that `path` is an address of (`{name}`: one segment)."""
     for template in sorted(page_paths()):
-        entry = check_design.KnownEntry("font", template, "MEB-038", "a page of the list")
+        entry = check_design.KnownEntry(
+            "font", template, "Fidonis/papaia-me#1", "a page of the list"
+        )
         if entry.matches("font", path):
             return template
     return None
@@ -210,7 +212,7 @@ GOOD = """\
 # comment
 - check: measure
   page: /
-  ticket: MEB-028
+  ticket: Fidonis/papaia-me#28
   reason: the overview text runs wider than the measure until the rebuild
 """
 
@@ -220,7 +222,7 @@ def test_parse_known_reads_the_form() -> None:
     assert entry == check_design.KnownEntry(
         check="measure",
         page="/",
-        ticket="MEB-028",
+        ticket="Fidonis/papaia-me#28",
         reason="the overview text runs wider than the measure until the rebuild",
     )
     assert check_design.parse_known("# nothing\n") == []
@@ -230,10 +232,11 @@ def test_parse_known_reads_the_form() -> None:
     "text",
     [
         GOOD.replace("check: measure", "rule: measure"),  # unknown field
-        GOOD.replace("  ticket: MEB-028\n", ""),  # missing field
-        GOOD + "  ticket: MEB-029\n",  # field twice
+        GOOD.replace("  ticket: Fidonis/papaia-me#28\n", ""),  # missing field
+        GOOD + "  ticket: Fidonis/papaia-me#29\n",  # field twice
         GOOD.replace("page: /", "page: overview"),  # page form
-        GOOD.replace("ticket: MEB-028", "ticket: soon"),  # ticket form
+        GOOD.replace("ticket: Fidonis/papaia-me#28", "ticket: soon"),  # ticket form
+        GOOD.replace("ticket: Fidonis/papaia-me#28", "ticket: ABC-028"),  # not an issue
         GOOD.replace("check: measure", "check: Measure!"),  # check form
         GOOD.replace("reason: the overview", "reason: short").split("text")[0] + "\n",
         GOOD + GOOD.replace("# comment\n", ""),  # duplicate check and page
@@ -246,11 +249,11 @@ def test_parse_known_reads_the_form() -> None:
 def test_parse_known_rejects_malformed_lists(text: str) -> None:
     with pytest.raises(check_design.KnownListError) as err:
         check_design.parse_known(text)
-    assert "MEB-028" not in str(err.value) or "ticket" in str(err.value)
+    assert "papaia-me#28" not in str(err.value) or "ticket" in str(err.value)
 
 
 def test_parse_known_accepts_issue_references() -> None:
-    (entry,) = check_design.parse_known(GOOD.replace("MEB-028", "Fidonis/papaia-me#31"))
+    (entry,) = check_design.parse_known(GOOD.replace("#28", "#31"))
     assert entry.ticket == "Fidonis/papaia-me#31"
 
 
@@ -336,7 +339,7 @@ def test_gate_fails_a11y_findings_of_the_report() -> None:
 
 def test_gate_matches_templated_page_paths() -> None:
     known = check_design.parse_known(
-        GOOD.replace("page: /", 'page: "/m/{module}/{group}"').replace("MEB-028", "MEB-029")
+        GOOD.replace("page: /", 'page: "/m/{module}/{group}"').replace("#28", "#29")
     )
     doc = report()
     doc["pages"].append(
@@ -423,7 +426,7 @@ def test_design_serve_shows_a_drawn_logo_and_demo_data(tmp_path: Path) -> None:
     """The screenshots and the design run see realistic pages, not empty stand-ins.
 
     The stand-in logo of the tests was one filled 8 px square, drawn as a black block
-    in every screenshot (MEB-028); the data page showed nothing but zero counts.
+    in every screenshot; the data page showed nothing but zero counts.
     """
     try:
         app, world = design_serve.build(tmp_path, 65461)

@@ -37,13 +37,16 @@ The workflow, in this order:
    before anything is pushed.
 3. Builds both architectures and pushes the multi-arch index with an SPDX SBOM
    and a minimal provenance attestation per architecture.
-4. Signs the index digest with the release key (`cosign sign --key`, cosign
+4. Compares the digest the build recorded with the one the registry serves for
+   the tag (`docker buildx imagetools inspect`); a difference stops the
+   release before anything is signed.
+5. Signs the index digest with the release key (`cosign sign --key`, cosign
    2.4.1). The signature is stored in `ghcr.io/fidonis/papaia-signatures`
    (`COSIGN_REPOSITORY`), the repository the core reads image signatures from.
-5. Checks the signature twice, with `cosign verify` and with
+6. Checks the signature twice, with `cosign verify` and with
    `scripts/verify_signature.py`, and checks that both architectures carry an
    SBOM.
-6. Writes the pin `ghcr.io/fidonis/papaia-me:X.Y.Z@sha256:<digest>` and the
+7. Writes the pin `ghcr.io/fidonis/papaia-me:X.Y.Z@sha256:<digest>` and the
    key fingerprint into the job summary. The core takes this pin into the
    profile `me` and the suite bill of materials.
 
@@ -51,6 +54,60 @@ Repository settings the workflow needs: the secrets `COSIGN_PRIVATE_KEY` and
 `COSIGN_PASSWORD` (the release key of the suite, never in the repository), and
 write access of this repository to the packages `papaia-me` and
 `papaia-signatures`.
+
+## Pinning a published image
+
+The core profile `me` runs exactly the image the release workflow signed. After
+a release:
+
+1. Take the pin `ghcr.io/fidonis/papaia-me:X.Y.Z@sha256:<digest>` and the key
+   fingerprint from the summary of the release run. Only this digest is
+   signed; a digest built anywhere else (a local `make image`, a dry run) is
+   never pinned.
+2. Check it as in [Checking a published image](#checking-a-published-image):
+   pull by digest on a host without a local build, verify the signature with
+   the suite's release key, read the version label.
+3. Move the pins of the core (its compose file of the profile `me`, its list
+   of service images and the suite bill of materials) to this pin with the
+   core's re-pin procedure, and run the core's pin check, which resolves every
+   pinned digest against the registry.
+
+A pin that names a digest the registry does not serve, or a tag that points
+at another digest, fails the core's pin check; nothing is pinned by tag
+alone.
+
+## Dry run on a test tag
+
+`make release-dry-run` takes the steps of the release workflow on this host,
+for its architecture, without the release key and without ghcr.io:
+
+```sh
+make release-dry-run TAG=v0.1.0 PROJECT=<name> PORT=<free port> [SUBNET=<cidr>] \
+  [EXPECT_DIGEST=sha256:<digest>] [NO_SCAN=1]
+```
+
+1. The tag check of step 1 above (`TAG` must name the project version; the tag
+   itself is not created).
+2. `make image` with the version and revision labels, then the image scan with
+   the pinned scanner (`NO_SCAN=1` skips it; the report then says so).
+3. A registry (`registry:2.8.3`, pinned by digest) under the Compose project
+   `PROJECT`, on `127.0.0.1:PORT` only, read-only, with its own network and
+   volume.
+4. Push to `127.0.0.1:PORT/fidonis/papaia-me:<version>`, then the same digest
+   comparison as the workflow: the digest the push reported must be the one
+   the registry serves for the tag, and with `EXPECT_DIGEST` also the recorded
+   one.
+5. The version label of the image.
+6. A signature by digest in the payload format of cosign 2, made with a key
+   that exists only in memory for this run, checked with
+   `scripts/verify_signature.py`.
+7. The publish step is reported as skipped: the multi-arch push to ghcr.io and
+   the signature with the release key need the owner's secrets.
+
+The registry, its network and volume and the images of the run are removed at
+the end, also after a failure. The JSON report names the steps, the local pin
+and the fingerprint of the run's key, never key material; the release key and
+its password are not read.
 
 ## Checking a published image
 

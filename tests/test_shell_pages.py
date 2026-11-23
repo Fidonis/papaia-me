@@ -816,7 +816,7 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
     for path in paths:
         if path == "/_kit/specimen":
             # The specimen page and its contract come with the kit's UI
-            # conformance (KIT-030); the kit requires the row in every part.
+            # conformance; the kit requires the row in every part.
             continue
         assert shape(path) in known, path
     for way in part["leitweg"]:

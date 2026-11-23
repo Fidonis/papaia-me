@@ -79,6 +79,16 @@ jobs:
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
             REVISION=${{ github.sha }}
+      # The tag in the registry must point at the digest the build recorded;
+      # only that digest is signed and becomes the pin.
+      - name: Compare the pushed digest with the registry
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "unexpected digest" >&2; exit 1; }
+          stored="$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{ json .Manifest }}' | jq -r .digest)"
+          [[ "${stored}" == "${DIGEST}" ]] || { echo "registry digest ${stored} differs from ${DIGEST}" >&2; exit 1; }
       # cosign 2 writes the signature under the tag sha256-<hex>.sig, the
       # format the core verifies; the test fixture was made with this version.
       - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1

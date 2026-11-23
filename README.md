@@ -11,6 +11,10 @@ the area reads the declaration of each module from a registry, renders a safe
 form for it, and talks to the module with a token that is valid for that one
 module only.
 
+References such as `ME-07-A7` or `MF-12` in this README and in `docs/` name
+requirements of the papaia suite; [docs/requirement-ids.md](docs/requirement-ids.md)
+explains them.
+
 ## How it works
 
 1. **Sign-in.** Authorisation code flow with PKCE against the platform's
@@ -407,15 +411,29 @@ called) and keeps no copy.
 
 ## Installation, upgrade and backup
 
+papaia Me 0.1.0 is the first release; there is no earlier release to upgrade
+from. Me is not installed on its own: it runs as the core profile `me` of the
+Fidonis AI Plattform, from one image pinned by version and digest in the core's
+compose file. The core README describes how to enable, address, disable,
+upgrade and back up the profile:
+[Mein Bereich (`me`) in the core README](https://github.com/Fidonis/papaia/blob/main/README.md#mein-bereich-me).
+In short: add `me` to `COMPOSE_PROFILES` in the root `.env` of the
+configuration directory, run the core's `setup` once so it derives the address
+`me.<domain>` and the generated secrets, then start the core. The settings of
+the image are listed in [`.env.example`](.env.example) and
+[`src/app/env-contract.json`](src/app/env-contract.json).
+
 `me-web` keeps no state: sessions live in the memory of its one instance, so
 every restart, upgrade or restore signs every person out, and no preference
 is lost. Run exactly one instance of `me-web` and of `prefs`.
 
 - `prefs` creates and upgrades the schema of `prefs-db` itself when it
   starts, before it answers: numbered migrations, each applied once in one
-  transaction and recorded in `prefs_schema`. A database of release 0.1.0 is
-  taken over with its rows; a failing step leaves the database unchanged and
-  `prefs` does not start; a database written by a newer release is refused.
+  transaction and recorded in `prefs_schema`. A database created
+  before schema versioning (by development builds before this first release,
+  without `prefs_schema`) is taken over with its rows; a failing step leaves the
+  database unchanged and `prefs` does not start; a database written by a newer
+  release is refused.
 - `docker/me/backup.yaml` declares what is saved: nothing of `me-web`, the
   rendered registry in the configuration folder (rendered again after a
   restore) and `prefs-db` as a logical dump (`pg_dump --format=custom` in the

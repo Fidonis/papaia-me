@@ -1,5 +1,5 @@
 """Stand-in for the reminders of the assistant behind the module API of contract version 2
-(kit `contract/me-contract.md`; the module's side is ASSIST-018).
+(kit `contract/me-contract.md`; the module's side is the assistant's reminders).
 
 It serves the collection `reminders` (role `reminders`): the group answer with
 `etag` and `count`, the pages of items with `limit` and `page_token`, `create`,

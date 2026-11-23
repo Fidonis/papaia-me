@@ -51,7 +51,7 @@ CHECK = ROOT / "scripts" / "check_env_contract.py"
 FROM_FLOW = "flow:run:42"
 
 # The environment of me-web as the core profile `me` sets it
-# (papaia src/infra/me/docker-compose.yml, core profile of CORE-027).
+# (papaia src/infra/me/docker-compose.yml, the core profile `me`).
 CORE_ME_WEB = {
     "OIDC_ISSUER": "https://auth.example.test/realms/papaia",
     "OIDC_AUTH_URL": "https://auth.example.test/realms/papaia/protocol/openid-connect/auth",

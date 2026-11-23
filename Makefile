@@ -176,6 +176,15 @@ SCAN_ARGS = --scanner "$(SCAN_IMAGE)" $(if $(SCAN_CACHE),--cache "$(SCAN_CACHE)"
 image-scan: ## Scan the built image; fails on fixable HIGH and CRITICAL findings (docker/me/scan-exceptions.yaml)
 	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) --image "$(IMAGE)"
 
+# Release dry run (docs/release.md): TAG=vX.Y.Z PROJECT=<name> PORT=<registry port>,
+# optional SUBNET=<cidr>, EXPECT_DIGEST=sha256:<hex>, NO_SCAN=1.
+.PHONY: release-dry-run
+release-dry-run: ## Release steps on a test tag against a local registry; publishes nothing
+	@test -n "$(TAG)" -a -n "$(PROJECT)" -a -n "$(PORT)" || { echo "usage: make release-dry-run TAG=vX.Y.Z PROJECT=<name> PORT=<port>"; exit 2; }
+	$(UV_RUN) python scripts/release_dry_run.py --tag "$(TAG)" --project "$(PROJECT)" --port "$(PORT)" \
+		$(if $(SUBNET),--subnet "$(SUBNET)") $(if $(EXPECT_DIGEST),--expect-digest "$(EXPECT_DIGEST)") \
+		$(if $(NO_SCAN),--no-scan,--scanner "$(SCAN_IMAGE)")
+
 .PHONY: image-scan-fixture
 image-scan-fixture: ## The scan must find fixable HIGH and CRITICAL findings in the fixture image
 	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) --image "$(SCAN_FIXTURE_IMAGE)" --pull --expect-findings

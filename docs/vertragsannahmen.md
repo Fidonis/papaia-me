@@ -7,6 +7,9 @@ Commit `6daa1209bb7a`. Vertragstext und Schema der Erklärungen liegen im Kit
 (ADR 0006); Flow und Assist sprechen die Formen des Vertrags, der Bereich hat
 keine Sonderformen mehr (ADR 0003). Stand: 23.11.2026.
 
+Kennungen wie `ME-07-A7` oder `MF-12` verweisen auf Anforderungen der Suite; was sie
+bedeuten, steht unter [Requirement references](requirement-ids.md).
+
 ## Ein Stand des Kerns
 
 `tests/golden/core/` hält eine gepinnte Kopie von papaia ADR 0020 aus diesem

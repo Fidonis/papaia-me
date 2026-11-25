@@ -205,6 +205,7 @@ def test_design_pages_cover_the_lists_with_data_and_their_dialogs() -> None:
         "/memory/{entry_id}/delete",
         "/reminders/{reminder_id}/cancel",
         "/delegations/{module}/{delegation}/{purpose}/revoke",
+        "/integrations/connections/{account}/{service}/end",
     }
 
 
@@ -478,6 +479,10 @@ def test_design_serve_shows_memory_reminders_connections_and_delegations_with_da
             found = integrations.select("li[data-me-connection]")
             assert len(found) >= 2  # noqa: PLR2004
             assert all("Verbunden" in card.get_text() for card in found)
+            # The linked accounts of the registry with their modules and uses (ME-13).
+            linked = BeautifulSoup(c.get("/integrations/connections").text, "html.parser")
+            assert len(linked.select("main [data-me-account-module]")) >= 2  # noqa: PLR2004
+            assert len(linked.select("main [data-me-use]")) >= 2  # noqa: PLR2004
             delegations = c.get("/delegations").text
             assert "nicht erreichbar" not in delegations
             doc = BeautifulSoup(delegations, "html.parser")

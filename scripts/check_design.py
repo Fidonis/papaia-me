@@ -65,8 +65,10 @@ DESIGN_PAGES = (
     "/reminders",
     "/delegations",
     "/integrations",
+    "/integrations/connections",
 )
-# The dialogs to delete a memory entry, call off a reminder and revoke a delegation,
+# The dialogs to delete a memory entry, call off a reminder, revoke a delegation and
+# end a module's permission on a linked account,
 # with the ids of the design server's stand-ins (tests/design_serve.py). Without
 # script they are pages with the dialog already open; pk-conform 0.2.2 opens the
 # first dialog of a page with showModal() and stops on one that is open, so these
@@ -75,6 +77,7 @@ DIALOG_PAGES = (
     "/memory/11/delete",
     "/reminders/r1/cancel",
     "/delegations/flow/flow-anna-1/flow.run/revoke",
+    "/integrations/connections/4c1d0e9a7f2b4d0e9a7f2b4d0e9a7f2b/flow/end",
 )
 
 _FIELDS: dict[str, re.Pattern[str]] = {

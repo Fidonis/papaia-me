@@ -68,6 +68,19 @@ class StandInRegistry:
             return None
         return claims
 
+    def redeem(self, sub: str, account: str, service: str, at: str) -> bool:
+        """A module's use of the person's account, as the registry decides it.
+
+        The registry lends an account to a module only while that module holds a
+        mandate on it; a use it allows shows in the person's uses.
+        """
+        own = {a.get("id") for a in self.accounts.get(sub, [])}
+        held = {(m.get("account"), m.get("service")) for m in self.mandates.get(sub, [])}
+        if account not in own or (account, service) not in held:
+            return False
+        self.uses.setdefault(sub, []).insert(0, {"service": service, "account": account, "at": at})
+        return True
+
     def _error(self, code: str, status: int, cid: str) -> JSONResponse:
         envelope = build_envelope(code, correlation_id=cid, status=status)
         return JSONResponse(envelope.to_dict(), envelope.status)

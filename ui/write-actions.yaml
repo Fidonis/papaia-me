@@ -103,6 +103,14 @@ actions:
     confirm: muster_4
     undo: false
     fresh_login: "no"
+  - id: mandate_end
+    method: POST
+    path: "/integrations/connections/{account_id}/{service}/end"
+    operation: end_mandate
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
   - id: memory_update
     method: POST
     path: "/memory/{entry_id}"

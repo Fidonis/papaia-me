@@ -24,6 +24,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
+from app.core.connection_registry import RegistryError, RegistryOff
 from app.core.delegations import (
     DELEGATION_ID,
     PURPOSES,
@@ -34,9 +35,12 @@ from app.core.delegations import (
     lifetime_of,
     service_identities,
 )
+from app.core.linked_accounts import PAGE as LINKED_ACCOUNTS
+from app.core.linked_accounts import acting
 from app.core.modules import ModuleClient
 from app.core.registry import Registry
 from app.core.text import pick
+from app.routers.connections import failure, linked_registry
 from app.web import error_page, lang_of, not_found_page, render, require_session, translator
 
 router = APIRouter()
@@ -145,6 +149,7 @@ async def delegations_page(request: Request) -> Response:
         }
         for system in service_identities(catalog)
     ]
+    registry = await _registry_rows(request, session, lang)
     flash = session.flash.pop(PAGE, None)
     receipt = None
     if isinstance(flash, dict) and isinstance(flash.get("cid"), str):
@@ -154,10 +159,28 @@ async def delegations_page(request: Request) -> Response:
         "delegations.html",
         session,
         sections=sections,
-        empty=not any(s["rows"] for s in sections),
+        empty=not any(s["rows"] for s in sections) and not (registry and registry["rows"]),
+        registry=registry,
         services=services,
         receipt=receipt,
     )
+
+
+async def _registry_rows(request: Request, session: Session, lang: str) -> dict[str, Any] | None:
+    """The modules that may use the person's linked accounts at the connection registry
+    (ME-13), linking to their page; None without catalog entry or pairing (MF-16)."""
+    client = linked_registry(request)
+    if client is None:
+        return None
+    _ = translator(request)
+    try:
+        overview = await client.overview(session)
+    except RegistryOff:
+        return None
+    except RegistryError as exc:
+        return {"rows": [], "notice": failure(exc, lang), "href": LINKED_ACCOUNTS}
+    rows = acting(overview, _catalog(request), lang, _)
+    return {"rows": rows, "notice": None, "href": LINKED_ACCOUNTS}
 
 
 async def _target(

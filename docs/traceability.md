@@ -88,10 +88,10 @@ then proven in the joint test with both modules; the note of such a row says
 | ME-12-A3 | Module test + joint test | `tests/test_connections.py::test_probe_add_on_appears_and_disappears_with_the_catalog` | Removal of a real add-on: joint test. |
 | ME-12-A4 | Module test | `tests/test_connections.py::test_no_access_shows_the_card_without_any_names_of_the_system` |  |
 | ME-12-A5 | Module test | `tests/test_connections.py::test_each_catalog_connection_is_a_card_of_the_same_build` | Criterion of the module specification: no technical names. |
-| ME-13-A1 | Open | — | Accounts are kept by the connection register; the module specification ranks ME-13 as SOLL. No test in this repository. |
-| ME-13-A2 | Open | — | As ME-13-A1. |
-| ME-13-A3 | Open | — | As ME-13-A1. |
-| ME-13-A4 | Open | — | As ME-13-A1. |
+| ME-13-A1 | Open | — | Adding an account is done at the connection registry, not in this area (out of scope of Me 0.1.0). |
+| ME-13-A2 | Module test + joint test | `tests/test_registry_mandates.py::test_me_13_a2_the_page_shows_each_account_its_modules_and_the_last_uses`<br>`tests/test_registry_mandates.py::test_me_13_a2_after_ending_the_row_is_gone_with_a_status_and_one_audit_row`<br>`tests/test_registry_mandates.py::test_me_13_a2_after_ending_module_x_its_use_fails_and_module_y_keeps_working` | The refused use by the real module after the end is proven against the real registry in the joint test. |
+| ME-13-A3 | Open | — | Deleting an account is done at the connection registry, not in this area (out of scope of Me 0.1.0). |
+| ME-13-A4 | Module test + joint test | `tests/test_registry_mandates.py::test_me_13_a4_ben_sees_neither_annas_accounts_nor_her_uses`<br>`tests/test_registry_mandates.py::test_me_13_a4_ben_cannot_end_annas_delegation` | The registry's own separation of persons is proven against the real registry in the joint test. |
 | ME-14-A1 | Module test + joint test | `tests/test_delegations.py::test_the_page_lists_each_purpose_per_module_with_grant_last_use_and_end` | Scheduled run and deputy held by the real Flow: joint test. |
 | ME-14-A2 | Module test + joint test | `tests/test_delegations.py::test_revocation_without_fresh_sign_in_stops_a_waiting_run_within_300_s`<br>`tests/test_purpose_retention.py::test_flow_lists_the_delegation_it_holds_for_the_person`<br>`tests/test_purpose_retention.py::test_flow_delegation_is_revoked_per_purpose_without_a_fresh_sign_in`<br>`tests/test_purpose_retention.py::test_another_persons_delegation_is_refused_and_audited` | The assistant's next order fails without access in the target system: joint test. |
 | ME-14-A3 | Joint test | — | Flow ends the scheduled run in the person's name. |

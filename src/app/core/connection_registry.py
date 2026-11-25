@@ -317,6 +317,24 @@ class RegistryClient:
         """Whether the catalog names a registry this client can call."""
         return self.endpoint() is not None
 
+    def paired(self) -> bool:
+        """Whether the area holds the client files the registry asks for (the pairing).
+
+        The core mounts them only while the profiles `me` and `connections` are both
+        on; without them every call would fail the handshake, so the pages leave the
+        registry out instead of showing an error.
+        """
+        s = self.s
+        return None not in (
+            s.connections_ca_file,
+            s.connections_cert_file,
+            s.connections_key_file,
+        )
+
+    def ready(self) -> bool:
+        """Catalog entry and pairing: only then do the pages show the registry."""
+        return self.paired() and self.available()
+
     # --- reads ---------------------------------------------------------------
 
     async def accounts(self, session: Session) -> tuple[Account, ...]:

@@ -247,7 +247,28 @@ explains them.
    credentials. Ending a mandate counts as done on 204 and on 404 and writes
    one `papaia.audit/1` row `end_mandate` with the correlation id (object: the
    mandate by account id; no label); every other answer is an error in the
-   kit's error model and writes no row. The page follows separately.
+   kit's error model and writes no row.
+
+17. **Page "Zugangskonten" (`/integrations/connections`).** Shown only when
+   the catalog has the entry `connections` and the area holds the three
+   client files above (the pairing); otherwise the page answers "Nicht
+   gefunden", and its card on "Meine Anbindungen" and its rows on "In meinem
+   Namen" are absent, without an empty state. Per linked account: its name
+   and target, and per module that may use it a row with "Erteilt am",
+   "Zuletzt verwendet am", "Gilt bis" and "Erlaubnis beenden"; below, the
+   last 20 uses (module, time, account). Modules are named by their display
+   name in the catalog, an unknown one as "Ein anderes Modul der
+   Installation"; the page shows no client id, audience, scope or host name.
+   "Erlaubnis beenden" opens a dialog (pattern 5, focus on "Abbrechen", no
+   fresh sign-in); the form posts with the form token to
+   `/integrations/connections/<account>/<module>/end`, the area reads the
+   person's accounts again and sends the end only for a delegation the
+   registry lists as hers, and the registry checks the person of the token
+   once more. After success the page shows "Erlaubnis beendet." with the
+   correlation id of the audit row; after a failure it shows the kit's text
+   for the registry's answer and keeps the row. "In meinem Namen" lists,
+   under "Zugangskonten", each module that may use one of the person's
+   linked accounts, linking to this page.
 
 ## Preference store `prefs`
 

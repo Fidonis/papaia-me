@@ -1389,3 +1389,63 @@ msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen ander
 
 msgid "Your preferred channel “%(channel)s” is switched off. Until you choose another one, messages arrive only under “My tasks” and in the list “Reminders”."
 msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen Nachrichten nur unter ‚Meine Aufgaben‘ und in der Liste ‚Erinnerungen‘."
+
+msgid "Linked accounts"
+msgstr "Zugangskonten"
+
+msgid "Linked account without a name"
+msgstr "Zugangskonto ohne Namen"
+
+msgid "Another module of the installation"
+msgstr "Ein anderes Modul der Installation"
+
+msgid "Modules use these linked accounts in your name. You can end the permission of one module; the others keep theirs."
+msgstr "Module nutzen diese Zugangskonten in Ihrem Namen. Sie können die Erlaubnis eines Moduls beenden; die anderen behalten ihre."
+
+msgid "Permission ended."
+msgstr "Erlaubnis beendet."
+
+msgid "You have no linked accounts."
+msgstr "Sie haben keine Zugangskonten."
+
+msgid "Target"
+msgstr "Ziel"
+
+msgid "Modules with permission for %(account)s"
+msgstr "Module mit Erlaubnis für %(account)s"
+
+msgid "Without an end"
+msgstr "Ohne Ende"
+
+msgid "End permission"
+msgstr "Erlaubnis beenden"
+
+msgid "No module may use this linked account."
+msgstr "Kein Modul darf dieses Zugangskonto nutzen."
+
+msgid "Last uses"
+msgstr "Letzte Nutzungen"
+
+msgid "No module has used your linked accounts yet."
+msgstr "Noch kein Modul hat Ihre Zugangskonten genutzt."
+
+msgid "Linked accounts that modules use in your name, and their permissions."
+msgstr "Zugangskonten, die Module in Ihrem Namen nutzen, und deren Erlaubnisse."
+
+msgid "View linked accounts"
+msgstr "Zugangskonten ansehen"
+
+msgid "End the permission of %(module)s?"
+msgstr "Erlaubnis von %(module)s beenden?"
+
+msgid "%(module)s can no longer use the linked account “%(account)s”. Other modules keep their permission."
+msgstr "%(module)s kann das Zugangskonto „%(account)s“ dann nicht mehr nutzen. Andere Module behalten ihre Erlaubnis."
+
+msgid "Manage linked accounts"
+msgstr "Zugangskonten verwalten"
+
+msgid "%(module)s uses the linked account “%(account)s”"
+msgstr "%(module)s nutzt das Zugangskonto „%(account)s“"
+
+msgid "No module uses your linked accounts."
+msgstr "Kein Modul nutzt Ihre Zugangskonten."

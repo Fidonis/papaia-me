@@ -27,6 +27,7 @@ from app.core import actions
 from app.main import create_app
 from app.routers import (
     auth,
+    connections,
     data,
     delegations,
     groups,
@@ -195,6 +196,7 @@ def test_every_writing_route_is_classified() -> None:
             (pages.router, ""),
             (notifications.router, ""),
             (delegations.router, ""),
+            (connections.router, ""),
             (memory.router, ""),
             (reminders.router, ""),
             (welcome.router, ""),
@@ -219,7 +221,8 @@ def test_every_writing_route_is_classified() -> None:
     final = {
         a.operation: a.confirm
         for a in listed.actions
-        if a.cls != "umkehrbar" and not a.path.startswith(("/data/", "/memory/", "/reminders/"))
+        if a.cls != "umkehrbar"
+        and not a.path.startswith(("/data/", "/memory/", "/reminders/", "/integrations/"))
     }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
     # The memory page asks before deleting one entry and before deleting all (MF-14).
@@ -228,6 +231,12 @@ def test_every_writing_route_is_classified() -> None:
         for a in listed.actions
         if a.cls != "umkehrbar" and a.path.startswith("/memory/")
     } == memory.CONFIRM
+    # The linked accounts page asks before ending a module's permission (MF-16, ME-13).
+    assert {
+        a.operation: a.confirm
+        for a in listed.actions
+        if a.cls != "umkehrbar" and a.path.startswith("/integrations/")
+    } == connections.CONFIRM
     # The reminders page asks before calling a reminder off (MF-15, d&a 2.7).
     assert {
         a.operation: a.confirm

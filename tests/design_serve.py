@@ -30,6 +30,8 @@ import uvicorn
 import yaml
 from fastapi import FastAPI
 from papaia_kit.catalog import content_hash
+from test_connection_registry import ACCOUNTS, MANDATES, USES, registry_entry, tls_settings
+from test_connection_registry import HOST as REGISTRY_HOST
 from test_connections import DOCS_WRITE, PAPERLESS, QDRANT, TEAM_READ
 from test_contract_v2 import declaration, me_entry
 from test_memory import MEMORY_GROUP, THREE
@@ -39,9 +41,11 @@ from test_shell_pages import ANNA_ROLES, tasks_app, write_catalog
 from app.main import create_app
 from conftest import FIXTURES, World, make_settings, make_world
 from standins.assistant import MODULE, AssistantModule
+from standins.connections import StandInRegistry
 from standins.idp import PEOPLE
 from standins.mcp import StandInMcp
 from standins.memory import BASE, Entry
+from standins.pki import make_pki
 
 HOST = "127.0.0.1"
 PERSON = "anna"
@@ -117,11 +121,30 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
         world.net.add(host, StandInMcp(world.idp, audience, {anna: scopes}).app())
     world.net.add("flow-tasks", tasks_app([]))
     world.net.down.add("data-tasks")
+    # The connection registry with one linked account of Anna's (ME-13, synthetic).
+    world.net.add(
+        REGISTRY_HOST,
+        StandInRegistry(
+            world.idp,
+            accounts={anna: [dict(a) for a in ACCOUNTS]},
+            mandates={anna: [{**m, "granted_at": GRANTED} for m in MANDATES]},
+            uses={anna: [dict(u) for u in USES]},
+        ).app(),
+    )
     services = write_catalog(world.config_dir)
     add_service_system(services)
-    add_entries(services, me_entry("assist.me", ASSIST_ADDRESS, MODULE), PAPERLESS, QDRANT)
+    add_entries(
+        services,
+        me_entry("assist.me", ASSIST_ADDRESS, MODULE),
+        PAPERLESS,
+        QDRANT,
+        registry_entry(),
+    )
     describe(services, "assistant", ASSISTANT_SUMMARY)
-    world.settings = make_settings(world.config_dir, public_url=f"http://{HOST}:{port}")
+    world.settings = tls_settings(
+        make_settings(world.config_dir, public_url=f"http://{HOST}:{port}"),
+        make_pki(config_root / "pki"),
+    )
     return create_app(world.settings, transport=world.net), world
 
 

@@ -34,6 +34,8 @@ PLACEHOLDERS = {
     "reminder_id": "r-1",
     "delegation": "d-1",
     "purpose": "read",
+    "account": "a-1",
+    "service": "flow",
 }
 # Values that let a script run from somewhere other than this origin's files.
 UNSAFE_SCRIPT = ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "*", "data:", "http:")

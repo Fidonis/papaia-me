@@ -3,7 +3,7 @@
 {% block content %}
 {% from "pk/components.html" import icon as pk_icon %}
 <p>{{ _("Every connection checks your rights on each request. This page shows what it reports and changes nothing.") }}</p>
-{% if cards %}
+{% if cards or registry %}
 {% set tones = {State.CONNECTED: "success", State.UNREACHABLE: "warning", State.NO_ACCESS: "neutral"} %}
 <ul class="pk-grid" aria-label="{{ _("My connections") }}">
   {% for card in cards %}
@@ -27,6 +27,18 @@
     </div>
   </li>
   {% endfor %}
+  {% if registry %}
+  {# ME-13: the connection registry keeps the person's linked accounts; its own page. #}
+  <li class="pk-card" data-me-registry>
+    <div class="pk-card-head">
+      <h2>{{ registry.title }}</h2>
+    </div>
+    <div class="pk-card-body">
+      <p>{{ _("Linked accounts that modules use in your name, and their permissions.") }}</p>
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ registry.href }}">{{ _("View linked accounts") }}</a>
+    </div>
+  </li>
+  {% endif %}
 </ul>
 {% else %}
 <div class="pk-empty" data-pk-state="empty">

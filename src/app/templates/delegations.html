@@ -57,6 +57,30 @@
     {% endif %}
   </section>
   {% endfor %}
+  {% if registry %}
+  {# ME-13: modules that use the person's linked accounts at the connection registry. #}
+  <section data-me-registry aria-labelledby="registry-heading">
+    <div class="pk-section-head">
+      <h3 id="registry-heading">{{ _("Linked accounts") }}</h3>
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ registry.href }}">{{ _("Manage linked accounts") }}</a>
+    </div>
+    {% if registry.notice %}
+    {% with n = registry.notice %}{% include "_notice.html" %}{% endwith %}
+    {% elif registry.rows %}
+    <ul class="pk-list" aria-labelledby="registry-heading">
+      {% for r in registry.rows %}
+      <li class="pk-list-row" data-me-account-module>
+        <div class="pk-list-body">
+          <p class="pk-list-primary">{{ _("%(module)s uses the linked account “%(account)s”") | format(module=r.module, account=r.account) }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>{{ _("No module uses your linked accounts.") }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
 </section>
 
 {% if services %}

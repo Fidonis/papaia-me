@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Linked accounts") }}{% endblock %}
+{% block content %}
+{# ME-13, MF-16: the person's linked accounts at the connection registry. Per account the
+   modules that may use it, each with the dates of its permission and "Erlaubnis beenden"
+   (pattern 5 on its own page); the last uses below. Names only: no host, client or audience. #}
+{% from "pk/components.html" import icon as pk_icon %}
+<p>{{ _("Modules use these linked accounts in your name. You can end the permission of one module; the others keep theirs.") }}</p>
+
+{% if notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif receipt %}
+<div id="notice" class="pk-alert" role="status" data-pk-tone="success" data-pk-receipt tabindex="-1" autofocus>
+  {{ pk_icon("circle-check") }}
+  <p class="pk-message-text">{{ _("Permission ended.") }} {{ reference_label }}: <code>{{ receipt }}</code></p>
+</div>
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+{% if not notice and not accounts %}
+<div class="pk-empty" data-pk-state="empty">
+  {{ pk_icon("inbox", size="lg") }}
+  <p>{{ _("You have no linked accounts.") }}</p>
+</div>
+{% endif %}
+
+{% for a in accounts %}
+<section class="pk-card" data-me-account aria-labelledby="account-{{ loop.index }}">
+  <div class="pk-card-head">
+    <h2 id="account-{{ loop.index }}">{{ a.label }}</h2>
+  </div>
+  <div class="pk-card-body">
+    {% if a.target %}
+    <dl class="pk-dl">
+      <dt>{{ _("Target") }}</dt>
+      <dd>{{ a.target }}</dd>
+    </dl>
+    {% endif %}
+    {% if a.rows %}
+    <ul class="pk-list" aria-label="{{ _("Modules with permission for %(account)s") | format(account=a.label) }}">
+      {% for r in a.rows %}
+      <li class="pk-list-row" data-me-account-module>
+        <div class="pk-list-body">
+          <p class="pk-list-primary">{{ r.module }}</p>
+          <p class="pk-list-meta">{% if r.granted %}{{ _("Granted on %(date)s") | format(date=r.granted) }} · {% endif %}{% if r.used %}{{ _("Last used on %(moment)s") | format(moment=r.used) }}{% else %}{{ _("Not used yet") }}{% endif %}</p>
+          <p class="pk-list-meta">{% if r.valid_until %}{{ _("Valid until %(date)s") | format(date=r.valid_until) }}{% else %}{{ _("Without an end") }}{% endif %}</p>
+        </div>
+        <span class="pk-list-trail">
+          <a class="pk-btn" data-pk-variant="secondary" data-pk-size="sm" href="{{ r.end }}">{{ _("End permission") }}</a>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="pk-card-status">{{ _("No module may use this linked account.") }}</p>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+
+{% if accounts %}
+<section aria-labelledby="uses-heading">
+  <div class="pk-section-head">
+    <h2 id="uses-heading">{{ _("Last uses") }}</h2>
+  </div>
+  {% if uses %}
+  <ul class="pk-list" aria-labelledby="uses-heading">
+    {% for u in uses %}
+    <li class="pk-list-row" data-me-use>
+      <div class="pk-list-body">
+        <p class="pk-list-primary">{{ u.module }}</p>
+        <p class="pk-list-meta">{{ u.at }} · {{ u.account }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ _("No module has used your linked accounts yet.") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

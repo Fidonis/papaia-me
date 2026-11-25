@@ -51,6 +51,11 @@ path from one.
   the services that act without a person are named as information.
 - **"Meine Anbindungen".** One card per connection of the catalog with its
   state and the person's rights there, as a summary without names.
+- **"Zugangskonten".** With the connection registry installed and paired, the
+  person sees her linked accounts there, per account the modules that may use
+  it with grant, last use and end, and the last uses. "Erlaubnis beenden" ends
+  one module's permission after a confirmation, without a fresh sign-in; the
+  other modules keep theirs. "In meinem Namen" lists these modules too.
 - **"Meine Daten".** Per module and data category: count, purpose, retention
   and how to delete. A module that does not answer is named, and services
   without an overview are listed with the data protection contact. The export

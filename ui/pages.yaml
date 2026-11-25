@@ -173,6 +173,18 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: /integrations/connections
+    title_key: me.linked_accounts
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/integrations/connections/{account}/{service}/end"
+    title_key: me.linked_account_end
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: /activity
     target: activity
     title_key: me.activity

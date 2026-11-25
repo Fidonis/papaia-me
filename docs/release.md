@@ -65,7 +65,7 @@ report: every severity, with and without a fix, nothing ignored or filtered.
 
 | Finding | Effect |
 | --- | --- |
-| CRITICAL or HIGH with a fix (`FixedVersion` set) | fails the scan, unless a third-party entry below covers it |
+| CRITICAL or HIGH with a fix (`FixedVersion` set: one version or a list such as `1.26.19, 2.2.2`) | fails the scan, unless a third-party entry below covers it |
 | CRITICAL or HIGH without a fix | passes; listed in the output, in `no-fix.txt` and in the step summary |
 | MEDIUM, LOW, UNKNOWN | counted in the step summary, not gated |
 
@@ -120,6 +120,12 @@ repository no longer pins (`Makefile`, `docker/me/Dockerfile`,
 unknown fields or twice; an expired entry fails both until it is removed or the
 image is re-pinned. Like every entry, it needs the security officer's
 countersignature (`pending` until signed).
+
+An entry takes effect only for an image the gate actually scans: the scan
+applies it when the scanned image or a registry digest of its report matches
+the entry. Today only the own image and the fixture are scanned, so an entry
+for the pinned postgres image has no effect until a scan of that image is added
+(follow-up work); until then a fixable finding there is not gated at all.
 
 ### Monthly review
 

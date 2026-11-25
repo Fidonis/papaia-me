@@ -20,5 +20,7 @@
 #     countersignature: pending    # the security officer: "signed YYYY-MM-DD"
 #
 # After `expires` the entry fails `make lint` and the scan until it is removed
-# or the image is re-pinned (scripts/check_scan_exceptions.py).
+# or the image is re-pinned (scripts/check_scan_exceptions.py). An entry only
+# takes effect for an image the gate scans; the pinned postgres image is not
+# scanned yet (docs/release.md, "Exceptions").
 vulnerabilities: []

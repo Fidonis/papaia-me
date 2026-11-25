@@ -59,6 +59,9 @@ _IMAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}")
 _NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,62}")
 # Ids, package names and versions: printable, no spaces, bounded.
 _FIELD = re.compile(r"[\x21-\x7e]{1,200}")
+# FixedVersion: one version or up to ten, separated by ", " as the scanner
+# writes them for language packages ("1.26.19, 2.2.2"); any is a fix.
+_FIXED = re.compile(r"[\x21-\x2b\x2d-\x7e]{1,100}(?:, [\x21-\x2b\x2d-\x7e]{1,100}){0,9}")
 
 
 @dataclass(frozen=True)
@@ -131,11 +134,17 @@ class ReportError(ValueError):
     """The scanner's report does not have the expected form."""
 
 
-def _text(value: Any, what: str, *, empty: bool = False) -> str:
-    if value is None and empty:
-        return ""
-    if not isinstance(value, str) or not (_FIELD.fullmatch(value) or (empty and value == "")):
+def _text(value: Any, what: str) -> str:
+    if not isinstance(value, str) or not _FIELD.fullmatch(value):
         raise ReportError(f"report: {what} is not a plain value")
+    return value
+
+
+def _fixed(value: Any) -> str:
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str) or not _FIXED.fullmatch(value):
+        raise ReportError("report: FixedVersion is not a plain version list")
     return value
 
 
@@ -178,7 +187,7 @@ def _finding(vuln: dict[str, Any]) -> Finding:
         id=_text(vuln.get("VulnerabilityID"), "VulnerabilityID"),
         package=_text(vuln.get("PkgName"), "PkgName"),
         installed=_text(vuln.get("InstalledVersion"), "InstalledVersion"),
-        fixed=_text(vuln.get("FixedVersion"), "FixedVersion", empty=True),
+        fixed=_fixed(vuln.get("FixedVersion")),
         severity=str(severity),
     )
 

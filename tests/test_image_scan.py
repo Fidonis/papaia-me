@@ -269,6 +269,60 @@ def test_decision(exit_code: int, report: str | None, expect: bool, result: int)
     assert scan.decide(exit_code, data, expect_findings=expect) == result
 
 
+def test_a_list_of_fixed_versions_is_a_fix(capsys: pytest.CaptureFixture[str]) -> None:
+    """Language packages often name several fixed versions: "1.26.19, 2.2.2"."""
+    medium = {
+        "VulnerabilityID": "CVE-2026-990010",
+        "PkgName": "urllib3",
+        "InstalledVersion": "1.26.5",
+        "FixedVersion": "1.26.19, 2.2.2",
+        "Severity": "MEDIUM",
+    }
+    only_medium = _report(medium)
+    result = scan.gate(only_medium, [])
+    assert result.failing == [] and result.no_fix == []
+    assert result.counts["MEDIUM"] == 1
+    assert scan.decide(0, only_medium, expect_findings=False) == 0
+    # Next to the seeded findings without a fix: still a usable report.
+    listed = _seeded("no-fix.json")
+    listed["Results"][0]["Vulnerabilities"].append(medium)
+    assert scan.decide(0, listed, expect_findings=False) == 0
+    assert scan.gate(listed, []).counts["MEDIUM"] == 1
+
+    high = {**medium, "VulnerabilityID": "CVE-2026-990011", "Severity": "HIGH"}
+    blocked = _report(high, medium)
+    result = scan.gate(blocked, [])
+    assert [(f.id, f.fixed, f.fixable) for f in result.failing] == [
+        ("CVE-2026-990011", "1.26.19, 2.2.2", True)
+    ]
+    assert result.counts == {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 1, "LOW": 0, "UNKNOWN": 0}
+    assert scan.decide(0, blocked, expect_findings=False) == 1
+    assert scan.report_gate("papaia-me:scan", blocked, [], expect_findings=False) == 1
+    out = capsys.readouterr().out
+    assert "FAIL HIGH CVE-2026-990011 urllib3 1.26.5 -> 1.26.19, 2.2.2" in out
+
+
+@pytest.mark.parametrize(
+    "fixed",
+    [
+        "1.0,2.0",  # no space after the comma
+        "1.0,  2.0",
+        "1.0, ",
+        ", 1.0",
+        "1.0 2.0",
+        "1.0\t2.0",
+        "1.0, 2.0\n",
+        "x" * 101,
+        ", ".join(["1.0"] * 11),
+    ],
+)
+def test_malformed_fixed_versions_are_refused(fixed: str) -> None:
+    report = _report({**FIXABLE, "FixedVersion": fixed})
+    with pytest.raises(scan.ReportError):
+        scan.gate(report, [])
+    assert scan.decide(0, report, expect_findings=False) == 2
+
+
 def test_an_entry_waives_exactly_its_finding() -> None:
     report = _seeded("fixable.json")
     one = scan.gate(report, [_entry("CVE-2026-990001", "libseeded-critical1")])

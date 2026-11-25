@@ -545,6 +545,8 @@ make bootstrap   # uv sync --locked
 make lint test   # every check; tests run against stand-ins only
 make image       # ghcr.io/fidonis/papaia-me:<version>, local only; listens on 8000
 make image-scan  # fails on fixable HIGH and CRITICAL findings of that image
+make image-check # byte code of that image is hash-based; me-web and prefs start
+make image-repro # two cold builds of HEAD, both platforms, must give one index digest
 ```
 
 The version is set in `pyproject.toml` only. A tag `vX.Y.Z` publishes the

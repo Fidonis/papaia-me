@@ -142,6 +142,61 @@ On the first working day of each month a maintainer:
 | Date | Run | Counts per image | Actions |
 | --- | --- | --- | --- |
 
+## Reproducible build
+
+Two builds of the same commit give the same image, so anyone can rebuild the
+pinned digest from the tagged commit and check the bill of materials. The only
+time the image carries is the commit time, `SOURCE_DATE_EPOCH`:
+
+- `make image` passes it as build argument (`git log -1 --format=%ct`); the
+  release workflow passes it as build argument and environment variable and
+  exports with `rewrite-timestamp=true`, which sets the time of every file the
+  build writes to the commit time.
+- `docker/me/Dockerfile` declares `ARG SOURCE_DATE_EPOCH` before its first
+  `RUN`, so a step that writes a date uses the commit time (`useradd` and the
+  last password change in `/etc/shadow`; `--no-log-init` writes no
+  `lastlog` and `faillog`).
+- `pip install --no-compile` writes no byte code; `python -m compileall
+  --invalidation-mode unchecked-hash` in the same step writes it with a hash
+  of the source in the header instead of the install time. Unchecked: the
+  image file system is read-only at run time, so a source never changes under
+  its byte code. `src/app` and `src/prefs` stay uncompiled
+  (`PYTHONDONTWRITEBYTECODE=1`).
+
+`make check-reproducible` (part of `make lint`, and a test of `make test`)
+fails when a tracked Dockerfile, `make image` or the release workflow loses
+one of these points; it names the file and the line. `make image-check`
+(job "Image build" of CI) checks the built image: every `.pyc` under
+site-packages is hash-based, `me-web` answers `/healthz` and `prefs` starts
+with `python -m prefs`.
+
+### Checking reproducibility
+
+```sh
+make image-repro [BUILDER=<fresh buildx builder>] [REF=<commit>] [WORK=<empty dir>]
+```
+
+1. Exports the commit with `git archive` into an empty folder; untracked and
+   ignored files never reach the build.
+2. Builds it twice with `docker buildx build --no-cache` for `linux/amd64` and
+   `linux/arm64`, `SOURCE_DATE_EPOCH` = commit time, `rewrite-timestamp=true`,
+   OCI media types, `--provenance=false --sbom=false`, each into its own OCI
+   layout. Nothing is pushed or tagged.
+3. Exits 0 when both index digests are equal and prints commit, commit time,
+   index digest and the manifest digest per platform. On a difference it exits
+   1 and names the platform manifests, configs and layers that differ.
+
+The builder needs multi-platform builds and OCI export (a `docker-container`
+or `remote` builder, or Docker with the containerd image store). For an
+independent check use a builder created for the purpose, so no cache of an
+earlier build is involved.
+
+A release index also lists one SBOM and one provenance attestation manifest
+per platform, so its digest differs from the one `make image-repro` prints.
+Compare the platform manifests instead: the `linux/amd64` and `linux/arm64`
+entries of `docker buildx imagetools inspect --raw <pin>` must equal the
+manifest digests of `make image-repro REF=vX.Y.Z`.
+
 ## Pinning a published image
 
 The core profile `me` runs exactly the image the release workflow signed. After

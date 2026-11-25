@@ -134,6 +134,10 @@ jobs:
         run: make scan-gate-selftest
       - name: make image
         run: make image
+      # Byte code of the installed packages carries a source hash, not the
+      # install time; me-web and prefs start (docs/release.md, "Reproducible build").
+      - name: Byte code and start of the image
+        run: make image-check NAME=ci-me-${{ github.run_id }}-${{ github.run_attempt }}
       - name: The scan fails on an image with known fixable findings
         run: make image-scan-fixture SCAN_CACHE="${RUNNER_TEMP}/image-scan-cache"
       - name: Image scan (blocks HIGH and CRITICAL with a fix, lists the rest)

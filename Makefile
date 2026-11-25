@@ -32,7 +32,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-release check-golden check-contract check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-reproducible check-release check-golden check-contract check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -53,6 +53,10 @@ check-licenses: ## License allowlist for the locked Python environment
 .PHONY: check-base-images
 check-base-images: ## Base images pinned by version and digest and listed in THIRD_PARTY_LICENSES.md
 	$(UV_RUN) python scripts/check_base_images.py
+
+.PHONY: check-reproducible
+check-reproducible: ## pip byte code with source hashes, SOURCE_DATE_EPOCH in every Dockerfile, make image and the release
+	$(UV_RUN) python scripts/check_reproducible_build.py
 
 .PHONY: check-release
 check-release: ## One version in pyproject.toml, Makefile, Dockerfile label and compose file
@@ -164,9 +168,23 @@ VERSION := $(shell sed -n 's/^version = "\([^"]*\)"$$/\1/p' pyproject.toml)
 IMAGE ?= ghcr.io/fidonis/papaia-me:$(VERSION)
 
 .PHONY: image
+# SOURCE_DATE_EPOCH is the commit time: every step that writes a date uses it
+# (docs/release.md, "Reproducible build").
 image: ## Build the image ghcr.io/fidonis/papaia-me:<version> (local only, never pushed)
 	docker build -f docker/me/Dockerfile --build-arg VERSION=$(VERSION) \
-		--build-arg REVISION=$$(git rev-parse HEAD) -t $(IMAGE) .
+		--build-arg REVISION=$$(git rev-parse HEAD) \
+		--build-arg SOURCE_DATE_EPOCH=$$(git log -1 --format=%ct) -t $(IMAGE) .
+
+.PHONY: image-check
+image-check: ## Byte code of the built image is hash-based; me-web and prefs start (optional NAME= container name prefix)
+	$(UV_RUN) python scripts/check_image_bytecode.py image --image "$(IMAGE)" $(if $(NAME),--name "$(NAME)")
+
+# Two cold builds of a clean `git archive` export, both platforms, into two OCI
+# layouts; fails when the index digests differ. Optional BUILDER=<buildx
+# builder> (a fresh one for an independent check), REF=<commit>, WORK=<empty dir>.
+.PHONY: image-repro
+image-repro: ## Build the image twice from HEAD and compare the index digests (local only, never pushed)
+	$(UV_RUN) python scripts/image_repro.py --ref "$(or $(REF),HEAD)" $(if $(BUILDER),--builder "$(BUILDER)") $(if $(WORK),--work "$(WORK)")
 
 # Scanner database cache and container name are optional: SCAN_CACHE=<dir>,
 # SCAN_NAME=<container name>. `make image-scan` keeps the complete JSON report

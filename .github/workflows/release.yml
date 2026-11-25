@@ -42,6 +42,14 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install
         run: uv sync --locked
+      # The commit time is the only time the image may carry: two builds of
+      # the tag give the same platform manifests (docs/release.md,
+      # "Reproducible build").
+      - name: Commit time
+        run: |
+          epoch="$(git log -1 --format=%ct)"
+          [[ "${epoch}" =~ ^[0-9]+$ ]] || { echo "unexpected commit time" >&2; exit 1; }
+          echo "SOURCE_DATE_EPOCH=${epoch}" >> "${GITHUB_ENV}"
       # Tag = project version, dated CHANGELOG section, license list.
       - name: Check the tag
         id: version
@@ -75,20 +83,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # rewrite-timestamp sets the time of every file the build writes to the
+      # commit time, as `make image-repro` does; `push` pushes this output.
       - name: Build and push
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ env.SOURCE_DATE_EPOCH }}
         with:
           context: .
           file: docker/me/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
+          outputs: type=image,oci-mediatypes=true,rewrite-timestamp=true
           sbom: true
           provenance: mode=min
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
             REVISION=${{ github.sha }}
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       # The tag in the registry must point at the digest the build recorded;
       # only that digest is signed and becomes the pin.
       - name: Compare the pushed digest with the registry

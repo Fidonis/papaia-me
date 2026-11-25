@@ -6,6 +6,11 @@
 # /registry; `prefs` starts with `python -m prefs` and listens on 8080.
 FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
 
+# The commit time (make image and the release pass it): every step below that
+# writes a date uses it instead of the build time, e.g. useradd for the last
+# password change in /etc/shadow (docs/release.md, "Reproducible build").
+ARG SOURCE_DATE_EPOCH
+
 # The version comes from pyproject.toml (make image, release workflow); a build
 # without it fails, so no image carries an empty or made-up version label.
 ARG VERSION
@@ -25,12 +30,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     ME_REGISTRY_FILE=/registry/registry.yaml
 
-RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin me
+RUN useradd --system --no-log-init --uid 10001 --no-create-home --shell /usr/sbin/nologin me
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
 COPY vendor/papaia-kit/0.1.0 /srv/vendor/papaia-kit/0.1.0
-RUN pip install --require-hashes --no-deps -r /srv/requirements.txt && rm -rf /srv/vendor
+# pip writes no byte code; compileall writes it with a hash of the source in
+# the header instead of the install time, so two builds give the same bytes.
+# unchecked-hash: the image file system is read-only at run time, so a source
+# never changes under its byte code. src/app and src/prefs stay uncompiled.
+RUN pip install --require-hashes --no-deps --no-compile -r /srv/requirements.txt \
+    && python -m compileall -q -j 1 --invalidation-mode unchecked-hash \
+       "$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+    && rm -rf /srv/vendor
 COPY src/app /srv/app
 COPY src/prefs /srv/prefs
 # The variables this image reads (MF-50 No. 4, ME-26-A1); the core compares its

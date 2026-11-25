@@ -164,6 +164,17 @@ path from one.
   word, a JSON-quoted string or a dict key; timestamp fields must be strict
   timestamps. The prefs tests run on a frozen clock (`ME_TEST_FROZEN_TIME`
   sets its instant) and write sentinel values. No product code changed.
+- Reproducible image: two cold builds of one commit give the same index
+  digest, so the pinned digest can be rebuilt from the tagged commit. `pip`
+  writes no byte code; `python -m compileall --invalidation-mode
+  unchecked-hash` writes it with a source hash instead of the install time.
+  The Dockerfile declares `ARG SOURCE_DATE_EPOCH` before its first `RUN`
+  (`useradd` uses the commit time, `--no-log-init`); `make image` and the
+  release pass the commit time, and the release exports with
+  `rewrite-timestamp=true`. `make check-reproducible` guards these points,
+  `make image-check` checks the byte code and the start of both services in
+  the built image, `make image-repro` builds twice and compares the digests
+  (docs/release.md, "Reproducible build").
 
 ### Deferred
 

@@ -1,12 +1,24 @@
 # Exceptions of the image scan (scripts/image_scan.py, make image-scan).
 #
-# The scan fails on every HIGH or CRITICAL finding that has a fixed version.
-# An entry here is a reviewed decision and needs all three fields:
+# Rule (docs/release.md, section "Image scan"): a CRITICAL or HIGH finding
+# with a fix fails the scan; one without a fix passes, is listed in the run's
+# report artifact (no-fix.txt) and step summary and is reviewed once a month
+# (docs/release.md, "Monthly review"). Findings without a fix need no entry
+# here, and an entry that covers only such findings fails the scan.
+#
+# A finding with a fix in the own image (ghcr.io/fidonis/papaia-me) is fixed,
+# never excepted. The only entry this file accepts is for a third-party image
+# whose distribution already ships the fixed package while the upstream image
+# is not rebuilt yet, for at most 14 days and for one pinned digest:
 #
 #   - id: CVE-2025-12345           # CVE, GHSA, DSA or DLA identifier
-#     statement: why the finding does not apply or cannot be fixed yet
-#     expired_at: 2027-02-01       # unquoted date, at most 366 days ahead
+#     image: docker.io/library/postgres:18.3@sha256:<digest pinned by this repository>
+#     package: libexample1         # the package the finding is reported for
+#     statement: distribution fix available, upstream image not rebuilt yet
+#     added: 2026-12-01            # unquoted dates
+#     expires: 2026-12-15          # at most 14 days after added
+#     countersignature: pending    # the security officer: "signed YYYY-MM-DD"
 #
-# After its date an entry no longer suppresses the finding and `make lint`
-# fails until it is reviewed again or removed (scripts/check_scan_exceptions.py).
+# After `expires` the entry fails `make lint` and the scan until it is removed
+# or the image is re-pinned (scripts/check_scan_exceptions.py).
 vulnerabilities: []

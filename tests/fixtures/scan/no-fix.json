@@ -1,0 +1,56 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "/scan/in/image.tar",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.14.0"
+    },
+    "ImageID": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "RepoDigests": [],
+    "ImageConfig": {
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  },
+  "Results": [
+    {
+      "Target": "seeded (alpine 3.14.0)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-990003",
+          "PkgID": "libseeded-critical2@1.0-r0",
+          "PkgName": "libseeded-critical2",
+          "InstalledVersion": "1.0-r0",
+          "Status": "affected",
+          "Severity": "CRITICAL",
+          "Title": "SEEDED-TITLE-NOT-PRINTED",
+          "Description": "SEEDED-DESCRIPTION-NOT-PRINTED"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-990004",
+          "PkgID": "libseeded-high2@2.0-r0",
+          "PkgName": "libseeded-high2",
+          "InstalledVersion": "2.0-r0",
+          "Status": "will_not_fix",
+          "Severity": "HIGH",
+          "Title": "SEEDED-TITLE-NOT-PRINTED",
+          "Description": "SEEDED-DESCRIPTION-NOT-PRINTED"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-990006",
+          "PkgID": "libseeded-low1@4.0-r0",
+          "PkgName": "libseeded-low1",
+          "InstalledVersion": "4.0-r0",
+          "Status": "affected",
+          "Severity": "LOW",
+          "Title": "SEEDED-TITLE-NOT-PRINTED",
+          "Description": "SEEDED-DESCRIPTION-NOT-PRINTED"
+        }
+      ]
+    }
+  ]
+}

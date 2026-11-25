@@ -32,9 +32,10 @@ The workflow, in this order:
    version, `CHANGELOG.md` has a dated section for it, the license list names
    the container images. Any deviation stops the release before a build.
 2. Builds the image for the runner's architecture and scans it (`make image`,
-   `make image-scan`). A fixable HIGH or CRITICAL finding that is not an
-   unexpired exception in `docker/me/scan-exceptions.yaml` stops the release
-   before anything is pushed.
+   `make image-scan`). A HIGH or CRITICAL finding with a fix stops the release
+   before anything is pushed; the ones without a fix are listed (see
+   [Image scan](#image-scan)). The report is kept as the artifact
+   `image-scan-report` of the run, also when the scan failed.
 3. Builds both architectures and pushes the multi-arch index with an SPDX SBOM
    and a minimal provenance attestation per architecture.
 4. Compares the digest the build recorded with the one the registry serves for
@@ -54,6 +55,86 @@ Repository settings the workflow needs: the secrets `COSIGN_PRIVATE_KEY` and
 `COSIGN_PASSWORD` (the release key of the suite, never in the repository), and
 write access of this repository to the packages `papaia-me` and
 `papaia-signatures`.
+
+## Image scan
+
+`make image-scan` scans the built image with the scanner pinned by version and
+digest in the `Makefile` (`SCAN_IMAGE`). The scanner writes its complete JSON
+report: every severity, with and without a fix, nothing ignored or filtered.
+`scripts/image_scan.py` decides from that report:
+
+| Finding | Effect |
+| --- | --- |
+| CRITICAL or HIGH with a fix (`FixedVersion` set) | fails the scan, unless a third-party entry below covers it |
+| CRITICAL or HIGH without a fix | passes; listed in the output, in `no-fix.txt` and in the step summary |
+| MEDIUM, LOW, UNKNOWN | counted in the step summary, not gated |
+
+The same gate runs in the job "Image build" of `ci.yml` on every push and pull
+request and in the release before anything is pushed.
+
+### Report
+
+Every run keeps the artifact `image-scan-report` for 90 days, also when the
+scan failed:
+
+- `papaia-me.json`: the complete JSON report of the scanner;
+- `no-fix.txt`: one line per CRITICAL or HIGH finding without a fix, with the
+  scanned image, platform, id, package, installed version and severity.
+
+The step summary of the run shows the counts per image: failing, excepted,
+without fix, medium, low and unknown. Titles and descriptions of the report are
+never printed. Locally: `make image-scan REPORT=<file> NO_FIX=<file>`.
+
+The gate itself is checked twice before the real scan: `make scan-gate-selftest`
+runs the seeded reports in `tests/fixtures/scan/` through it (the report with a
+fixable CRITICAL and HIGH finding must fail and name both, the one without a fix
+must pass and list both), and `make image-scan-fixture` must fail on an old
+image with known fixable findings. Either step fails the job when the gate
+passes what it should block.
+
+### Exceptions
+
+A finding with a fix in the own image `ghcr.io/fidonis/papaia-me` is fixed by
+a rebuild or a re-pin of the base image, never excepted. Findings without a fix
+need no entry; an entry that covers only such findings fails the scan.
+
+The only exception `docker/me/scan-exceptions.yaml` accepts is for a
+third-party image whose distribution already ships the fixed package while the
+upstream image is not rebuilt yet. It is scoped to one digest and lasts at most
+14 days:
+
+```yaml
+vulnerabilities:
+  - id: CVE-2026-12345
+    image: docker.io/library/postgres:18.3@sha256:<digest pinned by this repository>
+    package: libexample1
+    statement: distribution fix available, upstream image not rebuilt yet
+    added: 2026-12-01
+    expires: 2026-12-15        # at most 14 days after added
+    countersignature: pending  # "signed YYYY-MM-DD" once the security officer signs
+```
+
+`make lint` and the scan refuse an entry without a digest, for a digest the
+repository no longer pins (`Makefile`, `docker/me/Dockerfile`,
+`docker/me/compose*.yaml`), for the own image, with a longer term, with
+unknown fields or twice; an expired entry fails both until it is removed or the
+image is re-pinned. Like every entry, it needs the security officer's
+countersignature (`pending` until signed).
+
+### Monthly review
+
+On the first working day of each month a maintainer:
+
+1. opens the latest run of `ci.yml` on the milestone branch, or on the default
+   branch when there is none, and downloads `no-fix.txt` from its artifact
+   `image-scan-report`;
+2. checks for each listed finding whether a fix has appeared; where it has,
+   rebuilds the image or re-pins the base or third-party image (the next run
+   then blocks on it until that is done);
+3. adds one row to the table below.
+
+| Date | Run | Counts per image | Actions |
+| --- | --- | --- | --- |
 
 ## Pinning a published image
 

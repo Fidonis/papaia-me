@@ -168,13 +168,20 @@ image: ## Build the image ghcr.io/fidonis/papaia-me:<version> (local only, never
 	docker build -f docker/me/Dockerfile --build-arg VERSION=$(VERSION) \
 		--build-arg REVISION=$$(git rev-parse HEAD) -t $(IMAGE) .
 
-# Scanner database cache, container name and report are optional:
-# SCAN_CACHE=<dir>, SCAN_NAME=<container name>, REPORT=<file>.
-SCAN_ARGS = --scanner "$(SCAN_IMAGE)" $(if $(SCAN_CACHE),--cache "$(SCAN_CACHE)") $(if $(SCAN_NAME),--name "$(SCAN_NAME)") $(if $(REPORT),--report "$(REPORT)")
+# Scanner database cache and container name are optional: SCAN_CACHE=<dir>,
+# SCAN_NAME=<container name>. `make image-scan` keeps the complete JSON report
+# with REPORT=<file> and appends the HIGH and CRITICAL findings without a fix to
+# NO_FIX=<file> (docs/release.md, "Image scan").
+SCAN_ARGS = --scanner "$(SCAN_IMAGE)" $(if $(SCAN_CACHE),--cache "$(SCAN_CACHE)") $(if $(SCAN_NAME),--name "$(SCAN_NAME)")
+SCAN_OUT_ARGS = $(if $(REPORT),--report "$(REPORT)") $(if $(NO_FIX),--no-fix "$(NO_FIX)")
 
 .PHONY: image-scan
-image-scan: ## Scan the built image; fails on fixable HIGH and CRITICAL findings (docker/me/scan-exceptions.yaml)
-	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) --image "$(IMAGE)"
+image-scan: ## Scan the built image; fails on HIGH and CRITICAL findings with a fix, lists the rest
+	$(UV_RUN) python scripts/image_scan.py $(SCAN_ARGS) $(SCAN_OUT_ARGS) --image "$(IMAGE)"
+
+.PHONY: scan-gate-selftest
+scan-gate-selftest: ## The gate fails the seeded fixable report and passes and lists the seeded one without a fix
+	$(UV_RUN) python scripts/scan_gate_selftest.py
 
 # Release dry run (docs/release.md): TAG=vX.Y.Z PROJECT=<name> PORT=<registry port>,
 # optional SUBNET=<cidr>, EXPECT_DIGEST=sha256:<hex>, NO_SCAN=1.

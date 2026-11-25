@@ -121,6 +121,15 @@ path from one.
   action are pinned by digest. CI scans the full history for secrets, the
   lock file for known vulnerabilities and the built image for fixable HIGH
   and CRITICAL findings, and checks the sign-off of every commit.
+- Image scan: the scanner writes its complete report and the gate decides. A
+  CRITICAL or HIGH finding with a fix fails the scan; one without a fix passes
+  and is listed in `no-fix.txt` and the step summary. CI and the release keep
+  the report and `no-fix.txt` as the artifact `image-scan-report` for 90 days;
+  the list is reviewed monthly (docs/release.md, "Image scan"). A scan
+  exception only takes the digest-scoped form for a third-party image of at
+  most 14 days with the security officer's countersignature; the own image is
+  never excepted. `make scan-gate-selftest` checks the gate on seeded reports
+  on every pull request.
 
 ### Deferred
 

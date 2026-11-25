@@ -1,10 +1,10 @@
 """Audit rows of the area in the format `papaia.audit/1` (V-07, MF-43).
 
-The area writes one row per sign-out, per back-channel sign-out, per refused
-exchange, per refused request from another origin and per refused sign-in into
-a session another identity took over. Each row is checked
-against the kit's schema before it is written, so it can never carry a token,
-a value or a text the schema has no place for. Rows go to the logger
+The area writes one row per sign-out, per back-channel sign-out, per ended
+mandate at the connection registry, per refused exchange, per refused request
+from another origin and per refused sign-in into a session another identity
+took over. Each row is checked against the kit's schema before it is written,
+so it can never carry a token, a value or a text the schema has no place for. Rows go to the logger
 `papaia.audit` as one compact JSON line each; the area has no database and no
 volume of its own, so the delivery to `papaia-audit` reads them from there.
 """
@@ -72,6 +72,7 @@ class AuditLog:
         error_code: str | None = None,
         count: int | None = None,
         catalog_id: str = CATALOG,
+        object_ref: dict[str, str] | None = None,
     ) -> None:
         """One operation of a person on the area's sessions, or, with `catalog_id`
         of a module's entry, one write the area made in that module for the person.
@@ -96,6 +97,9 @@ class AuditLog:
             row["error_code"] = error_code
         if count is not None:
             row["detail"] = {"count": count}
+        if object_ref is not None:
+            # Type and id only, never a title or label (the schema has no place for one).
+            row["object_ref"] = dict(object_ref)
         self._write(row)
 
     def session_taken_over(

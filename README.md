@@ -228,6 +228,27 @@ explains them.
    the names are the titles of the catalog, never a client id, audience,
    address or scope (ME-14-A4).
 
+16. **Connection registry (client only).** The connection registry
+   (`papaia-connections`) is the one store of saved credentials. The area
+   reads the signed-in person's accounts (label, target, services), mandates
+   (account, service, start, last use, end) and uses (service, account, time)
+   from `GET /api/v1/me/accounts`, `/api/v1/me/mandates` and
+   `/api/v1/me/uses`, and ends a mandate with
+   `DELETE /api/v1/me/mandates/<account>/<service>`. The address comes from
+   the catalog entry `connections` only (kind `rest`, audience
+   `papaia-connections`, persons admitted, https); without it nothing is
+   called, not even the exchange. Every call uses the person's token exchanged
+   for exactly `aud-papaia-connections` and mutual TLS with the area's client
+   certificate and the platform CA: `ME_CONNECTIONS_CA_FILE`,
+   `ME_CONNECTIONS_CERT_FILE` and `ME_CONNECTIONS_KEY_FILE`, which the core
+   mounts read-only while the profiles `me` and `connections` are both on;
+   without them the registry is not called. Unknown fields of an answer are
+   dropped, texts and lists are bounded, and the registry never returns
+   credentials. Ending a mandate counts as done on 204 and on 404 and writes
+   one `papaia.audit/1` row `end_mandate` with the correlation id (object: the
+   mandate by account id; no label); every other answer is an error in the
+   kit's error model and writes no row. The page follows separately.
+
 ## Preference store `prefs`
 
 The same image also runs the core service `prefs` (`python -m prefs`, port

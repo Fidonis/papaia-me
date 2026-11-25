@@ -13,6 +13,7 @@ import papaia_kit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from papaia_kit.catalog import Catalog
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import envcontract
@@ -22,6 +23,7 @@ from app.auth.session import COOKIE, PendingSeal, SessionStore, expire_cookie
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, audit_tls, module_tls
 from app.core.activity import AuditReader
+from app.core.connection_registry import RegistryClient
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.notifications import PrefsClient
@@ -186,6 +188,16 @@ async def _audit_http(
     )
 
 
+def _catalog_of(app: FastAPI) -> Callable[[], Catalog | None]:
+    """The platform catalog as the module registry reads it (one reader per area)."""
+
+    def current() -> Catalog | None:
+        reader = app.state.registry.catalog
+        return reader.get() if reader is not None else None
+
+    return current
+
+
 def _start_logs(settings: Settings, *, from_env: bool) -> None:
     logging.basicConfig(
         level=getattr(logging, settings.log_level),
@@ -231,6 +243,11 @@ def create_app(
             app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
+            # The connection registry (ME-13): address from the catalog entry
+            # `connections` only, the person's token, mutual TLS.
+            app.state.connection_registry = RegistryClient(
+                settings, keeper, app.state.audit, _catalog_of(app), transport
+            )
             audit_http = await _audit_http(settings, stack, transport)
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             # The core service `prefs` (MF-12, MF-40): the person's token of its audience.

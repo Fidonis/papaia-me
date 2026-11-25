@@ -95,6 +95,7 @@ jeder Schreibvorgang und jede Ablehnung.
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `me.write` | Mein Bereich speichert für die Person in `prefs` (Seite „Benachrichtigungen“): erlaubt, abgelehnt oder Fehler, mit der Vorgangskennung des Aufrufs, ohne Werte | PLT-84-A1 |
+| `end_mandate` | die Person beendet die Vollmacht eines Moduls für eines ihrer Zugangskonten im Verbindungsregister (Objekt: Vollmacht mit der Kennung des Kontos; ohne Bezeichnung des Kontos, ohne Zugangsdaten); nur bei Erfolg | ME-13-A2 |
 | `data_erase` | die Löschung einer Kategorie verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-11-A2 |
 | `memory_delete_all` | das Löschen des ganzen Gedächtnisses verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-05-A2 |
 | `write_own` | die Person ändert ihre Vorlieben in `prefs` (erlaubt oder abgelehnt; mit den Feldnamen) | PLT-84-A1 |

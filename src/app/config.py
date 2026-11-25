@@ -91,6 +91,13 @@ class Settings:
     default_time_zone: str = "Europe/Berlin"
     # LOG_LEVEL of the core profile (MF-50 No. 4).
     log_level: str = "INFO"
+    # The connection registry (MF-16, ME-13): the platform CA and the area's client
+    # certificate and key, mounted read-only by the core while the profiles `me`
+    # and `connections` are both on. The address comes from the catalog entry
+    # `connections` only; without these files the registry is never called.
+    connections_ca_file: Path | None = None
+    connections_cert_file: Path | None = None
+    connections_key_file: Path | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.prefs_url)
@@ -179,6 +186,9 @@ class Settings:
                 raise SystemExit("setting ME_AUDIT_URL must be an https address")
             audit_url = audit_url.rstrip("/")
         audit_dir = opt("ME_AUDIT_CLIENT_DIR")
+        conn_ca = opt("ME_CONNECTIONS_CA_FILE")
+        conn_cert = opt("ME_CONNECTIONS_CERT_FILE")
+        conn_key = opt("ME_CONNECTIONS_KEY_FILE")
         prefs_url = (opt("ME_PREFS_URL") or "http://prefs:8080").rstrip("/")
         prefs = urlsplit(prefs_url)
         if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
@@ -228,6 +238,9 @@ class Settings:
             prefs_url=prefs_url,
             default_time_zone=time_zone,
             log_level=log_level,
+            connections_ca_file=Path(conn_ca) if conn_ca else None,
+            connections_cert_file=Path(conn_cert) if conn_cert else None,
+            connections_key_file=Path(conn_key) if conn_key else None,
         )
 
 
@@ -320,6 +333,43 @@ def audit_tls(settings: Settings) -> ssl.SSLContext | None:
         log.warning(
             "audit client files in %s not loaded (%s); audit reads are off",
             folder,
+            exc.__class__.__name__,
+        )
+        return None
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    return context
+
+
+def connections_tls(settings: Settings) -> ssl.SSLContext | None:
+    """TLS for the calls to the connection registry: the platform CA only, and the
+    area's client certificate (the registry answers only callers that show one).
+
+    With a file missing or unreadable there is no context and the registry is not
+    called; there is never a fallback to the system's store or to a call without
+    the certificate. The log line names the setting and the kind of failure,
+    never a file's content.
+    """
+    ca, cert, key = (
+        settings.connections_ca_file,
+        settings.connections_cert_file,
+        settings.connections_key_file,
+    )
+    if ca is None or cert is None or key is None:
+        log.warning("connection registry client files not set; the registry is not called")
+        return None
+    try:
+        ca_text = ca.read_text(encoding="ascii")
+        if "PRIVATE KEY" in ca_text:
+            log.warning("setting ME_CONNECTIONS_CA_FILE holds a key; the registry is not called")
+            return None
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cadata=ca_text)
+        context.load_cert_chain(cert, key)
+    except (OSError, UnicodeDecodeError, ssl.SSLError, ValueError) as exc:
+        log.warning(
+            "connection registry client files not loaded (%s); the registry is not called",
             exc.__class__.__name__,
         )
         return None

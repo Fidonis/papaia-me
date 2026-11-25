@@ -167,6 +167,21 @@
         "format": "path"
       },
       {
+        "name": "ME_CONNECTIONS_CA_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CONNECTIONS_CERT_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CONNECTIONS_KEY_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
         "name": "ME_PREFS_URL",
         "required": false,
         "format": "url",

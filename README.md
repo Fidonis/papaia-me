@@ -538,9 +538,11 @@ The tests use a stand-in sign-in service and stand-in modules in process
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
 (database and user `prefs`) they also run against PostgreSQL;
 `make test-postgres` runs them this way and fails on a single skipped test. The kit is
-vendored under `vendor/papaia-kit/<version>/` (0.1.0, MIT) with its digest and
-source commit in `kit.lock`; every page carries `<meta name="papaia-kit">` with
-that version. The recorded answers of the other
+vendored under `vendor/papaia-kit/<version>/` (0.1.0, MIT) with its digests,
+source commit and `SOURCE_DATE_EPOCH` in `kit.lock`; they equal the kit's release
+build record, and `tests/test_kit_lock.py` pins them, since a build of the same
+version from another commit differs only there. Every page carries
+`<meta name="papaia-kit">` with that version. The recorded answers of the other
 modules are copies under `tests/golden/<module>/`, each pinned by digest and
 source commit in the file `PIN` there; `make lint` fails when a copy differs
 from its pin or when the copies of one module come from more than one commit

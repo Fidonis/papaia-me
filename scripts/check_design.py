@@ -70,7 +70,7 @@ DESIGN_PAGES = (
 # The dialogs to delete a memory entry, call off a reminder, revoke a delegation and
 # end a module's permission on a linked account,
 # with the ids of the design server's stand-ins (tests/design_serve.py). Without
-# script they are pages with the dialog already open; pk-conform 0.2.2 opens the
+# script they are pages with the dialog already open; the vendored pk-conform opens the
 # first dialog of a page with showModal() and stops on one that is open, so these
 # are reviewed in the screenshots of the pull request, not in this gate.
 DIALOG_PAGES = (

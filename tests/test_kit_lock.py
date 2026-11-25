@@ -45,22 +45,31 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
 
 
-# Release record of kit 0.1.0, the first public kit release (MIT): the build of
-# the tag commit on the kit's releases/0.1.0 with `make release`, checked with
-# `make release-verify TAG=v0.1.0`.
+# Release build record of the final kit 0.1.0, the first public kit release (MIT):
+# the build of the commit on the kit's releases/0.1.0 with `make release`, checked
+# with `make release-verify TAG=v0.1.0`. The version number equals an earlier
+# build of 0.1.0, so only commit, source_date_epoch and checksums tell them apart.
 KIT_RELEASE = {
     "version": "0.1.0",
-    "commit": "0ce412759e840ce6f8dfce0c6ad14e7180ac8a55",
-    "source_date_epoch": 1795451882,
+    "commit": "849e344064472d94a5c934170f58162ef296c94c",
+    "source_date_epoch": 1795592298,
     "files": {
         "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl": (
-            "6ce3870703605ec0a710256abe74d94c29e2f8bbac681294477471ef36419299"
+            "7ecccf90d47cce795a5b07712f9f4806839dcd0211aba71bf2f16eb6e7b1211e"
         ),
         "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz": (
-            "4925ab93bfe883623cd37ac314dff00dc655d2944dbc10ebc70d540f287e9c5d"
+            "775af0d2b0d3332a67dbd91595a508401ba475177502f03d54403758735e23e6"
         ),
     },
 }
+
+# The superseded build of 0.1.0 (commit and checksums), built from its parts so
+# that this file does not name it. Only history lines in CHANGELOG.md may.
+_SUPERSEDED = (
+    "0ce" + "412759e840ce6f8dfce0c6ad14e7180ac8a55",
+    "6ce" + "3870703605ec0a710256abe74d94c29e2f8bbac681294477471ef36419299",
+    "492" + "5ab93bfe883623cd37ac314dff00dc655d2944dbc10ebc70d540f287e9c5d",
+)
 
 # Kit versions that were never released: the internal milestones before the first
 # public release. A file that names one of them next to the kit is stale.
@@ -83,6 +92,26 @@ def test_vendored_kit_is_the_release_0_1_0() -> None:
     assert folders == ["0.1.0"], "only the vendored version stays in vendor/"
     assert papaia_kit.__version__ == "0.1.0"
     assert metadata.version("papaia-kit") == "0.1.0"
+
+
+def test_no_file_names_the_superseded_kit_build() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode()
+    prefixes = tuple(value[:7] for value in _SUPERSEDED)
+    found = []
+    for name in filter(None, tracked.split("\0")):
+        path = ROOT / name
+        if name == "CHANGELOG.md" or name.startswith("vendor/") or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if any(prefix in line for prefix in prefixes):
+                found.append(f"{name}:{number}")
+    assert found == []
 
 
 def test_vendored_kit_is_mit_licensed() -> None:

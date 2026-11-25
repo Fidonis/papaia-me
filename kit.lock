@@ -14,13 +14,13 @@
 # and rebuild in a kit checkout with: make release-verify TAG=v0.1.0
 
 version = "0.1.0"
-commit = "0ce412759e840ce6f8dfce0c6ad14e7180ac8a55"
-source_date_epoch = 1795451882
+commit = "849e344064472d94a5c934170f58162ef296c94c"
+source_date_epoch = 1795592298
 
 [[files]]
 path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl"
-sha256 = "6ce3870703605ec0a710256abe74d94c29e2f8bbac681294477471ef36419299"
+sha256 = "7ecccf90d47cce795a5b07712f9f4806839dcd0211aba71bf2f16eb6e7b1211e"
 
 [[files]]
 path = "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz"
-sha256 = "4925ab93bfe883623cd37ac314dff00dc655d2944dbc10ebc70d540f287e9c5d"
+sha256 = "775af0d2b0d3332a67dbd91595a508401ba475177502f03d54403758735e23e6"

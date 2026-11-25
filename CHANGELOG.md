@@ -94,7 +94,11 @@ path from one.
   verifies the signature. `scripts/verify_signature.py` checks a downloaded
   signature without cosign, and `make release-dry-run` runs the same steps on
   a test tag against a local registry.
-- The platform kit 0.1.0 is vendored with its digest in `kit.lock`.
+- The platform kit 0.1.0 is vendored with its digests in `kit.lock`: the
+  final build of the kit's release (commit `849e344`). Its shell indents
+  quotes, names the light/dark switch by the appearance it turns on
+  ("Dunkler Modus"/"Heller Modus", also when the system setting is followed)
+  and labels the mobile menu button "Menü"/"Menu" with its symbol.
 
 ### Security
 

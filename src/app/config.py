@@ -81,6 +81,8 @@ class Settings:
     # Without an address the page says that audit reads cannot be shown here.
     audit_url: str | None = None
     # client.crt, client.key and ca.crt as `papaia-ctl audit cert papaia-me` writes them.
+    # When set, its key also signs the area's audit rows, which prefs queues in the one
+    # outbox of the source `papaia-me` (prefs.relay); unset, rows go to the log only.
     audit_client_dir: Path | None = None
     # The core preference store `prefs` (D-02) inside the platform network:
     # language, appearance, time zone and notifications of the person, read and
@@ -186,6 +188,10 @@ class Settings:
                 raise SystemExit("setting ME_AUDIT_URL must be an https address")
             audit_url = audit_url.rstrip("/")
         audit_dir = opt("ME_AUDIT_CLIENT_DIR")
+        if audit_url is not None and audit_dir is None:
+            # The folder of the source certificate is named, never guessed: it also
+            # signs the area's audit rows for prefs (prefs.relay).
+            raise SystemExit("setting ME_AUDIT_CLIENT_DIR is required with ME_AUDIT_URL")
         conn_ca = opt("ME_CONNECTIONS_CA_FILE")
         conn_cert = opt("ME_CONNECTIONS_CERT_FILE")
         conn_key = opt("ME_CONNECTIONS_KEY_FILE")

@@ -13,7 +13,7 @@ import logging
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from papaia_kit.audit import validate_event
+from papaia_kit.audit.outbox import prepare_row
 
 from app.auth.oidc import ModuleTokenError
 from app.auth.tokens import TokenKeeper
@@ -210,7 +210,7 @@ def test_a_refused_exchange_is_audited_without_a_token(
     refused = [r for r in rows if r["event"] == "exchange_rejected"]
     assert refused and all(r["result"] == "denied" for r in refused)
     for row in refused:
-        validate_event(row)
+        prepare_row(row, 1)
         assert row["sub"] == PEOPLE["anna"].sub
     assert world.idp.issued
     assert_no_jwt_in_text(caplog.text, issued=world.idp.issued)

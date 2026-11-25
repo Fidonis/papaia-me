@@ -88,11 +88,51 @@ def _baseline(dialect: Dialect) -> tuple[str, ...]:
     return (preferences, *outbox_ddl(dialect))
 
 
+# Migration 2: rows queued before the writer moved into the namespace of the source
+# certificate (`papaia-prefs` -> `papaia-me/prefs`). papaia-audit refuses the old
+# writer under the `papaia-me` certificate, so such a row would block the outbox for
+# ever. The body is the kit's compact JSON (`"writer":"<name>"`, no spaces) without
+# a hash or signature (papaia-audit builds the chain at ingest), so only the writer
+# is rewritten; the quoted key cannot occur inside a JSON string, where `"` is
+# escaped. Delivered rows have left the outbox and are not touched.
+_REWRITE_WRITER = (
+    "UPDATE audit_outbox SET body = REPLACE(body,"
+    ' \'"writer":"papaia-prefs"\', \'"writer":"papaia-me/prefs"\')'
+)
+
+# Migration 3: the relay ids of me-web's audit hand-overs (prefs.relay). me-web's
+# rows join prefs' outbox, so the source `papaia-me` has one outbox and one gapless
+# `source_seq`; a repeated hand-over is recognised by its id and adds no row.
+_RELAY = {
+    "sqlite": (
+        "CREATE TABLE IF NOT EXISTS audit_relay ("
+        " relay_id TEXT PRIMARY KEY CHECK (length(relay_id) BETWEEN 22 AND 64),"
+        " received_at INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS audit_relay_received ON audit_relay (received_at)",
+    ),
+    "postgres": (
+        "CREATE TABLE IF NOT EXISTS audit_relay ("
+        " relay_id varchar(64) PRIMARY KEY,"
+        " received_at bigint NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS audit_relay_received ON audit_relay (received_at)",
+    ),
+}
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
         name="preferences and audit outbox",
         statements={"sqlite": _baseline("sqlite"), "postgres": _baseline("postgres")},
+    ),
+    Migration(
+        version=2,
+        name="audit writer papaia-me/prefs",
+        statements={"sqlite": (_REWRITE_WRITER,), "postgres": (_REWRITE_WRITER,)},
+    ),
+    Migration(
+        version=3,
+        name="audit rows of me-web",
+        statements={"sqlite": _RELAY["sqlite"], "postgres": _RELAY["postgres"]},
     ),
 )
 

@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
-from papaia_kit.audit import validate_event
+from papaia_kit.audit.outbox import prepare_row
 
 from app.auth import oidc as oidc_module
 from app.config import Settings
@@ -173,7 +173,7 @@ def test_a_logout_token_with_the_session_ends_that_session(
     assert len(world.flow.seen) == seen
     rows = [r for r in audit_rows(caplog) if r.get("operation") == "backchannel_logout"]
     assert len(rows) == 1
-    validate_event(rows[0])
+    prepare_row(rows[0], 1)
     assert rows[0]["result"] == "allowed" and rows[0]["effect"] == "delete"
     assert rows[0]["sub"] == ANNA
     assert sid not in caplog.text
@@ -287,7 +287,7 @@ def test_a_logout_token_that_fails_a_check_ends_nothing(
     # A row names a person only when the provider's signature vouches for the token.
     if case in VERIFIED:
         assert [(r["result"], r["sub"]) for r in rows] == [("denied", ANNA)]
-        validate_event(rows[0])
+        prepare_row(rows[0], 1)
     else:
         assert rows == []
     assert token not in caplog.text or case == "not_a_jwt"
@@ -356,7 +356,7 @@ def test_a_writing_request_from_another_origin_is_refused(
     assert world.idp.ended == []
     rows = [r for r in audit_rows(caplog) if r.get("error_code") == "foreign_origin"]
     assert len(rows) == 1 and rows[0]["result"] == "denied"
-    validate_event(rows[0])
+    prepare_row(rows[0], 1)
 
 
 @pytest.mark.concept("3.6")
@@ -419,5 +419,5 @@ def test_sign_out_drops_the_exchanged_tokens_and_is_audited(
     assert forgotten == [ANNA]
     rows = [r for r in audit_rows(caplog) if r.get("operation") == "logout"]
     assert len(rows) == 1
-    validate_event(rows[0])
+    prepare_row(rows[0], 1)
     assert rows[0]["sub"] == ANNA and rows[0]["effect"] == "delete"

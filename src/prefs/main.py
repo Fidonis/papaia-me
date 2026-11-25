@@ -15,6 +15,10 @@
   it; ME-07-A7). The person's token also gets the effective channel of their
   own record; the notify service accounts get the states alone. Nobody
   switches a channel through the interface: that is the operator's setting.
+- `POST /internal/v1/audit/rows`: me-web hands over its `papaia.audit/1` rows,
+  signed with the key of the source certificate `papaia-me`; they join the one
+  outbox of the source in the same sequence as prefs' own rows (`prefs.relay`).
+- `GET /readyz`: the outbox depth and the age of its oldest row.
 
 Every request passes the check chain of the kit first: signature, issuer,
 audience `papaia-prefs` alone, `azp` released in the allow list, the identity
@@ -40,7 +44,8 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
-from papaia_kit.audit import event_names
+from papaia_kit.audit import AuditEventError, event_names
+from papaia_kit.audit.outbox import prepare_row
 from papaia_kit.audit.transport import HttpsIngestTransport, IngestTransport
 from papaia_kit.audit.writer import AuditWriter
 from papaia_kit.authz import (
@@ -61,14 +66,24 @@ from papaia_kit.errors import ErrorEnvelope, build_envelope, normalize_correlati
 from starlette.concurrency import run_in_threadpool
 
 from prefs import model
-from prefs.config import AUDIENCE, PrefsSettings
+from prefs.config import AUDIENCE, WRITER, PrefsSettings
 from prefs.migrations import migrate
+from prefs.relay import (
+    KEEP_RELAY_IDS,
+    MAX_RELAY_BYTES,
+    ME_WEB_WRITER,
+    RELAY_PATH,
+    SIGNATURE_HEADER,
+    Relay,
+    RelayError,
+    Verifier,
+    decode,
+)
 from prefs.store import INITIAL_ETAG, Database, Stored
 
 log = logging.getLogger("prefs")
 
 CATALOG_ID = "prefs"
-WRITER = AUDIENCE
 MAX_BODY_BYTES = 16 * 1024
 JWKS_TIMEOUT = 3.0
 ME = "/api/v1/preferences/me"
@@ -85,6 +100,7 @@ READER_CACHE = "private, max-age=300"
 _SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@|+-]{0,254}")
 
 _INPUT = "PK-INPUT-001"
+_AUTH = "PK-AUTH-001"
 _CONFLICT = "PK-CONFLICT-001"
 _ACCESS = "PK-ACCESS-001"
 # Contract code of a write that chooses a channel the operator switched off.
@@ -279,6 +295,28 @@ class Service:
             )
         )
 
+    def take_relay(self, relay: Relay) -> int | None:
+        """Queue me-web's rows in the outbox, in order; None when the relay id was taken.
+
+        Every row is checked before anything is written: the writer must be
+        me-web's, and the kit refuses a row its schema has no place for or that
+        brings its own `source_seq`. Relay id and rows share one transaction.
+        """
+        for row in relay.rows:
+            if row.get("writer") != ME_WEB_WRITER:
+                raise RelayError("relay.writer")
+            try:
+                prepare_row(row, 1)
+            except AuditEventError:
+                raise RelayError("relay.schema") from None
+        with self.database.transaction() as conn:
+            now = int(self.clock())
+            if not self.database.claim_relay(conn, relay.relay_id, now=now, keep=KEEP_RELAY_IDS):
+                return None
+            for row in relay.rows:
+                self.writer.write(conn, row)
+        return len(relay.rows)
+
     def read(self, sub: str) -> dict[str, Any]:
         with self.database.transaction() as conn:
             stored = self.database.get(conn, sub)
@@ -367,16 +405,16 @@ def _if_match(value: str | None) -> str | None:
     return ""
 
 
-async def _bounded_body(request: Request) -> bytes | None:
-    """The request body, or None when it is larger than MAX_BODY_BYTES."""
+async def _bounded_body(request: Request, limit: int = MAX_BODY_BYTES) -> bytes | None:
+    """The request body, or None when it is larger than `limit`."""
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared.isdigit() and int(declared) > limit:
         return None
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
+        if size > limit:
             return None
         chunks.append(chunk)
     return b"".join(chunks)
@@ -568,6 +606,66 @@ def _channel_routes(app: FastAPI, service: Service) -> None:
         )
 
 
+def _relay_routes(app: FastAPI, service: Service, verifier: Verifier | None) -> None:
+    lang = service.settings.lang
+
+    @app.post(RELAY_PATH, include_in_schema=False)
+    async def take_rows(request: Request) -> Response:
+        raw = await _bounded_body(request, MAX_RELAY_BYTES)
+        return await run_in_threadpool(_take_rows, request, raw)
+
+    def _take_rows(request: Request, raw: bytes | None) -> Response:
+        cid = normalize_correlation_id(request.headers.get(CORRELATION_HEADER))
+
+        def refused(reason: str, code: str, status: int) -> JSONResponse:
+            # The reason code only: never a row, a signature or a header value.
+            log.warning("audit rows of me-web refused: %s", reason)
+            return _refuse(code, status, cid, lang)
+
+        if verifier is None:
+            return refused("relay.off", _ACCESS, 403)
+        if raw is None:
+            return refused("relay.too_large", _INPUT, 413)
+        # The signature first: an unauthenticated caller learns nothing of the checks.
+        try:
+            signed = verifier.verify(raw, request.headers.get(SIGNATURE_HEADER))
+        except RelayError as error:
+            return refused(error.reason, _AUTH, 401)
+        if not signed:
+            return refused("relay.signature", _AUTH, 401)
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            return refused("relay.content_type", _INPUT, 400)
+        try:
+            relay = decode(raw, now=service.clock())
+            accepted = service.take_relay(relay)
+        except RelayError as error:
+            if error.reason == "relay.stale":
+                return refused(error.reason, _AUTH, 401)
+            status = 422 if error.reason in ("relay.writer", "relay.schema") else 400
+            return refused(error.reason, _INPUT, status)
+        body = {"accepted": accepted or 0, "repeat": accepted is None}
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> Response:
+        # The outbox of the source papaia-me: rows waiting for papaia-audit.
+        try:
+            status = service.writer.status()
+        except Exception as error:  # noqa: BLE001 - any database failure means not ready
+            log.warning("outbox not readable: %s", type(error).__name__)
+            return JSONResponse({"status": "degraded", "audit_outbox": "unavailable"}, 503)
+        age: int | None = None
+        if status.oldest_time is not None:
+            try:
+                oldest = datetime.fromisoformat(status.oldest_time.replace("Z", "+00:00"))
+                age = max(0, int(service.clock() - oldest.timestamp()))
+            except ValueError:
+                age = None
+        outbox = {"depth": status.depth, "oldest_age_seconds": age}
+        return JSONResponse({"status": "ok", "audit_outbox": outbox})
+
+
 def create_app(
     settings: PrefsSettings | None = None,
     *,
@@ -592,6 +690,8 @@ def create_app(
         )
     writer = AuditWriter(database.connector(), transport, dialect=database.dialect)
     service = Service(settings, database, writer, jwks or _fetch_jwks(settings.jwks), clock)
+    # me-web's rows are taken only with a signature of the source certificate's key.
+    verifier = Verifier(settings.audit.cert_file) if settings.audit is not None else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -610,4 +710,5 @@ def create_app(
     )
     _routes(app, service)
     _channel_routes(app, service)
+    _relay_routes(app, service, verifier)
     return app

@@ -136,6 +136,26 @@ path from one.
   every token the stand-in provider issued, instead of searching for the
   substring `eyJ`, which random `state`, `nonce` and PKCE values hold by
   chance. No product code changed.
+- Audit delivery: Me is one audit source (`papaia-me`) with one outbox, the
+  kit outbox in `prefs-db`, so papaia-audit sees one gapless numbering.
+  `prefs` writes its rows as `papaia-me/prefs` (the token audience stays
+  `papaia-prefs`); papaia-audit refuses a writer outside the source of the
+  client certificate, and the former writer `papaia-prefs` left the rows in
+  the outbox. Schema migration 2 rewrites the writer of rows still queued
+  (the outbox body is the kit's plain JSON without hash or signature; the
+  chain is built by papaia-audit at ingest). `me-web` keeps no volume and
+  wrote its rows to the container log only; it now hands the rows of each
+  request to `prefs` (`POST /internal/v1/audit/rows`) before the answer
+  leaves, signed with the key of the `papaia-me` source certificate in
+  `ME_AUDIT_CLIENT_DIR`. `prefs` checks the signature with the same
+  certificate, accepts only the writer `papaia-me/me-web`, refuses stale
+  hand-overs and recognises a repeated one by its id (schema migration 3).
+  The hand-over is tried up to three times within the request; if `prefs`
+  does not take the rows, the request answers 503 and the log names reason
+  and correlation ids. The log line stays, without `source_seq`. `ME_AUDIT_URL`
+  requires `ME_AUDIT_CLIENT_DIR`; without the folder rows go to the log only
+  and the start logs one warning. `GET /readyz` of `prefs` reports the outbox
+  depth and the age of its oldest row.
 
 ### Deferred
 

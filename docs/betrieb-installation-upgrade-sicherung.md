@@ -105,11 +105,31 @@ die die Person in der Quittung sieht und die das Modul erhält (ME-35-A2). Lesen
 Ablehnung erzeugt keine Zeile. Welche Vorgänge es gibt, listet die
 [Unterlage für Betriebsrat und Datenschutz](privacy/mein-bereich.md#3-was-protokolliert-wird).
 
-**Weg.** `me-web` schreibt jede Zeile als eine JSON-Zeile im Format `papaia.audit/1` in sein
-Container-Log (Logger `papaia.audit`); jede Zeile wird vorher gegen das Schema des Kits
-geprüft. Die Zustellung des Kerns liest sie von dort und legt sie im zentralen Audit
-(`papaia-audit`) ab. `me-web` hat keine Datenbank und kein Volume; `prefs` stellt seine
-eigenen Zeilen über eine Warteschlange in `prefs-db` zu.
+**Weg.** `me-web` prüft jede Zeile gegen das Schema des Kits und schreibt sie als eine
+JSON-Zeile im Format `papaia.audit/1` in sein Container-Log (Logger `papaia.audit`). Zugestellt
+wird sie über `prefs`: Mein Bereich ist **eine** Quelle des zentralen Audits (`papaia-me`), und
+`papaia-audit` nummeriert je Quelle lückenlos. Darum hat die Quelle genau eine
+Warteschlange, die Tabelle `audit_outbox` in `prefs-db`. `me-web` hat keine Datenbank und
+kein Volume (ME-36-A1); es übergibt die Zeilen einer Anfrage an `prefs`
+(`POST /internal/v1/audit/rows` unter `ME_PREFS_URL`), bevor die Antwort die Person
+erreicht. Die Übergabe ist mit dem Schlüssel des Quellzertifikats `papaia-me`
+(`ME_AUDIT_CLIENT_DIR`) signiert; `prefs` prüft die Signatur mit demselben Zertifikat
+(`PREFS_AUDIT_CERT_FILE`) und nimmt nur Zeilen des Schreibers `papaia-me/me-web` an. `prefs`
+reiht sie in dieselbe Folge wie seine eigenen Zeilen (Schreiber `papaia-me/prefs`) und stellt
+alle über mTLS an `papaia-audit` zu. Ohne `ME_AUDIT_CLIENT_DIR` (Entwicklung) gehen die
+Zeilen nur ins Container-Log; der Start meldet das einmal als Warnung.
+
+**Wenn `prefs` nicht erreichbar ist.** `me-web` versucht die Übergabe innerhalb der Anfrage
+bis zu dreimal (Wartezeit 0,2 s und 0,5 s; dieselbe Übergabe-Kennung, `prefs` legt eine
+wiederholte Übergabe nicht doppelt ab). Nimmt `prefs` die Zeilen nicht an, antwortet
+`me-web` mit einem Fehler (503) statt mit dem Ergebnis, und das Fehlerprotokoll von
+`me-web` nennt Grund, Zahl der Zeilen und ihre Vorgangskennungen (`audit rows not handed to
+prefs`). Die Zeile selbst steht im Container-Log. Die Wirkung kann schon eingetreten sein
+(eine Abmeldung, ein Schreibvorgang im Modul); das Modul protokolliert sie selbst mit
+derselben Vorgangskennung. Eine Ablehnung durch `prefs` (4xx, zum Beispiel ein falsches
+Zertifikat) wird nicht wiederholt; Grund und Code stehen im Log beider Dienste, nie der
+Inhalt der Zeile. Die Tiefe der Warteschlange und das Alter der ältesten Zeile meldet
+`prefs` unter `GET /readyz` (`audit_outbox`).
 
 **Felder** einer Zeile von `me-web`:
 
@@ -120,7 +140,6 @@ eigenen Zeilen über eine Warteschlange in `prefs-db` zu.
 | `time` | Zeitpunkt in UTC, auf Millisekunden |
 | `correlation_id` | Vorgangskennung, dieselbe wie in der Quittung und beim Modul |
 | `writer` | immer `papaia-me/me-web` |
-| `source_seq` | laufende Nummer der Zeile seit dem Start von `me-web` |
 | `event` | `operation`, `login_failed` oder `exchange_rejected` |
 | `result` | `allowed`, `denied` oder `error` |
 | `role` | wer den Vorgang auslöste: `caller` (die Person) oder `server` (Mein Bereich) |
@@ -146,7 +165,7 @@ Abfrageteil (ME-35-A1). Das Schema des Kits hat dafür keinen Platz.
   des Kerns (zulässig 6 bis 36 Monate). Kürzer nur, wenn Verantwortlicher und
   Datenschutzbeauftragte Person es festlegen; länger nur mit Begründung im Verzeichnis
   der Verarbeitungstätigkeiten.
-- Im Container-Log von `me-web` **höchstens 7 Tage**: Es ist nur der Weg zur Zustellung,
+- Im Container-Log von `me-web` **höchstens 7 Tage**: Es ist eine Kopie für die Fehlersuche,
   kein Archiv. Der Betrieb begrenzt es mit der Log-Rotation des Docker-Hosts.
 
 Lesen dürfen das zentrale Audit nur Personen mit der Rolle Audit-Prüfung, Namen nur mit

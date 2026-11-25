@@ -470,12 +470,14 @@ def test_no_token_value_or_period_reaches_the_logs(
     assert "op=activity result=ok" in logged
 
 
-def test_a_missing_client_certificate_switches_the_section_off(
+def test_a_missing_ca_file_switches_the_section_off(
     world: World, audit: AuditStandIn, tmp_path: Path
 ) -> None:
-    settings = make_settings(
-        world.config_dir, audit_url=AUDIT_URL, audit_client_dir=tmp_path / "missing"
-    )
+    # The client key and certificate load (they also sign the audit hand-over);
+    # without the CA of papaia-audit the reads cannot be checked and are not made.
+    folder = client_files(tmp_path / "client")
+    (folder / "ca.crt").unlink()
+    settings = make_settings(world.config_dir, audit_url=AUDIT_URL, audit_client_dir=folder)
     with TestClient(
         create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
     ) as c:
@@ -483,6 +485,14 @@ def test_a_missing_client_certificate_switches_the_section_off(
         text = main_text(page(c))
     assert "können in dieser Installation nicht angezeigt werden" in text
     assert audit.calls == []
+
+
+def test_a_missing_client_certificate_refuses_the_start(world: World, tmp_path: Path) -> None:
+    settings = make_settings(
+        world.config_dir, audit_url=AUDIT_URL, audit_client_dir=tmp_path / "missing"
+    )
+    with pytest.raises(SystemExit, match="audit"):
+        create_app(settings, transport=world.net)
 
 
 @pytest.mark.parametrize("url", ["http://papaia-audit:8443", "ftp://x", "https://"])
@@ -506,8 +516,12 @@ def test_the_audit_settings_are_read_from_the_environment(tmp_path: Path) -> Non
         "ME_PUBLIC_URL": PUBLIC_URL,
         "PAPAIA_CONFIG_DIR": str(tmp_path),
         "ME_AUDIT_URL": AUDIT_URL + "/",
+        "ME_AUDIT_CLIENT_DIR": str(tmp_path / "client"),
     }
     s = Settings.from_env(env)
     assert s.audit_url == AUDIT_URL
-    assert s.audit_client_folder == tmp_path / "infra" / "audit" / "clients" / "papaia-me"
+    assert s.audit_client_folder == tmp_path / "client"
     assert Settings.from_env({**env, "ME_AUDIT_URL": ""}).audit_url is None
+    # The folder is named, never guessed: its key also signs the audit hand-over.
+    with pytest.raises(SystemExit, match="ME_AUDIT_CLIENT_DIR"):
+        Settings.from_env({**env, "ME_AUDIT_CLIENT_DIR": ""})

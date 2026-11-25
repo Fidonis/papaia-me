@@ -156,7 +156,7 @@ explains them.
    Back-Channel Logout 1.0); the realm client `papaia-me` names
    `http://me-web:8000/auth/backchannel-logout` as its back-channel logout URL.
    Sign-outs and refusals are written as `papaia.audit/1` lines to the log
-   `papaia.audit`.
+   `papaia.audit` and handed to `prefs` for delivery (see "Audit delivery").
 12. **Separation per person, no insight for the administration.** The area has
    no address and no control to choose another person, and no administration
    view; realm roles change nothing here. A parameter or header naming another
@@ -200,9 +200,10 @@ explains them.
    the period read, in the wording of governance GV-31. An answer with any
    other key or role is not shown. Settings: `ME_AUDIT_URL` (https only, for
    example `https://papaia-audit:8443`; without it the page says that audit
-   reads cannot be shown here) and `ME_AUDIT_CLIENT_DIR` (default
-   `$PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-me/` with `client.crt`,
-   `client.key` and `ca.crt` as `papaia-ctl audit cert papaia-me` writes them).
+   reads cannot be shown here) and `ME_AUDIT_CLIENT_DIR` (the folder with
+   `client.crt`, `client.key` and `ca.crt` as `papaia-ctl audit cert papaia-me`
+   writes them; required with `ME_AUDIT_URL`, and its key also signs the
+   hand-over of the area's audit rows to `prefs`).
    The page takes no other parameter than `module` and `days`; anything else
    answers 400.
 15. **In meinem Namen (`/delegations`).** Flow and the assistant hold the
@@ -347,7 +348,24 @@ the start. Only the operator changes it; no route of `prefs` does.
 - Every write attempt leaves one `papaia.audit/1` row with the correlation id,
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
-  (`PREFS_AUDIT_*`).
+  (`PREFS_AUDIT_*`), with the writer `papaia-me/prefs`.
+
+### Audit delivery
+
+papaia Me is one audit source (`papaia-me`), and papaia-audit numbers the rows
+of a source without gaps, so the source has exactly one outbox: `audit_outbox`
+in `prefs-db`. `me-web` keeps no database and no volume. It hands the rows of
+each request to `prefs` (`POST /internal/v1/audit/rows` at `ME_PREFS_URL`)
+before the answer leaves, signed with the key of the `papaia-me` source
+certificate in `ME_AUDIT_CLIENT_DIR`. `prefs` checks the signature against the
+same certificate (`PREFS_AUDIT_CERT_FILE`), refuses unsigned, stale (more than
+300 s) or repeated hand-overs and every row whose writer is not
+`papaia-me/me-web`, and queues the rows in the same sequence as its own. The
+hand-over is tried up to three times within the request; if `prefs` does not
+take the rows, the request answers 503 and the log names the reason and the
+correlation ids. Without `ME_AUDIT_CLIENT_DIR` the rows go to the log only and
+the start logs one warning. `GET /readyz` of `prefs` reports the outbox depth
+and the age of the oldest row.
 
 ### Page "Gedächtnis" (`/memory`)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from urllib.parse import urlsplit
 
 import httpx
@@ -17,7 +17,7 @@ from papaia_kit.catalog import Catalog
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import envcontract
-from app.audit import AuditLog
+from app.audit import AuditHandOver, AuditLog, AuditRelay
 from app.auth.oidc import OIDCClient
 from app.auth.session import COOKIE, PendingSeal, SessionStore, expire_cookie
 from app.auth.tokens import SessionEnded, TokenKeeper
@@ -51,6 +51,9 @@ from app.web import (
     not_found_page,
     translator,
 )
+from prefs.relay import RelayError, Signer
+
+log = logging.getLogger(__name__)
 
 KIT_VERSION = papaia_kit.__version__
 
@@ -209,15 +212,39 @@ def _start_logs(settings: Settings, *, from_env: bool) -> None:
         envcontract.report(os.environ, "me-web")
 
 
-def create_app(
-    settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
-) -> FastAPI:
-    from_env = settings is None
-    settings = settings or Settings.from_env()
-    _start_logs(settings, from_env=from_env)
+def _audit_relay(settings: Settings) -> AuditRelay | None:
+    """The hand-over of the area's audit rows to `prefs`, checked at start.
 
+    With `ME_AUDIT_CLIENT_DIR` the key of the source certificate must load and
+    match its certificate, or the area does not start: it could not hand over a
+    row. Messages name the folder and the kind of failure, never a file's content.
+    """
+    folder = settings.audit_client_dir
+    if folder is None:
+        log.warning(
+            "no audit delivery configured (ME_AUDIT_CLIENT_DIR unset);"
+            " audit rows go to the log only"
+        )
+        return None
+    try:
+        signer = Signer(folder)
+    except RelayError as exc:
+        raise SystemExit(f"audit hand-over: client files in {folder}: {exc.reason}") from None
+    return AuditRelay(settings.prefs_url, signer)
+
+
+def _audit_failed(request: Request) -> Response:
+    """The answer of a request whose audit rows `prefs` did not take."""
+    _ = translator(request)
+    return error_page(request, 503, _("Error"), _("The request failed."))
+
+
+def _lifespan(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        audit: AuditLog = app.state.audit
         # Module calls: one client per module, trusting the platform CA and that
         # module's own CA file only.
         module_http = ModuleHttp(settings, transport)
@@ -237,21 +264,23 @@ def create_app(
                 verify=module_tls(settings, PREFS_TRUST),
             ) as prefs_http,
         ):
+            if audit.relay is not None:
+                audit.relay.client = prefs_http
             app.state.oidc = oidc = OIDCClient(settings, http)
             app.state.tasks_http = tasks_http
-            keeper = TokenKeeper.create(oidc, http, app.state.audit)
-            app.state.modules = ModuleClient(settings, module_http, keeper, audit=app.state.audit)
+            keeper = TokenKeeper.create(oidc, http, audit)
+            app.state.modules = ModuleClient(settings, module_http, keeper, audit=audit)
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
             # The connection registry (ME-13): address from the catalog entry
             # `connections` only, the person's token, mutual TLS.
             app.state.connection_registry = RegistryClient(
-                settings, keeper, app.state.audit, _catalog_of(app), transport
+                settings, keeper, audit, _catalog_of(app), transport
             )
             audit_http = await _audit_http(settings, stack, transport)
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
-            app.state.prefs = PrefsClient(settings, keeper, app.state.audit, transport)
+            app.state.prefs = PrefsClient(settings, keeper, audit, transport)
             # Language, appearance and time zone in `prefs` (MF-13), same audience.
             app.state.platform_prefs = PlatformPrefsClient(settings, prefs_http, keeper)
             try:
@@ -259,22 +288,15 @@ def create_app(
             finally:
                 await module_http.aclose()
                 await app.state.prefs.aclose()
+                # Rows written outside a request, before the client to prefs closes.
+                await audit.hand_over([])
+                if audit.relay is not None:
+                    audit.relay.client = None
 
-    app = FastAPI(
-        title="papaia me", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
-    )
-    app.state.settings = settings
-    app.state.sessions = SessionStore(
-        settings.session_idle_seconds, settings.session_max_seconds, settings.session_secret
-    )
-    app.state.pending = PendingSeal()
-    app.state.registry = RegistryCache(settings.registry_path, settings.catalog_path)
-    app.state.audit = AuditLog(settings.client_id)
-    csp = _csp(settings)
+    return lifespan
 
-    _refuse_foreign_writes(app, settings)
-    _security_headers(app, csp)
 
+def _error_handlers(app: FastAPI) -> None:
     @app.exception_handler(NeedsLogin)
     async def needs_login(request: Request, exc: NeedsLogin) -> Response:
         return login_redirect(exc.path)
@@ -300,6 +322,8 @@ def create_app(
         _ = translator(request)
         return error_page(request, 400, _("Error"), _("The request failed."))
 
+
+def _health(app: FastAPI) -> None:
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
@@ -313,6 +337,39 @@ def create_app(
             "identity_provider": "ok" if ok else "unreachable",
         }
         return JSONResponse(body, status_code=200 if ok else 503)
+
+
+def create_app(
+    settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
+) -> FastAPI:
+    from_env = settings is None
+    settings = settings or Settings.from_env()
+    _start_logs(settings, from_env=from_env)
+    relay = _audit_relay(settings)
+
+    app = FastAPI(
+        title="papaia me",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=_lifespan(settings, transport),
+    )
+    app.state.settings = settings
+    app.state.sessions = SessionStore(
+        settings.session_idle_seconds, settings.session_max_seconds, settings.session_secret
+    )
+    app.state.pending = PendingSeal()
+    app.state.registry = RegistryCache(settings.registry_path, settings.catalog_path)
+    app.state.audit = audit = AuditLog(settings.client_id, relay)
+
+    # The last middleware added runs first: the security headers wrap every answer,
+    # also the one that replaces a request whose audit rows prefs did not take; the
+    # hand-over wraps the refusal of foreign writes, which writes a row too.
+    _refuse_foreign_writes(app, settings)
+    app.add_middleware(AuditHandOver, audit=audit, failed=_audit_failed)
+    _security_headers(app, _csp(settings))
+    _error_handlers(app)
+    _health(app)
 
     # `groups` before `pages`: `/groups/platform` is not a module.
     # `data` before `memory`: `/memory/export` is the export of 'Meine Daten'.

@@ -11,6 +11,7 @@ Runs against a stand-in realm and SQLite; with `PREFS_TEST_POSTGRES=<host>:<port
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import time
@@ -20,11 +21,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
 
-from prefs.config import DatabaseSettings, PrefsSettings
+from prefs.config import WRITER, AuditSettings, DatabaseSettings, PrefsSettings
 from prefs.main import create_app
 from prefs.migrations import migrate
+from prefs.relay import ME_WEB_WRITER, RELAY_PATH, SIGNATURE_HEADER, encode, new_relay_id, sign
 from prefs.store import Database
 from standins.realm import ANNA, BEN, ISSUER, Realm, write_allowlist
 from token_checks import assert_no_jwt_in_text
@@ -633,3 +639,73 @@ def test_malformed_reads_are_refused(
 def test_allowed_service_reads_leave_no_audit_row(store: Store) -> None:
     store.client.get(_of(ANNA), headers=_service(store))
     assert store.audit_rows() == []
+
+
+# -- me-web's rows join the one outbox (prefs.relay), on both dialects ------------
+
+
+def _source_certificate(folder: Path) -> tuple[Path, ec.EllipticCurvePrivateKey]:
+    """A self-signed stand-in of the `papaia-me` source certificate and its key."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "papaia-me")])
+    now = dt.datetime.now(dt.UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - dt.timedelta(minutes=1))
+        .not_valid_after(now + dt.timedelta(hours=1))
+        .sign(key, hashes.SHA256())
+    )
+    path = folder / "client.crt"
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return path, key
+
+
+@pytest.mark.parametrize("kind", ["sqlite", "postgres"])
+def test_handed_over_rows_join_the_outbox_once_in_its_sequence(kind: str, tmp_path: Path) -> None:
+    cert, key = _source_certificate(tmp_path)
+    allowlist = write_allowlist(tmp_path / "azp-allowlist.json", {"papaia-me": ["read", "write"]})
+    settings = PrefsSettings(
+        issuer=ISSUER,
+        allowlist_file=allowlist,
+        database=_database(kind, tmp_path),
+        audit=AuditSettings(cert_file=cert, key_file=tmp_path / "unused", ca_file=cert),
+    )
+    database = Database(settings.database)
+    migrate(database)
+    database.clear()
+    realm = Realm()
+    app = create_app(settings, jwks=realm.jwks, transport=RecordingTransport(), database=database)
+    store = Store(TestClient(app), realm, database, RecordingTransport())
+    row = {
+        "format": "papaia.audit/1",
+        "time": "2026-11-25T10:00:00.000Z",
+        "correlation_id": "c-web",
+        "writer": ME_WEB_WRITER,
+        "result": "allowed",
+        "event": "operation",
+        "role": "server",
+        "sub": ANNA,
+        "identity_kind": "person",
+        "service_account": None,
+        "azp": "papaia-me",
+        "catalog_id": "me.session",
+        "operation": "logout",
+        "effect": "delete",
+    }
+    assert store.write(ANNA, {"time_zone": "UTC"}).status_code == 200
+    body = encode([row, row], relay_id=new_relay_id(), issued_at=int(time.time()))
+    headers = {"Content-Type": "application/json", SIGNATURE_HEADER: sign(key, body)}
+    for repeat in (False, True):
+        r = store.client.post(RELAY_PATH, content=body, headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json()["repeat"] is repeat
+    assert store.write(ANNA, {"time_zone": "Europe/Berlin"}).status_code == 200
+    rows = store.audit_rows()
+    assert [r["writer"] for r in rows] == [WRITER, ME_WEB_WRITER, ME_WEB_WRITER, WRITER]
+    # One gapless sequence (a reused PostgreSQL keeps counting from its last number).
+    first = rows[0]["source_seq"]
+    assert [r["source_seq"] for r in rows] == list(range(first, first + 4))

@@ -12,7 +12,12 @@ from prefs.model import DEFAULT_CHANNELS, parse_disabled_channels, valid_time_zo
 
 Dialect = Literal["sqlite", "postgres"]
 
+# The audience of the tokens prefs accepts.
 AUDIENCE = "papaia-prefs"
+# The writer of prefs' audit rows. papaia-audit binds a row's writer to the source of
+# the client certificate it arrives with; prefs delivers with the source certificate
+# `papaia-me`, so its rows are written in that module's namespace.
+WRITER = "papaia-me/prefs"
 ALLOWLIST_FILE = Path("/run/papaia/security/azp-allowlist.json")
 AUDIT_URL = "https://papaia-audit:8443/v1/ingest"
 

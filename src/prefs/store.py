@@ -27,13 +27,23 @@ _INSERT = (
     " ON CONFLICT (sub) DO NOTHING"
 )
 _UPDATE = "UPDATE preferences SET document = ?, etag = ?, updated_at = ? WHERE sub = ? AND etag = ?"
+# Relay ids of me-web's hand-overs (prefs.relay): each is taken once.
+_CLAIM = (
+    "INSERT INTO audit_relay (relay_id, received_at) VALUES (?, ?)"
+    " ON CONFLICT (relay_id) DO NOTHING"
+)
+_EXPIRE = "DELETE FROM audit_relay WHERE received_at < ?"
+_SQL = {
+    "select": _SELECT,
+    "insert": _INSERT,
+    "update": _UPDATE,
+    "claim": _CLAIM,
+    "expire": _EXPIRE,
+}
 # Constant statements; only the parameter mark differs between the drivers.
 _STATEMENTS = {
-    "sqlite": {"select": _SELECT, "insert": _INSERT, "update": _UPDATE},
-    "postgres": {
-        name: sql.replace("?", "%s")
-        for name, sql in {"select": _SELECT, "insert": _INSERT, "update": _UPDATE}.items()
-    },
+    "sqlite": dict(_SQL),
+    "postgres": {name: sql.replace("?", "%s") for name, sql in _SQL.items()},
 }
 
 
@@ -111,6 +121,7 @@ class Database:
         with self.transaction() as conn:
             self.run(conn, "DELETE FROM preferences")
             self.run(conn, "DELETE FROM audit_outbox")
+            self.run(conn, "DELETE FROM audit_relay")
 
     def get(self, conn: Any, sub: str) -> Stored | None:
         rows, _ = self.run(conn, self._sql["select"], (sub,))
@@ -136,4 +147,10 @@ class Database:
         else:
             params = (body, etag, updated_at, sub, expected_etag)
             _, count = self.run(conn, self._sql["update"], params)
+        return count == 1
+
+    def claim_relay(self, conn: Any, relay_id: str, *, now: int, keep: int) -> bool:
+        """Record `relay_id` once; False when it was taken before. Forgets ids older than `keep`."""
+        self.run(conn, self._sql["expire"], (now - keep,))
+        _, count = self.run(conn, self._sql["claim"], (relay_id, now))
         return count == 1

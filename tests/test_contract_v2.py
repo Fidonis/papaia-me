@@ -23,7 +23,7 @@ import papaia_kit
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from papaia_kit.audit import validate_event
+from papaia_kit.audit.outbox import prepare_row
 from papaia_kit.catalog import Catalog, content_hash, parse_services
 
 from app.audit import AuditLog
@@ -497,7 +497,7 @@ def test_a_v2_write_carries_if_match_an_idempotency_key_and_a_correlation_id(
     assert (result.operation_id, result.undo_token, result.etag) == ("op-7c41", "u-1", '"n-4"')
     # One audit row per write, with the id the module received and without values.
     (row,) = rows
-    validate_event(row)
+    prepare_row(row, 1)
     assert row["correlation_id"] == correlation
     assert (row["role"], row["result"], row["sub"]) == ("caller", "allowed", "p-1")
     assert row["catalog_id"] == "probe.me"

@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from test_prefs import ANNA_NOTIFICATIONS, CORRELATION, ME, RecordingTransport, Store
+from value_checks import assert_values_absent
 
 from prefs import model
 from prefs.config import DatabaseSettings, PrefsSettings
@@ -241,7 +242,7 @@ def test_a7_choosing_a_switched_off_channel_is_refused(
     assert len(denied) == 1
     assert (denied[0]["operation"], denied[0]["correlation_id"]) == ("write_own", "c-off-1")
     assert denied[0]["error_code"] == "PK-INPUT-001"
-    assert "mail" not in json.dumps(denied[0])
+    assert_values_absent(denied[0], ("mail",))
 
 
 @pytest.mark.concept("ME-07-A7")

@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -20,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
+import app.audit
 from app.config import Settings
 from app.main import create_app
 from standins.idp import CLIENT_ID, CLIENT_SECRET, ISSUER, PEOPLE, IdP
@@ -183,3 +186,49 @@ def query(location: str) -> dict[str, str]:
 def audit_rows(caplog: pytest.LogCaptureFixture) -> list[dict[str, Any]]:
     """The `papaia.audit/1` rows the area wrote to its audit log."""
     return [json.loads(r.getMessage()) for r in caplog.records if r.name == "papaia.audit"]
+
+
+# -- the clock audit row times come from ---------------------------------------------
+
+# The instant audit rows carry in tests that freeze it. ME_TEST_FROZEN_TIME
+# (an RFC 3339 UTC instant) replaces it, so a run can be repeated at any time of
+# day; the default differs from every guarded value of the suite.
+FROZEN_TIME_DEFAULT = "2026-11-25T09:13:27Z"
+
+
+def instant(text: str) -> float:
+    """Seconds since the epoch of a UTC instant `YYYY-MM-DDTHH:MM:SS[.fff]Z`."""
+    if not text.endswith("Z"):
+        raise ValueError("the frozen time must be a UTC instant ending in Z")
+    return datetime.fromisoformat(text[:-1] + "+00:00").timestamp()
+
+
+class FrozenClock:
+    """A clock that stands still until a test moves it (`set`)."""
+
+    def __init__(self, at: str) -> None:
+        self.now = instant(at)
+
+    def __call__(self) -> float:
+        return self.now
+
+    def set(self, at: str) -> None:
+        self.now = instant(at)
+
+
+@pytest.fixture
+def frozen_clock() -> FrozenClock:
+    return FrozenClock(os.environ.get("ME_TEST_FROZEN_TIME") or FROZEN_TIME_DEFAULT)
+
+
+@pytest.fixture
+def frozen_audit_time(monkeypatch: pytest.MonkeyPatch, frozen_clock: FrozenClock) -> FrozenClock:
+    """me-web's audit rows carry the frozen clock's time (`app.audit` reads `datetime.now`)."""
+
+    class _Frozen(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> _Frozen:
+            return cls.fromtimestamp(frozen_clock(), tz)
+
+    monkeypatch.setattr(app.audit, "datetime", _Frozen)
+    return frozen_clock

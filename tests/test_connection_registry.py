@@ -25,6 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 from papaia_kit.catalog import content_hash, parse_services
 from papaia_kit.errors import ErrorClass
+from value_checks import assert_values_absent
 
 from app.audit import AuditLog
 from app.auth.session import Session
@@ -463,7 +464,7 @@ def test_ending_a_mandate_succeeds_on_204_and_404_with_one_audit_row(
     assert row["catalog_id"] == "connections"
     assert row["correlation_id"] == cid
     assert row["object_ref"] == {"type": "mandate", "id": ACCOUNT_A}
-    assert "Postfach" not in json.dumps(row)
+    assert_values_absent(row, ("Postfach",))
 
 
 def test_ending_a_mandate_removes_it_at_the_registry(

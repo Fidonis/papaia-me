@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 from test_contract_v2 import catalog_doc, declaration, me_entry
 from test_fresh_login import age, fresh_sign_in, step_up_link
+from value_checks import assert_values_absent
 
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, csrf, sign_in
@@ -227,7 +228,7 @@ def test_a_deletion_answers_a_receipt_per_module_and_the_journal_holds_it(
             and row["result"] == "allowed"
             and row["detail"] == {"count": 4}
         )
-        assert "Notizen" not in json.dumps(row)
+        assert_values_absent(row, ("Notizen",))
 
 
 @pytest.mark.concept("ME-11-A2")

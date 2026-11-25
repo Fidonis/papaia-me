@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from value_checks import assert_values_absent_in_text
 
 from prefs import migrations
 from prefs.config import DatabaseSettings, PrefsSettings
@@ -224,7 +225,7 @@ def test_a_failing_migration_leaves_the_database_as_it_was(
     with pytest.raises(SchemaError) as caught:
         migrations.migrate(database)
     assert "broken step" in str(caught.value)
-    assert ANNA not in str(caught.value)
+    assert_values_absent_in_text(str(caught.value), (ANNA,), what="error message")
     monkeypatch.undo()
     # Nothing of the run is kept: no version record, no new column.
     assert schema_version(database) == 0

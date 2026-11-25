@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,8 @@ class Realm:
     kid: str = "prefs-stand-in-1"
     # Every token issued, so that a test can check none of them is in a log or a page.
     issued: list[str] = field(default_factory=list)
+    # The time tokens are issued at; a test that freezes the service's clock passes the same.
+    clock: Callable[[], float] = time.time
 
     def jwks(self) -> dict[str, Any]:
         jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key()))
@@ -49,7 +52,7 @@ class Realm:
         lifetime: int = 300,
         **claims: Any,
     ) -> str:
-        now = int(time.time())
+        now = int(self.clock())
         body: dict[str, Any] = {
             "iss": ISSUER,
             "sub": sub,

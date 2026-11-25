@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 
 import pytest
 from fastapi.testclient import TestClient
+from value_checks import assert_values_absent_in_text
 
 from app.main import QueryFilter
 from conftest import World, csrf, sign_in
@@ -193,5 +194,5 @@ def test_the_access_log_of_the_server_carries_no_query_string() -> None:
         None,
     )
     assert QueryFilter().filter(record)
-    assert "Yilmaz" not in record.getMessage()
+    assert_values_absent_in_text(record.getMessage(), ("Yilmaz",), what="log line")
     assert "/search" in record.getMessage()

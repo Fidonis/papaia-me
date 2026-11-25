@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from papaia_kit.ui.formats import format_moment
 from test_contract_v2 import catalog_doc, declaration, me_entry
+from value_checks import assert_values_absent, assert_values_absent_in_text
 
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, csrf, hidden, sign_in
@@ -361,7 +362,7 @@ def test_an_unknown_state_is_planned_with_a_hint_and_logged(
     assert "Zustand unbekannt. Öffnen Sie die Erinnerung in Assistant." in lines(page, "r1")
     assert not card(page, "r1").select(".pk-actions a, .pk-actions button")
     assert any("me.unknown_state" in r.getMessage() for r in caplog.records)
-    assert "Rechnung" not in caplog.text
+    assert_values_absent_in_text(caplog.text, ("Rechnung",), what="log")
 
 
 @pytest.mark.concept("MF-15", "UXA-S08")
@@ -471,7 +472,9 @@ def test_a_new_time_is_what_the_assistant_delivers(
     rows = [r for r in audit_rows(caplog) if r.get("operation") == "me.update"]
     assert len(rows) == 1 and rows[0]["result"] == "allowed"
     assert rows[0]["correlation_id"] == logged["correlation_id"]
-    assert "Rechnung" not in caplog.text + json.dumps(audit_rows(caplog))
+    assert_values_absent_in_text(caplog.text, ("Rechnung",), what="log")
+    for row in audit_rows(caplog):
+        assert_values_absent(row, ("Rechnung",))
 
 
 @pytest.mark.concept("ME-06-A2")
@@ -631,7 +634,9 @@ def test_a_reminder_is_created_without_the_model_and_kept_by_the_assistant(
     assert headers["idempotency-key"]
     rows = [r for r in audit_rows(caplog) if r.get("operation") == "me.create"]
     assert len(rows) == 1 and rows[0]["result"] == "allowed"
-    assert "Müll" not in caplog.text + json.dumps(audit_rows(caplog))
+    assert_values_absent_in_text(caplog.text, ("Müll",), what="log")
+    for row in audit_rows(caplog):
+        assert_values_absent(row, ("Müll",))
 
 
 @pytest.mark.concept("ME-48-A1", "EW-02")

@@ -25,6 +25,7 @@ import yaml
 from fastapi.testclient import TestClient
 from papaia_kit.audit.outbox import prepare_row
 from papaia_kit.catalog import Catalog, content_hash, parse_services
+from value_checks import assert_values_absent
 
 from app.audit import AuditLog
 from app.auth.session import Session
@@ -501,7 +502,7 @@ def test_a_v2_write_carries_if_match_an_idempotency_key_and_a_correlation_id(
     assert row["correlation_id"] == correlation
     assert (row["role"], row["result"], row["sub"]) == ("caller", "allowed", "p-1")
     assert row["catalog_id"] == "probe.me"
-    assert "digest" not in json.dumps(row) and "mute" not in json.dumps(row)
+    assert_values_absent(row, ("digest", "mute"))
 
 
 @pytest.mark.concept("MF-41")

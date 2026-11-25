@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+from value_checks import assert_values_absent, assert_values_absent_in_text
 
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, hidden, make_settings, sign_in
@@ -198,12 +199,13 @@ def test_a_value_out_of_bounds_is_refused_and_named(
     doc = BeautifulSoup(r.text, "html.parser")
     summary = doc.select_one("#error-summary").get_text(" ")
     assert label in summary
-    assert value not in summary
+    assert_values_absent_in_text(summary, (value,), what="error summary")
     assert flow_reads(world) == before
     assert not [c for c in world.prefs.calls if c[0] == "PUT"]
     denied = [r for r in audit_rows(caplog) if r["operation"] == "platform_settings"]
     assert [r["result"] for r in denied] == ["denied"]
-    assert value not in str(denied)
+    for row in denied:
+        assert_values_absent(row, (value,))
 
 
 def test_unknown_or_repeated_fields_are_refused(client: TestClient, world: World) -> None:
@@ -281,7 +283,7 @@ def test_every_write_leaves_one_audit_row_without_values(
     row = rows[0]
     assert (row["result"], row["effect"], row["sub"]) == ("allowed", "write", ANNA)
     assert row["correlation_id"]
-    assert "Asia/Tokyo" not in str(row)
+    assert_values_absent(row, ("Asia/Tokyo",))
 
 
 def test_without_prefs_the_page_says_so_and_saving_is_closed(

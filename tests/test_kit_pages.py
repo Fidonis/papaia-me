@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from test_data import categories
 from test_shell_pages import ANNA_ROLES, CONTACT, page, tasks_app, token, write_catalog
+from value_checks import assert_values_absent
 
 from conftest import World, audit_rows, sign_in
 from standins.idp import PEOPLE
@@ -257,7 +258,8 @@ def test_skip_writes_welcome_seen_through_prefs_and_ends_the_welcome(
     assert ("PUT", ANNA, "papaia-me") in world.prefs.calls
     [row] = [r for r in audit_rows(caplog) if r["operation"] == "welcome"]
     assert row["result"] == "allowed" and row["correlation_id"] == cid
-    assert row["catalog_id"] == "prefs" and "welcome_seen" not in str(row.get("detail"))
+    assert row["catalog_id"] == "prefs"
+    assert_values_absent(row.get("detail"), ("welcome_seen",), what="row detail")
     # Not shown again, also not after a new sign-in: the record in prefs decides.
     assert page(anna, "/").select_one("section.pk-welcome") is None
     anna.cookies.clear()

@@ -156,6 +156,14 @@ path from one.
   requires `ME_AUDIT_CLIENT_DIR`; without the folder rows go to the log only
   and the start logs one warning. `GET /readyz` of `prefs` reports the outbox
   depth and the age of its oldest row.
+- Tests only: the checks that an audit row, a response or a log holds no
+  stored value (PLT-84-A1 and the other "no value in rows, logs and
+  responses" checks) compare field by field with `tests/value_checks.py`
+  instead of searching the serialized text, where a row's own timestamp held
+  `20:00` at 20:00 UTC by chance (run 45659994380). A value counts as a whole
+  word, a JSON-quoted string or a dict key; timestamp fields must be strict
+  timestamps. The prefs tests run on a frozen clock (`ME_TEST_FROZEN_TIME`
+  sets its instant) and write sentinel values. No product code changed.
 
 ### Deferred
 

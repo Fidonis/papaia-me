@@ -9,15 +9,17 @@ and leaves one `papaia.audit/1` row per write. Runs against the stand-in of
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import time
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from value_checks import assert_values_absent
 
 from app.core import notifications, states
-from conftest import World, audit_rows, csrf, hidden, sign_in
+from conftest import FrozenClock, World, audit_rows, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -159,7 +161,10 @@ def test_values_are_stored_exactly(client: TestClient, world: World) -> None:
 
 @pytest.mark.concept("PLT-84-A1", "MF-43")
 def test_a_write_leaves_one_audit_row_without_values(
-    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+    client: TestClient,
+    world: World,
+    caplog: pytest.LogCaptureFixture,
+    frozen_audit_time: FrozenClock,
 ) -> None:
     sign_in(client, world.idp, "anna")
     data = form(client)
@@ -172,9 +177,10 @@ def test_a_write_leaves_one_audit_row_without_values(
     assert (row["operation"], row["effect"], row["result"]) == ("me.write", "write", "allowed")
     assert row["sub"] == ANNA and row["role"] == "caller"
     assert row["correlation_id"] == world.prefs.writes[-1][3]
-    raw = str(row)
-    for value in ("Europe/Berlin", "chat_window", "20:00"):
-        assert value not in raw
+    assert row["time"].startswith(
+        dt.datetime.fromtimestamp(frozen_audit_time(), dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.")
+    )
+    assert_values_absent(row, ("Europe/Berlin", "chat_window", "20:00", "07:00"))
 
 
 def test_quiet_hours_off_keep_their_times_and_days(client: TestClient, world: World) -> None:

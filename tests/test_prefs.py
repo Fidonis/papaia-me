@@ -26,7 +26,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
+from value_checks import assert_values_absent, assert_values_absent_in_text
 
+from conftest import FrozenClock
 from prefs.config import WRITER, AuditSettings, DatabaseSettings, PrefsSettings
 from prefs.main import create_app
 from prefs.migrations import migrate
@@ -72,6 +74,9 @@ class Store:
     realm: Realm
     database: Database
     transport: RecordingTransport
+    # The frozen clock the service, its audit rows and the realm's tokens share
+    # (`store` fixture); None where the service runs on the wall clock.
+    clock: FrozenClock | None = None
 
     def auth(
         self, sub: str, *, if_match: str | None = None, correlation: str | None = None, **kw: Any
@@ -125,9 +130,11 @@ def _database(kind: str, tmp_path: Path) -> DatabaseSettings:
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
-def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Store]:
+def store(
+    request: pytest.FixtureRequest, tmp_path: Path, frozen_clock: FrozenClock
+) -> Iterator[Store]:
     database_settings = _database(request.param, tmp_path)
-    realm = Realm()
+    realm = Realm(clock=frozen_clock)
     allowlist = write_allowlist(
         tmp_path / "azp-allowlist.json",
         {
@@ -150,8 +157,12 @@ def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Store]:
     if request.param == "postgres":
         database.clear()
     transport = RecordingTransport()
-    app = create_app(settings, jwks=realm.jwks, transport=transport, database=database)
-    yield Store(TestClient(app, raise_server_exceptions=True), realm, database, transport)
+    app = create_app(
+        settings, jwks=realm.jwks, transport=transport, database=database, clock=frozen_clock
+    )
+    yield Store(
+        TestClient(app, raise_server_exceptions=True), realm, database, transport, frozen_clock
+    )
 
 
 # -- PLT-84-A4 (frozen wording) and the ticket's first test ----------------------
@@ -185,7 +196,8 @@ def test_ben_cannot_write_for_anna(store: Store) -> None:
     assert denied[0]["sub"] == BEN
     assert denied[0]["correlation_id"] == "c-ben-1"
     assert denied[0]["effect"] == "write"
-    assert ANNA not in store.raw_audit()
+    for row in store.audit_rows():
+        assert_values_absent(row, (ANNA,))
 
 
 def test_ben_cannot_name_anna_in_his_own_write(store: Store) -> None:
@@ -208,8 +220,35 @@ def test_another_persons_token_never_reaches_the_record(store: Store) -> None:
 # -- PLT-84-A1: audit with sub, field names without values, correlation id -------
 
 
+# Synthetic values that no timestamp, id or default of the test produces: a time
+# zone other than the default and UTC, minutes no frozen clock of the suite runs
+# show, the channel that is not the default and days other than the default set.
+SENTINEL_NOTIFICATIONS: dict[str, Any] = {
+    "preferred_channel": "chat_window",
+    "fallback_channel": "mail",
+    "quiet_hours": {"enabled": True, "start": "21:47", "end": "05:13", "days": ["di", "do", "sa"]},
+    "time_zone": "Pacific/Chatham",
+}
+SENTINEL_SWAP = {
+    "preferred_channel": "mail",
+    "fallback_channel": "chat_window",
+    "time_zone": "America/St_Johns",
+}
+SENTINEL_VALUES = (
+    "Pacific/Chatham",
+    "America/St_Johns",
+    "21:47",
+    "05:13",
+    "chat_window",
+    "mail",
+    "di",
+    "do",
+    "sa",
+)
+
+
 def test_write_leaves_one_audit_row_with_field_names_and_no_values(store: Store) -> None:
-    r = store.write(ANNA, ANNA_NOTIFICATIONS, correlation="c-anna-1")
+    r = store.write(ANNA, SENTINEL_NOTIFICATIONS, correlation="c-anna-1")
     assert r.status_code == 200
     assert r.headers[CORRELATION] == "c-anna-1"
     rows = [row for row in store.audit_rows() if row["effect"] == "write"]
@@ -223,20 +262,49 @@ def test_write_leaves_one_audit_row_with_field_names_and_no_values(store: Store)
     assert row["azp"] == "papaia-me"
     assert row["aud"] == "papaia-prefs"
     assert row["correlation_id"] == "c-anna-1"
-    # Channels, waiting time and time zone equal the defaults; only the quiet
-    # hours changed (MF-40: the changed field names).
-    assert row["detail"] == {"objects": ["preferences.quiet_hours"], "count": 1}
+    # The row carries the frozen clock's time, nothing of the wall clock.
+    assert store.clock is not None
+    frozen = dt.datetime.fromtimestamp(store.clock(), dt.UTC)
+    assert (
+        row["time"] == frozen.strftime("%Y-%m-%dT%H:%M:%S.") + f"{frozen.microsecond // 1000:03d}Z"
+    )
+    # MF-40: the changed field names; the waiting time equals the default.
+    assert row["detail"] == {
+        "objects": [f"preferences.{name}" for name in SENTINEL_NOTIFICATIONS],
+        "count": len(SENTINEL_NOTIFICATIONS),
+    }
 
-    swap = {"preferred_channel": "chat_window", "fallback_channel": "mail", "time_zone": "UTC"}
-    assert store.write(ANNA, swap).status_code == 200
+    assert store.write(ANNA, SENTINEL_SWAP).status_code == 200
     second = [row for row in store.audit_rows() if row["effect"] == "write"][1]
-    assert second["detail"]["objects"] == [f"preferences.{name}" for name in swap]
+    assert second["detail"]["objects"] == [f"preferences.{name}" for name in SENTINEL_SWAP]
+    for audit_row in store.audit_rows():
+        assert_values_absent(audit_row, SENTINEL_VALUES)
     raw = store.raw_audit()
-    for value in ("Europe/Berlin", "UTC", "20:00", "07:00", "chat_window", '"mo"'):
-        assert value not in raw
+    # A credential has no clock- or id-derived look-alike in a row: searched as text.
     assert "Bearer" not in raw
     assert store.realm.issued
     assert_no_jwt_in_text(raw, issued=store.realm.issued)
+
+
+@pytest.mark.parametrize(
+    ("at", "start", "end"),
+    [("2026-11-25T21:47:00Z", "21:47", "05:13"), ("2026-11-25T20:00:00Z", "20:00", "07:00")],
+    ids=["sentinel-time", "former-value"],
+)
+def test_a_row_written_at_the_time_of_a_stored_value_passes(
+    store: Store, at: str, start: str, end: str
+) -> None:
+    """Run 45659994380: a write at 20:00 UTC failed the substring check on its own time."""
+    assert store.clock is not None
+    store.clock.set(at)
+    quiet = {"enabled": True, "start": start, "end": end, "days": ["di", "do", "sa"]}
+    assert store.write(ANNA, {"quiet_hours": quiet}).status_code == 200
+    [row] = [row for row in store.audit_rows() if row["effect"] == "write"]
+    assert row["time"].startswith(at[:16])
+    assert_values_absent(row, (start, end, "di", "do", "sa"))
+    # The former check searched the serialized row and failed on the row's own time.
+    former_check_passes = all(value not in json.dumps(row) for value in (start, end))
+    assert not former_check_passes
 
 
 def test_reads_leave_no_audit_row(store: Store) -> None:
@@ -577,8 +645,9 @@ def test_a3_c_notify_accounts_cannot_read_language_appearance_or_welcome(
         )
         assert r.status_code == 403, r.text
         assert r.json()["class"] == "forbidden_or_not_found"
-        for value in ('"en"', '"dark"', "2026-11-21"):
-            assert value not in r.text
+        assert_values_absent_in_text(
+            r.text, ('"en"', '"dark"', "2026-11-21T09:30:00Z", "2026-11-21"), what="response"
+        )
     denied = [row for row in store.audit_rows() if row["result"] == "denied"]
     assert len(denied) == 2
     for row in denied:
@@ -587,7 +656,7 @@ def test_a3_c_notify_accounts_cannot_read_language_appearance_or_welcome(
         assert row["correlation_id"] == "c-a3c"
         # The reader's own identity; the person named in the path is not recorded.
         assert (row["sub"], row["service_account"]) == (SERVICE_SUB, "svc-assist-notify")
-        assert ANNA not in json.dumps(row)
+        assert_values_absent(row, (ANNA,))
 
 
 @pytest.mark.parametrize(
@@ -608,7 +677,7 @@ def test_only_notify_accounts_with_the_read_role_read(
     sub = ANNA if headers.get("person", True) else SERVICE_SUB
     r = store.client.get(_of(ANNA), headers=store.auth(sub, **headers))
     assert r.status_code == status, r.text
-    assert "quiet_hours" not in r.text
+    assert_values_absent_in_text(r.text, ("quiet_hours",), what="response")
     reads = [row["result"] for row in store.audit_rows() if row["effect"] == "read"]
     # A refusal before the identity is known goes to the service log (kit contract/authz.md).
     assert reads == (["denied"] if status == 403 else [])

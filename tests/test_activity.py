@@ -26,6 +26,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
 from papaia_kit.ui.formats import format_moment
+from value_checks import assert_values_absent_in_text
 
 from app.config import Settings
 from app.main import create_app
@@ -465,7 +466,8 @@ def test_no_token_value_or_period_reaches_the_logs(
     logged = "\n".join(r.getMessage() for r in caplog.records)
     assert world.idp.issued
     assert_no_jwt_in_text(logged, issued=world.idp.issued)
-    assert "2026-10-01" not in logged and "op-77" not in logged
+    period = ("2026-10-01T00:00:00Z", "2026-10-31T00:00:00Z", "2026-10-01")
+    assert_values_absent_in_text(logged, (*period, "op-77"), what="log")
     assert "op=me_reads result=ok" in logged
     assert "op=activity result=ok" in logged
 

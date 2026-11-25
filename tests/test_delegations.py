@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from papaia_kit.catalog import content_hash, parse_services
 from papaia_kit.catalog.delegations import DelegationLifetime
+from value_checks import assert_values_absent
 
 from app.core.delegations import HOLDERS, parse_grants, service_identities
 from app.core.registry import Module, RegistryCache
@@ -428,7 +429,7 @@ def test_revocation_without_fresh_sign_in_stops_a_waiting_run_within_300_s(
     (row,) = [x for x in audit_rows(caplog) if x.get("operation") == "me.delegation_revoke"]
     assert row["correlation_id"] == cid and row["effect"] == "delete"
     assert row["result"] == "allowed" and row["sub"] == PEOPLE["anna"].sub
-    assert FLOW_ID not in json.dumps(row)
+    assert_values_absent(row, (FLOW_ID,))
     assert rows(page)[0].startswith("Erinnerungen bei Eingang prüfen")
 
 

@@ -47,6 +47,7 @@ from referencing import Registry, Resource
 from starlette.types import Receive, Scope, Send
 from test_notifications import PAGE, form
 from test_prefs_writer import _write as prefs_write
+from value_checks import assert_values_absent_in_text
 
 from app.audit import WRITER, AuditLog, AuditRelay
 from app.config import Settings
@@ -475,7 +476,7 @@ def test_an_unauthenticated_caller_is_refused(
     # A valid signature over another body.
     assert client.post(RELAY_PATH, content=body + b" ", headers=headers).status_code == 401
     assert prefs.outbox() == []
-    assert "c-unsigned" not in caplog.text and ANNA not in caplog.text
+    assert_values_absent_in_text(caplog.text, ("c-unsigned", ANNA), what="log")
 
 
 def test_a_stale_hand_over_is_refused(prefs: Prefs, folder: Path) -> None:
@@ -778,8 +779,7 @@ def test_a_refused_hand_over_is_not_repeated_and_names_no_row_content(
     lines = "\n".join(r.getMessage() for r in caplog.records if r.name in ("app.audit", "prefs"))
     assert "status 401" in lines
     assert "relay.signature" in lines
-    for value in (row["sub"], '"writer"', "logout", "BEGIN"):
-        assert value not in lines
+    assert_values_absent_in_text(lines, (row["sub"], '"writer"', "logout", "BEGIN"), what="log")
 
 
 # -- configuration ----------------------------------------------------------------------

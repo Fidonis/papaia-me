@@ -31,6 +31,7 @@ from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from test_data import categories
 from test_golden_modules import GOLDEN, Keeper, Replay, declaration, exchange, fill, run, session
+from value_checks import assert_values_absent
 
 from app.audit import AuditLog
 from app.core.delegations import HOLDERS, delegations_path, lifetime_of
@@ -225,7 +226,7 @@ def test_flow_delegation_is_revoked_per_purpose_without_a_fresh_sign_in(
     assert request.headers["x-papaia-correlation-id"] == result.correlation_id
     [row] = [r for r in audit_rows(caplog) if r.get("operation") == "me.delegation_revoke"]
     assert (row["result"], row["correlation_id"]) == ("allowed", result.correlation_id)
-    assert delegation_id not in json.dumps(row)
+    assert_values_absent(row, (delegation_id,))
 
 
 @pytest.mark.concept("3.6")

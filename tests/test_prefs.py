@@ -27,6 +27,7 @@ from prefs.main import create_app
 from prefs.migrations import migrate
 from prefs.store import Database
 from standins.realm import ANNA, BEN, ISSUER, Realm, write_allowlist
+from token_checks import assert_no_jwt_in_text
 
 ME = "/api/v1/preferences/me"
 CORRELATION = "X-Papaia-Correlation-Id"
@@ -227,7 +228,9 @@ def test_write_leaves_one_audit_row_with_field_names_and_no_values(store: Store)
     raw = store.raw_audit()
     for value in ("Europe/Berlin", "UTC", "20:00", "07:00", "chat_window", '"mo"'):
         assert value not in raw
-    assert "Bearer" not in raw and "eyJ" not in raw
+    assert "Bearer" not in raw
+    assert store.realm.issued
+    assert_no_jwt_in_text(raw, issued=store.realm.issued)
 
 
 def test_reads_leave_no_audit_row(store: Store) -> None:

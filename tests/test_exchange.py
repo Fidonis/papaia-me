@@ -19,6 +19,7 @@ from app.auth.oidc import ModuleTokenError
 from app.auth.tokens import TokenKeeper
 from conftest import World, audit_rows, sign_in
 from standins.idp import CLIENT_ID, CLIENT_SECRET, PEOPLE
+from token_checks import assert_no_jwt_in_text
 
 
 def bearer_audiences(world: World) -> dict[str, set[str]]:
@@ -211,4 +212,5 @@ def test_a_refused_exchange_is_audited_without_a_token(
     for row in refused:
         validate_event(row)
         assert row["sub"] == PEOPLE["anna"].sub
-    assert "eyJ" not in caplog.text
+    assert world.idp.issued
+    assert_no_jwt_in_text(caplog.text, issued=world.idp.issued)

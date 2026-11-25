@@ -89,6 +89,9 @@ class IdP:
     ended: list[str] = field(default_factory=list)
     ignore_prompt_login: bool = False
     clock_offset: int = 0
+    # Every token and refresh token issued, so that a test can check none of them
+    # is in a URL, a page or a log.
+    issued: list[str] = field(default_factory=list)
 
     def now(self) -> int:
         return int(time.time()) + self.clock_offset
@@ -128,7 +131,9 @@ class IdP:
 
     # -- tokens ---------------------------------------------------------------
     def sign(self, claims: dict[str, Any]) -> str:
-        return jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": self.kid})
+        token = jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": self.kid})
+        self.issued.append(token)
+        return token
 
     def _base(self, grant: Grant, *, aud: str | list[str], azp: str = CLIENT_ID) -> dict[str, Any]:
         now = self.now()
@@ -154,6 +159,7 @@ class IdP:
     def _token_set(self, grant: Grant) -> dict[str, Any]:
         refresh = secrets.token_urlsafe(24)
         self.refresh[refresh] = grant
+        self.issued.append(refresh)
         id_claims = self._base(grant, aud=CLIENT_ID)
         id_claims["nonce"] = grant.nonce
         return {
@@ -188,6 +194,7 @@ class IdP:
         if mode == "bad_signature":
             other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
             token = jwt.encode(claims, other, algorithm="RS256", headers={"kid": self.kid})
+            self.issued.append(token)
         else:
             token = self.sign(claims)
         answer: dict[str, Any] = {
@@ -198,6 +205,7 @@ class IdP:
         }
         if mode == "with_refresh_token":
             answer["refresh_token"] = secrets.token_urlsafe(24)
+            self.issued.append(answer["refresh_token"])
         elif mode == "unknown_member":
             answer["granted_roles"] = ["admin"]
         return answer
@@ -226,7 +234,9 @@ class IdP:
                 claims.pop(name, None)
             else:
                 claims[name] = value
-        return jwt.encode(claims, key, algorithm="RS256", headers={"kid": self.kid})
+        token = jwt.encode(claims, key, algorithm="RS256", headers={"kid": self.kid})
+        self.issued.append(token)
+        return token
 
     def sid_of(self, sub: str) -> str:
         """The provider session of the latest sign-in of `sub`."""

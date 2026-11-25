@@ -31,6 +31,8 @@ class Realm:
         default_factory=lambda: rsa.generate_private_key(public_exponent=65537, key_size=2048)
     )
     kid: str = "prefs-stand-in-1"
+    # Every token issued, so that a test can check none of them is in a log or a page.
+    issued: list[str] = field(default_factory=list)
 
     def jwks(self) -> dict[str, Any]:
         jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key()))
@@ -61,7 +63,9 @@ class Realm:
         if person:
             body["sid"] = str(uuid.uuid4())
         body.update(claims)
-        return jwt.encode(body, self.key, algorithm="RS256", headers={"kid": self.kid})
+        token = jwt.encode(body, self.key, algorithm="RS256", headers={"kid": self.kid})
+        self.issued.append(token)
+        return token
 
 
 def write_allowlist(path: Path, clients: dict[str, list[str]]) -> Path:

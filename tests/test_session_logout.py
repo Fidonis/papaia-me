@@ -11,18 +11,25 @@ Checked against the stand-in identity provider, not on a live system.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import logging
 import time
+from itertools import count
+from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from papaia_kit.audit import validate_event
 
+from app.auth import oidc as oidc_module
 from app.config import Settings
 from app.main import create_app
-from conftest import PUBLIC_URL, World, audit_rows, csrf, make_settings, sign_in
+from app.routers import auth as auth_router
+from conftest import PUBLIC_URL, World, audit_rows, csrf, make_settings, query, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
+from token_checks import assert_no_token_in_url
 
 ANNA = PEOPLE["anna"].sub
 BACKCHANNEL = "/auth/backchannel-logout"
@@ -89,14 +96,55 @@ def test_session_cookie_is_httponly_secure_samesite_and_no_token_in_the_url(
 ) -> None:
     """PLT-29-A2 for the area: cookie flags, no token in a URL or in script storage."""
     r = client.get("/auth/login")
-    assert "eyJ" not in r.headers["location"]
+    assert_no_token_in_url(r.headers["location"], issued=world.idp.issued)
     code, state = world.idp.authorize(r.headers["location"], "anna")
     r = client.get("/auth/callback", params={"code": code, "state": state})
     header = r.headers["set-cookie"].lower()
     assert "httponly" in header and "secure" in header and "samesite=lax" in header
-    assert "eyJ" not in r.headers["location"]
+    assert world.idp.issued  # the provider issued tokens, and none of them is in the URL
+    assert_no_token_in_url(r.headers["location"], issued=world.idp.issued)
     page = client.get("/").text
     assert "localStorage" not in page and "sessionStorage" not in page
+
+
+def challenge_holding_eyj() -> tuple[bytes, str]:
+    """32 bytes whose PKCE challenge (base64url of their verifier's SHA-256) holds `eyJ`;
+    found by counting from zero, so the value is the same in every run."""
+    for n in count():
+        raw = n.to_bytes(32, "big")
+        verifier = base64.urlsafe_b64encode(raw).rstrip(b"=")
+        digest = hashlib.sha256(verifier).digest()
+        challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+        if "eyJ" in challenge:
+            return raw, challenge
+    raise AssertionError("unreachable")
+
+
+@pytest.mark.concept("3.6")
+def test_no_token_in_the_url_when_state_nonce_and_challenge_hold_eyj(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The random values of the authorize URL may hold `eyJ`; that is no token (run 45633182430)."""
+    state, nonce = (
+        "H7rgeyJE83tWUSSTXneYRnaI2zHR-dCbUepvZQmukdw",
+        "eyJub25jZSI6Im5vIHRva2VuIn0-x" * 2,
+    )
+    forced = iter([state, nonce])
+    raw, challenge = challenge_holding_eyj()
+    monkeypatch.setattr(
+        auth_router, "secrets", SimpleNamespace(token_urlsafe=lambda n: next(forced))
+    )
+    monkeypatch.setattr(oidc_module, "os", SimpleNamespace(urandom=lambda n: raw[:n]))
+    r = client.get("/auth/login")
+    location = r.headers["location"]
+    q = query(location)
+    assert (q["state"], q["nonce"], q["code_challenge"]) == (state, nonce, challenge)
+    assert location.count("eyJ") >= 3  # the former substring check fails here
+    assert_no_token_in_url(location, issued=world.idp.issued)
+    code, returned = world.idp.authorize(location, "anna")
+    r = client.get("/auth/callback", params={"code": code, "state": returned})
+    assert r.status_code == 302 and "papaia_me_session" in client.cookies
+    assert_no_token_in_url(r.headers["location"], issued=world.idp.issued)
 
 
 # -- back-channel sign-out ------------------------------------------------------------------

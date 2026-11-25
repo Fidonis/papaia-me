@@ -130,6 +130,12 @@ path from one.
   most 14 days with the security officer's countersignature; the own image is
   never excepted. `make scan-gate-selftest` checks the gate on seeded reports
   on every pull request.
+- Tests only: the checks for "no token in a URL, a page or a log" parse the
+  URL and look for token parameters (by name, even when empty), JWTs (a JSON
+  header with `alg` in the first of three or five base64url segments) and
+  every token the stand-in provider issued, instead of searching for the
+  substring `eyJ`, which random `state`, `nonce` and PKCE values hold by
+  chance. No product code changed.
 
 ### Deferred
 

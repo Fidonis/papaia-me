@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from conftest import World, csrf, query, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
+from token_checks import assert_no_jwt_in_text
 
 
 @pytest.mark.concept("3.3")
@@ -50,7 +51,8 @@ def test_sign_in_sets_only_an_opaque_session_cookie(client: TestClient, world: W
     page = client.get("/").text
     for token in world.idp.refresh:
         assert token not in page and token not in value
-    assert "eyJ" not in page  # no JWT anywhere in the page
+    # No JWT anywhere in the page; the CSRF token is random base64url and may hold `eyJ`.
+    assert_no_jwt_in_text(page, issued=world.idp.issued)
 
 
 @pytest.mark.concept("3.6")

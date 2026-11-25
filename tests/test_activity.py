@@ -31,6 +31,7 @@ from app.config import Settings
 from app.main import create_app
 from conftest import PUBLIC_URL, World, make_settings, sign_in
 from standins.idp import CLIENT_ID, PEOPLE, IdP
+from token_checks import assert_no_jwt_in_text
 
 ANNA = PEOPLE["anna"].sub
 BEN = PEOPLE["ben"].sub
@@ -462,7 +463,8 @@ def test_no_token_value_or_period_reaches_the_logs(
     sign_in(area, world.idp, "anna")
     page(area)
     logged = "\n".join(r.getMessage() for r in caplog.records)
-    assert "eyJ" not in logged
+    assert world.idp.issued
+    assert_no_jwt_in_text(logged, issued=world.idp.issued)
     assert "2026-10-01" not in logged and "op-77" not in logged
     assert "op=me_reads result=ok" in logged
     assert "op=activity result=ok" in logged

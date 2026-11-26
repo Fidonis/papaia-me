@@ -161,8 +161,9 @@ path from one.
   responses" checks) compare field by field with `tests/value_checks.py`
   instead of searching the serialized text, where a row's own timestamp held
   `20:00` at 20:00 UTC by chance (run 45659994380). A value counts as a whole
-  word, a JSON-quoted string or a dict key; timestamp fields must be strict
-  timestamps. The prefs tests run on a frozen clock (`ME_TEST_FROZEN_TIME`
+  word, a JSON-quoted string or a dict key; a guarded date also counts inside
+  a timestamp and a guarded instant in every spelling of the same instant;
+  timestamp fields must be strict timestamps. The prefs tests run on a frozen clock (`ME_TEST_FROZEN_TIME`
   sets its instant) and write sentinel values. No product code changed.
 - Reproducible image: two cold builds of one commit give the same index
   digest, so the pinned digest can be rebuilt from the tagged commit. `pip`

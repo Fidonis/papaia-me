@@ -392,6 +392,7 @@ def test_no_fix_lines_and_summary() -> None:
     summary = scan.summary(FIXTURE_IMAGE, report, result)
     assert "| failing | excepted | without fix |" in summary
     assert "| 0 | 0 | 2 |" in summary
+    # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
     assert "SEEDED" not in summary
 
 
@@ -476,6 +477,7 @@ def test_seeded_fixable_findings_fail_and_are_named(tmp_path: Path) -> None:
         ("CVE-2026-990002", "libseeded-high1"),
     ):
         assert re.search(rf"^FAIL \w+ {ident} {package} ", done.stdout, re.MULTILINE), done.stdout
+    # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
     assert "SEEDED" not in done.stdout + done.stderr
     assert [c[0] for c in calls] == ["save", "run"]
 
@@ -503,6 +505,7 @@ def test_seeded_findings_without_a_fix_pass_and_are_listed(tmp_path: Path) -> No
     assert json.loads(report.read_text(encoding="utf-8")) == _seeded("no-fix.json")
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "papaia-me:scan" in summary and "| 0 | 0 | 2 |" in summary
+    # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
     assert "SEEDED" not in summary + done.stdout + done.stderr
 
 

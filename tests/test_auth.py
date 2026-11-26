@@ -50,6 +50,7 @@ def test_sign_in_sets_only_an_opaque_session_cookie(client: TestClient, world: W
     assert len(sid) == 43 and len(mac) == 43
     page = client.get("/").text
     for token in world.idp.refresh:
+        # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
         assert token not in page and token not in value
     # No JWT anywhere in the page; the CSRF token is random base64url and may hold `eyJ`.
     assert_no_jwt_in_text(page, issued=world.idp.issued)

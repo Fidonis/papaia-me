@@ -12,10 +12,19 @@ values and values a clock can write (digits and `:-.+/TZ`, such as `20:00` or a
 date) need the whole word; any other value fails anywhere in a string, as part
 of a longer word too (`CemYilmaz`). A guarded value written in JSON quotes
 (`'"writer"'`) stands for that exact string.
+A guarded date (`2026-10-01`) fails inside a timestamp too
+(`2026-10-01T05:00:00+00:00`), and a guarded instant (`2026-10-01T00:00:00Z`)
+fails in every spelling of the same instant (fraction, offset, minutes only,
+another zone), anywhere outside a time field.
 Timestamp fields (the `date-time` fields of `papaia.audit/1`, or the fields a
-caller names) must be strict timestamps; a value then holds only the clock's
-digits and separators, so only a guarded value equal to the whole field fails
-there. Failure messages name the field path, never the value.
+caller names, as top-level names or as paths such as `$.meta.at`) must be
+strict timestamps; a value then holds only the clock's digits and separators,
+so only a guarded instant equal to the field's instant fails there.
+Limit: any other timestamp (a nested one the caller does not name, a time in
+plain log text such as `2026-11-25 20:07:01`) is an ordinary string, so a short
+clock-like guarded value (`07:00`) can match inside it; callers that guard such
+a value freeze the clock (the `frozen_clock` and `frozen_audit_time` fixtures).
+Failure messages name the field path, never the value.
 """
 
 from __future__ import annotations
@@ -40,6 +49,13 @@ _WORD = re.compile(r"\w")
 # Values a clock or a random id may write by chance: compared as whole words.
 _CLOCK_LIKE = re.compile(r"[0-9:.+/ TZ-]+")
 _SHORT = 4
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# Any spelling of an instant: date, `T` or a space, minutes, optional seconds,
+# fraction and zone (none means UTC).
+_INSTANT = re.compile(
+    r"(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2})"
+    r"(:[0-9]{2}(?:[.,][0-9]{1,9})?)?(Z|[+-][0-9]{2}:?[0-9]{2})?(?![0-9])"
+)
 
 
 @cache
@@ -68,9 +84,34 @@ def is_timestamp(text: str) -> bool:
     return True
 
 
+def _instant(match: re.Match[str]) -> datetime | None:
+    date, minutes, seconds, zone = match.groups()
+    seconds = (seconds or ":00").replace(",", ".")
+    if "." in seconds:
+        whole, fraction = seconds.split(".")
+        seconds = f"{whole}.{fraction[:6]:0<6}"
+    zone = "+00:00" if zone in (None, "Z") else zone
+    if ":" not in zone:
+        zone = f"{zone[:3]}:{zone[3:]}"
+    try:
+        return datetime.fromisoformat(f"{date}T{minutes}{seconds}{zone}").astimezone(UTC)
+    except ValueError:
+        return None
+
+
+def _instants(text: str) -> Iterator[datetime]:
+    for match in _INSTANT.finditer(text):
+        instant = _instant(match)
+        if instant is not None:
+            yield instant
+
+
 def _pattern(value: str) -> re.Pattern[str]:
     before = r"(?<!\w)" if _WORD.match(value[0]) else ""
     after = r"(?!\w)" if _WORD.match(value[-1]) else ""
+    if _DATE.fullmatch(value):
+        # A date also stands as the date part of a timestamp (`2026-10-01T05:00`).
+        after = r"(?=T[0-9]|(?!\w))"
     return re.compile(before + re.escape(value) + after)
 
 
@@ -92,14 +133,28 @@ class _Value:
         if not exact:
             word = len(self.text) <= _SHORT or _CLOCK_LIKE.fullmatch(self.text) is not None
             self._patterns.append(_pattern(self.text) if word else re.compile(re.escape(self.text)))
+        whole = _INSTANT.fullmatch(self.text)
+        self.instant = None if whole is None else _instant(whole)
 
     def in_string(self, text: str) -> bool:
         if text == self.text:
             return True
-        return any(p.search(text) for p in self._patterns)
+        if any(p.search(text) for p in self._patterns):
+            return True
+        return self.instant is not None and any(i == self.instant for i in _instants(text))
+
+    def in_timestamp(self, text: str) -> bool:
+        """True when a strict timestamp field equals this value or its instant."""
+        return text == self.text or (
+            self.instant is not None and any(i == self.instant for i in _instants(text))
+        )
 
     def is_number(self, leaf: int | float) -> bool:
         return self.number is not None and leaf == self.number or json.dumps(leaf) == self.text
+
+
+def _time_paths(time_fields: Collection[str]) -> frozenset[str]:
+    return frozenset(name if name.startswith("$") else f"$.{name}" for name in time_fields)
 
 
 def _key_path(path: str, key: str, n: int, guarded: bool) -> str:
@@ -131,10 +186,10 @@ def _hits(
         for i, child in enumerate(node):
             yield from _hits(child, f"{path}[{i}]", values, allow, time_fields)
     elif isinstance(node, str):
-        if path in {f"$.{name}" for name in time_fields}:
+        if path in _time_paths(time_fields):
             if not is_timestamp(node):
                 yield f"{path} (not a strict timestamp)"
-            elif any(node == v.text for v in values):
+            elif any(v.in_timestamp(node) for v in values):
                 yield path
         elif any(v.in_string(node) for v in values):
             yield path
@@ -172,8 +227,8 @@ def assert_values_absent(
     """Fail if a parsed `row` holds one of `values` in a field, a nested item or a key.
 
     `allow` names field paths (`$.sub`) where a guarded value may stand;
-    `time_fields` the top-level timestamp fields (default: those of
-    `papaia.audit/1`). The message names the paths, never the value.
+    `time_fields` the timestamp fields, as top-level names or as paths
+    (default: the top-level ones of `papaia.audit/1`). The message names the paths, never the value.
     """
     hits = value_hits(row, values, allow=allow, time_fields=time_fields)
     if hits:

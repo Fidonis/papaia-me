@@ -59,6 +59,7 @@ def test_no_request_to_a_module_carries_a_person_id(
             + json.dumps({k: v for k, v in req.headers.items() if k != "authorization"})
         )
         for pid in ids:
+            # Kept as a substring check: a fixed person id no clock or random id can spell.
             assert pid not in visible, (req.method, str(req.url))
 
 
@@ -105,6 +106,7 @@ def test_export_contains_only_the_own_data(
         archive = zipfile.ZipFile(io.BytesIO(export_zip(client).content))
         for name in archive.namelist():
             text = archive.read(name).decode()
+            # Kept as a substring check: a fixed person id no clock or random id can spell.
             assert other not in text
             if name not in ("index.json", "LIESMICH.txt"):
                 assert own in text

@@ -149,6 +149,7 @@ def test_the_report_names_the_local_pin_and_the_key_fingerprint() -> None:
     assert report.digest == DIGEST
     assert re.fullmatch(r"[0-9a-f]{64}", report.key_fingerprint)
     text = json.dumps(report.as_dict())
+    # Kept as a substring check: key material has no clock- or id-derived look-alike.
     assert "PRIVATE KEY" not in text
 
 
@@ -230,6 +231,7 @@ def test_the_release_key_is_never_read(monkeypatch: pytest.MonkeyPatch) -> None:
     docker = FakeDocker()
     report = dry.run(plan(), docker, ROOT)
     assert report.ok
+    # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
     assert "must-not-be-used" not in json.dumps(report.as_dict())
     assert "must-not-be-used" not in repr(docker.calls)
 

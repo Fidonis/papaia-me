@@ -106,6 +106,7 @@ def test_no_page_search_or_export_shows_a_marker_of_another_person(
         text = everything_of(client)
         assert own in text
         for other in others:
+            # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
             assert other not in text
 
 
@@ -160,6 +161,7 @@ def test_an_unknown_address_answers_not_found_for_reading_too(
     ):
         r = b.get(path)
         assert r.status_code == 404, path
+        # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
         assert MARK_A not in r.text
 
 
@@ -196,6 +198,7 @@ def test_a_parameter_or_header_naming_another_person_changes_nothing(
         seen = len(world.net.seen)
         named = b.get(path, params=PERSON_PARAMS, headers=PERSON_HEADERS)
         assert page_of(named) == page_of(plain), path
+        # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
         assert MARK_A not in named.text
         for req in world.net.seen[seen:]:
             if req.url.host == "idp.test":
@@ -203,6 +206,7 @@ def test_a_parameter_or_header_naming_another_person_changes_nothing(
             sent = str(req.url) + json.dumps(
                 {k: v for k, v in req.headers.items() if k != "authorization"}
             )
+            # Kept as a substring check: a fixed id and name; hex ids cannot spell them.
             assert ANNA not in sent and "anna" not in sent, (path, str(req.url))
     token = csrf(b, "/m/assist/assistant")
     r = b.post(
@@ -239,6 +243,7 @@ def test_the_next_person_in_the_same_browser_finds_nothing_of_the_one_before(
         # A new person in this browser: whatever an earlier page left is cleared.
         assert '"cache"' in r.headers["clear-site-data"]
         for path in PAGES:
+            # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
             assert MARK_A not in browser.get(path).text, path
 
 
@@ -276,6 +281,7 @@ def test_an_administrator_sees_only_her_own_records(
     marks = [len(m.seen) for m in modules]
     text = everything_of(d)
     assert MARK_D in text
+    # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
     assert MARK_A not in text and MARK_B not in text
     during = [s for m, start in zip(modules, marks, strict=True) for s in m.seen[start:]]
     assert during, "the modules were called during Dora's visit"
@@ -317,6 +323,7 @@ def test_a_session_the_administration_took_over_is_refused_and_audited(
     r = client.get("/auth/callback", params={"code": code, "state": state})
     assert r.status_code == 403
     assert "Mein Bereich" in r.text
+    # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
     assert MARK_A not in r.text
     assert "papaia_me_session=" not in r.headers.get("set-cookie", "")
     assert list(client.app.state.sessions.all()) == []  # type: ignore[attr-defined]
@@ -413,6 +420,7 @@ def test_a_full_run_leaves_no_content_on_disk_or_in_any_log(
     assert config_after == config_before
     for record in caplog.records:
         line = record.getMessage() + repr(record.args)
+        # Kept as a substring check: a fixed synthetic marker no clock or random id can spell.
         assert MARK_A not in line, record.name
 
 

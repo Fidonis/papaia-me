@@ -180,6 +180,7 @@ def test_an_unknown_variable_is_named_without_its_value(
         "setting AUTH_PROVIDER is not read by me-web",
         "setting PREFS_DB_HOST is not read by me-web",
     ]
+    # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
     assert "keycloak-secret-value" not in caplog.text
 
 

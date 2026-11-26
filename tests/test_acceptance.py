@@ -271,6 +271,7 @@ def test_module_check_cli_ends_with_failed_and_never_prints_the_token(
     out = capsys.readouterr().out
     assert code == 1
     assert "failed" in out
+    # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
     assert token not in out
     assert token not in junit.read_text(encoding="utf-8")
 

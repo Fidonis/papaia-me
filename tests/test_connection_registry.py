@@ -592,6 +592,7 @@ def test_the_token_of_one_person_never_reaches_a_request_for_another(
         }
         # Nothing names a person in a request: the registry answers for the token.
         for request in registry_requests(world):
+            # Kept as a substring check: a fixed person id no clock or random id can spell.
             assert ANNA not in str(request.url)
             assert BEN not in str(request.url)
 
@@ -658,6 +659,7 @@ def test_without_the_client_certificate_no_request_is_made(
     assert caught.value.envelope.error_class is ErrorClass.UPSTREAM_UNAVAILABLE
     assert peers == []
     assert keeper.audiences == []
+    # Kept as a substring check: key material has no clock- or id-derived look-alike.
     assert "PRIVATE KEY" not in caplog.text
 
 
@@ -685,6 +687,7 @@ def test_tls_context_needs_all_three_files_and_never_logs_a_key(
     assert connections_tls(wrong) is None
     key_text = pki.client_key.read_text(encoding="ascii")
     body = key_text.splitlines()[1]
+    # Kept as a substring check: key material has no clock- or id-derived look-alike.
     assert body not in caplog.text
 
 

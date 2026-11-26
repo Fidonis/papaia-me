@@ -656,6 +656,7 @@ def test_a_row_the_schema_refuses_is_neither_logged_nor_handed_over(
             sub="not a subject", audience=None, reason="exchange_refused", correlation_id="c-x"
         )
     assert _stdout_rows(caplog) == []
+    # Kept as a substring check: a fixed phrase no clock or random id can spell.
     assert "not a subject" not in caplog.text
     assert asyncio.run(audit.hand_over([]))
 
@@ -758,6 +759,7 @@ def test_prefs_down_fails_the_request_and_the_log_names_the_rows(
     failed = [r.getMessage() for r in caplog.records if "not handed to prefs" in r.getMessage()]
     assert len(failed) == 1 and row["correlation_id"] in failed[0]
     assert "unreachable" in failed[0]
+    # Kept as a substring check: a fixed person id no clock or random id can spell.
     assert ANNA not in failed[0]
     assert [r["operation"] for r in prefs.outbox()] == ["logout"]
 
@@ -823,6 +825,7 @@ def test_a_missing_certificate_file_refuses_the_start(
         create_app(make_settings(world.config_dir, audit_client_dir=folder))
     message = str(stopped.value)
     assert "audit" in message and str(folder) in message
+    # Kept as a substring check: key material has no clock- or id-derived look-alike.
     assert key not in message and key not in caplog.text
 
 
@@ -853,6 +856,7 @@ def test_without_a_client_folder_rows_go_to_the_log_only_with_one_warning(
 
 def test_the_area_keeps_no_volume_and_no_outbox_setting() -> None:
     contract = json.loads(Path("src/app/env-contract.json").read_text("utf-8"))
+    # Kept as a substring check: a fixed file with no clock or random part.
     assert "ME_AUDIT_OUTBOX" not in json.dumps(contract)
     assert not hasattr(Settings, "audit_outbox")
 

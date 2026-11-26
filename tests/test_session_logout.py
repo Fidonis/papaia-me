@@ -176,6 +176,7 @@ def test_a_logout_token_with_the_session_ends_that_session(
     prepare_row(rows[0], 1)
     assert rows[0]["result"] == "allowed" and rows[0]["effect"] == "delete"
     assert rows[0]["sub"] == ANNA
+    # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
     assert sid not in caplog.text
 
 
@@ -290,6 +291,7 @@ def test_a_logout_token_that_fails_a_check_ends_nothing(
         prepare_row(rows[0], 1)
     else:
         assert rows == []
+    # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
     assert token not in caplog.text or case == "not_a_jwt"
 
 

@@ -151,6 +151,76 @@ def test_timestamps_are_parsed_strictly() -> None:
     assert not is_timestamp("2026-13-01T20:00:00Z")
 
 
+# -- dates and instants: a guarded date or instant fails in every timestamp form -------
+
+# test_activity.py guards the period of a read row, test_prefs.py the welcome_seen time.
+PERIOD = ("2026-10-01T00:00:00Z", "2026-10-31T00:00:00Z", "2026-10-01", "2026-10-31")
+WELCOME = ('"en"', '"dark"', "2026-11-21T09:30:00Z", "2026-11-21")
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("op=me_reads from=2026-10-01T00:00:00+00:00", PERIOD),
+        ("op=me_reads from=2026-10-01T00:00:00.000Z", PERIOD),
+        ("op=me_reads start 2026-10-01T00:00", PERIOD),
+        ("op=me_reads x 2026-10-31T00:00:00+00:00", PERIOD),
+        ("op=me_reads until 2026-10-31", PERIOD),
+        ("op=me_reads from=2026-09-30T20:00:00-04:00", PERIOD),
+        ('{"seen": "2026-11-21T09:30:00.000Z"}', WELCOME),
+        ('{"seen": "2026-11-21T09:30:00+00:00"}', WELCOME),
+        ('{"seen": "2026-11-21T09:30"}', WELCOME),
+        ("welcome seen 2026-11-21T08:00:00Z", WELCOME),
+    ],
+    ids=[
+        "period-offset",
+        "period-fraction",
+        "period-minutes",
+        "period-end-offset",
+        "period-end-date",
+        "period-other-zone",
+        "welcome-fraction",
+        "welcome-offset",
+        "welcome-minutes",
+        "welcome-other-time",
+    ],
+)
+def test_a_guarded_date_or_instant_fails_in_any_timestamp_form(
+    text: str, values: tuple[str, ...]
+) -> None:
+    with pytest.raises(AssertionError) as caught:
+        assert_values_absent_in_text(text, values)
+    for value in values:
+        assert value not in str(caught.value)
+
+
+def test_a_guarded_date_fails_inside_a_timestamp_field_other_than_a_time_field() -> None:
+    assert value_hits({"d": "2026-11-21T08:00:00Z"}, ("2026-11-21",)) == ["$.d"]
+    assert value_hits({"d": "2026-11-21 08:00"}, ("2026-11-21",)) == ["$.d"]
+
+
+def test_a_guarded_instant_is_compared_as_an_instant() -> None:
+    assert value_hits({"at": "2026-09-30T20:00:00-04:00"}, ("2026-10-01T00:00:00Z",)) == ["$.at"]
+    assert value_hits({"at": "2026-10-01T00:00:01Z"}, ("2026-10-01T00:00:00Z",)) == []
+    stored = "2026-11-25T21:47:00.000Z"
+    assert "$.time" in failure(row(time="2026-11-25T21:47:00+00:00"), (stored,))
+
+
+def test_the_row_time_is_no_hit_for_a_guarded_date_or_time() -> None:
+    # The row's own clock may write the guarded date or time; only an equal instant fails there.
+    assert_values_absent(row(), ("2026-11-25", "21:47", "2026-11-25T21:47:01Z"))
+
+
+def test_nested_time_fields_are_named_by_path() -> None:
+    nested = {"meta": {"at": "2026-11-25T20:07:00.000Z"}}
+    # A nested timestamp is a plain string unless the caller names its path.
+    assert value_hits(nested, ("07:00",), time_fields=()) == ["$.meta.at"]
+    assert value_hits(nested, ("07:00",), time_fields={"$.meta.at"}) == []
+    assert value_hits({"meta": {"at": "07:00"}}, ("07:00",), time_fields={"$.meta.at"}) == [
+        "$.meta.at (not a strict timestamp)"
+    ]
+
+
 # -- text: logs, pages, messages ------------------------------------------------------
 
 

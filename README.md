@@ -622,8 +622,12 @@ and one decision record
 ([docs/vertragsannahmen.md](docs/vertragsannahmen.md)). The files of the
 export are described in `docs/schemas/`.
 [docs/traceability.md](docs/traceability.md) names, for every MUSS criterion,
-the tests that prove it or the joint full-stack test; `make test` checks the
-table against the tests.
+the tests that prove it and the passing runs of the release candidate: the
+module CI run and the cases of the joint run of core, Me and connections;
+`make check-traceability` (part of `make lint`) fails on a row without a run.
+`.github/branch-rules.yml` holds the rules of `main` and the release branches
+(pull request or merge queue, squash, every CI job required), applied by the
+repository settings.
 
 CI runs `make lint` (wording, licenses, base images, one version, pinned recordings,
 scan exceptions, ruff, mypy, yamllint, shellcheck, hadolint), `make test`, the

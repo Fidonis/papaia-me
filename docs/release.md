@@ -22,7 +22,12 @@ The version is set in `pyproject.toml` only. `make check-release` (part of
    (add a new empty `## [Unreleased]` above it) and check that
    `THIRD_PARTY_LICENSES.md` matches the locked versions.
 2. Merge into the default branch and tag that commit with `vX.Y.Z`
-   (signed tag, `git tag -s vX.Y.Z`).
+   (signed tag, `git tag -s vX.Y.Z`). The branch protection of the repository
+   applies `.github/branch-rules.yml` (pull request or merge queue, squash,
+   every job of `ci.yml` required); `docs/traceability.md` cites the CI run
+   and the joint run of the release candidate, and the run list of the tagged
+   commit, the applied rules and the pull of the published image are the
+   release-day evidence its rows name.
 3. Push the tag. `.github/workflows/release.yml` runs only for tags of the form
    `vX.Y.Z`; pushes to branches, pull requests and manual runs publish nothing.
 

@@ -32,7 +32,7 @@ bootstrap: ## Install the Python tool chain
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-reproducible check-release check-golden check-contract check-backup check-env-contract check-scan-exceptions lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-no-trace check-foreign-marks check-root-markdown check-licenses check-base-images check-reproducible check-release check-golden check-contract check-backup check-env-contract check-scan-exceptions check-traceability lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-no-trace
 check-no-trace: ## Vendor-neutral wording
@@ -83,6 +83,10 @@ check-env-contract: ## Compose files and .env.example agree with the variables t
 .PHONY: check-scan-exceptions
 check-scan-exceptions: ## Every image scan exception has a reason and an expiry that has not passed
 	$(UV_RUN) python scripts/check_scan_exceptions.py
+
+.PHONY: check-traceability
+check-traceability: ## Every MUSS criterion shows a passing run of the release candidate (docs/traceability.md)
+	$(UV_RUN) python scripts/check_traceability.py
 
 .PHONY: check-commits
 check-commits: ## DCO and Conventional Commits for RANGE=base..head

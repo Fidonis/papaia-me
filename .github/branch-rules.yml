@@ -1,0 +1,20 @@
+---
+# Rules of `main` and of the release branches (ME-29-A1, ME-29-A4).
+#
+# The repository settings apply exactly these rules: a change is merged only
+# through a pull request or the merge queue, squashed, and only when every
+# required check below is green. The names are the names of the jobs in
+# .github/workflows/ci.yml; tests/test_branch_rules.py fails when a job a pull
+# request runs is missing here or a name here is no such job. The release
+# workflow runs for tags only and is no required check.
+branches: [main, "releases/**"]
+merge: squash
+required_checks:
+  - Lint and repository checks
+  - Tests
+  - PostgreSQL store tests and backup check
+  - Image build
+  - Design check (kit pk-conform --design)
+  - Secret scan (full history)
+  - Dependency vulnerability scan
+  - DCO, Conventional Commits and PR title

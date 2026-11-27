@@ -89,8 +89,9 @@ path from one.
   `me-web`, a logical dump of `prefs-db`), the operations guides for
   installation, upgrade and backup and for the separation of persons, the
   documents for the works council and the data protection officer, the
-  traceability table of the MUSS criteria, and the list of every variable the
-  image reads (`src/app/env-contract.json`).
+  traceability table of the MUSS criteria with the passing runs of the
+  release candidate (checked by `make check-traceability`), and the list of
+  every variable the image reads (`src/app/env-contract.json`).
 - **Checks against a running stack.** A conformance program for the API of a
   connected module (`make conformance`) and an acceptance suite that drives
   the area in a stack (`make acceptance`).
@@ -99,7 +100,9 @@ path from one.
   compares the pushed digest with the registry, signs it by digest and
   verifies the signature. `scripts/verify_signature.py` checks a downloaded
   signature without cosign, and `make release-dry-run` runs the same steps on
-  a test tag against a local registry.
+  a test tag against a local registry. `.github/branch-rules.yml` holds the
+  rules of `main` and the release branches: merged only through a pull request
+  or the merge queue, squashed, with every CI job green.
 - The platform kit 0.1.0 is vendored with its digests in `kit.lock`: the
   final build of the kit's release (commit `849e344`). Its shell indents
   quotes, names the light/dark switch by the appearance it turns on

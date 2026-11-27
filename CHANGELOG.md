@@ -136,6 +136,12 @@ path from one.
   most 14 days with the security officer's countersignature; the own image is
   never excepted. `make scan-gate-selftest` checks the gate on seeded reports
   on every pull request.
+- The image upgrades `libpam-modules`, `libpam-modules-bin`, `libpam-runtime`
+  and `libpam0g` from 1.5.2-6+deb12u2 to 1.5.2-6+deb12u3 (CVE-2025-6020,
+  HIGH) on `linux/amd64` and `linux/arm64`: no digest of the base
+  `python:3.12.16-slim-bookworm` carries the fix yet, and the step goes away
+  with the next base re-pin. The scan gate and the exception file are
+  unchanged.
 - Tests only: the checks for "no token in a URL, a page or a log" parse the
   URL and look for token parameters (by name, even when empty), JWTs (a JSON
   header with `alg` in the first of three or five base64url segments) and

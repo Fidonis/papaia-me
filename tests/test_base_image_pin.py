@@ -1,0 +1,79 @@
+"""The image of docker/me/Dockerfile carries the fixed pam packages.
+
+The digest 935c3c5b... of python:3.12.16-slim-bookworm ships libpam-modules,
+libpam-modules-bin, libpam-runtime and libpam0g 1.5.2-6+deb12u2 with
+CVE-2025-6020 (HIGH, fixed in 1.5.2-6+deb12u3). The image scan fails on it.
+Either the base is pinned to a later digest of the same tag, or, while no
+such digest carries the fix, the image upgrades exactly these four packages
+to the fixed version in one apt step that leaves no package lists behind.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCKERFILE = ROOT / "docker" / "me" / "Dockerfile"
+TAG = "python:3.12.16-slim-bookworm"
+VULNERABLE = "sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
+PAM = ("libpam-modules", "libpam-modules-bin", "libpam-runtime", "libpam0g")
+FIXED = "1.5.2-6+deb12u3"
+FROM = re.compile(r"^FROM\s+(?P<image>[^\s@]+)@(?P<digest>sha256:[0-9a-f]{64})\s*$", re.MULTILINE)
+
+
+def text() -> str:
+    return DOCKERFILE.read_text(encoding="utf-8")
+
+
+def base() -> tuple[str, str]:
+    found = [(match["image"], match["digest"]) for match in FROM.finditer(text())]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def runs() -> list[str]:
+    """Every RUN instruction with its continuation lines joined."""
+    joined = re.sub(r"\\\n", " ", text())
+    return [line for line in joined.splitlines() if line.startswith("RUN ")]
+
+
+def upgrade_step() -> str | None:
+    steps = [step for step in runs() if "apt-get install" in step and "--only-upgrade" in step]
+    assert len(steps) <= 1, steps
+    return steps[0] if steps else None
+
+
+def test_the_base_keeps_the_python_tag() -> None:
+    image, _ = base()
+    assert image == TAG
+
+
+def test_the_image_does_not_keep_the_vulnerable_pam_packages() -> None:
+    _, digest = base()
+    if digest != VULNERABLE:
+        return
+    step = upgrade_step()
+    assert step is not None, "the vulnerable base needs the pam upgrade step"
+    packages = re.findall(r"\b(libpam[\w.+-]*)=(\S+)", step)
+    assert sorted(packages) == sorted((name, FIXED) for name in PAM)
+
+
+def test_the_upgrade_step_installs_nothing_else_and_cleans_up() -> None:
+    step = upgrade_step()
+    if step is None:
+        return
+    assert "--no-install-recommends" in step
+    named = re.findall(r"\s(lib[\w.+-]+)=", step)
+    assert sorted(named) == sorted(PAM)
+    assert "rm -rf /var/lib/apt/lists/*" in step
+
+
+def test_the_upgrade_step_names_the_cve_and_goes_with_the_next_re_pin() -> None:
+    if upgrade_step() is None:
+        return
+    source = text()
+    index = source.index("--only-upgrade")
+    comment = source[: source.rindex("RUN ", 0, index)].rsplit("\n\n", 1)[-1]
+    assert "CVE-2025-6020" in comment
+    assert "re-pin" in comment

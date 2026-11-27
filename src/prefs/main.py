@@ -15,6 +15,11 @@
   it; ME-07-A7). The person's token also gets the effective channel of their
   own record; the notify service accounts get the states alone. Nobody
   switches a channel through the interface: that is the operator's setting.
+- `POST /api/v1/channels/mail/test`: one plain text test mail to the verified
+  address of the caller's own token, through the platform's mail relay, at most
+  3 per person and channel within 10 minutes (ME-07-A8, MF-12). The body must
+  be empty; the address never comes from the request. One `papaia.audit/1` row
+  per call names the channel and the outcome, never the address or the text.
 - `POST /internal/v1/audit/rows`: me-web hands over its `papaia.audit/1` rows,
   signed with the key of the source certificate `papaia-me`; they join the one
   outbox of the source in the same sequence as prefs' own rows (`prefs.relay`).
@@ -42,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import jwt
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from papaia_kit.audit import AuditEventError, event_names
@@ -65,7 +71,7 @@ from papaia_kit.correlation import CORRELATION_HEADER
 from papaia_kit.errors import ErrorEnvelope, build_envelope, normalize_correlation_id
 from starlette.concurrency import run_in_threadpool
 
-from prefs import model
+from prefs import mail, model
 from prefs.config import AUDIENCE, WRITER, PrefsSettings
 from prefs.migrations import migrate
 from prefs.relay import (
@@ -89,6 +95,10 @@ JWKS_TIMEOUT = 3.0
 ME = "/api/v1/preferences/me"
 OF_PERSON = "/api/v1/preferences/{sub}"
 CHANNELS = "/api/v1/channels"
+MAIL_TEST = "/api/v1/channels/mail/test"
+# At most this many test messages per person and channel within the window (ME-07-A8).
+TEST_LIMIT = 3
+TEST_WINDOW = 600
 READ_ROLE = "prefs-read"
 # The service accounts that read notification preferences (D-02 route table,
 # RE-09, RE-74). The realm role alone is not enough: an account outside this
@@ -103,6 +113,10 @@ _INPUT = "PK-INPUT-001"
 _AUTH = "PK-AUTH-001"
 _CONFLICT = "PK-CONFLICT-001"
 _ACCESS = "PK-ACCESS-001"
+_RATE = "PK-RATE-001"
+_UPSTREAM = "PK-UPSTREAM-001"
+# Contract code of a test message without a verified address in the token.
+EMAIL_NOT_VERIFIED = "email_not_verified"
 # Contract code of a write that chooses a channel the operator switched off.
 CHANNEL_DISABLED = "channel_disabled"
 
@@ -213,6 +227,7 @@ class Service:
         result: str,
         error_code: str | None = None,
         fields: list[str] | None = None,
+        object_ref: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         row: dict[str, Any] = {
             "format": "papaia.audit/1",
@@ -231,6 +246,8 @@ class Service:
                 "objects": [f"preferences.{name}" for name in fields],
                 "count": len(fields),
             }
+        if object_ref is not None:
+            row["object_ref"] = object_ref
         return row
 
     # -- check chain -------------------------------------------------------------
@@ -335,6 +352,37 @@ class Service:
         if principal.identity_kind is IdentityKind.PERSON:
             body["effective_channel"] = model.effective_channel(self.read(principal.sub), disabled)
         return body
+
+    def count_test(self, principal: Principal, channel: str) -> int | None:
+        """Count a test message before anything else; seconds to wait when over the limit."""
+        with self.database.transaction() as conn:
+            return self.database.count_test(
+                conn,
+                principal.sub,
+                channel,
+                now=int(self.clock()),
+                window=TEST_WINDOW,
+                limit=TEST_LIMIT,
+            )
+
+    def record_test(self, principal: Principal, channel: str, outcome: str) -> None:
+        """One row per test message: channel and outcome, never address, subject or text."""
+        result = {"sent": "allowed", "refused": "denied", "rate_limited": "denied"}
+        self._audit_alone(
+            self._row(
+                principal,
+                operation="channel.test",
+                effect=Effect.SEND,
+                result=result.get(outcome, "error"),
+                error_code=None if outcome == "sent" else outcome,
+                object_ref={"type": "channel", "id": channel},
+            )
+        )
+
+    def mail_language(self, sub: str) -> str:
+        """The person's language for the mail; the installation's for `browser`."""
+        locale = self.read(sub).get("locale")
+        return locale if locale in ("de", "en") else self.settings.lang
 
     def store(
         self, principal: Principal, change: dict[str, Any], expected: str
@@ -606,6 +654,80 @@ def _channel_routes(app: FastAPI, service: Service) -> None:
         )
 
 
+def _claims(request: Request) -> dict[str, Any]:
+    """The claims of the token the check chain has just verified, for its address.
+
+    The chain checked signature, issuer, audience and lifetime of exactly this
+    string; the claims are read from it again only because the kit's principal
+    carries no address.
+    """
+    token = bearer_token(request.headers.get("authorization")) or ""
+    return jwt.decode(token, options={"verify_signature": False})
+
+
+def _empty_body(raw: bytes | None) -> bool:
+    """No body, or an empty JSON object: the route takes no field at all."""
+    if raw is None:
+        return False
+    if not raw.strip():
+        return True
+    try:
+        return _parse_body(raw) == {}
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return False
+
+
+def _test_routes(app: FastAPI, service: Service) -> None:
+    lang = service.settings.lang
+    settings = service.settings
+
+    @app.post(MAIL_TEST)
+    async def mail_test(request: Request) -> Response:
+        raw = await _bounded_body(request)
+        return await run_in_threadpool(_mail_test, request, raw)
+
+    def _mail_test(request: Request, raw: bytes | None) -> Response:  # noqa: PLR0911
+        # A person only: a service account, also one with `prefs-read`, is refused.
+        try:
+            principal = service.check(request, "channel_test", Effect.WRITE)
+        except AuthzDenied as error:
+            return _problem(error.envelope)
+        cid = principal.correlation_id
+
+        def refused(
+            outcome: str, code: str, status: int, contract_code: str | None = None
+        ) -> JSONResponse:
+            service.record_test(principal, "mail", outcome)
+            return _refuse(code, status, cid, lang, contract_code)
+
+        # Counted before anything is checked or sent: a refused or failed call counts too.
+        wait = service.count_test(principal, "mail")
+        if wait is not None:
+            service.record_test(principal, "mail", "rate_limited")
+            return _problem(build_envelope(_RATE, correlation_id=cid, lang=lang, retry_after=wait))
+        if not _empty_body(raw):
+            return refused("refused", _INPUT, 422)
+        if not settings.smtp_host:
+            return refused("unavailable", _UPSTREAM, 503)
+        if "mail" in settings.disabled_channels:
+            return refused("refused", _CONFLICT, 409, CHANNEL_DISABLED)
+        recipient = mail.verified_address(_claims(request))
+        if recipient is None:
+            return refused("refused", _CONFLICT, 409, EMAIL_NOT_VERIFIED)
+        message = mail.compose(settings, recipient, service.mail_language(principal.sub))
+        try:
+            mail.send(settings, recipient, message)
+        except mail.MailError as error:
+            log.warning("test mail not taken by the relay: %s", error)
+            return refused("failed", _UPSTREAM, 502)
+        service.record_test(principal, "mail", "sent")
+        return JSONResponse(
+            {"channel": "mail", "status": "sent"},
+            status_code=202,
+            headers={"Cache-Control": "no-store", CORRELATION_HEADER: cid},
+        )
+
+
 def _relay_routes(app: FastAPI, service: Service, verifier: Verifier | None) -> None:
     lang = service.settings.lang
 
@@ -710,5 +832,6 @@ def create_app(
     )
     _routes(app, service)
     _channel_routes(app, service)
+    _test_routes(app, service)
     _relay_routes(app, service, verifier)
     return app

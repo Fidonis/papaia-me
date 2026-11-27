@@ -162,3 +162,15 @@ def test_a_test_that_does_not_exist_fails() -> None:
     assert missing_tests(parse(text)) == [
         "ME-01-A1: `tests/test_shell_pages.py::test_nothing_like_this`"
     ]
+
+
+def test_the_test_message_is_proven_by_module_tests_and_the_joint_run(rows: list[Row]) -> None:
+    """ME-07-A8: the area's and prefs' part by module tests; arrival within 60 s in
+    the test mailbox and in the chat in the joint run of the release candidate."""
+    row = next(r for r in rows if r[0] == "ME-07-A8")
+    _criterion, proof, refs, note = row
+    assert proof == "Module test + joint test"
+    files = {ref.strip("`").split("::")[0] for ref in refs}
+    assert {"tests/test_prefs_channel_test.py", "tests/test_notifications.py"} <= files
+    assert "stack part: release-candidate joint run" in note
+    assert "60 s" in note

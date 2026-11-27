@@ -63,6 +63,12 @@ services:
       PREFS_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
       PREFS_DEFAULT_CHANNEL: ${PREFS_DEFAULT_CHANNEL:-mail}
       PREFS_DISABLED_CHANNELS: ${PREFS_DISABLED_CHANNELS:-}
+      # Test message by mail (ME-07-A8): the platform's mail relay; empty switches it off.
+      PREFS_SMTP_HOST: ${PREFS_SMTP_HOST:-}
+      PREFS_SMTP_PORT: ${PREFS_SMTP_PORT:-587}
+      PREFS_MAIL_FROM: ${PREFS_MAIL_FROM:-}
+      PREFS_INSTALLATION_NAME: ${PREFS_INSTALLATION_NAME:-}
+      PREFS_NOTIFICATIONS_URL: ${PREFS_NOTIFICATIONS_URL:-}
     secrets: [prefs-db-password, audit-client.crt, audit-client.key, platform-ca.crt]
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/security/azp-allowlist.json:/run/papaia/security/azp-allowlist.json:ro

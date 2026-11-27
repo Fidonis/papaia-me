@@ -309,6 +309,36 @@
         "default": ""
       },
       {
+        "name": "PREFS_SMTP_HOST",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_SMTP_PORT",
+        "required": false,
+        "format": "integer",
+        "default": "587"
+      },
+      {
+        "name": "PREFS_MAIL_FROM",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_INSTALLATION_NAME",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_NOTIFICATIONS_URL",
+        "required": false,
+        "format": "url",
+        "default": ""
+      },
+      {
         "name": "SSL_CERT_FILE",
         "required": false,
         "format": "path",

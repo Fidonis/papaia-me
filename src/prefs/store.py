@@ -33,13 +33,23 @@ _CLAIM = (
     " ON CONFLICT (relay_id) DO NOTHING"
 )
 _EXPIRE = "DELETE FROM audit_relay WHERE received_at < ?"
+# Test messages of the last window per person and channel (ME-07-A8).
+_TESTS_FORGET = "DELETE FROM channel_tests WHERE asked_at <= ?"
+_TESTS_OF = "SELECT asked_at FROM channel_tests WHERE sub = ? AND channel = ? ORDER BY asked_at"
+_TESTS_ADD = "INSERT INTO channel_tests (sub, channel, asked_at) VALUES (?, ?, ?)"
 _SQL = {
     "select": _SELECT,
     "insert": _INSERT,
     "update": _UPDATE,
     "claim": _CLAIM,
     "expire": _EXPIRE,
+    "tests_forget": _TESTS_FORGET,
+    "tests_of": _TESTS_OF,
+    "tests_add": _TESTS_ADD,
 }
+# One test message request at a time across instances: the count and the new row
+# must not interleave (SQLite serialises writers with BEGIN IMMEDIATE already).
+_TESTS_LOCK = {"sqlite": None, "postgres": "LOCK TABLE channel_tests IN EXCLUSIVE MODE"}
 # Constant statements; only the parameter mark differs between the drivers.
 _STATEMENTS = {
     "sqlite": dict(_SQL),
@@ -122,6 +132,7 @@ class Database:
             self.run(conn, "DELETE FROM preferences")
             self.run(conn, "DELETE FROM audit_outbox")
             self.run(conn, "DELETE FROM audit_relay")
+            self.run(conn, "DELETE FROM channel_tests")
 
     def get(self, conn: Any, sub: str) -> Stored | None:
         rows, _ = self.run(conn, self._sql["select"], (sub,))
@@ -154,3 +165,21 @@ class Database:
         self.run(conn, self._sql["expire"], (now - keep,))
         _, count = self.run(conn, self._sql["claim"], (relay_id, now))
         return count == 1
+
+    def count_test(
+        self, conn: Any, sub: str, channel: str, *, now: int, window: int, limit: int
+    ) -> int | None:
+        """Count one test message of `sub` on `channel`, unless `limit` are in the window.
+
+        Rows older than `window` are removed first. Returns None when the call is
+        counted, else the seconds until the oldest counted call leaves the window.
+        """
+        lock = _TESTS_LOCK[self.dialect]
+        if lock is not None:
+            self.run(conn, lock)
+        self.run(conn, self._sql["tests_forget"], (now - window,))
+        rows, _ = self.run(conn, self._sql["tests_of"], (sub, channel))
+        if len(rows) >= limit:
+            return max(1, int(rows[0][0]) + window - now)
+        self.run(conn, self._sql["tests_add"], (sub, channel, now))
+        return None

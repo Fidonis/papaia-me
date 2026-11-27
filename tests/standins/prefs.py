@@ -1,7 +1,8 @@
 """A stand-in of the preference store `prefs` for the area's tests (D-02).
 
-It answers `GET` and `PUT /api/v1/preferences/me` and `GET /api/v1/channels`
-the way the service does and keeps records in memory. The person comes from
+It answers `GET` and `PUT /api/v1/preferences/me`, `GET /api/v1/channels` and
+`POST /api/v1/channels/mail/test` the way the service does and keeps records in
+memory; the test message is only recorded, never sent (`mail_tests`). The person comes from
 the token's `sub` only; the token must carry the audience `papaia-prefs`
 alone and an `azp` released for it. A write needs a strong `If-Match` and a
 stale one gives 412. Every change is checked with the store's own rules
@@ -27,6 +28,7 @@ from standins.idp import IdP
 
 ME = "/api/v1/preferences/me"
 CHANNELS = "/api/v1/channels"
+MAIL_TEST = "/api/v1/channels/mail/test"
 AUDIENCE = "papaia-prefs"
 
 
@@ -49,6 +51,10 @@ class StandInPrefs:
     fail_with: int | None = None
     # Channels the operator switched off (`PREFS_DISABLED_CHANNELS`).
     disabled: frozenset[str] = frozenset()
+    # Every test message asked for: (sub, azp, body, correlation id).
+    mail_tests: list[tuple[str, str, bytes, str]] = field(default_factory=list)
+    # The answer to a test message: status and, for a refusal, the envelope.
+    mail_test_answer: tuple[int, dict[str, Any] | None] = (202, None)
 
     def record(self, sub: str) -> dict[str, Any]:
         if sub not in self.records:
@@ -151,5 +157,19 @@ class StandInPrefs:
                 "effective_channel": model.effective_channel(self.record(who[0]), self.disabled),
             }
             return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+        @app.post(MAIL_TEST)
+        async def mail_test(request: Request) -> Response:
+            if self.fail_with is not None:
+                return JSONResponse({"class": "internal"}, self.fail_with)
+            who = self._principal(request)
+            if who is None:
+                return JSONResponse({"class": "unauthenticated"}, 401)
+            cid = request.headers.get("x-papaia-correlation-id", "")
+            self.mail_tests.append((*who, await request.body(), cid))
+            status, envelope = self.mail_test_answer
+            if envelope is None:
+                return JSONResponse({"channel": "mail", "status": "sent"}, status)
+            return JSONResponse({**envelope, "correlation_id": cid}, status)
 
         return app

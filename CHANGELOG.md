@@ -72,6 +72,12 @@ path from one.
   of a person's preferences through `/api/v1/preferences/{sub}`. The operator
   can switch channels off for the installation (`PREFS_DISABLED_CHANNELS`);
   `GET /api/v1/channels` reports their state, and the page greys them out.
+  "Testnachricht senden" on the page "Benachrichtigungen" sends a test
+  message per available channel: `prefs` mails the verified address of the
+  person's token through the platform's mail relay
+  (`POST /api/v1/channels/mail/test`, `PREFS_SMTP_HOST` and related settings),
+  the assistant posts into the chat; at most 3 per person and channel in 10
+  minutes, kept in `prefs-db`.
   `prefs` creates and upgrades the schema of `prefs-db` with numbered
   migrations at start; a failing step changes nothing, a database of a newer
   release is refused.

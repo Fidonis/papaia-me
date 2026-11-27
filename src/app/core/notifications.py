@@ -42,6 +42,7 @@ AUDIENCE = "papaia-prefs"
 CATALOG_ID = "prefs"
 PATH = "/api/v1/preferences/me"
 CHANNELS_PATH = "/api/v1/channels"
+MAIL_TEST_PATH = "/api/v1/channels/mail/test"
 # Contract code of `prefs` for a write that chooses a switched-off channel.
 CHANNEL_DISABLED = "channel_disabled"
 # The key of this page in the session's flash and undo entries.
@@ -373,24 +374,34 @@ class PrefsClient:
             return Preferences("unreachable")
         return Preferences("ok", values, etag)
 
-    async def disabled(self, session: Session) -> frozenset[str]:
-        """Channels the operator switched off; none when `prefs` cannot tell.
-
-        Without an answer every option stays open: `prefs` refuses a switched-off
-        channel on save anyway."""
+    async def channel_states(self, session: Session) -> frozenset[str] | None:
+        """Channels the operator switched off; None when `prefs` cannot tell."""
         try:
             status, raw, _ = await self._send(
                 session, "GET", correlation_id=new_correlation_id(), path=CHANNELS_PATH
             )
         except ConnectionError:
-            return frozenset()
+            return None
         if status != 200:  # noqa: PLR2004
-            return frozenset()
+            return None
         try:
-            states = disabled_channels(json.loads(raw))
+            return disabled_channels(json.loads(raw))
         except (UnicodeDecodeError, ValueError, RecursionError):
-            states = None
-        return states or frozenset()
+            return None
+
+    async def disabled(self, session: Session) -> frozenset[str]:
+        """Channels the operator switched off; none when `prefs` cannot tell.
+
+        Without an answer every option stays open: `prefs` refuses a switched-off
+        channel on save anyway."""
+        return await self.channel_states(session) or frozenset()
+
+    async def mail_test(self, session: Session, correlation_id: str) -> tuple[int, bytes]:
+        """`POST /api/v1/channels/mail/test` with the person's token and no body (ME-07-A8)."""
+        status, raw, _ = await self._send(
+            session, "POST", correlation_id=correlation_id, path=MAIL_TEST_PATH
+        )
+        return status, raw
 
     async def write(self, session: Session, values: dict[str, Any], etag: str) -> WriteResult:
         """`PUT /api/v1/preferences/me` with the five fields and `If-Match`."""

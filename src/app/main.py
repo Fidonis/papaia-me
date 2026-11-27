@@ -23,6 +23,7 @@ from app.auth.session import COOKIE, PendingSeal, SessionStore, expire_cookie
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, audit_tls, module_tls
 from app.core.activity import AuditReader
+from app.core.channel_test import ASSIST_MODULE, ChannelTester
 from app.core.connection_registry import RegistryClient
 from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
@@ -281,6 +282,16 @@ def _lifespan(
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
             app.state.prefs = PrefsClient(settings, keeper, audit, transport)
+            # "Testnachricht senden" (ME-07-A8): mail through prefs, the chat window
+            # through the assistant at the catalog entry assist.me; the area sends nothing.
+            app.state.channel_tests = ChannelTester(
+                settings,
+                keeper,
+                audit,
+                catalog=_catalog_of(app),
+                prefs=app.state.prefs,
+                chat_http=module_http.client(ASSIST_MODULE),
+            )
             # Language, appearance and time zone in `prefs` (MF-13), same audience.
             app.state.platform_prefs = PlatformPrefsClient(settings, prefs_http, keeper)
             try:

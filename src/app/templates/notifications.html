@@ -139,4 +139,24 @@
     </div>
   </fieldset>
 </form>
+
+{% if test_channels %}
+{# "Testnachricht senden" (ME-07-A8): one plain form per available channel, below the
+   settings form; works without script. The receipt or the error stands at its channel. #}
+<section aria-labelledby="channel-test-heading">
+  <h2 id="channel-test-heading">{{ _("Test message") }}</h2>
+  {% for value, label in test_channels %}
+  <div class="pk-field" data-test-channel="{{ value }}">
+    <form method="post" action="{{ keep("/notifications/test") }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="channel" value="{{ value }}">
+      <button class="pk-btn" data-pk-variant="secondary">{{ label }}</button>
+    </form>
+    {% if test_channel == value and test_notice %}
+    {% with n = test_notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
 {% endblock %}

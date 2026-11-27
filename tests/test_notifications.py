@@ -11,11 +11,16 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import json
 import time
 from typing import Any
 
 import pytest
+from bs4 import BeautifulSoup
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
+from test_contract_v2 import catalog_doc, me_entry
 from value_checks import assert_values_absent
 
 from app.core import notifications, states
@@ -99,6 +104,7 @@ def test_the_page_shows_one_group_with_the_five_fields(client: TestClient, world
         - page.count('action="/_kit/')
         - page.count('action="/auth/')
         - page.count('action="/language"')
+        - page.count('action="/notifications/test"')
         == 1
     ), "one group, one save"
     # The stored defaults: preferred mail, fallback the other channel, 10 minutes,
@@ -578,3 +584,323 @@ def test_without_channel_states_every_option_stays_open(client: TestClient, worl
     world.prefs.fail_with = 503
     page = html.unescape(client.get(PAGE).text)
     assert OFF_TEXT not in page
+
+
+# -- ME-07-A8: "Testnachricht senden" per available channel ------------------------------
+
+TEST_PAGE = "/notifications/test"
+CHAT_PATH = "/api/v1/channels/chat_window/test"
+ASSIST_AUDIENCE = "assist-api"
+RECEIPT = "Testnachricht gesendet. Sie sollte innerhalb einer Minute ankommen."
+MAIL_DOWN = "Die Testnachricht konnte nicht gesendet werden, weil der Mail-Ausgang nicht antwortet."
+CHAT_DOWN = "Die Testnachricht konnte nicht gesendet werden, weil Assistant nicht antwortet."
+NOTHING_SENT = "Es wurde nichts gesendet."
+TODO = "Versuchen Sie es später erneut oder wählen Sie einen anderen Vorzugskanal."
+LIMIT = "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
+
+
+class ChatTest:
+    """The assistant's route for a test message in the chat (stand-in, F-ASS-15)."""
+
+    def __init__(self, world: World) -> None:
+        self.world = world
+        # (sub, aud, azp, correlation id) of every call.
+        self.calls: list[tuple[str, Any, str, str]] = []
+        self.status = 202
+
+    def app(self) -> FastAPI:
+        app = FastAPI()
+
+        @app.post(CHAT_PATH)
+        async def send(request: Request) -> Response:
+            raw = request.headers.get("authorization", "").removeprefix("Bearer ")
+            claims = self.world.idp.decode(raw, ASSIST_AUDIENCE)
+            cid = request.headers.get("x-papaia-correlation-id", "")
+            self.calls.append((claims["sub"], claims["aud"], claims["azp"], cid))
+            if self.status == 429:  # noqa: PLR2004
+                body = {"class": "rate_limited", "code": "ASSIST-TEST-RATE-LIMITED"}
+                return JSONResponse({**body, "retry_after": 420}, 429)
+            return JSONResponse({"status": "queued"}, self.status)
+
+        return app
+
+
+def with_assistant(world: World, *, state: str = "running") -> ChatTest:
+    """The catalog entry `assist.me` and the assistant's chat route behind it."""
+    chat = ChatTest(world)
+    world.net.add("assist-chat", chat.app())
+    entry = me_entry(
+        "assist.me",
+        "http://assist-chat:8080/api/v1/me/personal-settings",
+        ASSIST_AUDIENCE,
+        state=state,
+    )
+    (world.config_dir / "platform").mkdir(exist_ok=True)
+    (world.config_dir / "platform" / "services.json").write_text(
+        json.dumps(catalog_doc(entry)), "utf-8"
+    )
+    return chat
+
+
+def buttons_of(page: str) -> dict[str, str]:
+    """channel -> label of each "Testnachricht senden" button of the page."""
+    doc = BeautifulSoup(page, "html.parser")
+    out: dict[str, str] = {}
+    for form_tag in doc.select(f'form[action="{TEST_PAGE}"]'):
+        channel = form_tag.select_one('input[name="channel"]')
+        button = form_tag.select_one("button")
+        assert channel is not None and button is not None
+        assert form_tag.select_one('input[name="csrf_token"]') is not None
+        assert str(form_tag.get("method")) == "post"
+        out[str(channel["value"])] = button.get_text(" ", strip=True)
+    return out
+
+
+def at_channel(page: str, channel: str) -> str:
+    """The text shown at the channel's test button."""
+    doc = BeautifulSoup(page, "html.parser")
+    block = doc.select_one(f'[data-test-channel="{channel}"]')
+    assert block is not None, channel
+    return " ".join(block.get_text(" ", strip=True).split())
+
+
+def send_test(client: TestClient, channel: str) -> Any:
+    return client.post(
+        TEST_PAGE,
+        data={"csrf_token": hidden(client.get(PAGE).text, "csrf_token"), "channel": channel},
+    )
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_the_mail_button_shows_only_when_the_channel_is_enabled(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get(PAGE).text
+    # No catalog entry `assist.me`: only mail.
+    assert buttons_of(page) == {"mail": "Testnachricht über E-Mail senden"}
+    # Below the form.
+    assert page.index('action="/notifications"') < page.index(f'action="{TEST_PAGE}"')
+    world.prefs.disabled = frozenset({"mail"})
+    assert buttons_of(client.get(PAGE).text) == {}
+    # Without the channel states nothing is offered.
+    world.prefs.disabled = frozenset()
+    world.prefs.fail_with = 503
+    assert buttons_of(client.get(PAGE).text) == {}
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_the_chat_button_shows_only_with_the_assistant_and_the_channel_on(
+    client: TestClient, world: World
+) -> None:
+    with_assistant(world)
+    sign_in(client, world.idp, "anna")
+    assert buttons_of(client.get(PAGE).text) == {
+        "mail": "Testnachricht über E-Mail senden",
+        "chat_window": "Testnachricht über Gespräch mit Assistant senden",
+    }
+    world.prefs.disabled = frozenset({"chat_window"})
+    assert set(buttons_of(client.get(PAGE).text)) == {"mail"}
+
+
+def test_a8_a_stopped_assistant_offers_no_chat_button(client: TestClient, world: World) -> None:
+    with_assistant(world, state="stopped")
+    sign_in(client, world.idp, "anna")
+    assert set(buttons_of(client.get(PAGE).text)) == {"mail"}
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_the_mail_test_goes_through_prefs_with_the_persons_token(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    r = send_test(client, "mail")
+    assert r.status_code == 303
+    assert r.headers["location"] == PAGE
+    assert len(world.prefs.mail_tests) == 1
+    sub, azp, body, cid = world.prefs.mail_tests[0]
+    # The person's own token of the audience papaia-prefs; no address, no text is sent.
+    assert (sub, azp, body) == (ANNA, "papaia-me", b"")
+    assert cid
+    page = html.unescape(client.get(PAGE).text)
+    assert RECEIPT in at_channel(page, "mail")
+    assert 'role="status"' in page[page.index('data-test-channel="mail"') :]
+    # Shown once only.
+    assert RECEIPT not in html.unescape(client.get(PAGE).text)
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_the_chat_test_calls_the_assistant_never_prefs(client: TestClient, world: World) -> None:
+    chat = with_assistant(world)
+    sign_in(client, world.idp, "anna")
+    exchanges = len(world.idp.exchanges)
+    r = send_test(client, "chat_window")
+    assert r.status_code == 303
+    assert world.prefs.mail_tests == []
+    assert len(chat.calls) == 1
+    sub, aud, azp, cid = chat.calls[0]
+    # A module token of the token keeper for the audience of `assist.me`, for Anna.
+    assert (sub, aud, azp) == (ANNA, ASSIST_AUDIENCE, "papaia-me")
+    assert cid
+    assert any(e["audience"] == ASSIST_AUDIENCE for e in world.idp.exchanges[exchanges:])
+    page = html.unescape(client.get(PAGE).text)
+    assert RECEIPT in at_channel(page, "chat_window")
+    assert RECEIPT not in at_channel(page, "mail")
+
+
+def test_a8_a_post_without_the_form_token_sends_nothing(client: TestClient, world: World) -> None:
+    chat = with_assistant(world)
+    sign_in(client, world.idp, "anna")
+    for channel in ("mail", "chat_window"):
+        r = client.post(TEST_PAGE, data={"csrf_token": "forged", "channel": channel})
+        assert r.status_code == 403
+        r = client.post(TEST_PAGE, data={"channel": channel})
+        assert r.status_code == 403
+    assert world.prefs.mail_tests == [] and chat.calls == []
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"channel": "webhook"},
+        {"channel": ""},
+        {"channel": ["mail", "mail"]},
+        {"channel": "mail", "to": "ben@example.org"},
+    ],
+    ids=["unknown-channel", "empty", "twice", "extra-field"],
+)
+def test_a8_only_a_known_channel_and_nothing_else_is_taken(
+    client: TestClient, world: World, data: dict[str, Any]
+) -> None:
+    sign_in(client, world.idp, "anna")
+    r = client.post(
+        TEST_PAGE, data={"csrf_token": hidden(client.get(PAGE).text, "csrf_token"), **data}
+    )
+    assert r.status_code == 400
+    assert world.prefs.mail_tests == []
+
+
+def test_a8_a_channel_that_is_not_offered_is_not_called(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    # No catalog entry `assist.me`, and mail switched off: nothing to call.
+    world.prefs.disabled = frozenset({"mail"})
+    for channel in ("chat_window", "mail"):
+        r = send_test(client, channel)
+        assert r.status_code == 409
+    assert world.prefs.mail_tests == []
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_the_limit_is_shown_at_the_channel(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.prefs.mail_test_answer = (
+        429,
+        {"class": "rate_limited", "code": "PK-RATE-001", "status": 429, "retry_after": 540},
+    )
+    r = send_test(client, "mail")
+    assert r.status_code == 429
+    text = at_channel(html.unescape(r.text), "mail")
+    assert LIMIT in text
+    assert "Es wurde nichts ausgeführt." in text
+    assert "Versuchen Sie es in 9 Minuten erneut." in text
+    assert world.prefs.mail_tests[-1][3] in text
+
+
+@pytest.mark.concept("ME-07-A8")
+@pytest.mark.parametrize("status", [502, 503, 500])
+def test_a8_a_relay_that_does_not_answer_is_shown_at_the_mail_channel(
+    client: TestClient, world: World, status: int
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.prefs.mail_test_answer = (
+        status,
+        {"class": "upstream_unavailable", "code": "PK-UPSTREAM-001", "status": status},
+    )
+    r = send_test(client, "mail")
+    assert r.status_code == 502
+    text = at_channel(html.unescape(r.text), "mail")
+    assert f"{MAIL_DOWN} {NOTHING_SENT}" in text
+    assert TODO in text
+    assert world.prefs.mail_tests[-1][3] in text
+    assert RECEIPT not in html.unescape(r.text)
+
+
+def test_a8_prefs_down_is_shown_at_the_mail_channel(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get(PAGE).text
+    world.net.down.add("prefs")
+    r = client.post(TEST_PAGE, data={"csrf_token": hidden(page, "csrf_token"), "channel": "mail"})
+    assert r.status_code == 502
+    assert MAIL_DOWN in html.unescape(r.text)
+
+
+def test_a8_an_address_that_is_not_verified_is_named_at_the_mail_channel(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    world.prefs.mail_test_answer = (
+        409,
+        {"class": "conflict", "code": "PK-CONFLICT-001", "contract_code": "email_not_verified"},
+    )
+    r = send_test(client, "mail")
+    assert r.status_code == 409
+    text = at_channel(html.unescape(r.text), "mail")
+    assert "keine bestätigte Mail-Adresse" in text
+    assert NOTHING_SENT in text
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_an_assistant_that_does_not_answer_is_shown_at_the_chat_channel(
+    client: TestClient, world: World
+) -> None:
+    chat = with_assistant(world)
+    sign_in(client, world.idp, "anna")
+    page = client.get(PAGE).text
+    world.net.down.add("assist-chat")
+    r = client.post(
+        TEST_PAGE, data={"csrf_token": hidden(page, "csrf_token"), "channel": "chat_window"}
+    )
+    assert r.status_code == 502
+    text = at_channel(html.unescape(r.text), "chat_window")
+    assert f"{CHAT_DOWN} {NOTHING_SENT}" in text and TODO in text
+    assert MAIL_DOWN not in html.unescape(r.text)
+    world.net.down.discard("assist-chat")
+    chat.status = 429
+    r = send_test(client, "chat_window")
+    assert r.status_code == 429
+    assert "Versuchen Sie es in 7 Minuten erneut." in at_channel(
+        html.unescape(r.text), "chat_window"
+    )
+
+
+def test_a8_the_page_reads_in_english(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    client.post("/_kit/language", data={"pk_csrf": csrf(client), "language": "en"})
+    assert buttons_of(client.get(PAGE).text) == {"mail": "Send a test message by Email"}
+    send_test(client, "mail")
+    assert "Test message sent. It should arrive within a minute." in html.unescape(
+        client.get(PAGE).text
+    )
+
+
+@pytest.mark.concept("ME-07-A8")
+def test_a8_each_button_use_leaves_one_audit_row_without_content(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    chat = with_assistant(world)
+    sign_in(client, world.idp, "anna")
+    caplog.clear()
+    with caplog.at_level("INFO", logger="papaia.audit"):
+        send_test(client, "mail")
+        chat.status = 429
+        send_test(client, "chat_window")
+    rows = [r for r in audit_rows(caplog) if r.get("operation") == "channel.test"]
+    assert [(r["catalog_id"], r["object_ref"], r["result"], r.get("error_code")) for r in rows] == [
+        ("prefs", {"type": "channel", "id": "mail"}, "allowed", None),
+        ("assist.me", {"type": "channel", "id": "chat_window"}, "denied", "rate_limited"),
+    ]
+    for row in rows:
+        assert (row["sub"], row["role"], row["effect"]) == (ANNA, "caller", "send")
+        assert "detail" not in row
+    assert rows[0]["correlation_id"] == world.prefs.mail_tests[-1][3]
+    assert rows[1]["correlation_id"] == chat.calls[-1][3]

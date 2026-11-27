@@ -228,6 +228,11 @@ exempt:
     path: /help/welcome
     reason: Shows the welcome again (MF-07); nothing is written.
   - method: POST
+    path: /notifications/test
+    reason: >-
+      Asks prefs or Assistant to send a test message to the person's own channel (ME-07-A8);
+      stores nothing, nothing to undo; the receipt is the confirmation (MF-10).
+  - method: POST
     path: /auth/logout
     reason: Ends the own session; no content is written.
   - method: POST

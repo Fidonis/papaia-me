@@ -118,6 +118,28 @@ _RELAY = {
     ),
 }
 
+# Migration 4: the test messages of the last 10 minutes per person and channel
+# (ME-07-A8). The limit of 3 is counted here, not in memory, so a restart does not
+# reset it; rows older than the window are removed on each call (prefs.store).
+_CHANNEL_TESTS = {
+    "sqlite": (
+        "CREATE TABLE IF NOT EXISTS channel_tests ("
+        " sub TEXT NOT NULL CHECK (length(sub) BETWEEN 1 AND 255),"
+        " channel TEXT NOT NULL CHECK (length(channel) BETWEEN 1 AND 32),"
+        " asked_at INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS channel_tests_person ON channel_tests (sub, channel)",
+        "CREATE INDEX IF NOT EXISTS channel_tests_asked ON channel_tests (asked_at)",
+    ),
+    "postgres": (
+        "CREATE TABLE IF NOT EXISTS channel_tests ("
+        " sub varchar(255) NOT NULL,"
+        " channel varchar(32) NOT NULL,"
+        " asked_at bigint NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS channel_tests_person ON channel_tests (sub, channel)",
+        "CREATE INDEX IF NOT EXISTS channel_tests_asked ON channel_tests (asked_at)",
+    ),
+}
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
@@ -133,6 +155,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=3,
         name="audit rows of me-web",
         statements={"sqlite": _RELAY["sqlite"], "postgres": _RELAY["postgres"]},
+    ),
+    Migration(
+        version=4,
+        name="test messages per person and channel",
+        statements={"sqlite": _CHANNEL_TESTS["sqlite"], "postgres": _CHANNEL_TESTS["postgres"]},
     ),
 )
 

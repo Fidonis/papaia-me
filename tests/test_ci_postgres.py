@@ -87,7 +87,11 @@ def test_tests_get_the_service_address_and_must_not_skip() -> None:
     assert env["PREFS_TEST_POSTGRES_PASSWORD"] == password
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     target = makefile.split("\ntest-postgres:", 1)[1].split("\n\n", 1)[0]
-    for name in ("tests/test_prefs.py", "tests/test_prefs_migrations.py"):
+    for name in (
+        "tests/test_prefs.py",
+        "tests/test_prefs_migrations.py",
+        "tests/test_prefs_channel_test.py",
+    ):
         assert name in target
     assert "scripts/check_junit_skips.py" in target
 

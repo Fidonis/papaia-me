@@ -1449,3 +1449,36 @@ msgstr "%(module)s nutzt das Zugangskonto „%(account)s“"
 
 msgid "No module uses your linked accounts."
 msgstr "Kein Modul nutzt Ihre Zugangskonten."
+
+msgid "Test message"
+msgstr "Testnachricht"
+
+msgid "Send a test message by %(channel)s"
+msgstr "Testnachricht über %(channel)s senden"
+
+msgid "Test message sent. It should arrive within a minute."
+msgstr "Testnachricht gesendet. Sie sollte innerhalb einer Minute ankommen."
+
+msgid "Nothing was sent."
+msgstr "Es wurde nichts gesendet."
+
+msgid "Try again later or choose another preferred channel."
+msgstr "Versuchen Sie es später erneut oder wählen Sie einen anderen Vorzugskanal."
+
+msgid "The test message could not be sent because the mail exit does not answer."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil der Mail-Ausgang nicht antwortet."
+
+msgid "The test message could not be sent because Assistant does not answer."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil Assistant nicht antwortet."
+
+msgid "The test message could not be sent because your account has no confirmed email address."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil für Ihr Konto keine bestätigte Mail-Adresse hinterlegt ist."
+
+msgid "Confirm your email address in your account or choose another preferred channel."
+msgstr "Bestätigen Sie Ihre Mail-Adresse in Ihrem Konto oder wählen Sie einen anderen Vorzugskanal."
+
+msgid "The test message could not be sent because this channel is not available to you."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil dieser Kanal für Sie nicht verfügbar ist."
+
+msgid "Choose another preferred channel."
+msgstr "Wählen Sie einen anderen Vorzugskanal."

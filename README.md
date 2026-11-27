@@ -345,6 +345,40 @@ the start. Only the operator changes it; no route of `prefs` does.
   a hint at the top names the effective channel.
 - Recorded answers for readers in other modules are in
   `tests/recorded/channels/`; `tests/test_prefs_channels.py` replays them.
+
+#### Test message by mail
+
+`POST /api/v1/channels/mail/test` sends the person a test mail (page
+"Benachrichtigungen", "Testnachricht senden"). `prefs` sends it through the
+platform's mail relay only (`PREFS_SMTP_HOST`, `PREFS_SMTP_PORT`, default
+`587`; plain SMTP inside the stack network, no login, no credential in
+`prefs`) and never to a recipient's mail server directly.
+
+- Only a person's token of the audience `papaia-prefs`; a service account is
+  refused like on `/me`. The body is empty (an empty object is accepted); any
+  field gives `422`. The recipient is the `email` claim of the token, and only
+  when `email_verified` is `true`; otherwise `409` (`conflict`, contract code
+  `email_not_verified`) and nothing is sent. The address never comes from the
+  request.
+- The mail is plain text in the person's language (`locale`, else
+  `PREFS_LANG`): sender name `PREFS_INSTALLATION_NAME` (at most 60
+  characters), envelope sender `PREFS_MAIL_FROM`, subject "Testnachricht von
+  <Name der Installation>", first line "Dies ist eine Testnachricht von <Name
+  der Installation>.", and the footer of the kit's notification mail with the
+  reason sentence and the link `PREFS_NOTIFICATIONS_URL`. Quiet hours do not
+  apply.
+- At most 3 calls per person and channel within 10 minutes, counted in
+  `prefs-db` before anything else, so a restart does not reset the count and a
+  refused or failed call counts too. The fourth answers `429` with
+  `Retry-After` and sends nothing.
+- Without `PREFS_SMTP_HOST`: `503` and nothing is sent. With mail switched off
+  (`PREFS_DISABLED_CHANNELS`): `409`, contract code `channel_disabled`. A
+  relay that refuses, is not there or does not answer within 10 s: `502`,
+  nothing retried. A mail the relay accepted is sent: `202`.
+- Every call leaves one `papaia.audit/1` row `channel.test` (effect `send`,
+  `object_ref` channel `mail`) with the correlation id and the outcome
+  (`error_code` `refused`, `rate_limited`, `unavailable` or `failed`; none when
+  sent), never the address, the subject or the text.
 - Every write attempt leaves one `papaia.audit/1` row with the correlation id,
   `sub` and the names of the changed fields, never their values. The rows go
   through the outbox in `prefs-db` to `papaia-audit` over mutual TLS
@@ -467,7 +501,21 @@ called) and keeps no copy.
 - Every write leaves one `papaia.audit/1` row `me.write` with
   `catalog_id: prefs` and the correlation id sent to `prefs`, never a value.
 - While `prefs` does not answer, the page shows the stopped state and saving is
-  closed. Delivery and the test message are not part of this page.
+  closed. Delivery is not part of this page.
+- Below the form, "Testnachricht über <Kanal> senden" for each available
+  channel: mail when `GET /api/v1/channels` reports it enabled, the chat window
+  when it is enabled and the platform catalog has a running entry `assist.me`.
+  Each button is a plain form post with the form token. The area sends
+  nothing itself: mail goes to `POST /api/v1/channels/mail/test` of `prefs`
+  with the person's token, the chat window to `POST
+  /api/v1/channels/chat_window/test` of the assistant at the service and port
+  of `assist.me`, with a token of that entry's audience from the token
+  exchange. The receipt "Testnachricht gesendet. Sie sollte innerhalb einer
+  Minute ankommen." (`role="status"`), the limit text (`429`) or the error
+  ("… weil der Mail-Ausgang nicht antwortet." or "… weil Assistant nicht
+  antwortet.", with the correlation id) stands at that channel. Each use
+  leaves one `papaia.audit/1` row `channel.test` with the channel and the
+  outcome, never content.
 
 ## Installation, upgrade and backup
 

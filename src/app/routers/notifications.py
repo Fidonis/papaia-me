@@ -8,8 +8,11 @@ was built from, a conflict (412) shows the current values, and "Rückgängig"
 writes the previous values back within the kit's window (MF-21). A channel
 the operator switched off is shown greyed out and cannot be chosen; when the
 stored preferred channel is off, a hint at the top names the channel messages
-take instead (ME-07-A7). Delivery and the test message are not part of this
-page.
+take instead (ME-07-A7). Below the form, one button per available channel
+asks the owner of the channel for a test message (ME-07-A8, `POST
+/notifications/test`): mail through `prefs`, the chat window through the
+assistant. The receipt or the error is shown at that channel. Delivery itself
+is not part of this page.
 """
 
 from __future__ import annotations
@@ -26,6 +29,8 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core import notifications as prefs
 from app.core import states
+from app.core.channel_test import CHANNELS as TEST_CHANNELS
+from app.core.channel_test import ChannelTester, Outcome
 from app.core.modules import WriteResult
 from app.core.states import Notice
 from app.forms import error_text
@@ -42,6 +47,10 @@ from prefs import model
 
 log = logging.getLogger(__name__)
 PAGE = "/notifications"
+TEST_PAGE = "/notifications/test"
+# The flash entry of a sent test message (shown once, at its channel).
+TEST_KEY = "prefs/channel-test"
+TEST_STATUS = {"rate_limited": 429, "down": 502, "no_address": 409, "refused": 409}
 WRITE_STATUS = {"unreachable": 503, "rate_limited": 429, "invalid": 422}
 
 router = APIRouter()
@@ -50,6 +59,18 @@ router = APIRouter()
 def _client(request: Request) -> prefs.PrefsClient:
     client: prefs.PrefsClient = request.app.state.prefs
     return client
+
+
+def _tester(request: Request) -> ChannelTester:
+    tester: ChannelTester = request.app.state.channel_tests
+    return tester
+
+
+class _Ask:
+    """Marker: the page reads the channel states from `prefs` itself."""
+
+
+ASK = _Ask()
 
 
 def _form(raw: Any) -> dict[str, list[str]]:
@@ -109,7 +130,8 @@ async def _page(
     form_etag: str | None = None,
     notice: Notice | None = None,
     outcome: dict[str, Any] | None = None,
-    disabled: frozenset[str] | None = None,
+    channel_states: frozenset[str] | None | _Ask = ASK,
+    test: tuple[str, Notice] | None = None,
 ) -> Response:
     lang = lang_of(request, session)
     _ = translator(request)
@@ -120,10 +142,15 @@ async def _page(
         state_notice = states.stopped(lang, _store_name(_), writing=False)
     texts = _errors(errors or {}, _)
     channel_titles = {"chat_window": _("Conversation with Assistant"), "mail": _("Email")}
-    if loaded.state != "ok":
-        disabled = frozenset()
-    elif disabled is None:
-        disabled = await _client(request).disabled(session)
+    known: frozenset[str] | None = None
+    if loaded.state == "ok":
+        if isinstance(channel_states, _Ask):
+            known = await _client(request).channel_states(session)
+        else:
+            known = channel_states
+    # Without the states every option stays open: prefs refuses a switched-off channel.
+    disabled = known or frozenset()
+    offered = _tester(request).offered(known)
     order = []
     if shown is not None:
         for channel in (shown.get("preferred_channel"), shown.get("fallback_channel")):
@@ -159,6 +186,12 @@ async def _page(
         outcome=outcome,
         state_notice=state_notice,
         form_etag=form_etag or loaded.etag or "",
+        test_channels=[
+            (c, _("Send a test message by %(channel)s") % {"channel": channel_titles[c]})
+            for c in offered
+        ],
+        test_channel=test[0] if test else None,
+        test_notice=test[1] if test else None,
     )
 
 
@@ -185,8 +218,16 @@ async def notifications_page(request: Request) -> Response:
     if loaded.state == "forbidden":
         return not_found_page(request)
     flash = session.flash.pop(prefs.KEY, None)
+    sent = session.flash.pop(TEST_KEY, None)
+    test = None
+    if isinstance(sent, dict) and sent.get("channel") in TEST_CHANNELS:
+        test = (str(sent["channel"]), Notice("success", _test_texts(_)["sent"]))
     return await _page(
-        request, session, loaded, outcome=_outcome(session, flash, lang_of(request, session), _)
+        request,
+        session,
+        loaded,
+        outcome=_outcome(session, flash, lang_of(request, session), _),
+        test=test,
     )
 
 
@@ -236,7 +277,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
             values=typed,
             form_etag=etag,
             notice=Notice("info", _("Order changed, not saved yet.")),
-            disabled=disabled,
+            channel_states=disabled,
         )
     if action == "undo":
         previous = session.undo.get(prefs.KEY)
@@ -247,7 +288,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
                 loaded,
                 status_code=409,
                 notice=Notice("info", _("There is nothing to undo.")),
-                disabled=disabled,
+                channel_states=disabled,
             )
         if not states.within_window(previous[1]):
             # MF-21: past the window the server writes nothing, whatever the page shows.
@@ -258,7 +299,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
                 loaded,
                 status_code=409,
                 notice=states.undo_expired(lang, _),
-                disabled=disabled,
+                channel_states=disabled,
             )
         values = dict(previous[0])
         typed = dict(loaded.values)
@@ -277,7 +318,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
                 values=typed,
                 errors=errors,
                 form_etag=etag,
-                disabled=disabled,
+                channel_states=disabled,
             )
     else:
         return error_page(request, 400, _("Error"), _("The request failed."))
@@ -332,4 +373,97 @@ async def _refused(
         values=typed,
         form_etag=etag,
         notice=notice,
+    )
+
+
+# -- "Testnachricht senden" (ME-07-A8) ----------------------------------------------------
+
+TEST_NAMES = frozenset({"csrf_token", "channel"})
+
+
+def _test_texts(_: Callable[[str], str]) -> dict[str, str]:
+    return {
+        "sent": _("Test message sent. It should arrive within a minute."),
+        "nothing_sent": _("Nothing was sent."),
+        "todo": _("Try again later or choose another preferred channel."),
+        "mail_down": _("The test message could not be sent because the mail exit does not answer."),
+        "chat_down": _("The test message could not be sent because Assistant does not answer."),
+        "no_address": _(
+            "The test message could not be sent because your account has no confirmed email "
+            "address."
+        ),
+        "no_address_todo": _(
+            "Confirm your email address in your account or choose another preferred channel."
+        ),
+        "refused": _(
+            "The test message could not be sent because this channel is not available to you."
+        ),
+        "refused_todo": _("Choose another preferred channel."),
+    }
+
+
+def _test_notice(channel: str, outcome: Outcome, lang: str, _: Callable[[str], str]) -> Notice:
+    """The message at the channel (MF-09): receipt, limit, or what failed and what to do."""
+    texts = _test_texts(_)
+    cid = outcome.correlation_id
+    if outcome.status == "sent":
+        return Notice("success", texts["sent"])
+    if outcome.status == "rate_limited":
+        limited = WriteResult("rate_limited", correlation_id=cid, retry_after=outcome.retry_after)
+        return states.for_write(limited, lang, "", _) or Notice("warning", texts["nothing_sent"])
+    if outcome.status == "no_address":
+        return Notice(
+            "error", texts["no_address"], texts["nothing_sent"], texts["no_address_todo"], cid
+        )
+    if outcome.status == "refused":
+        return Notice("error", texts["refused"], texts["nothing_sent"], texts["refused_todo"], cid)
+    down = texts["mail_down"] if channel == "mail" else texts["chat_down"]
+    return Notice("error", down, texts["nothing_sent"], texts["todo"], cid)
+
+
+@router.post(TEST_PAGE)
+async def notifications_test(request: Request) -> Response:
+    session = require_session(request)
+    _ = translator(request)
+    lang = lang_of(request, session)
+    form = _form(await request.form())
+    if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
+        return error_page(
+            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
+        )
+    channel = (form.get("channel") or [""])[-1]
+    if (
+        set(form) != TEST_NAMES
+        or any(len(values) != 1 for values in form.values())
+        or channel not in TEST_CHANNELS
+    ):
+        return error_page(request, 400, _("Error"), _("The request failed."))
+    client = _client(request)
+    loaded = await client.read(session)
+    if loaded.state == "forbidden":
+        return not_found_page(request)
+    known = await client.channel_states(session) if loaded.state == "ok" else None
+    tester = _tester(request)
+    if channel not in tester.offered(known):
+        # Not offered (switched off, no assistant, or prefs cannot tell): nothing is called.
+        refused = tester.refuse(session, channel, down=known is None)
+        return await _page(
+            request,
+            session,
+            loaded,
+            status_code=TEST_STATUS[refused.status],
+            notice=_test_notice(channel, refused, lang, _),
+            channel_states=known,
+        )
+    outcome = await tester.send(session, channel)
+    if outcome.status == "sent":
+        session.flash[TEST_KEY] = {"channel": channel}
+        return RedirectResponse(keep_from(request, PAGE), 303)
+    return await _page(
+        request,
+        session,
+        loaded,
+        status_code=TEST_STATUS.get(outcome.status, 502),
+        channel_states=known,
+        test=(channel, _test_notice(channel, outcome, lang, _)),
     )

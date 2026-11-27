@@ -54,6 +54,18 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   wählbar. Hatte eine Person ihn gewählt, bleibt ihre Wahl gespeichert. Die Seite zeigt ihr
   dann einen Hinweis und nennt den Kanal, über den Nachrichten jetzt kommen. Personen
   können die Einstellung nicht ändern.
+- **Testnachricht per Mail.** Die Schaltfläche „Testnachricht über E-Mail senden“ auf der
+  Seite „Benachrichtigungen“ braucht den Mail-Ausgang der Plattform: `PREFS_SMTP_HOST`
+  (Dienstname des Relais im Stack-Netz) und `PREFS_SMTP_PORT` (Vorgabe 587, einfaches
+  SMTP ohne Anmeldung). Mit Host sind auch nötig: `PREFS_MAIL_FROM` (Absenderadresse der
+  Absenderdomäne des Relais), `PREFS_INSTALLATION_NAME` (Name der Installation, höchstens
+  60 Zeichen) und `PREFS_NOTIFICATIONS_URL` (https-Verweis auf die Seite
+  „Benachrichtigungen“). Fehlt eine dieser Angaben oder ist sie ungültig, startet `prefs`
+  nicht und nennt die Variable. Ohne `PREFS_SMTP_HOST` antwortet die Testnachricht mit
+  „nicht verfügbar“, sonst läuft `prefs` normal. `prefs` muss das Relais im Netz erreichen;
+  es hält keine Zugangsdaten eines Mailservers. Je Person und Kanal gehen höchstens 3
+  Testnachrichten in 10 Minuten hinaus; die Zählung liegt in `prefs-db` (Tabelle
+  `channel_tests`, Einträge älter als 10 Minuten werden beim nächsten Aufruf gelöscht).
 
 ## Upgrade
 

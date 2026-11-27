@@ -103,6 +103,8 @@ jeder Schreibvorgang und jede Ablehnung.
 | `read_own` | das Lesen der eigenen Vorlieben wird abgelehnt (z. B. ungültiger Ausweis) | PLT-84-A3 |
 | `read_notifications` | ein Dienst für Benachrichtigungen liest Felder einer Person und wird abgelehnt | PLT-84-A3 |
 | `read_channels` | das Lesen der Kanalzustände (welche Kanäle die Verwaltung abgeschaltet hat) wird abgelehnt, z. B. für ein Dienstkonto ohne Leserecht oder bei unzulässigen Angaben | ME-07-A7 |
+| `channel.test` | die Person fordert auf der Seite „Benachrichtigungen“ eine Testnachricht an (Zeile von Mein Bereich und, für Mail, von `prefs`): Kanal und Ergebnis (gesendet, abgelehnt, Grenze erreicht, nicht verfügbar, fehlgeschlagen), nie Adresse, Betreff oder Text | ME-07-A8 |
+| `channel_test` | die Anfrage einer Testnachricht per Mail wird von der Prüfkette von `prefs` abgelehnt (z. B. ein Dienstkonto) | ME-07-A8 |
 <!-- ende abgleich -->
 
 Jede Berichtigung oder Löschung eines Gedächtniseintrags ergibt eine Zeile mit dem Vorgang
@@ -158,7 +160,12 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
 - **Betroffene Personen:** angemeldete Beschäftigte und andere Nutzende der Plattform.
 - **Rechtsgrundlage:** Vorschlag Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des
   Arbeitsmittels); vom Verantwortlichen zu prüfen und festzulegen.
-- **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Zeilen im Audit-Log nach der Frist
+- **Testnachricht (ME-07-A8):** Fordert die Person eine Testnachricht per Mail an, sendet
+  `prefs` eine reine Textmail an die bestätigte Adresse aus ihrem eigenen Ausweis über den
+  Mail-Ausgang der Plattform; die Adresse wird nicht gespeichert. Die Testnachricht im
+  Chatfenster legt Assistant an; Mein Bereich sendet selbst nichts.
+- **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Einträge zu angeforderten
+  Testnachrichten höchstens 10 Minuten. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
 - **Empfänger:** intern die Module der Plattform; extern niemand.
 - **Felder im Audit-Log von `me-web`:** Zeitpunkt, Vorgangskennung, schreibender Dienst,
@@ -174,7 +181,7 @@ Speicherort:
 <!-- abgleich: speicher -->
 | Ort | Inhalt | Kriterium |
 |---|---|---|
-| Volume `prefs-db` | Datenbank des Dienstes prefs: je Person ein Datensatz mit den Feldern unten und die noch nicht zugestellten Zeilen für das Audit-Log | PLT-84-A2 |
+| Volume `prefs-db` | Datenbank des Dienstes prefs: je Person ein Datensatz mit den Feldern unten, die noch nicht zugestellten Zeilen für das Audit-Log und je angeforderter Testnachricht Kennung der Person, Kanal und Zeitpunkt, höchstens 10 Minuten lang (Grenze von 3 je 10 Minuten) | PLT-84-A2, ME-07-A8 |
 <!-- ende abgleich -->
 
 Felder von `prefs` und wer sie außer der Person lesen darf:

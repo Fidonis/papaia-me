@@ -130,7 +130,7 @@ test: ## Unit, contract, rights and accessibility tests (stand-ins only, no stac
 test-postgres: ## prefs store and migration tests on PostgreSQL, no skip allowed (PREFS_TEST_POSTGRES=host:port, PREFS_TEST_POSTGRES_PASSWORD)
 	@test -n "$${PREFS_TEST_POSTGRES:-}" && test -n "$${PREFS_TEST_POSTGRES_PASSWORD:-}" || { echo "usage: PREFS_TEST_POSTGRES=<host:port> PREFS_TEST_POSTGRES_PASSWORD=<password> make test-postgres"; exit 2; }
 	@mkdir -p build
-	$(UV_RUN) pytest -p no:cacheprovider --junitxml=build/prefs-postgres.xml tests/test_prefs.py tests/test_prefs_migrations.py
+	$(UV_RUN) pytest -p no:cacheprovider --junitxml=build/prefs-postgres.xml tests/test_prefs.py tests/test_prefs_migrations.py tests/test_prefs_channel_test.py
 	$(UV_RUN) python scripts/check_junit_skips.py build/prefs-postgres.xml
 
 # The kit's browser tool comes from the vendored npm package in kit.lock

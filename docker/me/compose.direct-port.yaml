@@ -4,5 +4,7 @@
 #   docker compose -f docker/me/compose.yaml -f docker/me/compose.direct-port.yaml up
 services:
   me-web:
+    environment:
+      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:${ME_EXT_PORT:-8130}}
     ports:
       - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"

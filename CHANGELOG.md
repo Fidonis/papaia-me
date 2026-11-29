@@ -6,31 +6,7 @@ semantic versioning.
 
 ## [Unreleased]
 
-### Added
-
-- Community files: code owners, issue forms, pull request template,
-  dependabot, release-drafter and the milestone workflows that label issues
-  on merge into `releases/x.y.z` and close them when the release is
-  published. The contribution guide names the commit rules.
-- The image carries the own license and the third-party list, with the kit's
-  fonts and symbols and their licenses, under `/usr/share/licenses/papaia-me/`.
-- A nightly dependency scan of the default branch (`dependency-scan.yml`,
-  the pinned osv-scanner of the CI); a new finding fails the run.
-
-### Changed
-
-- **Connection registry `papaia-connect`.** The area finds the registry by
-  the catalog entry `connect` with the audience `papaia-connect` (scope
-  `aud-papaia-connect`), the names of the module in the naming register of
-  papaia-kit 0.1.0. The core profile `connect` mounts the client certificate
-  as `ME_CONNECT_CA_FILE`, `ME_CONNECT_CERT_FILE` and `ME_CONNECT_KEY_FILE`
-  (before `ME_CONNECTIONS_*`).
-- **Address of the area.** `docker/me/compose.yaml` no longer defaults
-  `ME_PUBLIC_URL` to `http://localhost:8130`: empty, the address is the
-  catalog entry `me`. Only the development overlay
-  `docker/me/compose.direct-port.yaml` sets the loopback address.
-
-## [0.1.0] - 2026-11-23
+## [0.1.0] - 2026-11-29
 
 The first release of papaia Me, the personal area of the Fidonis AI Plattform.
 It runs as the core profile `me` from the image
@@ -132,6 +108,27 @@ path from one.
   quotes, names the light/dark switch by the appearance it turns on
   ("Dunkler Modus"/"Heller Modus", also when the system setting is followed)
   and labels the mobile menu button "Menü"/"Menu" with its symbol.
+- Community files: code owners, issue forms, pull request template,
+  dependabot, release-drafter and the milestone workflows that label issues
+  on merge into `releases/x.y.z` and close them when the release is
+  published. The contribution guide names the commit rules.
+- The image carries the own license and the third-party list, with the kit's
+  fonts and symbols and their licenses, under `/usr/share/licenses/papaia-me/`.
+- A nightly dependency scan of the default branch (`dependency-scan.yml`,
+  the pinned osv-scanner of the CI); a new finding fails the run.
+
+### Changed
+
+- **Connection registry `papaia-connect`.** The area finds the registry by
+  the catalog entry `connect` with the audience `papaia-connect` (scope
+  `aud-papaia-connect`), the names of the module in the naming register of
+  papaia-kit 0.1.0. The core profile `connect` mounts the client certificate
+  as `ME_CONNECT_CA_FILE`, `ME_CONNECT_CERT_FILE` and `ME_CONNECT_KEY_FILE`
+  (before `ME_CONNECTIONS_*`).
+- **Address of the area.** `docker/me/compose.yaml` no longer defaults
+  `ME_PUBLIC_URL` to `http://localhost:8130`: empty, the address is the
+  catalog entry `me`. Only the development overlay
+  `docker/me/compose.direct-port.yaml` sets the loopback address.
 
 ### Security
 

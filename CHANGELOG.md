@@ -12,6 +12,8 @@ semantic versioning.
   dependabot, release-drafter and the milestone workflows that label issues
   on merge into `releases/x.y.z` and close them when the release is
   published. The contribution guide names the commit rules.
+- The image carries the own license and the third-party list, with the kit's
+  fonts and symbols and their licenses, under `/usr/share/licenses/papaia-me/`.
 
 ### Changed
 

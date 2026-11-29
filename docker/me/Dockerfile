@@ -64,6 +64,9 @@ COPY src/prefs /srv/prefs
 # The variables this image reads (MF-50 No. 4, ME-26-A1); the core compares its
 # compose file and .env.example with this file of the pinned image.
 COPY src/app/env-contract.json /app/env-contract.json
+# The own license and the third-party list: libraries, the kit's fonts and
+# symbols with their licenses (PLT-40-A3).
+COPY LICENSE THIRD_PARTY_LICENSES.md /usr/share/licenses/papaia-me/
 
 LABEL de.fidonis.platform-kit="0.1.0"
 

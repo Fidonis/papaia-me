@@ -14,6 +14,8 @@ semantic versioning.
   published. The contribution guide names the commit rules.
 - The image carries the own license and the third-party list, with the kit's
   fonts and symbols and their licenses, under `/usr/share/licenses/papaia-me/`.
+- A nightly dependency scan of the default branch (`dependency-scan.yml`,
+  the pinned osv-scanner of the CI); a new finding fails the run.
 
 ### Changed
 

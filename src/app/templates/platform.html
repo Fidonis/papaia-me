@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Language and appearance") }}{% endblock %}
+{% block content %}
+<p>{{ _("These settings apply in every module. Other modules take them over on their next page.") }}</p>
+
+{% if error_summary %}
+{% include "_error_summary.html" %}
+{% endif %}
+
+{% if message %}
+{% with n = message, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+{% include "_outcome.html" %}
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+<form method="post" action="{{ keep("/groups/platform") }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# The version the person sees; saving sends it as If-Match. #}
+  <input type="hidden" name="_etag" value="{{ form_etag }}">
+  {# Pressing Enter in a field saves; this button comes first so it is the form's default. #}
+  <button class="pk-btn pk-sr-only" data-pk-variant="ghost" name="_action" value="save" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
+  <fieldset{% if not writable %} disabled{% endif %} id="group-platform">
+    <legend>{{ _("Language and appearance") }}</legend>
+    {% for f in fields %}
+    {% set described %}{{ f.id }}-hint{% if f.error %} {{ f.id }}-error{% endif %}{% endset %}
+    {% if f.radios %}
+    <fieldset class="pk-field" id="{{ f.id }}" role="radiogroup" aria-describedby="{{ described }}">
+      <legend>{{ f.title }}</legend>
+      {% for row in f.rows %}
+      <label for="{{ f.id }}-{{ row.value }}"><input type="radio" id="{{ f.id }}-{{ row.value }}" name="{{ f.name }}" value="{{ row.value }}"{% if row.checked %} checked{% endif %}{% if f.error %} aria-invalid="true"{% endif %}> {{ row.label }}</label>
+      {% endfor %}
+      <p id="{{ f.id }}-hint">{{ f.hint }}{% if f.hint %} {% endif %}{{ f.default_text }}</p>
+      {% if f.error %}<p id="{{ f.id }}-error" class="pk-field-error">{{ f.error }}</p>{% endif %}
+    </fieldset>
+    {% else %}
+    <div class="pk-field">
+      <label for="{{ f.id }}">{{ f.title }}</label>
+      <select id="{{ f.id }}" name="{{ f.name }}" aria-describedby="{{ described }}"{% if f.error %} aria-invalid="true"{% endif %}>
+        {% for row in f.rows %}
+        <option value="{{ row.value }}"{% if row.checked %} selected{% endif %}>{{ row.label }}</option>
+        {% endfor %}
+      </select>
+      <p id="{{ f.id }}-hint">{{ f.hint }}{% if f.hint %} {% endif %}{{ f.default_text }}</p>
+      {% if f.error %}<p id="{{ f.id }}-error" class="pk-field-error">{{ f.error }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+    <div class="pk-form-actions">
+      <button class="pk-btn" data-pk-variant="primary" name="_action" value="save">{{ _("Save") }}</button>
+      <button class="pk-btn" data-pk-variant="secondary" name="_action" value="reset">{{ _("Reset to defaults") }}</button>
+    </div>
+  </fieldset>
+</form>
+{% endblock %}

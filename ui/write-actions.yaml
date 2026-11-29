@@ -1,0 +1,240 @@
+# Every writing action of Mein Bereich with its class (interface spec 3.5,
+# MF-10, PLT-72). Read by src/app/core/actions.py; tests/test_states.py checks
+# that every writing route of the app is listed here, either as an action or
+# as exempt with its reason, and that the confirmation of each class is the
+# one the app shows.
+#
+# class: "umkehrbar" (offers "Rückgängig" for 15 s, MF-21), "endgültig" or
+# "wirkt auf andere" (a dialog before the write: muster_4 confirmation,
+# muster_5 deletion; the dialog names the object, focus on "Abbrechen").
+# confirm: muster_3 "Gespeichert." in a status line, muster_4, muster_5.
+# undo: version 2 modules hand an undo_token with each reversible write; for
+# version 1 groups the area writes the previous values back within the same
+# window. Collections of version 1 hand no token: there, an entry is ended by
+# hand.
+# fresh_login: when a fresh sign-in is asked for before the write (MF-20).
+format: papaia-me.write-actions/1
+actions:
+  - id: group_save
+    method: POST
+    path: "/m/{module_name}/{group_id}"
+    form_action: save
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: group_reset
+    method: POST
+    path: "/m/{module_name}/{group_id}"
+    form_action: reset
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_create
+    method: POST
+    path: "/m/{module_name}/{group_id}/items"
+    operation: create
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_update
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_renew
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: groups with sensitive true
+  - id: item_end
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: end
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: item_delete
+    method: POST
+    path: "/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    operation: delete
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: notifications_save
+    method: POST
+    path: /notifications
+    form_action: save
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: platform_save
+    method: POST
+    path: /groups/platform
+    form_action: save
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: platform_reset
+    method: POST
+    path: /groups/platform
+    form_action: reset
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: delegation_revoke
+    method: POST
+    path: "/delegations/{module_name}/{delegation_id}/{purpose}/revoke"
+    operation: revoke
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: mandate_end
+    method: POST
+    path: "/integrations/connections/{account_id}/{service}/end"
+    operation: end_mandate
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: memory_update
+    method: POST
+    path: "/memory/{entry_id}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: memory_delete
+    method: POST
+    path: "/memory/{entry_id}/delete"
+    operation: delete
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: memory_delete_all
+    method: POST
+    path: /memory/delete-all
+    operation: delete_all
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: reminder_create
+    method: POST
+    path: /reminders/new
+    operation: create
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_update
+    method: POST
+    path: "/reminders/{reminder_id}"
+    operation: update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_cancel
+    method: POST
+    path: "/reminders/{reminder_id}/cancel"
+    operation: end
+    class: endgültig
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: reminder_done
+    method: POST
+    path: "/reminders/{reminder_id}/done"
+    operation: end
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_snooze
+    method: POST
+    path: "/reminders/{reminder_id}/snooze"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: reminder_restore
+    method: POST
+    path: "/reminders/{reminder_id}/restore"
+    operation: renew
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: data_erase
+    method: POST
+    path: "/data/{module_name}/{category_id}/erase"
+    operation: erase
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: always (MF-32, ME-11-A2)
+  - id: data_request
+    method: POST
+    path: "/data/{module_name}/{category_id}/request"
+    operation: erasure_request
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+exempt:
+  - method: POST
+    path: /undo
+    reason: Takes back a reversible write within its window (MF-21); the group form action undo does the same for version 1.
+  - method: POST
+    path: /data/export.zip
+    reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /memory/export.json
+    reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /_kit/sidebar
+    reason: View setting of the frame; changed back with the same switch.
+  - method: POST
+    path: /_kit/appearance
+    reason: Display setting written to prefs (MF-13); no undo, changed back with the same switch in one click.
+  - method: POST
+    path: /_kit/language
+    reason: Display setting written to prefs (MF-13); no undo, changed back with the same switch in one click.
+  - method: POST
+    path: /welcome/next
+    reason: Next step of the welcome (MF-06); the last step records in prefs that it was seen, as Überspringen does.
+  - method: POST
+    path: /welcome/skip
+    reason: Records in prefs that the welcome was seen (MF-06, RE-44); a hint without content, shown again from the help.
+  - method: POST
+    path: /help/welcome
+    reason: Shows the welcome again (MF-07); nothing is written.
+  - method: POST
+    path: /notifications/test
+    reason: >-
+      Asks prefs or Assistant to send a test message to the person's own channel (ME-07-A8);
+      stores nothing, nothing to undo; the receipt is the confirmation (MF-10).
+  - method: POST
+    path: /auth/logout
+    reason: Ends the own session; no content is written.
+  - method: POST
+    path: /auth/backchannel-logout
+    reason: Sign-out sent by the sign-in service; no content is written.

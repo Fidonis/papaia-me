@@ -122,14 +122,14 @@ def _narrow_bounds(f: Field, raw: object) -> Field:
         if f.min is not None and f.max is not None and f.min > f.max:
             raise RuntimeWidening(f"{f.key}: min above max")
         return f
-    if f.type == "text":
+    if f.type in ("text", "multiline_text"):
         length = _bound(raw.get("max_length"), f.key)
         if length is not None:
             if length < 1 or (f.max_length is not None and length > f.max_length):
                 raise RuntimeWidening(f"{f.key}: max_length above the declaration")
             f = replace(f, max_length=length)
         return f
-    if f.type == "date":
+    if f.type in ("date", "datetime"):
         # Other entries (a module may also name the last day) are not bounds of
         # the contract and are not read.
         days = _bound(raw.get("max_days"), f.key)

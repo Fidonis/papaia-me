@@ -1,0 +1,349 @@
+{
+  "format": "papaia.env-contract/1",
+  "description": "Environment variables the image reads, per service. The core profile `me` compares its compose file and .env.example with this file taken from the pinned image (/app/env-contract.json). aliases: read when the first name is empty. runtime: read by the Python runtime, not by the service's own code.",
+  "services": {
+    "me-web": [
+      {
+        "name": "ME_OIDC_ISSUER",
+        "aliases": [
+          "OIDC_ISSUER"
+        ],
+        "required": true,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_AUTH_URL",
+        "aliases": [
+          "OIDC_AUTH_URL"
+        ],
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_TOKEN_URL",
+        "aliases": [
+          "OIDC_TOKEN_URL"
+        ],
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_JWKS_URL",
+        "aliases": [
+          "OIDC_JWKS_URL"
+        ],
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_LOGOUT_URL",
+        "aliases": [
+          "OIDC_LOGOUT_URL"
+        ],
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_INTERNAL_ISSUER",
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_OIDC_CLIENT_ID",
+        "required": false,
+        "format": "text",
+        "default": "papaia-me"
+      },
+      {
+        "name": "ME_OIDC_CLIENT_SECRET",
+        "required": true,
+        "format": "secret"
+      },
+      {
+        "name": "ME_OIDC_SCOPE",
+        "required": false,
+        "format": "text",
+        "default": "openid profile"
+      },
+      {
+        "name": "ME_SESSION_SECRET",
+        "required": true,
+        "format": "secret"
+      },
+      {
+        "name": "ME_PUBLIC_URL",
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_ACCOUNT_URL",
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "PAPAIA_CONFIG_DIR",
+        "required": false,
+        "format": "path",
+        "default": "/config"
+      },
+      {
+        "name": "ME_REGISTRY_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CATALOG_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_MODULE_CA_FILE",
+        "aliases": [
+          "SSL_CERT_FILE"
+        ],
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_MODULE_CA_DIR",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "PAPAIA_SECURITY_PROFILE",
+        "required": false,
+        "format": "choice",
+        "default": "standard"
+      },
+      {
+        "name": "ME_SECURITY_PROFILE",
+        "required": false,
+        "format": "choice"
+      },
+      {
+        "name": "ME_MODULE_TIMEOUT",
+        "required": false,
+        "format": "seconds",
+        "default": "2"
+      },
+      {
+        "name": "ME_EXPORT_TIMEOUT",
+        "required": false,
+        "format": "seconds",
+        "default": "10"
+      },
+      {
+        "name": "ME_EXPORT_MAX_BYTES",
+        "required": false,
+        "format": "integer",
+        "default": "16777216"
+      },
+      {
+        "name": "ME_MODULE_PORT",
+        "required": false,
+        "format": "integer",
+        "default": "8080"
+      },
+      {
+        "name": "ME_DEFAULT_LANG",
+        "required": false,
+        "format": "choice",
+        "default": "de"
+      },
+      {
+        "name": "ME_INSTALLATION_NAME",
+        "required": false,
+        "format": "text",
+        "default": "Fidonis AI Plattform"
+      },
+      {
+        "name": "ME_AUDIT_URL",
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "ME_AUDIT_CLIENT_DIR",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CONNECT_CA_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CONNECT_CERT_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_CONNECT_KEY_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "ME_PREFS_URL",
+        "required": false,
+        "format": "url",
+        "default": "http://prefs:8080"
+      },
+      {
+        "name": "ME_DEFAULT_TIME_ZONE",
+        "aliases": [
+          "PREFS_DEFAULT_TIME_ZONE"
+        ],
+        "required": false,
+        "format": "text",
+        "default": "Europe/Berlin"
+      },
+      {
+        "name": "LOG_LEVEL",
+        "required": false,
+        "format": "choice",
+        "default": "INFO"
+      }
+    ],
+    "prefs": [
+      {
+        "name": "OIDC_ISSUER",
+        "required": true,
+        "format": "url"
+      },
+      {
+        "name": "OIDC_JWKS_URL",
+        "required": false,
+        "format": "url"
+      },
+      {
+        "name": "PREFS_DB_DIALECT",
+        "required": false,
+        "format": "choice",
+        "default": "postgres"
+      },
+      {
+        "name": "PREFS_DB_HOST",
+        "required": false,
+        "format": "text",
+        "default": "prefs-db"
+      },
+      {
+        "name": "PREFS_DB_PORT",
+        "required": false,
+        "format": "integer",
+        "default": "5432"
+      },
+      {
+        "name": "PREFS_DB_NAME",
+        "required": false,
+        "format": "text",
+        "default": "prefs"
+      },
+      {
+        "name": "PREFS_DB_USER",
+        "required": false,
+        "format": "text",
+        "default": "prefs"
+      },
+      {
+        "name": "PREFS_DB_PASSWORD_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "PREFS_SQLITE_FILE",
+        "required": false,
+        "format": "path"
+      },
+      {
+        "name": "PREFS_AZP_ALLOWLIST_FILE",
+        "required": false,
+        "format": "path",
+        "default": "/run/papaia/security/azp-allowlist.json"
+      },
+      {
+        "name": "PREFS_AUDIT_URL",
+        "required": false,
+        "format": "url",
+        "default": "https://papaia-audit:8443/v1/ingest"
+      },
+      {
+        "name": "PREFS_AUDIT_CERT_FILE",
+        "required": false,
+        "format": "path",
+        "default": "/run/secrets/audit-client.crt"
+      },
+      {
+        "name": "PREFS_AUDIT_KEY_FILE",
+        "required": false,
+        "format": "path",
+        "default": "/run/secrets/audit-client.key"
+      },
+      {
+        "name": "PREFS_AUDIT_CA_FILE",
+        "required": false,
+        "format": "path",
+        "default": "/run/secrets/platform-ca.crt"
+      },
+      {
+        "name": "PREFS_DEFAULT_TIME_ZONE",
+        "required": false,
+        "format": "text",
+        "default": "Europe/Berlin"
+      },
+      {
+        "name": "PREFS_DEFAULT_CHANNEL",
+        "required": false,
+        "format": "choice",
+        "default": "mail"
+      },
+      {
+        "name": "PREFS_LANG",
+        "required": false,
+        "format": "choice",
+        "default": "de"
+      },
+      {
+        "name": "PREFS_DISABLED_CHANNELS",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_SMTP_HOST",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_SMTP_PORT",
+        "required": false,
+        "format": "integer",
+        "default": "587"
+      },
+      {
+        "name": "PREFS_MAIL_FROM",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_INSTALLATION_NAME",
+        "required": false,
+        "format": "text",
+        "default": ""
+      },
+      {
+        "name": "PREFS_NOTIFICATIONS_URL",
+        "required": false,
+        "format": "url",
+        "default": ""
+      },
+      {
+        "name": "SSL_CERT_FILE",
+        "required": false,
+        "format": "path",
+        "runtime": true
+      }
+    ]
+  }
+}

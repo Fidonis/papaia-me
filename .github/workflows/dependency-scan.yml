@@ -1,0 +1,38 @@
+name: Nightly dependency scan
+
+# The dependency scan of the CI, also every night against the default branch
+# (PLT-36-A9): a new finding fails the run.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OSV_SCANNER_VERSION: "2.7.0"
+  # sha256 of osv-scanner_linux_amd64 of that release; change it together with the version.
+  OSV_SCANNER_SHA256: "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
+
+jobs:
+  vulns:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner
+        run: |
+          base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          asset="osv-scanner_linux_amd64"
+          curl -fsSLO "${base}/${asset}"
+          echo "${OSV_SCANNER_SHA256}  ${asset}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          install -m 0755 "${asset}" "${RUNNER_TEMP}/bin/osv-scanner"
+          rm -f "${asset}"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: Known vulnerabilities in the lock file
+        run: make vulns

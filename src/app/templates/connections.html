@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ _("My connections") }}{% endblock %}
+{% block content %}
+{% from "pk/components.html" import icon as pk_icon %}
+<p>{{ _("Every connection checks your rights on each request. This page shows what it reports and changes nothing.") }}</p>
+{% if cards or registry %}
+{% set tones = {State.CONNECTED: "success", State.UNREACHABLE: "warning", State.NO_ACCESS: "neutral"} %}
+<ul class="pk-grid" aria-label="{{ _("My connections") }}">
+  {% for card in cards %}
+  {% set name = t(card.connection.title) %}
+  <li class="pk-card" data-me-connection="{{ card.state }}"{% if card.state == State.UNREACHABLE %} data-pk-state="unavailable"{% endif %}>
+    <div class="pk-card-head">
+      <h2>{{ name }}</h2>
+    </div>
+    <div class="pk-card-body">
+      <dl class="pk-dl">
+        <dt>{{ _("Kind") }}</dt>
+        <dd>{{ t(card.connection.kind) if card.connection.kind else _("Connection") }}</dd>
+        <dt>{{ _("State") }}</dt>
+        <dd><span class="pk-badge" data-pk-tone="{{ tones[card.state] }}">{{ {State.CONNECTED: _("Connected"), State.UNREACHABLE: _("Currently unreachable"), State.NO_ACCESS: _("No access")}[card.state] }}</span></dd>
+        <dt>{{ _("What may I do here?") }}</dt>
+        <dd>{{ {Access.READ_WRITE: _("Read and write"), Access.READ_ONLY: _("Read only"), Access.PARTLY: _("Read and write in part, read only in part"), Access.NONE: _("No rights"), Access.UNAVAILABLE: _("No rights information available")}[card.access] }}</dd>
+      </dl>
+      {% if card.state == State.NO_ACCESS %}
+      <p class="pk-card-status">{{ pk_icon("lock") }} {% if contact %}{{ _("You have no access to %(connection)s. You get access through %(contact)s.") | format(connection=name, contact=contact) }}{% else %}{{ _("You have no access to %(connection)s. You get access through the administration of this installation.") | format(connection=name) }}{% endif %}</p>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+  {% if registry %}
+  {# ME-13: the connection registry keeps the person's linked accounts; its own page. #}
+  <li class="pk-card" data-me-registry>
+    <div class="pk-card-head">
+      <h2>{{ registry.title }}</h2>
+    </div>
+    <div class="pk-card-body">
+      <p>{{ _("Linked accounts that modules use in your name, and their permissions.") }}</p>
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ registry.href }}">{{ _("View linked accounts") }}</a>
+    </div>
+  </li>
+  {% endif %}
+</ul>
+{% else %}
+<div class="pk-empty" data-pk-state="empty">
+  {{ pk_icon("inbox", size="lg") }}
+  <p>{{ _("No connections are set up.") }}</p>
+</div>
+{% endif %}
+{% endblock %}

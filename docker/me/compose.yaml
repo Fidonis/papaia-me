@@ -1,6 +1,9 @@
 # Local check of the image as the core profile `me` would run it (the profile
 # itself and its realm client belong to the core repository, concept packages
-# 2 and 3). Needs a reachable realm; values below are placeholders.
+# 2 and 3). Needs a reachable realm, the allow list of the realm sync and an
+# audit client certificate; values below are placeholders. No service
+# publishes a host port; for a check on this machine only:
+#   docker compose -f docker/me/compose.yaml -f docker/me/compose.direct-port.yaml up
 name: papaia-me-local
 
 services:
@@ -9,11 +12,15 @@ services:
     build:
       context: ../..
       dockerfile: docker/me/Dockerfile
+      # Same version as the tag above (scripts/check_release.py).
+      args:
+        VERSION: "0.1.0"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    tmpfs: [/tmp]
+    # No volume: me-web keeps nothing; /tmp lives in memory and is small (MF-02).
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
     environment:
       # Same names as the core profile `me` (src/infra/me/docker-compose.yml).
       OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.example.test/realms/papaia}
@@ -22,11 +29,86 @@ services:
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       ME_OIDC_CLIENT_ID: papaia-me
       ME_OIDC_CLIENT_SECRET: ${ME_OIDC_CLIENT_SECRET:?set ME_OIDC_CLIENT_SECRET}
-      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-http://localhost:8130}
+      ME_SESSION_SECRET: ${ME_SESSION_SECRET:?set ME_SESSION_SECRET}
+      # Empty: the address is the catalog entry `me` (ME-28-A3); set it only
+      # without a catalog. compose.direct-port.yaml sets the loopback address.
+      ME_PUBLIC_URL: ${ME_PUBLIC_URL:-}
       ME_REGISTRY_FILE: /registry/registry.yaml
+      ME_CATALOG_FILE: /platform/services.json
+      ME_PREFS_URL: http://prefs:8080
+      ME_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro
-    ports:
-      - "127.0.0.1:${ME_EXT_PORT:-8130}:8000"
+      - ${PAPAIA_CONFIG_DIR:-./config}/platform:/platform:ro
+    # No host port (MF-50 No. 6, ME-27-A1): me-web is reached through the edge
+    # proxy. For a check on this machine add compose.direct-port.yaml.
     labels:
       de.fidonis.module: papaia-me
+
+  prefs:
+    image: ghcr.io/fidonis/papaia-me:0.1.0
+    entrypoint: ["python", "-m", "prefs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    depends_on:
+      prefs-db:
+        condition: service_healthy
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.example.test/realms/papaia}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      PREFS_DB_HOST: prefs-db
+      PREFS_DB_PASSWORD_FILE: /run/secrets/prefs-db-password
+      PREFS_AZP_ALLOWLIST_FILE: /run/papaia/security/azp-allowlist.json
+      PREFS_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
+      PREFS_DEFAULT_CHANNEL: ${PREFS_DEFAULT_CHANNEL:-mail}
+      PREFS_DISABLED_CHANNELS: ${PREFS_DISABLED_CHANNELS:-}
+      # Test message by mail (ME-07-A8): the platform's mail relay; empty switches it off.
+      PREFS_SMTP_HOST: ${PREFS_SMTP_HOST:-}
+      PREFS_SMTP_PORT: ${PREFS_SMTP_PORT:-587}
+      PREFS_MAIL_FROM: ${PREFS_MAIL_FROM:-}
+      PREFS_INSTALLATION_NAME: ${PREFS_INSTALLATION_NAME:-}
+      PREFS_NOTIFICATIONS_URL: ${PREFS_NOTIFICATIONS_URL:-}
+    secrets: [prefs-db-password, audit-client.crt, audit-client.key, platform-ca.crt]
+    volumes:
+      - ${PAPAIA_CONFIG_DIR:-./config}/security/azp-allowlist.json:/run/papaia/security/azp-allowlist.json:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    labels:
+      de.fidonis.module: papaia-me
+
+  prefs-db:
+    image: docker.io/library/postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prefs
+      POSTGRES_USER: prefs
+      POSTGRES_PASSWORD_FILE: /run/secrets/prefs-db-password
+    secrets: [prefs-db-password]
+    volumes:
+      - prefs-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "prefs", "-d", "prefs"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    labels:
+      de.fidonis.module: papaia-me
+
+secrets:
+  prefs-db-password:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/prefs-db-password
+  audit-client.crt:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/audit-client.crt
+  audit-client.key:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/audit-client.key
+  platform-ca.crt:
+    file: ${PAPAIA_SECRETS_DIR:-./secrets}/platform-ca.crt
+
+volumes:
+  prefs-db:

@@ -7,23 +7,44 @@ language) and is escaped like any other value.
 
 from __future__ import annotations
 
+import logging
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
+import papaia_kit
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup, escape
+from papaia_kit.catalog import ReturnTarget, resolve_from
+from papaia_kit.correlation import new_correlation_id
+from papaia_kit.data_classes import UnknownDataClassError
+from papaia_kit.data_classes import parse as parse_data_class
+from papaia_kit.ui import extend_environment
 
+from app import shell
 from app.auth.session import COOKIE, Session
 from app.config import Settings
+from app.core import states
 from app.core.registry import Registry
 from app.core.text import pick
 from app.i18n import choose, gettext_for
 
+KIT_VERSION = papaia_kit.__version__
+log = logging.getLogger(__name__)
+
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
+# The kit's symbols, served by routers/kit.py from the vendored kit.
+KIT_SPRITE = f"/_kit/{KIT_VERSION}/icons/sprite.svg"
+SIDEBAR_COOKIE = "pk_sidebar"
+MAX_NAV_ROWS = 30
+# The way back to the calling module (MF-05): `?from=<module>:<target>:<key>`.
+FROM = "from"
 
 env = Environment(
     loader=FileSystemLoader(TEMPLATES),
@@ -32,6 +53,44 @@ env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+# The kit's macros (`{% import "pk/components.html" as pk with context %}`): the
+# kit's loader comes after the area's own, so an own template of the same name wins.
+extend_environment(env, sprite=KIT_SPRITE)
+
+# Attributes the area's tests and checks find its blocks by (`data-me-*`); a kit
+# macro has no place for them, so `hook` adds one to the first element it names.
+HOOKS = frozenset({"data-me-tile", "data-me-count"})
+# Characters a kit macro refuses in a shown text (control, format, private use,
+# surrogate, line and paragraph separators), and its longest text.
+HIDDEN = frozenset({"Cc", "Cf", "Co", "Cs", "Zl", "Zp"})
+SHOWN_MAX = 2000
+
+
+def hook(markup: object, tag: str, name: str, value: object) -> Markup:
+    """`markup` with `name="value"` on its first `<tag` element; the value is escaped."""
+    if name not in HOOKS or not tag.isalpha():
+        raise ValueError(f"unknown hook {name!r} on {tag!r}")
+    html = str(markup if isinstance(markup, Markup) else escape(markup))
+    start = html.find(f"<{tag}")
+    end = start + len(tag) + 1
+    if start < 0 or html[end : end + 1] not in (" ", ">"):
+        raise ValueError(f"no element {tag!r} to carry {name!r}")
+    return Markup(f'{html[:end]} {name}="{escape(str(value))}"{html[end:]}')  # noqa: S704
+
+
+def shown(value: object) -> str:
+    """A text of a module or the catalog as a kit macro takes it: without hidden
+    characters, at most SHOWN_MAX characters, never empty."""
+    text = "".join(
+        " " if unicodedata.category(ch) in HIDDEN else ch for ch in str(value or "")
+    ).strip()
+    if len(text) > SHOWN_MAX:
+        text = text[: SHOWN_MAX - 1] + "…"
+    return text or "–"
+
+
+env.filters["hook"] = hook
+env.filters["shown"] = shown
 
 
 class NeedsLogin(Exception):  # noqa: N818 - a redirect, not a failure
@@ -45,6 +104,12 @@ class NavGroup:
     module: str
     group: str
     title: str
+    # The page of the group: its own for a group with a role that has one (MF-14).
+    href: str = ""
+
+
+# Collections with a role that has a page of its own (MF-14, MF-15).
+OWN_PAGES = {"memory": "/memory", "reminders": "/reminders"}
 
 
 def safe_next(raw: str | None) -> str:
@@ -64,15 +129,50 @@ def login_redirect(path: str) -> RedirectResponse:
 
 
 def current_session(request: Request) -> Session | None:
-    session: Session | None = request.app.state.sessions.get(request.cookies.get(COOKIE))
+    session: Session | None = request.app.state.sessions.from_cookie(request.cookies.get(COOKIE))
     return session
 
 
 def require_session(request: Request) -> Session:
     session = current_session(request)
     if session is None:
-        raise NeedsLogin(request.url.path)
+        # The way back (MF-05) survives the sign-in: the page is asked for again with it.
+        raise NeedsLogin(keep_from(request, request.url.path))
     return session
+
+
+def return_target(request: Request) -> ReturnTarget | None:
+    """The calling module named by `from`, resolved by the kit against the catalog only.
+
+    The parameter never carries an address: an unknown module or target, any other
+    character or a value too long is dropped without a word (MF-05, interface spec
+    2.5). Without a catalog there is nothing to return to.
+    """
+    values = request.query_params.getlist(FROM)
+    if len(values) != 1:
+        return None
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    if catalog is None:
+        return None
+    return resolve_from(catalog, values[0])
+
+
+def from_value(request: Request) -> str | None:
+    """The `from` value of this request when it resolves, to be passed on unchanged."""
+    target = return_target(request)
+    if target is None:
+        return None
+    # resolve_from accepted it: only [a-z0-9._~:-] and at most 256 characters.
+    return request.query_params[FROM]
+
+
+def keep_from(request: Request, path: str) -> str:
+    """`path` of this area with the way back of the current request (MF-05)."""
+    value = from_value(request)
+    if value is None:
+        return path
+    return f"{path}{'&' if '?' in path else '?'}{FROM}={quote(value, safe=':~-.')}"
 
 
 def lang_of(request: Request, session: Session | None) -> str:
@@ -89,8 +189,59 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         if m.module in hidden:
             continue
         for g in m.groups:
-            out.append(NavGroup(m.module, g.id, pick(g.title, lang)))
+            title = f"{pick(m.title, lang)}: {pick(g.title, lang)}"
+            href = OWN_PAGES.get(g.role or "", "") if g.collection else ""
+            href = href or f"/m/{m.module}/{g.id}"
+            out.append(NavGroup(m.module, g.id, title, href))
     return out
+
+
+def frame_nav(request: Request, registry: Registry, session: Session, lang: str) -> dict[str, Any]:
+    """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
+    _ = gettext_for(lang)
+    settings: Settings = request.app.state.settings
+    # Language and appearance first: they hold for every module (MF-13); then the
+    # pages of the core service `prefs` (MF-12); then the modules' groups.
+    rows = [
+        {"label": _("Language and appearance"), "href": "/groups/platform"},
+        {"label": _("Notifications"), "href": "/notifications"},
+    ]
+    rows += [
+        {"label": shell.label(item.title, item.group), "href": item.href}
+        for item in nav(registry, session, lang)
+    ][: MAX_NAV_ROWS - 1]
+    groups: list[dict[str, Any]] = [{"label": _("Settings"), "items": rows}]
+    more = [
+        {"label": _("My data"), "href": "/data"},
+        {"label": _("In my name"), "href": "/delegations"},
+        {"label": _("My connections"), "href": "/integrations"},
+        {"label": _("Activity"), "href": "/activity"},
+        {"label": _("Search"), "href": "/search"},
+    ]
+    if settings.account_console.startswith("https://"):
+        account, service = _("Account and security"), _("sign-in service")
+        more.append({"label": f"{account} ({service})", "href": settings.account_console})
+    groups.append({"label": _("More"), "items": more})
+    return {"current": request.url.path, "groups": groups}
+
+
+def data_class_title(data_class: str) -> dict[str, str]:
+    """Title of a class of the platform's eight-level scale (contract version 2), from
+    the kit; the area's own wording covers the five names of version 1."""
+    try:
+        return dict(parse_data_class(data_class).title)
+    except UnknownDataClassError:
+        return {"de": data_class, "en": data_class}
+
+
+def _blocks(template: str, context: dict[str, Any]) -> tuple[str, Markup]:
+    """Title (as plain text) and content of a page template."""
+    tmpl = env.get_template(template)
+    ctx = tmpl.new_context(context)
+    # The blocks come out of the autoescaping environment: every value in them is
+    # already escaped, so the joined output is markup, and the title its text.
+    title = Markup("".join(tmpl.blocks["title"](ctx))).unescape().strip()  # noqa: S704
+    return title, Markup("".join(tmpl.blocks["content"](ctx)))  # noqa: S704
 
 
 def render(
@@ -100,23 +251,76 @@ def render(
     status_code: int = 200,
     **values: Any,
 ) -> HTMLResponse:
+    """A page: the template's content in the kit's frame (plain without a session)."""
     settings: Settings = request.app.state.settings
     lang = lang_of(request, session)
-    registry: Registry = request.app.state.registry.get()
+    _ = gettext_for(lang)
+    cache = request.app.state.registry
+    registry: Registry = cache.get()
+    crumbs = values.pop("crumbs", None)
+    primary = values.pop("primary", None)
     context: dict[str, Any] = {
         "lang": lang,
-        "_": gettext_for(lang),
+        # The kit's macros (`import "pk/components.html" as pk with context`) read the
+        # language for their fixed texts and the token of their forms; the area's own
+        # forms carry their field `csrf_token`.
+        "pk_lang": lang,
+        "pk_csrf": session.csrf if session else "",
+        "_": _,
         "t": lambda text: pick(text, lang),
+        "data_class_title": data_class_title,
         "session": session,
         "user_name": session.name if session else "",
         "csrf_token": session.csrf if session else "",
-        "nav": nav(registry, session, lang) if session else [],
-        "active": values.pop("active", ""),
         "account_url": settings.account_console,
         "path": request.url.path,
+        "reference_label": states.reference_label(lang),
+        "undo_ms": states.UNDO_WINDOW_MS,
+        # Form targets and follow-up links keep the way back (MF-05).
+        "keep": lambda path: keep_from(request, path),
+        "from_value": from_value(request) if session is not None else None,
     }
     context.update(values)
-    html = env.get_template(template).render(context)
+    title, body = _blocks(template, context)
+    title = shell.label(title, _("My area"))
+    if session is None:
+        html = env.get_template("plain.html").render(
+            lang=lang,
+            title=title,
+            body=body,
+            css=KIT_CSS,
+            kit_version=KIT_VERSION,
+            skip=shell.texts(lang)["skip"],
+            module=shell.own_module()["title"][lang],
+            installation=settings.installation_name,
+        )
+        return HTMLResponse(html, status_code=status_code)
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    if crumbs is None and request.url.path != "/":
+        crumbs = [{"label": shell.texts(lang)["overview"], "href": "/"}, {"label": title}]
+    page: dict[str, Any] = {"title": title}
+    target = return_target(request)
+    # A stopped calling module gets no link: the area never shows a dead one (ME-28-A4).
+    if target is not None and target.running:
+        page["back"] = {"module": target.module, "href": target.url}
+    if crumbs:
+        page["breadcrumb"] = crumbs
+    if primary:
+        page["primary_action"] = primary
+    doc = shell.document(
+        catalog=catalog,
+        installation=settings.installation_name,
+        person=shell.label(session.name, session.sub),
+        roles=session.roles,
+        lang=lang,
+        language_setting=session.lang or "browser",
+        theme=session.appearance or "system",
+        sidebar=request.cookies.get(SIDEBAR_COOKIE, "pinned"),
+        csrf=session.csrf,
+        page=page,
+        nav=frame_nav(request, registry, session, lang),
+    )
+    html = shell.frame(shell.checked(doc, settings.installation_name), body)
     return HTMLResponse(html, status_code=status_code)
 
 
@@ -128,3 +332,23 @@ def error_page(request: Request, status_code: int, heading: str, message: str) -
     """An error as a page; `heading` and `message` are already translated."""
     session = current_session(request)
     return render(request, "error.html", session, status_code, heading=heading, message=message)
+
+
+def not_found_page(request: Request) -> HTMLResponse:
+    """MF-08 "Nicht gefunden": unknown, foreign or refused alike, always 404 and the
+    same size (ME-32); the id is in the area's log."""
+    session = current_session(request)
+    title, text, todo = states.not_found(lang_of(request, session))
+    correlation_id = new_correlation_id()
+    log.info("me.state state=not_found correlation_id=%s", correlation_id)
+    return render(
+        request,
+        "error.html",
+        session,
+        404,
+        heading=title,
+        message=text,
+        todo=todo,
+        correlation_id=correlation_id,
+        symbol="search",
+    )

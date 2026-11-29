@@ -1,0 +1,33 @@
+{
+  "operator": {
+    "PREFS_DISABLED_CHANNELS": ""
+  },
+  "request": {
+    "headers": {
+      "x-papaia-correlation-id": "c-rec-all-on"
+    },
+    "method": "GET",
+    "path": "/api/v1/channels",
+    "token": "svc-assist-notify"
+  },
+  "response": {
+    "body": {
+      "channels": [
+        {
+          "channel": "chat_window",
+          "state": "enabled"
+        },
+        {
+          "channel": "mail",
+          "state": "enabled"
+        }
+      ]
+    },
+    "headers": {
+      "cache-control": "private, max-age=300",
+      "content-type": "application/json",
+      "x-papaia-correlation-id": "c-rec-all-on"
+    },
+    "status": 200
+  }
+}

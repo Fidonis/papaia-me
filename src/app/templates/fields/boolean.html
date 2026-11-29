@@ -1,4 +1,4 @@
-<div class="flex items-center gap-3">
-  <input type="checkbox" class="checkbox" id="{{ fs.id }}" name="{{ fs.name }}" value="on"{% if fs.value %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-  <label for="{{ fs.id }}" class="font-medium">{{ fs.title }}</label>
+<div class="pk-field">
+  <label for="{{ fs.id }}"><input type="checkbox" id="{{ fs.id }}" name="{{ fs.name }}" value="on"{% if fs.value %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}> {{ fs.title }}</label>
+  {% include "_field_notes.html" %}
 </div>

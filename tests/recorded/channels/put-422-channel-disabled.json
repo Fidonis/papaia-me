@@ -1,0 +1,37 @@
+{
+  "operator": {
+    "PREFS_DISABLED_CHANNELS": "mail"
+  },
+  "request": {
+    "body": {
+      "fallback_channel": "mail",
+      "preferred_channel": "chat_window"
+    },
+    "headers": {
+      "x-papaia-correlation-id": "c-rec-put"
+    },
+    "method": "PUT",
+    "path": "/api/v1/preferences/me",
+    "token": "person"
+  },
+  "response": {
+    "body": {
+      "class": "invalid_input",
+      "code": "PK-INPUT-001",
+      "contract_code": "channel_disabled",
+      "correlation_id": "c-rec-put",
+      "hint": "Prüfen Sie Ihre Angaben und senden Sie sie erneut.",
+      "message": "Die Angaben sind unvollständig oder passen nicht. Es wurde nichts gespeichert.",
+      "retryable": false,
+      "status": 422,
+      "title": "Angaben passen nicht",
+      "type": "https://schemas.papaia.dev/errors/invalid_input"
+    },
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "x-papaia-correlation-id": "c-rec-put"
+    },
+    "status": 422
+  }
+}

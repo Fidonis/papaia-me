@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Help for My area") }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("Here you see and change in one place what the modules keep about you.")) }}
+{% call pk.section(_("Help topics"), "help-topics") %}
+{% call pk.stack() %}
+{# The glossary needs the full width for its two columns. #}
+{% call pk.card(_("Terms"), "help-terms") %}
+{{ pk.dl(terms) }}
+{% endcall %}
+{% call pk.grid() %}
+{% call pk.card(_("Contact"), "help-contact") %}
+{% if contact.get("name") %}
+<p>{{ _("Questions about access and rights: %(contact)s.") | format(contact=contact.name | shown) }}{% if contact.get("mail") %} <a href="mailto:{{ contact.mail }}">{{ contact.mail }}</a>{% endif %}</p>
+{% else %}
+<p>{{ _("No contact point is set up in this installation.") }}</p>
+{% endif %}
+{% endcall %}
+{% call pk.card(pk_text("welcome", "label"), "help-welcome") %}
+{% call pk.stack() %}
+<p>{{ _("The welcome walks you through the overview once more.") }}</p>
+{{ pk.welcome_restart() }}
+{% endcall %}
+{% endcall %}
+{% endcall %}
+{% endcall %}
+{% endcall %}
+{% endblock %}

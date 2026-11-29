@@ -45,27 +45,27 @@ def test_german_is_the_default(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     page = client.get("/", headers={"Accept-Language": "en"}).text
     assert '<html lang="de"' in page
-    assert "Ihre Einstellungen" in page
+    assert "<h1>Übersicht</h1>" in page
 
 
 @pytest.mark.concept("3.4")
 def test_language_switch_changes_ui_and_declaration_texts(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     token = csrf(client)
-    r = client.post("/language", data={"csrf_token": token, "lang": "en", "next": "/"})
+    r = client.post("/_kit/language", data={"pk_csrf": token, "language": "en"})
     assert r.status_code == 303
     page = client.get("/").text
     assert '<html lang="en"' in page
-    assert "Your settings" in page and "Notifications" in page
-    assert "currently unreachable" in page
+    assert "<h1>Overview</h1>" in page and "Notifications" in page
+    assert "is currently not reachable." in page
 
 
 @pytest.mark.concept("3.4")
 def test_language_switch_refuses_unknown_languages(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     token = csrf(client)
-    r = client.post("/language", data={"csrf_token": token, "lang": "xx", "next": "/"})
-    assert r.status_code == 303
+    r = client.post("/_kit/language", data={"pk_csrf": token, "language": "xx"})
+    assert r.status_code == 400
     assert '<html lang="de"' in client.get("/").text
 
 

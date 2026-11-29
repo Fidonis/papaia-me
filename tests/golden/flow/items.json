@@ -18,10 +18,10 @@
           "end",
           "renew"
         ],
-        "role": "delegator",
         "state": "active"
       }
-    ]
+    ],
+    "next_page_token": null
   },
   "headers": {
     "cache-control": "no-store",

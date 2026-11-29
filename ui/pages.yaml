@@ -1,0 +1,247 @@
+# Pages of Mein Bereich for the page list of the consistency audit
+# (papaia.pages-part/1, contract/pages.md of the kit; MF-03, MF-46).
+#
+# Check with: uv run --locked papaia-kit pages union ui/pages.yaml --out <file>, or
+# through tests/test_shell_pages.py. Every path is a page of this repository;
+# the specimen page /_kit/specimen is required in every part and comes with
+# the kit's interface conformance.
+#
+# signed_off_by: the product owner of Mein Bereich replaces this entry with
+# name and date when signing the list off; until then it names the open
+# sign-off instead of a person.
+format: papaia.pages-part/1
+module: me
+signed_off_by: {name: Sign-off by the product owner pending, date: "2026-11-22"}
+pages:
+  - module: me
+    path: /
+    title_key: me.overview
+    kinds: [liste, zustand]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/m/{module}/{group}"
+    target: group
+    title_key: me.group
+    nav_group: me.settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /groups/platform
+    target: platform
+    title_key: me.platform
+    nav_group: me.settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/groups/{module}"
+    title_key: me.module_groups
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/m/{module}/{group}/items/{item}/{operation}"
+    title_key: me.item_confirm
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /notifications
+    target: notifications
+    title_key: me.notifications
+    nav_group: me.settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /data
+    target: data
+    title_key: me.data
+    nav_group: me.more
+    kinds: [tabelle]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/data/{module}"
+    title_key: me.data_module
+    kinds: [tabelle]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/data/{module}/{category}/erase"
+    title_key: me.data_erase
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/data/{module}/{category}/request"
+    title_key: me.data_request
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /data/export
+    title_key: me.data_export
+    primary_action_key: me.data_export_create
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory
+    target: memory
+    title_key: me.memory
+    primary_action_key: me.memory_export
+    nav_group: me.settings
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/{entry_id}"
+    title_key: me.memory_entry
+    kinds: [liste, formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/{entry_id}/delete"
+    title_key: me.memory_delete
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/delete-all
+    title_key: me.memory_delete_all
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/export
+    title_key: me.memory_export
+    primary_action_key: me.data_export_create
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /reminders
+    target: reminders
+    title_key: me.reminders
+    primary_action_key: me.reminder_new
+    nav_group: me.settings
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /reminders/new
+    title_key: me.reminder_new
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/reminders/{reminder_id}"
+    target: reminder
+    title_key: me.reminder
+    kinds: [liste, formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/reminders/{reminder_id}/cancel"
+    title_key: me.reminder_cancel
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /delegations
+    target: delegations
+    title_key: me.delegations
+    nav_group: me.more
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/delegations/{module}/{delegation}/{purpose}/revoke"
+    title_key: me.delegation_revoke
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /integrations
+    target: integrations
+    title_key: me.integrations
+    nav_group: me.more
+    kinds: [liste, zustand]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /integrations/connections
+    title_key: me.linked_accounts
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/integrations/connections/{account}/{service}/end"
+    title_key: me.linked_account_end
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /activity
+    target: activity
+    title_key: me.activity
+    nav_group: me.more
+    kinds: [tabelle]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /search
+    title_key: me.search
+    nav_group: me.more
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /help
+    title_key: me.help
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /_kit/signed-out
+    title_key: me.signed_out
+    kinds: [zustand]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    path: /_kit/specimen
+    title_key: pk.specimen
+    kinds: [tabelle, liste, formular]
+    needs_neighbours: false
+    person: anna
+  - module: me
+    state: no_access
+    title_key: pk.states.no_access.title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: carla
+leitweg:
+  - name: change_language
+    steps:
+      - {step: 1, action: Kontomenü öffnen und „Sprache“ wählen, path: /}
+      - {step: 2, action: „English“ wählen (303 zurück auf die Seite), path: /}
+  - name: change_appearance_and_time_zone
+    steps:
+      - {step: 1, action: „Sprache und Erscheinungsbild“ in der Navigation öffnen, path: /groups/platform}
+      - {step: 2, action: Werte wählen und „Speichern“ (303 zurück mit „Gespeichert.“), path: /groups/platform}
+  - name: find_a_setting
+    steps:
+      - {step: 1, action: „Suchen“ in der Navigation öffnen, path: /search}
+      - {step: 2, action: Begriff eingeben und den Treffer öffnen, path: "/m/{module}/{group}"}
+  - name: export_my_data
+    steps:
+      - {step: 1, action: „Meine Daten“ öffnen, path: /data}
+      - {step: 2, action: „Alle Daten exportieren“ wählen, path: /data/export}
+  - name: create_a_reminder
+    steps:
+      - {step: 1, action: „Erinnerungen“ in der Navigation öffnen, path: /reminders}
+      - {step: 2, action: „Neue Erinnerung“ wählen, path: /reminders/new}
+      - {step: 3, action: Text und Zeitpunkt eingeben und „Anlegen“ (303 mit „Angelegt. Sie kommt am …“), path: "/reminders/{reminder_id}"}

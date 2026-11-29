@@ -1,9 +1,13 @@
 {# One fixed template per closed field type; the type was checked against the
-   closed set when the registry was read. Nothing here is a dynamic template. #}
-<div class="mt-4">
+   closed set when the registry was read. Nothing here is a dynamic template.
+   Each type renders one kit field (pattern 2): `pk-field` with label or legend,
+   the control, the hint with "Standard: …" and the error, both linked through
+   aria-describedby (PLT-61-A9). #}
 {% if not fs.field.supported %}
-  <p class="font-medium">{{ fs.title }}</p>
-  <p class="text-sm">{{ _("This setting can only be changed in the module.") }}</p>
+<div class="pk-field">
+  <p>{{ fs.title }}</p>
+  <p>{{ _("This setting can only be changed in the module.") }}</p>
+</div>
 {% elif fs.field.type == "boolean" %}
   {% include "fields/boolean.html" %}
 {% elif fs.field.type == "choice" %}
@@ -23,10 +27,3 @@
 {% elif fs.field.type == "person" %}
   {% include "fields/person.html" %}
 {% endif %}
-{% if fs.field.supported and (fs.hint or fs.default_text) %}
-  <p id="{{ fs.id }}-hint" class="mt-1 text-sm">{{ fs.hint }}{% if fs.hint and fs.default_text %} {% endif %}{% if fs.default_text %}<span class="opacity-90">{{ fs.default_text }}</span>{% endif %}</p>
-{% endif %}
-{% if fs.error %}
-  <p id="{{ fs.id }}-error" class="mt-1 text-sm font-medium text-error">{{ fs.error_text }}</p>
-{% endif %}
-</div>

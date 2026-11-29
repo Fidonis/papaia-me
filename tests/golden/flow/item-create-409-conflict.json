@@ -1,15 +1,13 @@
 {
   "body": {
-    "cause": "The same key came with a different method, path or body.",
-    "code": "FLOW-API-IDEMPOTENCY-KEY-REUSED",
-    "contract_code": "conflict",
+    "code": "conflict",
+    "correlation_id": "<correlation-id>",
     "detail": "golden-create-fresh",
-    "next": "Use a new key for a new change.",
-    "status": 409,
-    "title": "The Idempotency-Key was used for another request.",
-    "type": "urn:papaia:flow:error:FLOW-API-IDEMPOTENCY-KEY-REUSED"
+    "module_code": "FLOW-API-IDEMPOTENCY-KEY-REUSED",
+    "status": 409
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {

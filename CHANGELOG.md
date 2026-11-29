@@ -6,32 +6,234 @@ semantic versioning.
 
 ## [Unreleased]
 
-### Changed
+## [0.1.0] - 2026-11-29
 
-- Aligned with contract v1 of the core: registry in the rendered JSON shape
-  with `scheme` and `port`, `time_range` as `start`/`end`, token exchange with
-  `audience` and `scope=aud-<audience>`, widening runtime entries dropped
-  instead of making the group read-only, error codes and `409
-  not_allowed_now`, item states and allowed operations, `Idempotency-Key`.
-- Accepts the shapes of the connected modules: plain write bodies, problem
-  answers with `contract_code`, collections in the group answer, flat items,
-  typed option values, a boolean narrowed by `runtime.options`, summary
-  categories as a mapping.
-- Image `ghcr.io/fidonis/papaia-me:0.1.0` on port 8000 with the setting names
-  of the core profile `me`.
+The first release of papaia Me, the personal area of the Fidonis AI Plattform.
+It runs as the core profile `me` from the image
+`ghcr.io/fidonis/papaia-me:0.1.0` (`linux/amd64`, `linux/arm64`); the core
+README describes how to enable it. There is no earlier release and no upgrade
+path from one.
 
 ### Added
 
-- Sign-in with authorisation code flow and PKCE, server-side session, CSRF
-  protection, sign-out at the sign-in service.
-- Token exchange with exactly one audience per module and a check of every
-  issued token (issuer, audience, authorised party, person, lifetime,
-  signature).
-- Fresh sign-in on `step_up_required`, with the typed values kept.
-- Read-only registry, closed field types, runtime narrowing, rejection of
-  widening.
-- Start page, settings pages, search, collections with create, end and renew,
-  conflict handling (412) and partial operation.
-- "Meine Daten": summary per module, streamed ZIP export, list of services
-  that are not connected.
-- German and English texts, German default; accessibility checks in the tests.
+- **Personal area `me-web`.** A person signs in once and sees, in one place,
+  the settings each connected module keeps about them. The area keeps none of
+  them: it reads each module's declaration (personal-area contract versions 1
+  and 2, modules of version 2 from the platform catalog), renders a form from
+  it and talks to the module with a token valid for that module only. A new
+  module appears without a restart; a declaration that does not match the
+  catalog does not appear.
+- **Overview, search and help.** One tile per module the person may open,
+  modules she may not open greyed with the installation's contact, "Meine
+  Aufgaben" with the open tasks of every module, three welcome steps, a search
+  over the titles and hints of every group, and a help page with the area's
+  terms.
+- **Settings pages.** Every group of a module as a form of the platform kit
+  with labels, hints and field errors; saving sends the version shown
+  (`If-Match`) and an `Idempotency-Key`; a change made elsewhere in between,
+  an expired undo and a refusal of the module are explained with what to do
+  next. "Rückgängig" for 15 seconds after a reversible change, a confirmation
+  page before ending or deleting an entry, and a receipt with its id
+  afterwards.
+- **Notifications, language, appearance and time zone.** The page
+  "Benachrichtigungen" sets preferred and fallback channel, the waiting time
+  of the fallback and quiet hours; language, appearance and time zone are set
+  on the platform group and in the account menu. All of them are stored in
+  `prefs` and followed by every module.
+- **Memory and reminders of the assistant.** "Gedächtnis" lists, corrects and
+  deletes the entries the assistant keeps about the person, or the whole
+  memory after a fresh sign-in. "Erinnerungen" shows planned, waiting and
+  closed reminders with their weekday in the reminder's time zone, and
+  changes, calls off, snoozes, restores and creates them without any language
+  model.
+- **"In meinem Namen".** The delegations other modules hold for the person,
+  one row per purpose with grant, last use and end, revocable at the holder;
+  the services that act without a person are named as information.
+- **"Meine Anbindungen".** One card per connection of the catalog with its
+  state and the person's rights there, as a summary without names.
+- **"Zugangskonten".** With the connection registry installed and paired, the
+  person sees her linked accounts there, per account the modules that may use
+  it with grant, last use and end, and the last uses. "Erlaubnis beenden" ends
+  one module's permission after a confirmation, without a fresh sign-in; the
+  other modules keep theirs. "In meinem Namen" lists these modules too.
+- **"Meine Daten".** Per module and data category: count, purpose, retention
+  and how to delete. A module that does not answer is named, and services
+  without an overview are listed with the data protection contact. The export
+  `papaia-meine-daten-<date>.zip` holds one file per module, an index and a
+  readme in German and English. A category is deleted in the module after a
+  fresh sign-in and a confirmation, or a deletion or correction is requested
+  with a prepared text for the data protection contact.
+- **Activity.** The person's own changes in every module and every read of
+  the audit log about her (time, role, period; never the reader's name).
+- **Preference store `prefs`.** Notification channels, waiting time of the
+  fallback, quiet hours, time zone, language, appearance and the welcome hint
+  per surface, read and written by the person only through
+  `/api/v1/preferences/me`. The notify service accounts read a fixed subset
+  of a person's preferences through `/api/v1/preferences/{sub}`. The operator
+  can switch channels off for the installation (`PREFS_DISABLED_CHANNELS`);
+  `GET /api/v1/channels` reports their state, and the page greys them out.
+  "Testnachricht senden" on the page "Benachrichtigungen" sends a test
+  message per available channel: `prefs` mails the verified address of the
+  person's token through the platform's mail relay
+  (`POST /api/v1/channels/mail/test`, `PREFS_SMTP_HOST` and related settings),
+  the assistant posts into the chat; at most 3 per person and channel in 10
+  minutes, kept in `prefs-db`.
+  `prefs` creates and upgrades the schema of `prefs-db` with numbered
+  migrations at start; a failing step changes nothing, a database of a newer
+  release is refused.
+- **Accessibility.** Every page works without script, at 320 px width and at
+  200 % zoom; focus moves to messages, errors are alerts, required fields are
+  marked, and the area's own pages follow the kit's design checks in both
+  themes.
+- **Operation.** Backup declaration `docker/me/backup.yaml` (nothing of
+  `me-web`, a logical dump of `prefs-db`), the operations guides for
+  installation, upgrade and backup and for the separation of persons, the
+  documents for the works council and the data protection officer, the
+  traceability table of the MUSS criteria with the passing runs of the
+  release candidate (checked by `make check-traceability`), and the list of
+  every variable the image reads (`src/app/env-contract.json`).
+- **Checks against a running stack.** A conformance program for the API of a
+  connected module (`make conformance`) and an acceptance suite that drives
+  the area in a stack (`make acceptance`).
+- **Release.** The workflow publishes only for tags `vX.Y.Z`: it checks the
+  tag, builds and scans the image, pushes both architectures with an SBOM,
+  compares the pushed digest with the registry, signs it by digest and
+  verifies the signature. `scripts/verify_signature.py` checks a downloaded
+  signature without cosign, and `make release-dry-run` runs the same steps on
+  a test tag against a local registry. `.github/branch-rules.yml` holds the
+  rules of `main` and the release branches: merged only through a pull request
+  or the merge queue, squashed, with every CI job green.
+- The platform kit 0.1.0 is vendored with its digests in `kit.lock`: the
+  files of the kit release v0.1.0 (commit `b0d9d81`). Its shell indents
+  quotes, names the light/dark switch by the appearance it turns on
+  ("Dunkler Modus"/"Heller Modus", also when the system setting is followed)
+  and labels the mobile menu button "Menü"/"Menu" with its symbol.
+- Community files: code owners, issue forms, pull request template,
+  dependabot, release-drafter and the milestone workflows that label issues
+  on merge into `releases/x.y.z` and close them when the release is
+  published. The contribution guide names the commit rules.
+- The image carries the own license and the third-party list, with the kit's
+  fonts and symbols and their licenses, under `/usr/share/licenses/papaia-me/`.
+- A nightly dependency scan of the default branch (`dependency-scan.yml`,
+  the pinned osv-scanner of the CI); a new finding fails the run.
+
+### Changed
+
+- **Connection registry `papaia-connect`.** The area finds the registry by
+  the catalog entry `connect` with the audience `papaia-connect` (scope
+  `aud-papaia-connect`), the names of the module in the naming register of
+  papaia-kit 0.1.0. The core profile `connect` mounts the client certificate
+  as `ME_CONNECT_CA_FILE`, `ME_CONNECT_CERT_FILE` and `ME_CONNECT_KEY_FILE`
+  (before `ME_CONNECTIONS_*`).
+- **Address of the area.** `docker/me/compose.yaml` no longer defaults
+  `ME_PUBLIC_URL` to `http://localhost:8130`: empty, the address is the
+  catalog entry `me`. Only the development overlay
+  `docker/me/compose.direct-port.yaml` sets the loopback address.
+
+### Security
+
+- Sign-in with the authorisation code flow and PKCE; a server-side session in
+  a cookie signed with `ME_SESSION_SECRET`; token exchange with exactly one
+  audience per module and a check of every issued token; back-channel
+  sign-out ends every session of the person.
+- A fresh sign-in of at most 300 seconds is required for the full export, a
+  new memory export, deleting the whole memory and deleting a data category.
+- A session another identity took over is refused; sign-out and a new
+  sign-in clear the browser's data of the area; every page carries security
+  headers and `Cache-Control: no-store`; writing requests from another origin
+  are refused.
+- Every write, deletion, request, sign-out and refusal is written as one
+  `papaia.audit/1` row with the correlation id the module received, never
+  with values or tokens.
+- A declaration that claims another add-on's catalog entry is refused; the
+  area never writes to a module under another declaration's title.
+- Base images, the copies of other modules' recorded answers and every CI
+  action are pinned by digest. CI scans the full history for secrets, the
+  lock file for known vulnerabilities and the built image for fixable HIGH
+  and CRITICAL findings, and checks the sign-off of every commit.
+- Image scan: the scanner writes its complete report and the gate decides. A
+  CRITICAL or HIGH finding with a fix fails the scan; one without a fix passes
+  and is listed in `no-fix.txt` and the step summary. CI and the release keep
+  the report and `no-fix.txt` as the artifact `image-scan-report` for 90 days;
+  the list is reviewed monthly (docs/release.md, "Image scan"). A scan
+  exception only takes the digest-scoped form for a third-party image of at
+  most 14 days with the security officer's countersignature; the own image is
+  never excepted. `make scan-gate-selftest` checks the gate on seeded reports
+  on every pull request.
+- The image upgrades `libpam-modules`, `libpam-modules-bin`, `libpam-runtime`
+  and `libpam0g` from 1.5.2-6+deb12u2 to 1.5.2-6+deb12u3 (CVE-2025-6020,
+  HIGH) and `libzstd1` from 1.5.4+dfsg2-5 to 1.5.4+dfsg2-5+deb12u1
+  (CVE-2026-124851, HIGH) on `linux/amd64` and `linux/arm64`: no digest of the
+  base `python:3.12.16-slim-bookworm` carries the fixes yet, and the step goes
+  away with the next base re-pin. The scan gate and the exception file are
+  unchanged.
+- Tests only: the checks for "no token in a URL, a page or a log" parse the
+  URL and look for token parameters (by name, even when empty), JWTs (a JSON
+  header with `alg` in the first of three or five base64url segments) and
+  every token the stand-in provider issued, instead of searching for the
+  substring `eyJ`, which random `state`, `nonce` and PKCE values hold by
+  chance. No product code changed.
+- Audit delivery: Me is one audit source (`papaia-me`) with one outbox, the
+  kit outbox in `prefs-db`, so papaia-audit sees one gapless numbering.
+  `prefs` writes its rows as `papaia-me/prefs` (the token audience stays
+  `papaia-prefs`); papaia-audit refuses a writer outside the source of the
+  client certificate, and the former writer `papaia-prefs` left the rows in
+  the outbox. Schema migration 2 rewrites the writer of rows still queued
+  (the outbox body is the kit's plain JSON without hash or signature; the
+  chain is built by papaia-audit at ingest). `me-web` keeps no volume and
+  wrote its rows to the container log only; it now hands the rows of each
+  request to `prefs` (`POST /internal/v1/audit/rows`) before the answer
+  leaves, signed with the key of the `papaia-me` source certificate in
+  `ME_AUDIT_CLIENT_DIR`. `prefs` checks the signature with the same
+  certificate, accepts only the writer `papaia-me/me-web`, refuses stale
+  hand-overs and recognises a repeated one by its id (schema migration 3).
+  The hand-over is tried up to three times within the request; if `prefs`
+  does not take the rows, the request answers 503 and the log names reason
+  and correlation ids. The log line stays, without `source_seq`. `ME_AUDIT_URL`
+  requires `ME_AUDIT_CLIENT_DIR`; without the folder rows go to the log only
+  and the start logs one warning. `GET /readyz` of `prefs` reports the outbox
+  depth and the age of its oldest row.
+- Tests only: the checks that an audit row, a response or a log holds no
+  stored value (PLT-84-A1 and the other "no value in rows, logs and
+  responses" checks) compare field by field with `tests/value_checks.py`
+  instead of searching the serialized text, where a row's own timestamp held
+  `20:00` at 20:00 UTC by chance (run 45659994380). A value counts as a whole
+  word, a JSON-quoted string or a dict key; a guarded date also counts inside
+  a timestamp and a guarded instant in every spelling of the same instant;
+  timestamp fields must be strict timestamps. The prefs tests run on a frozen clock (`ME_TEST_FROZEN_TIME`
+  sets its instant) and write sentinel values. No product code changed.
+- Reproducible image: two cold builds of one commit give the same index
+  digest, so the pinned digest can be rebuilt from the tagged commit. `pip`
+  writes no byte code; `python -m compileall --invalidation-mode
+  unchecked-hash` writes it with a source hash instead of the install time.
+  The Dockerfile declares `ARG SOURCE_DATE_EPOCH` before its first `RUN`
+  (`useradd` uses the commit time, `--no-log-init`); `make image` and the
+  release pass the commit time, and the release exports with
+  `rewrite-timestamp=true`. `make check-reproducible` guards these points,
+  `make image-check` checks the byte code and the start of both services in
+  the built image, `make image-repro` builds twice and compares the digests
+  (docs/release.md, "Reproducible build").
+
+### Deferred
+
+Deferred until Studio and Data are released: papaia Studio and papaia Data
+appear after this release, so the part of the following acceptance criteria
+that needs one of them is proven in the joint test with both modules when
+they are released; until then the area
+shows them like any other connected module. The references are explained in
+[docs/requirement-ids.md](docs/requirement-ids.md); `docs/traceability.md`
+marks the same rows.
+
+- ME-01-A1: the overview shows a tile for the real Studio and Data.
+- ME-01-A3: the search finds a group of the real Studio by its title.
+- ME-02-A1: a value saved in the area is read back in every real module,
+  including Studio and Data.
+- ME-19-A2: the conformance program passes against Studio and Data.
+- ME-20-A1: the settings of Studio and Data in the area match their own
+  settings pages.
+- ME-20-A2: an app in Studio and a saved analysis in Data appear in the
+  area.
+- ME-25-A2: `addon install` of Studio checks its declaration.
+- ME-28-A1: the user menu of Studio and Data leads to the area.
+- ME-30-A5: the same person is recognised in all modules, Studio and Data
+  included.

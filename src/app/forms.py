@@ -7,7 +7,7 @@ typed, so a form shown again after an error keeps the input exactly.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from typing import Any
@@ -41,6 +41,8 @@ class FieldState:
     disabled: bool
     error: str | None = None
     error_text: str = ""
+    # Must be given before the form is sent (named "(required)", aria-required; PLT-61-A9).
+    required: bool = False
     options: list[Option] = dc_field(default_factory=list)
     # Person fields: the search and the sentence that reports its result.
     search: PersonChoice | None = None
@@ -87,6 +89,8 @@ class FieldState:
     @property
     def describedby(self) -> str:
         ids = []
+        if self.field.type == "date" and self.field.max_days is not None:
+            ids.append(f"{self.id}-limit")
         if self.hint or self.default_text:
             ids.append(f"{self.id}-hint")
         if self.error:
@@ -227,6 +231,7 @@ def field_states(
     id_prefix: str = "",
     from_form: bool = False,
     searches: Mapping[str, PersonChoice] | None = None,
+    required: Collection[str] = (),
 ) -> list[FieldState]:
     errors = errors or {}
     messages = messages or {}
@@ -253,6 +258,7 @@ def field_states(
                 disabled=not (writable and editable(f)),
                 error=code,
                 error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
+                required=f.key in required,
                 options=list(f.options or ()),
                 search=choice,
                 search_text=search_text(choice, _) if choice is not None else "",

@@ -1,8 +1,7 @@
 {
   "body": {
-    "cause": "One or more values break the declaration of the group or the options Flow offers now, for example a channel that is switched off or a folder you cannot delegate. Each field is named in errors with a pointer and a code.",
-    "code": "FLOW-ME-SETTINGS-INVALID",
-    "contract_code": "invalid",
+    "code": "invalid",
+    "correlation_id": "<correlation-id>",
     "detail": "see errors",
     "errors": [
       {
@@ -20,12 +19,11 @@
         "pointer": "/mute_info"
       }
     ],
-    "next": "Correct the named fields and save again.",
-    "status": 422,
-    "title": "Some of the settings cannot be saved.",
-    "type": "urn:papaia:flow:error:FLOW-ME-SETTINGS-INVALID"
+    "module_code": "FLOW-ME-SETTINGS-INVALID",
+    "status": 422
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {
@@ -38,6 +36,7 @@
       "quiet_hours": true
     },
     "headers": {
+      "idempotency-key": "golden-put-422",
       "if-match": "\"<etag>\""
     },
     "method": "PUT",

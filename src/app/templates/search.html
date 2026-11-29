@@ -1,19 +1,25 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
-<h1 class="font-brand text-2xl font-bold">{{ _("Search settings") }}</h1>
+{% import "pk/components.html" as pk with context %}
+<div role="search">
+<form method="get" action="/search">
+{{ pk.field("search", "q", _("Search term"), value=q, autocomplete="off") }}
+<div class="pk-form-actions">{{ pk.button(_("Search"), variant="primary", type="submit", symbol="search") }}</div>
+</form>
+</div>
 {% if q %}
-<p class="mt-1" role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
-<ul class="mt-4 grid gap-2">
-  {% for h in hits %}
-  <li class="card bg-base-100 border border-base-300 p-3">
-    <a class="link font-medium" href="{{ h.href }}">{{ h.title }}</a>
-    <p class="text-sm">{{ h.where }}</p>
-    {% if h.text %}<p class="text-sm">{{ h.text }}</p>{% endif %}
-  </li>
-  {% endfor %}
-</ul>
+<p role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
+{% if hits %}
+{% call pk.list(_("Search")) %}
+{% for h in hits %}
+{{ pk.list_row(h.title | shown, href=h.href, meta=(h.where | shown) ~ ((" · " ~ (h.text | shown)) if h.text else "")) }}
+{% endfor %}
+{% endcall %}
 {% else %}
-<p class="mt-1">{{ _("Enter a word to search titles and hints of all settings.") }}</p>
+{{ pk.empty(_("No results for “%(q)s”.") | format(q=q), symbol="search") }}
+{% endif %}
+{% else %}
+{{ pk.lead(_("Enter a word to search titles and hints of all settings.")) }}
 {% endif %}
 {% endblock %}

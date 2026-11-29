@@ -1,9 +1,14 @@
-<fieldset>
-  <legend class="font-medium">{{ fs.title }}</legend>
-  <div class="mt-1 flex flex-wrap items-center gap-3">
-    <label for="{{ fs.id }}-start">{{ _("From") }}</label>
-    <input type="time" class="input input-bordered input-sm" id="{{ fs.id }}-start" name="{{ fs.name }}.start" value="{{ fs.value['start'] }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-    <label for="{{ fs.id }}-end">{{ _("To") }}</label>
-    <input type="time" class="input input-bordered input-sm" id="{{ fs.id }}-end" name="{{ fs.name }}.end" value="{{ fs.value['end'] }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+<fieldset class="pk-field" id="{{ fs.id }}"{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}>
+  <legend>{{ fs.title }}</legend>
+  <div class="pk-cluster">
+    <div class="pk-field">
+      <label for="{{ fs.id }}-start">{{ _("From") }}</label>
+      <input type="time" id="{{ fs.id }}-start" name="{{ fs.name }}.start" value="{{ fs.value['start'] }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+    </div>
+    <div class="pk-field">
+      <label for="{{ fs.id }}-end">{{ _("To") }}</label>
+      <input type="time" id="{{ fs.id }}-end" name="{{ fs.name }}.end" value="{{ fs.value['end'] }}"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+    </div>
   </div>
+  {% include "_field_notes.html" %}
 </fieldset>

@@ -1,15 +1,13 @@
 {
   "body": {
-    "cause": "The request carries no valid bearer token.",
-    "code": "FLOW-API-UNAUTHENTICATED",
-    "contract_code": "unauthorized",
+    "code": "unauthorized",
+    "correlation_id": "<correlation-id>",
     "detail": "no bearer token",
-    "next": "Sign in and send the access token.",
-    "status": 401,
-    "title": "Not signed in.",
-    "type": "urn:papaia:flow:error:FLOW-API-UNAUTHENTICATED"
+    "module_code": "FLOW-API-UNAUTHENTICATED",
+    "status": 401
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {

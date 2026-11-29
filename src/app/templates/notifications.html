@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{#
+  "Benachrichtigungen" (MF-12): one group of the core service prefs with one
+  "Speichern". Works without script; the order of the channels moves with form
+  buttons (ME-42-A5). Each field names its error and hint through
+  aria-describedby; the first message of the page takes the focus (ME-42-A2).
+#}
+{% block title %}{{ _("Notifications") }}{% endblock %}
+{% block content %}
+{% macro described(key, hint="") -%}
+{%- set err = key in errors -%}
+{%- set eid = (key | replace(".", "-")) ~ "-error" -%}
+{%- if hint and err %} aria-describedby="{{ hint }} {{ eid }}"{% elif hint %} aria-describedby="{{ hint }}"{% elif err %} aria-describedby="{{ eid }}"{% endif %}{% if err %} aria-invalid="true"{% endif %}
+{%- endmacro %}
+{% macro error(key) -%}
+{% if key in errors %}<p id="{{ key | replace('.', '-') }}-error" class="pk-field-error">{{ errors[key] }}</p>{% endif %}
+{%- endmacro %}
+{% from "pk/components.html" import icon as pk_icon %}
+<p>{{ _("How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”.") }}</p>
+
+{% if state_notice %}
+{% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+
+{% if channel_notice %}
+{# The stored preferred channel is switched off by the administration (ME-07-A7). #}
+<div class="pk-alert" role="status" data-pk-tone="warning">
+  {{ pk_icon("warning") }}
+  <p class="pk-message-text">{{ channel_notice }}</p>
+</div>
+{% endif %}
+
+{% if error_summary %}
+{% include "_error_summary.html" %}
+{% endif %}
+
+{% if message %}
+{% with n = message, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+{% include "_outcome.html" %}
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+{% set v = values or {} %}
+{% set qh = v.get("quiet_hours") or {} %}
+<form method="post" action="{{ keep("/notifications") }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# The version the person sees; saving sends it as If-Match (D-02). #}
+  <input type="hidden" name="_etag" value="{{ form_etag }}">
+  {# Pressing Enter in a field saves; this button comes first so it is the form's default. #}
+  <button class="pk-btn pk-sr-only" data-pk-variant="ghost" name="_action" value="save" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
+  <fieldset{% if not writable %} disabled{% endif %} id="group-reachability">
+    <legend>{{ _("Notifications") }}</legend>
+
+    <fieldset class="pk-field" id="preferred_channel" role="radiogroup">
+      <legend>{{ _("Preferred channel") }}</legend>
+      {% for value, title, off in channels %}
+      <label for="preferred_channel-{{ value }}"><input type="radio" id="preferred_channel-{{ value }}" name="preferred_channel" value="{{ value }}"{% if v.get("preferred_channel") == value %} checked{% endif %}{% if off %} disabled{% endif %}{{ described("preferred_channel") }}> {{ title }}{% if off %} <small>{{ _("Switched off by the administration.") }}</small>{% endif %}</label>
+      {% endfor %}
+      {{ error("preferred_channel") }}
+    </fieldset>
+
+    <fieldset class="pk-field" id="fallback_channel" role="radiogroup">
+      <legend>{{ _("Fallback channel") }}</legend>
+      {% for value, title, off in channels + [("none", _("No fallback channel"), false)] %}
+      <label for="fallback_channel-{{ value }}"><input type="radio" id="fallback_channel-{{ value }}" name="fallback_channel" value="{{ value }}"{% if v.get("fallback_channel") == value %} checked{% endif %}{% if off %} disabled{% endif %}{{ described("fallback_channel", "fallback-hint") }}> {{ title }}{% if off %} <small>{{ _("Switched off by the administration.") }}</small>{% endif %}</label>
+      {% endfor %}
+      <p id="fallback-hint">{{ _("If you have not opened or confirmed a reminder after %(n)s minutes, it comes exactly once more through the fallback channel.") | format(n=v.get("fallback_after", 10)) }}</p>
+      {{ error("fallback_channel") }}
+    </fieldset>
+
+    {% if order | length == 2 %}
+    {# The order moves with symbol buttons; their names stay "<channel> nach oben/unten" (ME-42-A5). #}
+    <fieldset class="pk-field">
+      <legend>{{ _("Order") }}</legend>
+      <ul class="pk-list" data-pk-density="compact" aria-label="{{ _("Order") }}">
+        {% for row in order %}
+        <li class="pk-list-row">
+          <div class="pk-list-body"><p class="pk-list-primary">{{ loop.index }}. {{ row.title }}</p></div>
+          <span class="pk-list-trail">
+            {% if not loop.first %}<button class="pk-btn" data-pk-variant="ghost" data-pk-size="sm" data-pk-icon-only name="_action" value="move:{{ row.value }}:up" aria-label="{{ _("%(option)s up") | format(option=row.title) }}">{{ pk_icon("arrow-up") }}</button>{% endif %}
+            {% if not loop.last %}<button class="pk-btn" data-pk-variant="ghost" data-pk-size="sm" data-pk-icon-only name="_action" value="move:{{ row.value }}:down" aria-label="{{ _("%(option)s down") | format(option=row.title) }}">{{ pk_icon("arrow-down") }}</button>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
+    {% endif %}
+
+    <div class="pk-field">
+      <label for="fallback_after">{{ _("Use the fallback channel if I have not reacted after …") }}</label>
+      <select id="fallback_after" name="fallback_after"{{ described("fallback_after") }}>
+        {% for minutes in fallback_after %}
+        <option value="{{ minutes }}"{% if v.get("fallback_after") == minutes %} selected{% endif %}>{{ _("%(n)s minutes") | format(n=minutes) }}</option>
+        {% endfor %}
+      </select>
+      {{ error("fallback_after") }}
+    </div>
+
+    <fieldset class="pk-field" id="quiet_hours">
+      <legend>{{ _("Quiet hours") }}</legend>
+      <label for="quiet_hours-enabled"><input type="checkbox" id="quiet_hours-enabled" name="quiet_hours.enabled" value="on"{% if qh.get("enabled") %} checked{% endif %} aria-describedby="quiet-hint"> {{ _("Keep quiet hours") }}</label>
+      <div class="pk-cluster">
+        <div class="pk-field">
+          <label for="quiet_hours-start">{{ _("From") }}</label>
+          <input type="time" id="quiet_hours-start" name="quiet_hours.start" value="{{ qh.get('start', '') }}"{{ described("quiet_hours.start") }}>
+          {{ error("quiet_hours.start") }}
+        </div>
+        <div class="pk-field">
+          <label for="quiet_hours-end">{{ _("To") }}</label>
+          <input type="time" id="quiet_hours-end" name="quiet_hours.end" value="{{ qh.get('end', '') }}"{{ described("quiet_hours.end") }}>
+          {{ error("quiet_hours.end") }}
+        </div>
+      </div>
+      <fieldset class="pk-field" id="quiet_hours-days">
+        <legend>{{ _("On these days") }}</legend>
+        {% for value, title in days %}
+        <label for="quiet_hours-days-{{ value }}"><input type="checkbox" id="quiet_hours-days-{{ value }}" name="quiet_hours.days" value="{{ value }}"{% if value in qh.get("days", []) %} checked{% endif %}{{ described("quiet_hours.days") }}> {{ title }}</label>
+        {% endfor %}
+        {{ error("quiet_hours.days") }}
+      </fieldset>
+      <p id="quiet-hint">{{ _("During quiet hours nothing is delivered. What falls due in that time arrives at the end of the quiet hours, with its original time.") }}</p>
+    </fieldset>
+
+    <div class="pk-field">
+      <label for="time_zone">{{ _("Time zone") }}</label>
+      <select id="time_zone" name="time_zone"{{ described("time_zone", "time_zone-hint") }}>
+        {% for name, shown in zones %}
+        <option value="{{ name }}"{% if v.get("time_zone") == name %} selected{% endif %}>{{ shown }}</option>
+        {% endfor %}
+      </select>
+      <p id="time_zone-hint">{{ _("Applies to all times in all modules.") }}</p>
+      {{ error("time_zone") }}
+    </div>
+
+    <div class="pk-form-actions">
+      <button class="pk-btn" data-pk-variant="primary" name="_action" value="save">{{ _("Save") }}</button>
+    </div>
+  </fieldset>
+</form>
+
+{% if test_channels %}
+{# "Testnachricht senden" (ME-07-A8): one plain form per available channel, below the
+   settings form; works without script. The receipt or the error stands at its channel. #}
+<section aria-labelledby="channel-test-heading">
+  <h2 id="channel-test-heading">{{ _("Test message") }}</h2>
+  {% for value, label in test_channels %}
+  <div class="pk-field" data-test-channel="{{ value }}">
+    <form method="post" action="{{ keep("/notifications/test") }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="channel" value="{{ value }}">
+      <button class="pk-btn" data-pk-variant="secondary">{{ label }}</button>
+    </form>
+    {% if test_channel == value and test_notice %}
+    {% with n = test_notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

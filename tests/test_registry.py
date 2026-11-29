@@ -108,12 +108,13 @@ def test_unknown_field_type_makes_the_group_read_only() -> None:
 
 
 @pytest.mark.concept("3.8")
-def test_unknown_contract_generation_makes_the_module_read_only() -> None:
+def test_a_newer_generation_takes_its_endpoint_only_from_the_catalog() -> None:
+    # From version 2 on, the endpoint comes from the catalog entry of kind `me`;
+    # with a catalog entry the module is shown read-only (test_contract_v2).
     raw = flow_section()
-    raw["api"] = 2
-    module = parse_module(raw)
-    assert not module.supported
-    assert all(not g.writable for g in module.groups)
+    raw["api"] = 3
+    with pytest.raises(DeclarationError, match="exposes"):
+        parse_module(raw)
 
 
 @pytest.mark.concept("3.1")

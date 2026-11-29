@@ -1,6 +1,7 @@
 {
   "body": {
     "etag": "\"<etag>\"",
+    "operation_id": "<operation-id>",
     "runtime": {
       "options": {
         "channels": [
@@ -40,6 +41,7 @@
       "quiet_hours": true
     },
     "headers": {
+      "idempotency-key": "golden-put-200",
       "if-match": "\"<etag>\""
     },
     "method": "PUT",

@@ -1,15 +1,13 @@
 {
   "body": {
-    "cause": "A field is missing or has the wrong type.",
-    "code": "FLOW-API-INVALID-REQUEST",
-    "contract_code": "malformed_request",
+    "code": "malformed_request",
+    "correlation_id": "<correlation-id>",
     "detail": "q needs 2 to 64 characters",
-    "next": "Correct the request body.",
-    "status": 400,
-    "title": "The request is invalid.",
-    "type": "urn:papaia:flow:error:FLOW-API-INVALID-REQUEST"
+    "module_code": "FLOW-API-INVALID-REQUEST",
+    "status": 400
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {

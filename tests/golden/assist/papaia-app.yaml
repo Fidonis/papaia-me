@@ -1,0 +1,641 @@
+name: papaia-assist
+version: 0.1.0
+addon_repo: papaia-assist
+requires:
+  # Contract generations of the core this manifest builds on. Generations are
+  # additive; every module of the platform requires 12. Of the generations
+  # this manifest uses:
+  #  2  `networks.app_network` may be the `${PAPAIA_PROJECT:-papaia}-<name>-net` template
+  #  3  `smtp-relay` attachable
+  #  7  `exposes:`, rendering of `services.json`, declared roles, `models.needs`;
+  #     `keycloak`, `litellm`, `papaia-audit` attachable
+  #  8  `personal_settings:`; `prefs` attachable
+  # 11  `pki:`, internal TLS under the `kritis` security profile
+  # 12  add-on ingress `integration.nginx`
+  # 13  `volumes[]` with `backup: include|exclude` and a reason, read by `backup`
+  addon_api: [13]
+  # Flow is an optional neighbour (workflow start, notices): the core installs,
+  # starts and upgrades the assistant after Flow when Flow is there, and without
+  # it the assistant runs all the same. Me is a profile of the core and always
+  # comes before every add-on.
+  addons:
+    - {name: papaia-flow, optional: true}
+# Fallback for cores that do not read `requires` yet: 1.10.0 is the first core
+# serving addon_api 12.
+papaia_compat: ">=1.10.0"
+description: "Team assistant for every person of the installation, with rights checked by the target systems"
+
+components:
+  - id: papaia-assist
+    name: papaia Assist (api, core, gate, migrate)
+    role: primary
+    kind: fidonis
+    image_var: PAPAIA_ASSIST_IMAGE
+    version: "0.1.0"
+    source: https://github.com/Fidonis/papaia-assist
+  - id: postgres
+    name: PostgreSQL
+    role: sidecar
+    kind: upstream
+    image_var: PAPAIA_ASSIST_POSTGRES_IMAGE
+    version: "18.7"
+    # PostgreSQL names no patch level beyond the minor; the catalog rule reads
+    # two parts as floating. The image itself is pinned by digest.
+    pinned: false
+    source: https://www.postgresql.org
+
+networks:
+  # Created by this add-on's compose file (internal: no way out). The core
+  # attaches the services the assistant calls: the proxy reaches assist-api,
+  # the identity provider signs in and exchanges tokens, the model gateway
+  # answers, papaia-audit takes the audit events, the mail relay sends, the
+  # preference store of My area tells how a person wants to be notified.
+  app_network: "${PAPAIA_PROJECT:-papaia}-papaia-assist-net"
+  attach: [nginx-proxy-manager, keycloak, litellm, papaia-audit, smtp-relay, prefs]
+
+# Certificates of the platform PKI for internal TLS (contract papaia.platform-pki/1;
+# generation 11). Used only while PAPAIA_PKI_DIR is set; the assistant issues none
+# itself. Directory per service: <PAPAIA_PKI_DIR>/papaia-assist/<service>/.
+pki:
+  services:
+    - name: assist-api
+      uid: 10001
+      server: {dns: [assist-api]}
+      client: true
+    # Server for the signed events of assist-api; client for its answers to the
+    # chat window's channel at assist-api, the database and the model gateway.
+    - name: assist-core
+      uid: 10001
+      server: {dns: [assist-core]}
+      client: true
+    - name: assist-gate
+      uid: 10001
+      server: {dns: [assist-gate]}
+      client: true
+    # The due service: no server, a client certificate for the database and assist-api.
+    - name: assist-timer
+      uid: 10001
+      client: true
+    # One-shot schema step: only the bundle and a client certificate for the database.
+    - name: assist-migrate
+      uid: 10001
+      client: true
+    - name: assist-db
+      uid: 999
+      server: {dns: [assist-db]}
+
+env_prompts:
+  OIDC_ISSUER:
+    label: "Keycloak issuer URL"
+    hint: "Browser-facing issuer of the papaia realm, must match OIDC_ISSUER of the core"
+    default_from_core: OIDC_ISSUER
+    type: url
+
+  OIDC_TOKEN_URL:
+    label: "Keycloak token endpoint (internal)"
+    hint: "Token endpoint of the papaia realm on the internal network, as OIDC_TOKEN_URL of the core"
+    default_from_core: OIDC_TOKEN_URL
+    type: url
+
+  OIDC_JWKS_URL:
+    label: "Keycloak key set (internal)"
+    hint: "Key set of the papaia realm on the internal network, as OIDC_JWKS_URL of the core"
+    default_from_core: OIDC_JWKS_URL
+    type: url
+
+  ASSISTANT_HOST:
+    label: "Assistant URL"
+    hint: "Public origin of the assistant's pages, e.g. https://assistant.example.com"
+    type: url
+    pattern: "^https://[^/]+$"
+
+  PAPAIA_ASSIST_WEB_CLIENT_SECRET:
+    label: "Client secret of assist-api"
+    hint: "Credentials tab of the client assist-api in the papaia realm"
+    secret: true
+
+  PAPAIA_ASSIST_GATE_CLIENT_SECRET:
+    label: "Client secret of assist-gate"
+    hint: "Credentials tab of the client assist-gate in the papaia realm"
+    secret: true
+
+  PAPAIA_ASSIST_NOTIFY_CLIENT_SECRET:
+    label: "Client secret of svc-assist-notify"
+    hint: "Credentials tab of the service account svc-assist-notify (role prefs-read); reads the notification preference of a person"
+    secret: true
+
+  PAPAIA_ASSIST_MODEL_MAX_CLASS:
+    label: "Highest data class the model may see"
+    hint: "internal for a model outside the house; confidential only for a model you run yourself"
+    type: text
+    default: "internal"
+    pattern: "^(public|internal|partner_contact|personal|employee|confidential)$"
+
+  PAPAIA_ASSIST_HISTORY_MAX_LINES:
+    label: "Earlier lines of the conversation at each model call"
+    hint: "0 to 50; only lines of the person's own conversation, the oldest dropped first"
+    type: text
+    default: "20"
+    pattern: "^([0-9]|[1-4][0-9]|50)$"
+
+  PAPAIA_ASSIST_MEMORY_PER_STEP:
+    label: "Memory entries in one model request at most"
+    hint: "1 to 100; the newest entries the room allows come first"
+    type: text
+    default: "20"
+    pattern: "^([1-9]|[1-9][0-9]|100)$"
+
+  PAPAIA_ASSIST_MEMORY_MAX_DAYS:
+    label: "Days a memory entry lives at most"
+    hint: "1 to 1095 (36 months); a shorter value also holds for older entries"
+    type: text
+    default: "1095"
+    pattern: "^([1-9][0-9]{0,2}|10[0-8][0-9]|109[0-5])$"
+
+  PAPAIA_ASSIST_LEAVER_DELETE_DAYS:
+    label: "Days until the data of a deactivated account is erased"
+    hint: "0 to 90; until then nothing of the person is used or sent"
+    type: text
+    default: "30"
+    pattern: "^([0-9]|[1-8][0-9]|90)$"
+
+  PAPAIA_ASSIST_MEMORY_SUGGESTIONS:
+    label: "Suggestions to remember"
+    hint: "on or off; when on, the assistant may suggest remembering, always as a card and only in learning mode ask"
+    type: text
+    default: "off"
+    pattern: "^(on|off)$"
+
+# Offer to the platform catalog (section exposes v1, generation 7). Two entries:
+# the pages of the assistant (module switcher and the manager's module list) and
+# the module API of the personal area. assist-api checks the rights of the person
+# on every request; the catalog only points the way.
+exposes:
+  - id: assist.workspace
+    kind: ui
+    title: {de: "Assistant", en: "Assistant"}
+    description:
+      de: "Ihr Assistant für Mail, Termine, Zusagen und Wissen des Hauses, mit Ihren Rechten."
+      en: "Your assistant for mail, appointments, commitments and company knowledge, with your rights."
+    identity: [person]
+    ui:
+      - id: assistant
+        title: {de: "Assistant", en: "Assistant"}
+        summary:
+          de: "Mails sortieren, Termine finden und Zusagen im Blick behalten"
+          en: "Sort mail, find slots and keep track of commitments"
+        example: {de: "Was ist heute in meinem Postfach wichtig?", en: "What matters in my mailbox today?"}
+        icon: assistant
+        order: 40
+        host_key: assistant
+        path: /
+        visible_for_roles: [assist-member, assist-admin]
+        targets:
+          home: {pattern: /}
+          conversation: {pattern: /chat}
+          settings: {pattern: /settings}
+          transparency: {pattern: /transparency}
+          # Grant page of the holder assist-gate, `?return_to=<from>` (ADR 0039).
+          delegation: {pattern: /delegation}
+        opens_in: same_tab
+    roles:
+      - name: assist-member
+        title: {de: "Assistant nutzen", en: "Use the assistant"}
+      - name: assist-admin
+        title: {de: "Assistant verwalten", en: "Manage the assistant"}
+
+  - id: assist.me
+    kind: me
+    title: {de: "Assistant in Mein Bereich", en: "Assistant in my area"}
+    description:
+      de: "Einstellungen von Assistant und was Assistant über die Person gespeichert hat."
+      en: "Settings of the assistant and what it stored about the person."
+    address: {service: assist-api, port: 8080, path: /api/v2/me}
+    audience: assist-api
+    identity: [person]
+    # The person's standing grant is held by assist-gate only (sicherheit 1.10).
+    delegation:
+      purposes: [assist.event, assist.tools, assist.room-check]
+      max_idle_days: 30
+      max_age_days: 180
+    # Planner and functions on papaia-chat; reader and intent on papaia-structured.
+    # The core gives the module one key for exactly these aliases.
+    models:
+      needs:
+        - alias: papaia-chat
+          features: [chat, tools]
+          min_context: 16384
+          max_class: internal
+        - alias: papaia-structured
+          features: [chat, json_schema]
+          min_context: 8192
+          max_class: internal
+    requires:
+      addon_api: [12]
+    volumes:
+      - name: assist-db-data
+        backup: include
+      - name: assist-delegation-key
+        backup: exclude
+        reason:
+          de: "Versiegelungsschlüssel der Vollmachten; nach einer Wiederherstellung neu erzeugt, Vollmachten neu erteilt"
+          en: "Sealing key of the grants; made anew after a restore, grants are given again"
+
+# Personal area (contract version 2; generation 8): what a person sets here about
+# their assistant and what it remembers about them. assist-api stores and
+# checks the values; the area only shows them. Address, base path and audience
+# come from the entry `assist.me`. Options of the levels and of the group mode
+# come from assist-api at run time and only narrow. Levels carry no default: a
+# person starts at the defaults of the organisation's ceilings.
+personal_settings:
+  api: 2
+  module: papaia-assist
+  title: {de: "Assistant", en: "Assistant"}
+  exposes: assist.me
+  data:
+    summary: /api/v2/me/data/summary
+    export: /api/v2/me/data/export
+    activity: /api/v2/me/data/activity
+    erasure: self
+    categories:
+      - {id: memory, erasure: self, erasure_endpoint: /api/v2/me/data/memory/erase}
+      - {id: reminders, erasure: self, erasure_endpoint: /api/v2/me/data/reminders/erase}
+      - {id: conversations, erasure: self, erasure_endpoint: /api/v2/me/data/conversations/erase}
+      # Kept for the period named in the summary; the settings are changed, not deleted.
+      - {id: settings, erasure: none}
+      - {id: journal, erasure: none}
+  groups:
+    - id: assistant
+      title: {de: "Ihr Assistant", en: "Your assistant"}
+      description:
+        de: "Wie Ihr Assistant heißt und spricht. Wie er Sie erreicht, legen Sie unter ‚Benachrichtigungen‘ fest."
+        en: "What your assistant is called and how it speaks. How it reaches you is set under 'Notifications'."
+      data_class: personal
+      sensitive: false
+      settings:
+        - key: assistant_name
+          type: text
+          max_length: 24
+          default: "Fido"
+          title: {de: "Name Ihres Assistants", en: "Name of your assistant"}
+          hint:
+            de: "2 bis 24 Zeichen. Namen von Personen und Funktionen sind ausgeschlossen."
+            en: "2 to 24 characters. Names of persons and functions are not allowed."
+        - key: tone
+          type: choice
+          default: neutral
+          options:
+            - {value: neutral, title: {de: "Sachlich", en: "Neutral"}}
+            - {value: brief, title: {de: "Knapp", en: "Brief"}}
+            - {value: friendly, title: {de: "Freundlich", en: "Friendly"}}
+          title: {de: "Ton", en: "Tone"}
+        - key: proactivity
+          type: choice
+          default: on_request
+          options:
+            - {value: on_request, title: {de: "Nur auf Anfrage", en: "Only when asked"}}
+            - {value: daily_digest, title: {de: "Einmal täglich gesammelt", en: "Daily digest"}}
+            - {value: notify, title: {de: "Meldet sich von selbst", en: "Gets in touch itself"}}
+          title: {de: "Von sich aus", en: "On its own initiative"}
+    - id: channels
+      title: {de: "In Gruppenräumen", en: "In group rooms"}
+      description:
+        de: "Wann Ihr Assistant in gemeinsamen Räumen mitliest."
+        en: "When your assistant reads along in shared rooms."
+      data_class: personal
+      sensitive: false
+      settings:
+        - key: group_mode
+          type: choice
+          default: addressed_only
+          options:
+            - {value: addressed_only, title: {de: "Nur wenn angesprochen", en: "Only when addressed"}}
+            - {value: attentive, title: {de: "Bietet Hilfe an, wenn sein Thema aufkommt", en: "Offers help when its topic comes up"}}
+          title: {de: "In Gruppenräumen", en: "In group rooms"}
+        - key: attentive_mode
+          type: boolean
+          default: false
+          title: {de: "Aufmerksamer Modus", en: "Attentive mode"}
+          hint:
+            de: "Nur nach Freigabe durch Ihre Organisation."
+            en: "Only after your organisation released it."
+    - id: approvals
+      title: {de: "Was Ihr Assistant tun darf", en: "What your assistant may do"}
+      description:
+        de: "Stufe je Art von Aktion und der Weg der Freigabe. Angeboten wird nur, was Ihre Organisation erlaubt."
+        en: "Level per kind of action and the way you approve. Only what your organisation allows is offered."
+      data_class: personal
+      # Raising a level or the approval path needs a fresh sign-in; assist-api checks it.
+      sensitive: true
+      settings:
+        - key: approval_path
+          type: choice
+          default: page
+          options:
+            - {value: page, title: {de: "Auf der Freigabeseite", en: "On the approval page"}}
+            - {value: chat, title: {de: "Im Chat mit Einmalcode", en: "In the chat with a one-time code"}}
+          title: {de: "Freigabeweg", en: "How you approve"}
+        # Levels 0 to 5, written out for each kind of action (the manifest takes no
+        # YAML anchors).
+        - key: mail_mark
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Mails markieren", en: "Mark mail"}
+        - key: mail_move
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Mails in meine Ordner verschieben", en: "Move mail to my folders"}
+        - key: mail_draft
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Antworten in meinem Postfach entwerfen", en: "Draft replies in my mailbox"}
+        - key: calendar_tentative
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Termine vorläufig eintragen", en: "Enter appointments tentatively"}
+        - key: task_create
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Aufgaben für mich anlegen", en: "Create tasks for me"}
+        - key: app_draft
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Entwürfe in Apps anlegen", en: "Create drafts in apps"}
+        - key: chat_reply
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "In meinen eigenen Räumen antworten", en: "Reply in my own rooms"}
+        - key: wiki_edit
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Wiki-Seiten bearbeiten", en: "Edit wiki pages"}
+        - key: docs_edit
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Gemeinsame Dokumente bearbeiten", en: "Edit shared documents"}
+        - key: mail_send_external
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Mails nach außen senden", en: "Send mail outside the company"}
+        - key: mail_send_internal
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Mails im Haus senden", en: "Send mail inside the company"}
+        - key: calendar_invite
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Andere zu Terminen einladen", en: "Invite others to appointments"}
+        - key: workflow_start
+          type: choice
+          options:
+            - {value: 0, title: {de: "Aus", en: "Off"}}
+            - {value: 1, title: {de: "Vorschlagen", en: "Propose"}}
+            - {value: 2, title: {de: "Entwerfen", en: "Draft"}}
+            - {value: 3, title: {de: "Nach Freigabe", en: "After approval"}}
+            - {value: 4, title: {de: "Tun und berichten", en: "Do and report"}}
+            - {value: 5, title: {de: "Selbstständig", en: "On its own"}}
+          title: {de: "Abläufe starten", en: "Start workflows"}
+    - id: memory
+      title: {de: "Lernen", en: "Learning"}
+      description:
+        de: "Was sich Ihr Assistant merkt."
+        en: "What your assistant remembers."
+      data_class: personal
+      sensitive: true
+      settings:
+        - key: learning_mode
+          type: choice
+          default: ask
+          options:
+            - {value: "off", title: {de: "Aus", en: "Off"}}
+            - {value: ask, title: {de: "Fragt vorher, was er sich merkt", en: "Asks before it remembers"}}
+            - value: silent
+              title: {de: "Merkt sich Muster selbst, als abgeleitet markiert", en: "Notes patterns itself, marked as derived"}
+          title: {de: "Lernen", en: "Learning"}
+    - id: sharing
+      title: {de: "Andere Assistants", en: "Other assistants"}
+      description:
+        de: "Was Assistants anderer Personen über Ihre Termine erfahren."
+        en: "What the assistants of other persons learn about your appointments."
+      data_class: personal
+      sensitive: true
+      settings:
+        - key: disclose_to_assistants
+          type: choice
+          default: free_busy
+          options:
+            - {value: none, title: {de: "Nichts", en: "Nothing"}}
+            - {value: free_busy, title: {de: "Nur frei oder belegt", en: "Free or busy only"}}
+            - {value: details, title: {de: "Einzelheiten", en: "Details"}}
+          title: {de: "Offenlegung", en: "Disclosure"}
+    - id: memory_entries
+      kind: collection
+      role: memory
+      title: {de: "Gedächtnis", en: "Memory"}
+      description:
+        de: "Was sich Ihr Assistant über Sie gemerkt hat, mit Herkunft, Etikett und Ablauf."
+        en: "What your assistant remembered about you, with origin, label and expiry."
+      data_class: personal
+      item:
+        fields:
+          - key: text
+            type: multiline_text
+            max_length: 2000
+            content: true
+            title: {de: "Was sich Assistant merkt", en: "What the assistant remembers"}
+          - {key: origin, type: provenance, editable: false, title: {de: "Herkunft", en: "Origin"}}
+          - key: label
+            type: choice
+            editable: false
+            options:
+              - {value: persoenlich, title: {de: "Persönlich", en: "Personal"}}
+              - {value: quelle, title: {de: "Aus einer Quelle", en: "From a source"}}
+              - {value: raum, title: {de: "Aus einem Raum", en: "From a room"}}
+              - {value: oeffentlich, title: {de: "Öffentlich", en: "Public"}}
+            title: {de: "Etikett", en: "Label"}
+          - key: status
+            type: choice
+            editable: false
+            options:
+              - {value: aktiv, title: {de: "Wird verwendet", en: "In use"}}
+              - value: gesperrt
+                title:
+                  de: "Wird nicht mehr verwendet, weil Sie die Quelle nicht mehr sehen dürfen."
+                  en: "No longer used, because you may no longer see the source."
+            title: {de: "Verwendung", en: "Use"}
+          - {key: expires, type: date, max_days: 1095, editable: false, title: {de: "Läuft ab am", en: "Expires on"}}
+      operations: [create, update, delete]
+      delete_all: true
+      # Wording of F-ASS-05; "Eintrag anlegen" works without the model (ME-48, ASS-47-A3).
+      empty_hint:
+        de: >-
+          Assistant hat sich noch nichts für Sie gemerkt. Legen Sie hier einen Eintrag an oder
+          schreiben Sie im Gespräch zum Beispiel ‚Merk dir: Kunde Z möchte vormittags angerufen
+          werden.‘
+        en: >-
+          Assistant has not remembered anything for you yet. Create an entry here or write in the
+          conversation, for example 'Remember: customer Z wants to be called in the morning.'
+    - id: reminders
+      kind: collection
+      role: reminders
+      title: {de: "Erinnerungen", en: "Reminders"}
+      description:
+        de: "Woran Ihr Assistant Sie erinnert: geplant, zugestellt, erledigt oder abgesagt."
+        en: "What your assistant reminds you of: planned, delivered, done or cancelled."
+      data_class: personal
+      item:
+        fields:
+          - key: text
+            type: text
+            max_length: 500
+            content: true
+            title: {de: "Woran soll ich Sie erinnern?", en: "What should I remind you of?"}
+          - {key: due, type: datetime, max_days: 366, title: {de: "Wann?", en: "When?"}}
+          - key: repeat
+            type: recurrence
+            default: {form: none}
+            title: {de: "Wiederholen", en: "Repeat"}
+          - key: status
+            type: choice
+            editable: false
+            options:
+              - {value: geplant, title: {de: "Geplant", en: "Planned"}}
+              - {value: verschoben, title: {de: "Verschoben", en: "Postponed"}}
+              - {value: angehalten, title: {de: "Angehalten", en: "Held"}}
+              - {value: faellig, title: {de: "Fällig", en: "Due"}}
+              - {value: zugestellt, title: {de: "Zugestellt", en: "Delivered"}}
+              - {value: bestaetigt, title: {de: "Erledigt", en: "Done"}}
+              - {value: abgesagt, title: {de: "Abgesagt", en: "Cancelled"}}
+              - {value: verfallen, title: {de: "Nicht eingetreten", en: "Did not happen"}}
+            title: {de: "Zustand", en: "State"}
+          - key: trigger
+            type: choice
+            editable: false
+            options:
+              - {value: zeit, title: {de: "Zu einem Zeitpunkt", en: "At a time"}}
+              - {value: anlass, title: {de: "Bei Eingang im Archiv", en: "On arrival in the archive"}}
+            title: {de: "Art", en: "Kind"}
+          - {key: delivered_at, type: datetime, max_days: 3660, editable: false, title: {de: "Zugestellt am", en: "Delivered on"}}
+          - key: channel
+            type: choice
+            editable: false
+            options:
+              - {value: chat, title: {de: "Chat", en: "Chat"}}
+              - {value: mail, title: {de: "Mail", en: "Mail"}}
+            title: {de: "Kanal", en: "Channel"}
+          - {key: late, type: boolean, editable: false, title: {de: "Verspätet zugestellt", en: "Delivered late"}}
+      operations: [create, update, delete, end, renew]
+      empty_hint:
+        de: >-
+          Sie haben keine Erinnerungen geplant. Legen Sie hier eine an oder schreiben Sie im
+          Gespräch zum Beispiel ‚Erinnere mich morgen um 9 an die Rechnung.‘
+        en: >-
+          You have no reminders planned. Create one here or write in the conversation, for
+          example 'Remind me tomorrow at 9 about the invoice.'
+
+# What a backup of the platform takes of the assistant (generation 13; read by
+# `papaia-ctl backup`): every volume of the compose file, with what it holds.
+# The same choice stands at the entry `assist.me` for the kit's manifest check.
+volumes:
+  - name: assist-db-data
+    backup: include
+    reason: "database: memory, reminders, rooms, settings, delegations (sealed), governance chain"
+  - name: assist-delegation-key
+    backup: exclude
+    reason: "sealing key of the delegations; made anew after a restore, persons grant them again"
+
+integration:
+  # Ingress of generation 12: the core renders the proxy host of the host key
+  # `assistant` (ASSISTANT_HOST) onto assist-api.
+  nginx:
+    - host_key: assistant
+      service: assist-api
+      port: 8080
+      websocket: false
+      max_body: "10m"
+
+install_notes:
+  - >-
+    On a core with the realm sync, the core creates the clients assist-api and assist-gate,
+    the roles assist-member and assist-admin and the exchange scopes from this manifest.
+    One step at the identity provider's console remains: copy the client secrets of
+    assist-api and assist-gate from their credentials tab into
+    PAPAIA_ASSIST_WEB_CLIENT_SECRET and PAPAIA_ASSIST_GATE_CLIENT_SECRET.
+  - >-
+    Set ASSISTANT_HOST to the public https origin of the assistant; the core's proxy serves it
+    and the catalog links to it. No service of the assistant publishes a port.
+  - >-
+    The model key PAPAIA_MODEL_KEY is made by the core at addon start for the aliases
+    papaia-chat and papaia-structured; leave it empty.

@@ -1,0 +1,21 @@
+{
+  "body": {
+    "code": "unknown_item",
+    "correlation_id": "<correlation-id>",
+    "detail": "no such delegation of yours",
+    "module_code": "FLOW-API-NOT-FOUND",
+    "status": 404
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "headers": {
+      "idempotency-key": "golden-revoke-other"
+    },
+    "method": "DELETE",
+    "path": "/api/v1/me/delegations/<item-4>/flow.run"
+  },
+  "status": 404
+}

@@ -1,46 +1,67 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My data") }}{% endblock %}
 {% block content %}
-<h1 class="font-brand text-2xl font-bold">{{ _("What the platform knows about me") }}</h1>
-<p class="mt-1">{{ _("This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it.")) }}
+<p>{{ _("This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area.") }}</p>
 
-<div class="mt-4 flex flex-wrap gap-3">
-  <a class="btn btn-primary" href="/data/export.zip">{{ _("Export everything (ZIP)") }}</a>
-</div>
-<p class="mt-1 text-sm">{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
+{% if notice %}
+{{ pk.alert(notice, tone="info") }}
+{% endif %}
 
-<h2 class="mt-6 text-lg font-semibold">{{ _("Connected modules") }}</h2>
-<ul class="mt-2 grid gap-3">
-{% for s in summaries %}
-  <li class="card bg-base-100 border border-base-300 p-4">
-    <h3 class="font-semibold">{{ t(s.module.title) }}</h3>
-    {% if s.state == "ok" %}
-      {% if s.categories %}
-      <ul class="mt-1 list-disc pl-6">
-        {% for c in s.categories %}
-        <li>{{ t(c.title) }}: {{ c.count }}</li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="mt-1">{{ _("No data recorded.") }}</p>
-      {% endif %}
-    {% elif s.state == "unreachable" %}
-      <p class="mt-1">{{ _("This module is currently unreachable. Values are not shown; nothing was changed.") }}</p>
-    {% else %}
-      <p class="mt-1">{{ _("This module offers no overview.") }}</p>
-    {% endif %}
-    <p class="mt-1 text-sm">{{ {"self": _("Erasure: by yourself in the module."), "request": _("Erasure: on request through the data protection officer."), "none": _("Erasure: not offered by the module; ask the data protection officer.")}[s.module.data.erasure] }}</p>
-  </li>
+{% call pk.cluster() %}
+{{ pk.button(_("Export all data"), variant="primary", href="/data/export", symbol="download") }}
+{{ pk.button(_("Export the memory"), href="/memory/export", symbol="download") }}
+{% endcall %}
+<p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
+
+{% call pk.section(_("Modules"), "data-modules") %}
+{#- One card per row: each category is a description list with whole sentences as
+    values, which needs the width for term and value side by side. -#}
+{% call pk.stack() %}
+{% for card in cards %}
+{% set s = card.summary %}
+{% set title = t(s.module.title) | shown %}
+{% set id = "data-" ~ s.module.module %}
+{% if s.state == "ok" %}
+{% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}
+{% if card.rows %}
+{% call pk.stack(gap="lg") %}
+{% for category in card.rows %}
+{% call pk.stack(gap="sm") %}
+<h4>{{ category.title }}</h4>
+{{ pk.dl(category["items"]) }}
+{% endcall %}
 {% endfor %}
-</ul>
-
-<h2 class="mt-6 text-lg font-semibold">{{ _("Platform services not connected") }}</h2>
-<p class="mt-1">{{ _("These services also keep data about you but are not connected to this area. Information about them is given by the data protection officer.") }}</p>
-<ul class="mt-2 list-disc pl-6">
-{% for n in not_connected %}
-  <li><span class="font-medium">{{ t(n.title) }}</span>{% if n.hint %}: {{ t(n.hint) }}{% endif %}</li>
+{% endcall %}
 {% else %}
-  <li>{{ _("No list of further services was provided; the overview may still be incomplete.") }}</li>
+<p>{{ _("No data recorded.") }}</p>
+{% endif %}
+{% endcall %}
+{% elif s.state == "unreachable" %}
+{% call pk.card(title, id, unavailable=true) %}
+<p>{{ _("The overview is therefore incomplete.") }}</p>
+{% endcall %}
+{% else %}
+{% call pk.card(title, id) %}
+<p>{{ _("This module offers no overview.") }}</p>
+{% endcall %}
+{% endif %}
 {% endfor %}
-</ul>
+{% endcall %}
+{% endcall %}
+
+{% call pk.section(_("Without single view"), "data-others", description=_("These services also keep data about you but offer no overview to this area.")) %}
+{% set way = _("My area cannot show this data. You get information through %(contact)s.") | format(contact=contact or _("Contact not set up, please ask the administration")) %}
+{% if not_connected %}
+{% call pk.list(_("Without single view")) %}
+{% for n in not_connected %}
+{#- "<service> – <data>" as the row, the way to the data as its own sentence. -#}
+{{ pk.list_row((t(n.title) | shown) ~ ((" – " ~ (t(n.hint) | shown)) if n.hint else ""), symbol="lock", meta=way) }}
+{% endfor %}
+{% endcall %}
+{% else %}
+{{ pk.alert(_("No list of further services was provided; the overview may still be incomplete."), tone="warning") }}
+{% endif %}
+{% endcall %}
 {% endblock %}

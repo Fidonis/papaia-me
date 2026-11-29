@@ -1,2 +1,5 @@
-<label for="{{ fs.id }}" class="block font-medium">{{ fs.title }}</label>
-<input type="text" class="input input-bordered input-sm mt-1 w-full max-w-sm" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}" maxlength="{{ fs.field.max_length }}" autocomplete="off"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+<div class="pk-field">
+  <label for="{{ fs.id }}">{{ fs.title }}</label>
+  <input type="text" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}" maxlength="{{ fs.field.max_length }}" autocomplete="off"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+  {% include "_field_notes.html" %}
+</div>

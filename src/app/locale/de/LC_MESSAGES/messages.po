@@ -37,29 +37,14 @@ msgstr "Zurück zur Übersicht"
 msgid "Before a change is saved you may be asked to sign in again."
 msgstr "Vor dem Speichern müssen Sie sich unter Umständen erneut anmelden."
 
-msgid "Breadcrumb"
-msgstr "Brotkrumen"
-
 msgid "Change"
 msgstr "Ändern"
 
-msgid "Connected modules"
-msgstr "Angeschlossene Module"
-
-msgid "Data class:"
-msgstr "Datenklasse:"
+msgid "Data class"
+msgstr "Datenklasse"
 
 msgid "Default: %(value)s"
 msgstr "Standard: %(value)s"
-
-msgid "Done."
-msgstr "Erledigt."
-
-msgid "Down"
-msgstr "Nach unten"
-
-msgid "Each module keeps its own settings. Here you see and change them in one place."
-msgstr "Jedes Modul hält seine eigenen Einstellungen. Hier sehen und ändern Sie sie an einer Stelle."
 
 msgid "Each option may be chosen only once."
 msgstr "Jede Möglichkeit darf nur einmal gewählt werden."
@@ -79,38 +64,20 @@ msgstr "Einträge"
 msgid "Entry added."
 msgstr "Eintrag angelegt."
 
-msgid "Erasure: by yourself in the module."
-msgstr "Löschung: selbst im Modul."
-
-msgid "Erasure: not offered by the module; ask the data protection officer."
-msgstr "Löschung: vom Modul nicht angeboten; bitte an die Datenschutzbeauftragten wenden."
-
-msgid "Erasure: on request through the data protection officer."
-msgstr "Löschung: auf Antrag über die Datenschutzbeauftragten."
-
 msgid "Error"
 msgstr "Fehler"
 
 msgid "Expired"
 msgstr "Abgelaufen"
 
-msgid "Export everything (ZIP)"
-msgstr "Alles exportieren (ZIP)"
-
 msgid "From"
 msgstr "Von"
-
-msgid "Module:"
-msgstr "Modul:"
 
 msgid "My area"
 msgstr "Mein Bereich"
 
 msgid "My data"
 msgstr "Meine Daten"
-
-msgid "Navigation"
-msgstr "Navigation"
 
 msgid "New entry"
 msgstr "Neuer Eintrag"
@@ -124,12 +91,6 @@ msgstr "Keine Einträge."
 msgid "No list of further services was provided; the overview may still be incomplete."
 msgstr "Es liegt keine Liste weiterer Dienste vor; die Übersicht kann trotzdem unvollständig sein."
 
-msgid "Not allowed"
-msgstr "Nicht erlaubt"
-
-msgid "Not found"
-msgstr "Nicht gefunden"
-
 msgid "Nothing set yet."
 msgstr "Noch nichts eingestellt."
 
@@ -142,18 +103,11 @@ msgstr "Reihenfolge geändert, noch nicht gespeichert."
 msgid "Overview"
 msgstr "Übersicht"
 
-msgid "Platform services not connected"
-msgstr "Nicht angeschlossene Dienste der Plattform"
-
 msgid "Please check the new date."
 msgstr "Bitte das neue Datum prüfen."
 
-msgid "Please check your input"
-msgstr "Bitte Eingaben prüfen"
-
 msgid "Please choose"
 msgstr "Bitte wählen"
-
 
 msgid "Please choose one of the offered options."
 msgstr "Bitte eine der angebotenen Möglichkeiten wählen."
@@ -182,20 +136,14 @@ msgstr "Auf Standard zurücksetzen"
 msgid "Save"
 msgstr "Speichern"
 
-msgid "Saved."
-msgstr "Gespeichert."
-
 msgid "Scheduled"
 msgstr "Geplant"
 
 msgid "Search"
 msgstr "Suchen"
 
-msgid "Search settings"
-msgstr "Einstellungen suchen"
-
-msgid "Search settings …"
-msgstr "Einstellung suchen …"
+msgid "Search term"
+msgstr "Suchbegriff"
 
 msgid "Set up"
 msgstr "Einrichten"
@@ -203,11 +151,11 @@ msgstr "Einrichten"
 msgid "Set. Open to see the values."
 msgstr "Eingestellt. Öffnen, um die Werte zu sehen."
 
+msgid "Source module"
+msgstr "Modul"
+
 msgid "Sign in again"
 msgstr "Erneut anmelden"
-
-msgid "Sign out"
-msgstr "Abmelden"
 
 msgid "Sign-in confirmed. Please save once more."
 msgstr "Anmeldung bestätigt. Bitte noch einmal speichern."
@@ -220,9 +168,6 @@ msgstr "Anmeldung nicht bestätigt"
 
 msgid "Signed out"
 msgstr "Abgemeldet"
-
-msgid "Skip to content"
-msgstr "Zum Inhalt springen"
 
 msgid "Some modules could not be read and are left out:"
 msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
@@ -242,20 +187,11 @@ msgstr "Das Formular ist abgelaufen. Bitte die Seite neu laden."
 msgid "The fresh sign-in could not be confirmed. Nothing was changed."
 msgstr "Die erneute Anmeldung konnte nicht bestätigt werden. Es wurde nichts geändert."
 
-msgid "The module answered in a form this area cannot read. The group is shown read-only."
-msgstr "Das Modul hat in einer Form geantwortet, die dieser Bereich nicht lesen kann. Die Gruppe wird nur angezeigt."
-
-msgid "The module did not allow this change. Nothing was saved."
-msgstr "Das Modul hat diese Änderung nicht erlaubt. Es wurde nichts gespeichert."
-
-msgid "The module did not answer. Nothing was saved; please try again later."
-msgstr "Das Modul hat nicht geantwortet. Es wurde nichts gespeichert; bitte später erneut versuchen."
-
 msgid "The module offered more than it declared at installation. That part is not offered here."
 msgstr "Das Modul hat Angaben geliefert, die über seine Erklärung hinausgehen. Dieser Teil wird hier nicht angeboten."
 
-msgid "The module refused the change. Nothing was saved."
-msgstr "Das Modul hat die Änderung abgelehnt. Es wurde nichts gespeichert."
+msgid "This change was already sent with other content. Nothing was saved. Reload the page and try again."
+msgstr "Diese Änderung wurde schon mit anderem Inhalt gesendet. Es wurde nichts gespeichert. Laden Sie die Seite neu und versuchen Sie es noch einmal."
 
 msgid "The module rejected the value (code: %(code)s)."
 msgstr "Das Modul hat den Wert abgelehnt (Code: %(code)s)."
@@ -275,20 +211,14 @@ msgstr "Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut beginnen."
 msgid "There is nothing to undo."
 msgstr "Es gibt nichts rückgängig zu machen."
 
-msgid "These services also keep data about you but are not connected to this area. Information about them is given by the data protection officer."
-msgstr "Diese Dienste speichern ebenfalls Daten über Sie, sind aber nicht angeschlossen. Auskunft darüber geben die Datenschutzbeauftragten."
-
-msgid "These settings were changed elsewhere in the meantime. The current version has been reloaded; your input was not saved."
-msgstr "Diese Einstellungen wurden inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen; Ihre Eingaben wurden nicht gespeichert."
-
 msgid "This entry was changed elsewhere in the meantime. The current version has been reloaded."
 msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert. Die aktuelle Fassung wurde neu geladen."
 
-msgid "This module is currently unreachable. Values are not shown; nothing was changed."
-msgstr "Dieses Modul ist derzeit nicht erreichbar. Werte werden nicht angezeigt; nichts wurde geändert."
-
 msgid "This module offers no overview."
 msgstr "Dieses Modul bietet keine Übersicht an."
+
+msgid "This group has a kind of setting this area cannot offer as a form. It is shown read-only; change it in %(module)s."
+msgstr "Diese Gruppe enthält eine Art von Einstellung, die Mein Bereich nicht als Formular anbieten kann. Sie wird nur angezeigt; ändern Sie sie in %(module)s."
 
 msgid "This module uses a contract version that is not supported here."
 msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird."
@@ -301,9 +231,6 @@ msgstr "Diese Zahl liegt außerhalb des erlaubten Bereichs."
 
 msgid "This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area."
 msgstr "Diese Übersicht ist nicht vollständig: Sie umfasst nur die an diesen Bereich angeschlossenen Module. Dieser Bereich speichert nichts von dem, was hier angezeigt wird."
-
-msgid "This page does not exist."
-msgstr "Diese Seite gibt es nicht."
 
 msgid "This person is not known."
 msgstr "Diese Person ist nicht bekannt."
@@ -326,23 +253,11 @@ msgstr "Dieser Wert ist nicht gültig."
 msgid "To"
 msgstr "Bis"
 
-msgid "Undo"
-msgstr "Rückgängig"
-
-msgid "Up"
-msgstr "Nach oben"
-
 msgid "View"
 msgstr "Ansehen"
 
 msgid "What the platform knows about me"
 msgstr "Was die Plattform über mich weiß"
-
-msgid "You have been signed out of the platform."
-msgstr "Sie wurden von der Plattform abgemeldet."
-
-msgid "Your settings"
-msgstr "Ihre Einstellungen"
 
 msgid "at most %(n)s days ahead"
 msgstr "höchstens %(n)s Tage im Voraus"
@@ -383,7 +298,6 @@ msgstr "Bitte eine Person suchen und auswählen."
 msgid "Please enter at least 2 characters."
 msgstr "Bitte mindestens 2 Zeichen eingeben."
 
-
 msgid "No person found."
 msgstr "Keine Person gefunden."
 
@@ -407,3 +321,1164 @@ msgstr "Nach Namen suchen (mindestens 2 Zeichen)"
 
 msgid "Choose a person"
 msgstr "Person auswählen"
+
+msgid "Export everything"
+msgstr "Alles exportieren"
+
+msgid "Export the memory"
+msgstr "Gedächtnis exportieren"
+
+msgid "Confirm that it is you"
+msgstr "Bestätigen Sie, dass Sie es sind"
+
+msgid "For “%(action)s” please sign in again for security. Your entries are kept."
+msgstr "Für „%(action)s“ melden Sie sich zur Sicherheit erneut an. Ihre Eingaben bleiben erhalten."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "The fresh sign-in was cancelled. Nothing was carried out."
+msgstr "Die erneute Anmeldung wurde abgebrochen. Es wurde nichts ausgeführt."
+
+msgid "This was already carried out or has expired. Nothing was carried out again."
+msgstr "Dieser Vorgang wurde bereits ausgeführt oder ist abgelaufen. Es wurde nichts erneut ausgeführt."
+
+msgid "The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored."
+msgstr "Die Datei enthält alle Einträge, die Assistant in seinem Gedächtnis über Sie führt, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
+
+msgid "The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored."
+msgstr "Die Datei enthält alles, was die angeschlossenen Module über Sie gespeichert haben, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
+
+msgid "You signed in again. The export starts only when you confirm it."
+msgstr "Sie haben sich erneut angemeldet. Der Export startet erst, wenn Sie ihn bestätigen."
+
+msgid "An export needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first."
+msgstr "Ein Export braucht eine Anmeldung, die höchstens fünf Minuten zurückliegt; sonst werden Sie zuerst um eine erneute Anmeldung gebeten."
+
+msgid "Create the export"
+msgstr "Export erstellen"
+
+msgid "Access refused"
+msgstr "Zugang verweigert"
+
+msgid "My area is open only to the signed-in person. A session taken over by someone else is not accepted; the attempt has been recorded."
+msgstr "Mein Bereich steht nur der angemeldeten Person selbst offen. Eine von jemand anderem übernommene Sitzung wird nicht angenommen; der Versuch ist protokolliert."
+
+msgid "Contact"
+msgstr "Ansprechstelle"
+
+msgid "Help for My area"
+msgstr "Hilfe zu Mein Bereich"
+
+msgid "Here you see and change in one place what the modules keep about you."
+msgstr "Hier sehen und ändern Sie an einer Stelle, was die Module über Sie speichern."
+
+msgid "Modules"
+msgstr "Module"
+
+msgid "More"
+msgstr "Mehr"
+
+msgid "My tasks"
+msgstr "Meine Aufgaben"
+
+msgid "No contact point is set up in this installation."
+msgstr "Ansprechstelle nicht hinterlegt."
+
+msgid "No open tasks."
+msgstr "Keine offenen Aufgaben."
+
+msgid "Questions about access and rights: %(contact)s."
+msgstr "Fragen zu Zugang und Rechten: %(contact)s."
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Terms"
+msgstr "Begriffe"
+
+msgid "The list of modules of this installation is not available."
+msgstr "Die Liste der Module dieser Installation ist gerade nicht verfügbar."
+
+msgid "You are signed out. Close the browser window if other people use this computer."
+msgstr "Sie sind abgemeldet. Schließen Sie das Browserfenster, wenn andere diesen Rechner nutzen."
+
+msgid "Your modules, your tasks and your settings in one place."
+msgstr "Ihre Module, Ihre Aufgaben und Ihre Einstellungen an einer Stelle."
+
+msgid "due"
+msgstr "fällig"
+
+msgid "in %(module)s"
+msgstr "in %(module)s"
+
+msgid "required"
+msgstr "Pflicht"
+
+msgid "%(module)s is being backed up right now."
+msgstr "%(module)s wird gerade gesichert."
+
+msgid "Change the value by hand if needed."
+msgstr "Ändern Sie den Wert bei Bedarf von Hand."
+
+msgid "Check the current version below and change it again."
+msgstr "Prüfen Sie die aktuelle Fassung unten und ändern Sie erneut."
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Entry"
+msgstr "Eintrag"
+
+msgid "Sign-in is unreachable right now, so you cannot open My area at the moment."
+msgstr "Die Anmeldung ist gerade nicht erreichbar, deshalb können Sie Mein Bereich derzeit nicht öffnen."
+
+msgid "Sign-in unavailable"
+msgstr "Anmeldung nicht erreichbar"
+
+msgid "These settings were changed elsewhere in the meantime."
+msgstr "Diese Einstellungen wurden inzwischen an anderer Stelle geändert."
+
+msgid "Try again in %(minutes)s minutes."
+msgstr "Versuchen Sie es in %(minutes)s Minuten erneut."
+
+msgid "Try again in a few minutes. If this persists, contact %(contact)s."
+msgstr "Versuchen Sie es in einigen Minuten erneut. Hält der Zustand an, wenden Sie sich an %(contact)s."
+
+msgid "Try again in a minute."
+msgstr "Versuchen Sie es in einer Minute erneut."
+
+msgid "Undo is no longer possible, the time is up."
+msgstr "Rückgängig ist nicht mehr möglich, die Frist ist abgelaufen."
+
+msgid "You sent too many requests in a short time."
+msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
+
+msgid "“%(object)s” will be ended for good."
+msgstr "„%(object)s“ wird endgültig beendet."
+
+msgid "What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it."
+msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren, berichtigen und löschen Sie sie."
+
+msgid "Export all data"
+msgstr "Alle Daten exportieren"
+
+msgid "You can delete this data yourself."
+msgstr "Sie können diese Daten selbst löschen."
+
+msgid "The data protection contact deletes this data on request."
+msgstr "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
+
+msgid "What"
+msgstr "Was"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "What for"
+msgstr "Wozu"
+
+msgid "How long"
+msgstr "Wie lange"
+
+msgid "Deletion"
+msgstr "Löschen"
+
+msgid "not stated"
+msgstr "nicht angegeben"
+
+msgid "Kept as stated under “How long”; not deleted on request."
+msgstr "Wird wie unter „Wie lange“ angegeben aufbewahrt; keine Löschung auf Antrag."
+
+msgid "%(module)s is currently unreachable. The overview is therefore incomplete."
+msgstr "%(module)s ist gerade nicht erreichbar. Die Übersicht ist deshalb unvollständig."
+
+msgid "Without single view"
+msgstr "Ohne Einzelanzeige"
+
+msgid "These services also keep data about you but offer no overview to this area."
+msgstr "Diese Dienste speichern ebenfalls Daten über Sie, bieten Mein Bereich aber keine Übersicht an."
+
+msgid "My area cannot show this data. You get information through %(contact)s."
+msgstr "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über %(contact)s."
+
+msgid "Contact not set up, please ask the administration"
+msgstr "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden"
+
+msgid "%(module)s, scrolls horizontally"
+msgstr "%(module)s, waagerecht rollbar"
+
+msgid "In my name"
+msgstr "In meinem Namen"
+
+msgid "Authorisations"
+msgstr "Vollmachten"
+
+msgid "Nobody acts in your name."
+msgstr "Niemand handelt in Ihrem Namen."
+
+msgid "You grant authorisations where you need them, for example when you create a reminder on arrival."
+msgstr "Vollmachten erteilen Sie dort, wo Sie sie brauchen, zum Beispiel beim Anlegen einer Erinnerung bei Eingang."
+
+msgid "Services without a person"
+msgstr "Dienste ohne Person"
+
+msgid "These services work in your installation but do not act in your name."
+msgstr "Diese Dienste arbeiten in Ihrer Installation, handeln aber nicht in Ihrem Namen."
+
+msgid "%(service)s does not act in your name."
+msgstr "%(service)s handelt nicht in Ihrem Namen."
+
+msgid "Another service of the installation does not act in your name."
+msgstr "Ein weiterer Dienst der Installation handelt nicht in Ihrem Namen."
+
+msgid "Granted on %(date)s"
+msgstr "Erteilt am %(date)s"
+
+msgid "Last used on %(moment)s"
+msgstr "Zuletzt verwendet am %(moment)s"
+
+msgid "Not used yet"
+msgstr "Noch nicht verwendet"
+
+msgid "Valid until %(date)s"
+msgstr "Gilt bis %(date)s"
+
+msgid "Expires on %(date)s if unused"
+msgstr "Läuft ab am %(date)s, wenn ungenutzt"
+
+msgid "Revoke"
+msgstr "Entziehen"
+
+msgid "Grant authorisation"
+msgstr "Vollmacht erteilen"
+
+msgid "Revoked. Takes effect within 5 minutes."
+msgstr "Entzogen. Wirkt spätestens in 5 Minuten."
+
+msgid "Check reminders when something arrives"
+msgstr "Erinnerungen bei Eingang prüfen"
+
+msgid "Your reminders on arrival are paused."
+msgstr "Ihre Erinnerungen bei Eingang werden angehalten."
+
+msgid "Check links in reminders"
+msgstr "Verweise in Erinnerungen prüfen"
+
+msgid "Reminders arrive without checked links."
+msgstr "Erinnerungen kommen ohne geprüfte Verweise."
+
+msgid "Check in rooms what you may see"
+msgstr "in Räumen prüfen, was Sie sehen dürfen"
+
+msgid "In rooms, only what is public applies to you."
+msgstr "In Räumen gilt für Sie nur, was öffentlich ist."
+
+msgid "Run the steps of your workflows"
+msgstr "Schritte Ihrer Abläufe ausführen"
+
+msgid "Your workflows stop at the next step that runs in your name."
+msgstr "Ihre Abläufe halten beim nächsten Schritt an, der in Ihrem Namen läuft."
+
+msgid "Revoke the authorisation “%(purpose)s” for %(module)s?"
+msgstr "Vollmacht ‚%(purpose)s‘ für %(module)s entziehen?"
+
+msgid "Revoke authorisation"
+msgstr "Vollmacht entziehen"
+
+msgid "The authorisation was not revoked."
+msgstr "Die Vollmacht wurde nicht entzogen."
+
+msgid "Reload the page and try again."
+msgstr "Laden Sie die Seite neu und versuchen Sie es erneut."
+
+msgid "Renew the authorisation"
+msgstr "Erneuern"
+msgid "My connections"
+msgstr "Meine Anbindungen"
+
+msgid "Every connection checks your rights on each request. This page shows what it reports and changes nothing."
+msgstr "Jede Anbindung prüft Ihre Rechte bei jedem Zugriff. Diese Seite zeigt, was sie meldet, und ändert nichts."
+
+msgid "Kind"
+msgstr "Art"
+
+msgid "Connection"
+msgstr "Anbindung"
+
+msgid "State"
+msgstr "Zustand"
+
+msgid "Connected"
+msgstr "Verbunden"
+
+msgid "Currently unreachable"
+msgstr "Derzeit nicht erreichbar"
+
+msgid "No access"
+msgstr "Kein Zugang"
+
+msgid "What may I do here?"
+msgstr "Was darf ich hier?"
+
+msgid "Read and write"
+msgstr "Lesen und schreiben"
+
+msgid "Read only"
+msgstr "Nur lesen"
+
+msgid "Read and write in part, read only in part"
+msgstr "Teils lesen und schreiben, teils nur lesen"
+
+msgid "No rights"
+msgstr "Keine Rechte"
+
+msgid "No rights information available"
+msgstr "Keine Rechteauskunft verfügbar"
+
+msgid "You have no access to %(connection)s. You get access through %(contact)s."
+msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über %(contact)s."
+
+msgid "You have no access to %(connection)s. You get access through the administration of this installation."
+msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über die Verwaltung dieser Installation."
+
+msgid "No connections are set up."
+msgstr "Es sind keine Anbindungen eingerichtet."
+
+msgid "%(module)s is currently unreachable; its activity is not shown."
+msgstr "%(module)s ist derzeit nicht erreichbar; die Aktivität dort wird nicht angezeigt."
+
+msgid "Activity"
+msgstr "Aktivität"
+
+msgid "All entries deleted"
+msgstr "Alle Einträge gelöscht"
+
+msgid "All modules"
+msgstr "Alle Module"
+
+msgid "Audit log queries about you"
+msgstr "Abfragen im Audit-Log zu Ihnen"
+
+msgid "Audit log queries cannot be shown in this installation."
+msgstr "Abfragen im Audit-Log können in dieser Installation nicht angezeigt werden."
+
+msgid "Data deleted"
+msgstr "Daten gelöscht"
+
+msgid "Deletion requested"
+msgstr "Löschung beantragt"
+
+msgid "Entry added"
+msgstr "Eintrag angelegt"
+
+msgid "Entry changed"
+msgstr "Eintrag geändert"
+
+msgid "Entry deleted"
+msgstr "Eintrag gelöscht"
+
+msgid "Here you see what was done in your name and when someone looked into the audit log about you. My area keeps no list of its own; it asks the modules and the audit log when you open this page."
+msgstr "Hier sehen Sie, was in Ihrem Namen getan wurde und wann jemand im Audit-Log zu Ihnen nachgesehen hat. Mein Bereich führt keine eigene Liste; er fragt die Module und das Audit-Log, wenn Sie diese Seite öffnen."
+
+msgid "Last %(n)s days"
+msgstr "Letzte %(n)s Tage"
+
+msgid "Filter by module"
+msgstr "Modul"
+
+msgid "No activity is available for %(modules)s."
+msgstr "Für %(modules)s ist keine Aktivität verfügbar."
+
+msgid "Nobody viewed your events in the audit log with a person filter in this period."
+msgstr "Niemand hat in diesem Zeitraum mit einem Personenfilter Ihre Ereignisse im Audit-Log angesehen."
+
+msgid "On %(date)s at %(time)s a person with the auditor role viewed your events from %(start)s to %(end)s. A second person confirmed this. The contents of your work are not stored in the audit log."
+msgstr "Am %(date)s um %(time)s hat eine Person mit der Rolle Audit-Prüfung Ihre Ereignisse vom %(start)s bis %(end)s angesehen. Eine zweite Person hat das bestätigt. Inhalte Ihrer Arbeit sind im Audit-Log nicht gespeichert."
+
+msgid "Period"
+msgstr "Zeitraum"
+
+msgid "Reference"
+msgstr "Kennung"
+
+msgid "Renewed"
+msgstr "Erneuert"
+
+msgid "Settings saved"
+msgstr "Einstellungen gespeichert"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "The audit log queries are currently unreachable; this list may be incomplete."
+msgstr "Die Abfragen im Audit-Log sind derzeit nicht erreichbar; diese Liste ist möglicherweise unvollständig."
+
+msgid "There is no activity in this period."
+msgstr "In diesem Zeitraum gibt es keine Aktivität."
+
+msgid "Undone"
+msgstr "Rückgängig gemacht"
+
+msgid "What"
+msgstr "Was"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Where"
+msgstr "Wo"
+
+msgid "Who"
+msgstr "Wer"
+
+msgid "You"
+msgstr "Sie"
+
+msgid "Your changes"
+msgstr "Ihre Änderungen"
+
+msgid "Your changes, scrolls horizontally"
+msgstr "Ihre Änderungen, horizontal scrollbar"
+
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+msgid "How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”."
+msgstr "Wie und wann Erinnerungen und Hinweise aller Module Sie erreichen. Aufforderungen zum Handeln in Flow erscheinen zusätzlich immer unter ‚Meine Aufgaben‘."
+
+msgid "Preferred channel"
+msgstr "Vorzugskanal"
+
+msgid "Fallback channel"
+msgstr "Ausweichkanal"
+
+msgid "No fallback channel"
+msgstr "Kein Ausweichkanal"
+
+msgid "If you have not opened or confirmed a reminder after %(n)s minutes, it comes exactly once more through the fallback channel."
+msgstr "Haben Sie eine Erinnerung nach %(n)s Minuten nicht geöffnet oder bestätigt, kommt sie genau einmal zusätzlich im Ausweichkanal."
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "Use the fallback channel if I have not reacted after …"
+msgstr "Ausweichkanal verwenden, wenn ich nach … nicht reagiert habe"
+
+msgid "%(n)s minutes"
+msgstr "%(n)s Minuten"
+
+msgid "Quiet hours"
+msgstr "Ruhezeiten"
+
+msgid "Keep quiet hours"
+msgstr "Ruhezeiten einhalten"
+
+msgid "On these days"
+msgstr "An diesen Tagen"
+
+msgid "During quiet hours nothing is delivered. What falls due in that time arrives at the end of the quiet hours, with its original time."
+msgstr "In den Ruhezeiten stellen wir nichts zu. Was in dieser Zeit fällig wird, kommt am Ende der Ruhezeiten, mit der ursprünglichen Zeit."
+
+msgid "Language and appearance"
+msgstr "Sprache und Erscheinungsbild"
+
+msgid "These settings apply in every module. Other modules take them over on their next page."
+msgstr "Diese Einstellungen gelten in allen Modulen. Andere Module übernehmen sie beim nächsten Seitenaufruf."
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+msgid "Time zone"
+msgstr "Zeitzone"
+
+msgid "Applies to all times in all modules."
+msgstr "Gilt für alle Zeiten in allen Modulen."
+
+msgid "Conversation with Assistant"
+msgstr "Gespräch mit Assistant"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "Mon"
+msgstr "Mo"
+
+msgid "Tue"
+msgstr "Di"
+
+msgid "Wed"
+msgstr "Mi"
+
+msgid "Thu"
+msgstr "Do"
+
+msgid "Fri"
+msgstr "Fr"
+
+msgid "Sat"
+msgstr "Sa"
+
+msgid "Sun"
+msgstr "So"
+
+msgid "The preference store"
+msgstr "Der Einstellungsspeicher"
+
+msgid "Choose a channel other than the preferred channel or “No fallback channel”."
+msgstr "Wählen Sie einen anderen Kanal als den Vorzugskanal oder ‚Kein Ausweichkanal‘."
+
+msgid "Choose at least one day."
+msgstr "Wählen Sie mindestens einen Tag."
+
+msgid "Start and end must not be the same."
+msgstr "Beginn und Ende dürfen nicht gleich sein."
+
+msgid "Saved. Applies in all modules within 5 minutes at the latest."
+msgstr "Gespeichert. Gilt in allen Modulen spätestens in 5 Minuten."
+
+msgid "Automatic (language of the browser)"
+msgstr "Automatisch (Sprache des Browsers)"
+
+msgid "Light"
+msgstr "Hell"
+
+msgid "Dark"
+msgstr "Dunkel"
+
+msgid "As system"
+msgstr "Wie System"
+
+msgid "Choose one of the offered values."
+msgstr "Wählen Sie einen der angebotenen Werte."
+
+msgid "Settings service"
+msgstr "Einstellungsdienst"
+
+msgid "This module offers no settings here."
+msgstr "Dieses Modul bietet hier keine Einstellungen an."
+
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+msgid "The setting could not be saved. Please try again later."
+msgstr "Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut."
+
+msgid "%(count)s %(category)s deleted. Reference: %(id)s"
+msgstr "%(count)s %(category)s gelöscht. Kennung: %(id)s"
+
+msgid "%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone."
+msgstr "%(count)s Einträge der Kategorie „%(category)s“ in %(module)s werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+
+msgid "%(module)s offers no request through this area. Send the prepared text to the data protection contact; this area sends nothing itself."
+msgstr "%(module)s nimmt keinen Antrag über Mein Bereich entgegen. Schicken Sie den vorbereiteten Text an die Ansprechstelle für Datenschutz; Mein Bereich versendet nichts selbst."
+
+msgid "%(module)s registers the request and hands it to the data protection contact. You then get a request id and a prepared text you can also send yourself."
+msgstr "%(module)s trägt den Antrag ein und gibt ihn an die Ansprechstelle für Datenschutz weiter. Sie erhalten danach eine Antragskennung und einen vorbereiteten Text, den Sie zusätzlich selbst schicken können."
+
+msgid "A deletion needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first."
+msgstr "Eine Löschung verlangt eine Anmeldung, die höchstens fünf Minuten zurückliegt; sonst werden Sie zuerst erneut angemeldet."
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Back to “My data”"
+msgstr "Zurück zu „Meine Daten“"
+
+msgid "Category"
+msgstr "Kategorie"
+
+msgid "Correct"
+msgstr "Berichtigen"
+
+msgid "Correction"
+msgstr "Berichtigung"
+
+msgid "Delete data"
+msgstr "Daten löschen"
+
+msgid "I request the %(what)s of my data of the category “%(category)s” in %(module)s. Date: %(date)s."
+msgstr "Ich beantrage die %(what)s meiner Daten der Kategorie „%(category)s“ in %(module)s. Datum: %(date)s."
+
+msgid "Module of the request"
+msgstr "Modul"
+
+msgid "Note (optional)"
+msgstr "Anmerkung (freiwillig)"
+
+msgid "Open %(module)s"
+msgstr "%(module)s öffnen"
+
+msgid "Open in the mail program"
+msgstr "In E-Mail-Programm öffnen"
+
+msgid "Open “%(page)s”"
+msgstr "„%(page)s“ öffnen"
+
+msgid "Please check the note."
+msgstr "Bitte prüfen Sie die Anmerkung."
+
+msgid "Request correction"
+msgstr "Berichtigung beantragen"
+
+msgid "Request deletion"
+msgstr "Löschung beantragen"
+
+msgid "Request for correction: %(module)s"
+msgstr "Antrag auf Berichtigung: %(module)s"
+
+msgid "Request for deletion: %(module)s"
+msgstr "Antrag auf Löschung: %(module)s"
+
+msgid "Request id: %(id)s."
+msgstr "Antragskennung: %(id)s."
+
+msgid "Text of the request (select it to copy, you can change it)"
+msgstr "Text des Antrags (zum Kopieren markieren, Sie können ihn ändern)"
+
+msgid "The note may hold at most 2000 characters of plain text, without links or markup."
+msgstr "Die Anmerkung darf höchstens 2000 Zeichen reinen Text enthalten, ohne Links und Auszeichnungen."
+
+msgid "The request is registered with %(module)s. Request id: %(id)s"
+msgstr "Der Antrag ist bei %(module)s eingetragen. Antragskennung: %(id)s"
+
+msgid "This module offers no deletion through this area."
+msgstr "Dieses Modul bietet keine Löschung über Mein Bereich an."
+
+msgid "What %(module)s keeps about you, what for and how long, and how you correct or delete it."
+msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen oder löschen."
+
+msgid "You can also send it to %(contact)s:"
+msgstr "Zusätzlich können Sie ihn an %(contact)s schicken:"
+
+msgid "You delete these entries on their own page."
+msgstr "Diese Einträge löschen Sie auf ihrer eigenen Seite."
+
+msgid "You signed in again. The deletion runs only when you confirm it."
+msgstr "Sie haben sich erneut angemeldet. Die Löschung startet erst, wenn Sie sie bestätigen."
+
+msgid "correction"
+msgstr "Berichtigung"
+
+msgid "deletion"
+msgstr "Löschung"
+
+# MF-14 Gedächtnis
+msgid "Memory"
+msgstr "Gedächtnis"
+
+msgid "What %(module)s remembered about you, where it came from and until when it is kept."
+msgstr "Was sich %(module)s über Sie gemerkt hat, woher es stammt und bis wann es aufbewahrt wird."
+
+msgid "No connected module keeps a memory for you."
+msgstr "Kein angebundenes Modul führt ein Gedächtnis für Sie."
+
+msgid "Export all"
+msgstr "Alles exportieren"
+
+msgid "Delete all"
+msgstr "Alles löschen"
+
+msgid "Search the memory"
+msgstr "Im Gedächtnis suchen"
+
+msgid "Please enter at least 2 and at most 64 characters."
+msgstr "Geben Sie mindestens 2 Zeichen und höchstens 64 Zeichen ein."
+
+msgid "No entry contains “%(q)s”."
+msgstr "Kein Eintrag enthält „%(q)s“."
+
+msgid "Nothing remembered yet."
+msgstr "Noch nichts gemerkt."
+
+msgid "What the assistant remembers"
+msgstr "Was sich Assistant merkt"
+
+msgid "Expires on %(date)s"
+msgstr "Läuft ab am %(date)s"
+
+msgid "Load more"
+msgstr "Weitere laden"
+
+msgid "Show all entries"
+msgstr "Alle Einträge zeigen"
+
+msgid "Only for you"
+msgstr "Nur für Sie"
+
+msgid "Only as long as you may see the source"
+msgstr "Nur solange Sie die Quelle sehen dürfen"
+
+msgid "For everyone in the room"
+msgstr "Für alle im Raum"
+
+msgid "May be used everywhere"
+msgstr "Darf überall verwendet werden"
+
+msgid "No longer used, because you may no longer see the source."
+msgstr "Wird nicht mehr verwendet, weil Sie die Quelle nicht mehr sehen dürfen."
+
+msgid "Remembered on %(date)s in the conversation “%(title)s”"
+msgstr "Gemerkt am %(date)s im Gespräch „%(title)s“"
+
+msgid "Remembered on %(date)s in a conversation"
+msgstr "Gemerkt am %(date)s in einem Gespräch"
+
+msgid "Remembered on %(date)s in My area"
+msgstr "Gemerkt am %(date)s in Mein Bereich"
+
+msgid "Remembered on %(date)s"
+msgstr "Gemerkt am %(date)s"
+
+msgid "Remembered by the assistant without being asked."
+msgstr "Gemerkt von Assistant, ohne ausdrückliche Bitte."
+
+msgid "Changed."
+msgstr "Geändert."
+
+msgid "Deleted. Reference: %(id)s"
+msgstr "Gelöscht. Kennung: %(id)s"
+
+msgid "%(count)s entries deleted."
+msgstr "%(count)s Einträge gelöscht."
+
+msgid "The previous wording stays stored."
+msgstr "Der bisherige Wortlaut bleibt gespeichert."
+
+msgid "The assistant does not remember anything on this topic."
+msgstr "Assistant merkt sich zu diesem Thema nichts."
+
+msgid "The assistant refused this wording."
+msgstr "Assistant hat diesen Wortlaut abgelehnt."
+
+msgid "At most %(max)s characters."
+msgstr "Höchstens %(max)s Zeichen."
+
+msgid "Please enter what the assistant should remember."
+msgstr "Geben Sie ein, was sich Assistant merken soll."
+
+msgid "Please use plain text without control characters."
+msgstr "Verwenden Sie reinen Text ohne Steuerzeichen."
+
+msgid "Please sign in again and change the entry once more."
+msgstr "Melden Sie sich erneut an und ändern Sie den Eintrag noch einmal."
+
+msgid "This entry was changed elsewhere in the meantime."
+msgstr "Dieser Eintrag wurde inzwischen an anderer Stelle geändert."
+
+msgid "Nothing was saved."
+msgstr "Nichts wurde gespeichert."
+
+msgid "Nothing was deleted."
+msgstr "Nichts wurde gelöscht."
+
+msgid "Check the current wording and change it again."
+msgstr "Prüfen Sie den aktuellen Wortlaut und ändern Sie ihn erneut."
+
+msgid "Check the current wording and delete it again if you wish."
+msgstr "Prüfen Sie den aktuellen Wortlaut und löschen Sie ihn bei Bedarf erneut."
+
+msgid "This entry can no longer be changed. Nothing was saved."
+msgstr "Dieser Eintrag kann nicht mehr geändert werden. Nichts wurde gespeichert."
+
+msgid "Delete entry?"
+msgstr "Eintrag löschen?"
+
+msgid "“%(entry)s” will be deleted for good. The assistant will not use it again."
+msgstr "„%(entry)s“ wird endgültig gelöscht. Assistant verwendet ihn danach nicht mehr."
+
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+msgid "Delete the whole memory"
+msgstr "Gesamtes Gedächtnis löschen"
+
+msgid "Delete all %(count)s entries?"
+msgstr "Alle %(count)s Einträge löschen?"
+
+msgid "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you."
+msgstr "Alle %(count)s Einträge Ihres Gedächtnisses werden endgültig gelöscht. Assistant kennt danach nichts mehr von dem, was sie sich für Sie gemerkt hat."
+
+msgid "Type the number %(count)s to confirm."
+msgstr "Geben Sie zur Bestätigung die Zahl %(count)s ein."
+
+msgid "Please type the number %(count)s."
+msgstr "Geben Sie die Zahl %(count)s ein."
+
+msgid "Delete all for good"
+msgstr "Alle endgültig löschen"
+
+msgid "The number of entries has changed in the meantime."
+msgstr "Die Zahl der Einträge hat sich inzwischen geändert."
+
+msgid "Check the number and confirm again."
+msgstr "Prüfen Sie die Zahl und bestätigen Sie erneut."
+
+msgid "Reminders"
+msgstr "Erinnerungen"
+
+msgid "No connected module keeps reminders for you."
+msgstr "Kein angebundenes Modul führt Erinnerungen für Sie."
+
+msgid "This reminder no longer exists."
+msgstr "Diese Erinnerung gibt es nicht mehr."
+
+msgid "To the list of your reminders"
+msgstr "Zur Liste Ihrer Erinnerungen"
+
+msgid "What %(module)s reminds you of: planned, waiting for you, done or cancelled."
+msgstr "Woran %(module)s Sie erinnert: geplant, wartend, erledigt oder abgesagt."
+
+msgid "New reminder"
+msgstr "Neue Erinnerung"
+
+msgid "You have no reminders planned."
+msgstr "Sie haben keine Erinnerungen geplant."
+
+msgid "Planned"
+msgstr "Geplant"
+
+msgid "Waiting for your confirmation"
+msgstr "Wartet auf Ihre Bestätigung"
+
+msgid "Done or cancelled"
+msgstr "Erledigt oder abgesagt"
+
+msgid "None."
+msgstr "Keine."
+
+msgid "Renew authorisation"
+msgstr "Vollmacht erneuern"
+
+msgid "Call off"
+msgstr "Absagen"
+
+msgid "Call off reminder?"
+msgstr "Erinnerung absagen?"
+
+msgid "Call off reminder"
+msgstr "Erinnerung absagen"
+
+msgid "“%(reminder)s” will be called off."
+msgstr "„%(reminder)s“ wird abgesagt."
+
+msgid "All future dates will be called off."
+msgstr "Alle künftigen Termine werden abgesagt."
+
+msgid "You can restore it afterwards."
+msgstr "Sie können sie danach wiederherstellen."
+
+msgid "Done"
+msgstr "Erledigt"
+
+msgid "Again in one hour"
+msgstr "In einer Stunde erneut"
+
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+msgid "Show all reminders"
+msgstr "Alle Erinnerungen zeigen"
+
+msgid "What should I remind you of?"
+msgstr "Woran soll ich Sie erinnern?"
+
+msgid "When?"
+msgstr "Wann?"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Time"
+msgstr "Uhrzeit"
+
+msgid "Repeat"
+msgstr "Wiederholen"
+
+msgid "Do not repeat"
+msgstr "Nicht wiederholen"
+
+msgid "Every day"
+msgstr "Jeden Tag"
+
+msgid "Every working day, Monday to Friday"
+msgstr "Jeden Werktag, Montag bis Freitag"
+
+msgid "Every week on"
+msgstr "Jede Woche am"
+
+msgid "Every month on day"
+msgstr "Jeden Monat am Tag"
+
+msgid "Weekdays"
+msgstr "Wochentage"
+
+msgid "Day of the month"
+msgstr "Tag im Monat"
+
+msgid "At the date and time below"
+msgstr "Am Datum und zur Uhrzeit unten"
+
+msgid "In 1 hour"
+msgstr "In 1 Stunde"
+
+msgid "Tomorrow 9:00"
+msgstr "Morgen 9:00"
+
+msgid "Next Monday 9:00"
+msgstr "Nächster Montag 9:00"
+
+msgid "Monday"
+msgstr "Montag"
+
+msgid "Tuesday"
+msgstr "Dienstag"
+
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+msgid "Thursday"
+msgstr "Donnerstag"
+
+msgid "Friday"
+msgstr "Freitag"
+
+msgid "Saturday"
+msgstr "Samstag"
+
+msgid "Sunday"
+msgstr "Sonntag"
+
+msgid "Every month on day %(day)s"
+msgstr "Jeden Monat am %(day)s."
+
+msgid "%(days)s and %(last)s"
+msgstr "%(days)s und %(last)s"
+
+msgid "Every %(days)s"
+msgstr "Jeden %(days)s"
+
+msgid "Checked about every 5 minutes."
+msgstr "Geprüft wird etwa alle 5 Minuten."
+
+msgid "Comes on %(when)s"
+msgstr "Kommt am %(when)s"
+
+msgid "Held because the authorisation is missing."
+msgstr "Angehalten, weil die Vollmacht fehlt."
+
+msgid "Being delivered right now."
+msgstr "Wird gerade zugestellt."
+
+msgid "Delivered on %(when)s via %(channel)s"
+msgstr "Zugestellt am %(when)s über %(channel)s"
+
+msgid "Delivered on %(when)s"
+msgstr "Zugestellt am %(when)s"
+
+msgid "Delivered."
+msgstr "Zugestellt."
+
+msgid "Done."
+msgstr "Erledigt."
+
+msgid "Cancelled."
+msgstr "Abgesagt."
+
+msgid "Did not happen by %(when)s"
+msgstr "Nicht eingetreten bis %(when)s"
+
+msgid "State unknown. Open the reminder in %(module)s."
+msgstr "Zustand unbekannt. Öffnen Sie die Erinnerung in %(module)s."
+
+msgid "Delivered late; was due on %(when)s."
+msgstr "Verspätet zugestellt; fällig war %(when)s."
+
+msgid "Created. It comes on %(when)s."
+msgstr "Angelegt. Sie kommt am %(when)s."
+
+msgid "Changed. It now comes on %(when)s."
+msgstr "Geändert. Sie kommt jetzt am %(when)s."
+
+msgid "It comes again on %(when)s."
+msgstr "Sie kommt erneut am %(when)s."
+
+msgid "Marked as done."
+msgstr "Als erledigt markiert."
+
+msgid "Restored. It is planned again."
+msgstr "Wiederhergestellt. Sie ist wieder geplant."
+
+msgid "Please enter what the assistant should remind you of."
+msgstr "Bitte geben Sie ein, woran Assistant Sie erinnern soll."
+
+msgid "Please choose a time."
+msgstr "Bitte wählen Sie einen Zeitpunkt."
+
+msgid "Please choose a time in the future."
+msgstr "Bitte wählen Sie einen Zeitpunkt in der Zukunft."
+
+msgid "Please choose a time within the next %(days)s days."
+msgstr "Bitte wählen Sie einen Zeitpunkt innerhalb der nächsten %(days)s Tage."
+
+msgid "Please choose at least one weekday."
+msgstr "Bitte wählen Sie mindestens einen Wochentag."
+
+msgid "Please choose a day from 1 to 31."
+msgstr "Bitte wählen Sie einen Tag von 1 bis 31."
+
+msgid "The assistant refused this reminder. Nothing was saved."
+msgstr "Assistant hat diese Erinnerung abgelehnt. Es wurde nichts gespeichert."
+
+msgid "This reminder was changed elsewhere in the meantime."
+msgstr "Diese Erinnerung wurde inzwischen an anderer Stelle geändert."
+
+msgid "Check the reminder and try again."
+msgstr "Prüfen Sie die Erinnerung und versuchen Sie es erneut."
+
+msgid "This is no longer possible for this reminder. Nothing was saved."
+msgstr "Das ist für diese Erinnerung nicht mehr möglich. Es wurde nichts gespeichert."
+
+msgid "That is %(when)s."
+msgstr "Das ist %(when)s."
+
+msgid "Create"
+msgstr "Anlegen"
+
+msgid "Check the time"
+msgstr "Zeitpunkt prüfen"
+
+msgid "Correct or delete"
+msgstr "Korrigieren oder löschen"
+
+msgid "Each card sums up a group of your settings. “Change” opens the page where you set it."
+msgstr "Jede Karte fasst eine Gruppe Ihrer Einstellungen zusammen. „Ändern“ öffnet die Seite, auf der Sie sie einstellen."
+
+msgid "Help topics"
+msgstr "Hilfethemen"
+
+msgid "No results for “%(q)s”."
+msgstr "Keine Treffer für „%(q)s“."
+
+msgid "Open a module from its tile. A greyed tile names who gives you access."
+msgstr "Öffnen Sie ein Modul über seine Kachel. Eine ausgegraute Kachel nennt, wer Ihnen Zugang gibt."
+
+msgid "No description is provided for this module."
+msgstr "Für dieses Modul ist keine Beschreibung hinterlegt."
+
+msgid "The overview is therefore incomplete."
+msgstr "Die Übersicht ist deshalb unvollständig."
+
+msgid "The welcome walks you through the overview once more."
+msgstr "Die Begrüßung führt Sie noch einmal durch die Übersicht."
+
+msgid "What waits for you in the modules, with its due date. Each task opens in its module."
+msgstr "Was in den Modulen auf Sie wartet, mit Fälligkeit. Jede Aufgabe öffnet sich in ihrem Modul."
+
+msgid "Switched off by the administration."
+msgstr "Von der Verwaltung abgeschaltet."
+
+msgid "Switched off by the administration. Choose another channel."
+msgstr "Von der Verwaltung abgeschaltet. Wählen Sie einen anderen Kanal."
+
+msgid "Your preferred channel “%(channel)s” is switched off. Until you choose another one, messages arrive through %(effective)s."
+msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen Nachrichten über %(effective)s."
+
+msgid "Your preferred channel “%(channel)s” is switched off. Until you choose another one, messages arrive only under “My tasks” and in the list “Reminders”."
+msgstr "Ihr Vorzugskanal ‚%(channel)s‘ ist abgeschaltet. Bis Sie einen anderen wählen, kommen Nachrichten nur unter ‚Meine Aufgaben‘ und in der Liste ‚Erinnerungen‘."
+
+msgid "Linked accounts"
+msgstr "Zugangskonten"
+
+msgid "Linked account without a name"
+msgstr "Zugangskonto ohne Namen"
+
+msgid "Another module of the installation"
+msgstr "Ein anderes Modul der Installation"
+
+msgid "Modules use these linked accounts in your name. You can end the permission of one module; the others keep theirs."
+msgstr "Module nutzen diese Zugangskonten in Ihrem Namen. Sie können die Erlaubnis eines Moduls beenden; die anderen behalten ihre."
+
+msgid "Permission ended."
+msgstr "Erlaubnis beendet."
+
+msgid "You have no linked accounts."
+msgstr "Sie haben keine Zugangskonten."
+
+msgid "Target"
+msgstr "Ziel"
+
+msgid "Modules with permission for %(account)s"
+msgstr "Module mit Erlaubnis für %(account)s"
+
+msgid "Without an end"
+msgstr "Ohne Ende"
+
+msgid "End permission"
+msgstr "Erlaubnis beenden"
+
+msgid "No module may use this linked account."
+msgstr "Kein Modul darf dieses Zugangskonto nutzen."
+
+msgid "Last uses"
+msgstr "Letzte Nutzungen"
+
+msgid "No module has used your linked accounts yet."
+msgstr "Noch kein Modul hat Ihre Zugangskonten genutzt."
+
+msgid "Linked accounts that modules use in your name, and their permissions."
+msgstr "Zugangskonten, die Module in Ihrem Namen nutzen, und deren Erlaubnisse."
+
+msgid "View linked accounts"
+msgstr "Zugangskonten ansehen"
+
+msgid "End the permission of %(module)s?"
+msgstr "Erlaubnis von %(module)s beenden?"
+
+msgid "%(module)s can no longer use the linked account “%(account)s”. Other modules keep their permission."
+msgstr "%(module)s kann das Zugangskonto „%(account)s“ dann nicht mehr nutzen. Andere Module behalten ihre Erlaubnis."
+
+msgid "Manage linked accounts"
+msgstr "Zugangskonten verwalten"
+
+msgid "%(module)s uses the linked account “%(account)s”"
+msgstr "%(module)s nutzt das Zugangskonto „%(account)s“"
+
+msgid "No module uses your linked accounts."
+msgstr "Kein Modul nutzt Ihre Zugangskonten."
+
+msgid "Test message"
+msgstr "Testnachricht"
+
+msgid "Send a test message by %(channel)s"
+msgstr "Testnachricht über %(channel)s senden"
+
+msgid "Test message sent. It should arrive within a minute."
+msgstr "Testnachricht gesendet. Sie sollte innerhalb einer Minute ankommen."
+
+msgid "Nothing was sent."
+msgstr "Es wurde nichts gesendet."
+
+msgid "Try again later or choose another preferred channel."
+msgstr "Versuchen Sie es später erneut oder wählen Sie einen anderen Vorzugskanal."
+
+msgid "The test message could not be sent because the mail exit does not answer."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil der Mail-Ausgang nicht antwortet."
+
+msgid "The test message could not be sent because Assistant does not answer."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil Assistant nicht antwortet."
+
+msgid "The test message could not be sent because your account has no confirmed email address."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil für Ihr Konto keine bestätigte Mail-Adresse hinterlegt ist."
+
+msgid "Confirm your email address in your account or choose another preferred channel."
+msgstr "Bestätigen Sie Ihre Mail-Adresse in Ihrem Konto oder wählen Sie einen anderen Vorzugskanal."
+
+msgid "The test message could not be sent because this channel is not available to you."
+msgstr "Die Testnachricht konnte nicht gesendet werden, weil dieser Kanal für Sie nicht verfügbar ist."
+
+msgid "Choose another preferred channel."
+msgstr "Wählen Sie einen anderen Vorzugskanal."

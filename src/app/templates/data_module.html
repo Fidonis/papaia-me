@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ t(module.title) }}{% endblock %}
+{% block content %}
+<p>{{ _("What %(module)s keeps about you, what for and how long, and how you correct or delete it.") | format(module=t(module.title)) }}</p>
+
+{% if receipt and receipt.kind == "erased" %}
+<div role="status" id="notice" tabindex="-1" autofocus data-pk-receipt><p>{{ _("%(count)s %(category)s deleted. Reference: %(id)s") | format(count=receipt.deleted, category=t(receipt.category), id=receipt.receipt_id) }}</p></div>
+{% elif receipt and receipt.kind == "requested" %}
+<section aria-labelledby="request-heading">
+  <div role="status" id="notice" tabindex="-1" autofocus data-pk-receipt><p id="request-heading">{{ _("The request is registered with %(module)s. Request id: %(id)s") | format(module=t(module.title), id=receipt.receipt_id) }}</p></div>
+  {% include "_request_text.html" %}
+</section>
+{% elif notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+
+{% if state == "ok" and rows %}
+<div class="pk-table-scroll" tabindex="0" aria-label="{{ _("%(module)s, scrolls horizontally") | format(module=t(module.title)) }}">
+<table class="pk-table">
+  <thead>
+    <tr>
+      <th scope="col">{{ _("What") }}</th>
+      <th scope="col" class="pk-num">{{ _("Count") }}</th>
+      <th scope="col">{{ _("What for") }}</th>
+      <th scope="col">{{ _("How long") }}</th>
+      <th scope="col">{{ _("Deletion") }}</th>
+      <th scope="col">{{ _("Correction") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    {% set c = r.category %}
+    {% set base = "/data/" ~ module.module ~ "/" ~ c.id %}
+    <tr id="c-{{ c.id }}">
+      <th scope="row">{{ t(c.title) }}</th>
+      <td class="pk-num">{{ c.count }}</td>
+      <td>{{ t(c.purpose) if c.purpose else _("not stated") }}</td>
+      <td>{{ t(c.retention) if c.retention else _("not stated") }}</td>
+      <td>
+        {% if r.page %}
+          {{ _("You delete these entries on their own page.") }}
+          <a href="{{ '/memory' if r.page.role == 'memory' else '/m/' ~ module.module ~ '/' ~ r.page.id }}">{{ _("Open “%(page)s”") | format(page=t(r.page.title)) }}</a>
+        {% elif r.mode == "self" %}
+          {{ _("You can delete this data yourself.") }}
+          {% if r.erasable %}
+          <a class="pk-btn" data-pk-variant="danger" href="{{ base }}/erase">{{ _("Delete") }}</a>
+          {% else %}
+          {{ _("This module offers no deletion through this area.") }}
+          <a href="{{ base }}/request?kind=erasure">{{ _("Request deletion") }}</a>
+          {% endif %}
+        {% elif r.mode == "request" %}
+          {{ _("The data protection contact deletes this data on request.") }}
+          <a href="{{ base }}/request?kind=erasure">{{ _("Request deletion") }}</a>
+        {% else %}
+          {{ _("Kept as stated under “How long”; not deleted on request.") }}
+          {% if c.retention %}{{ t(c.retention) }}{% endif %}
+        {% endif %}
+      </td>
+      <td>
+        {% if r.page %}
+          <a href="{{ '/memory' if r.page.role == 'memory' else '/m/' ~ module.module ~ '/' ~ r.page.id }}">{{ _("Correct") }}</a>
+        {% else %}
+          <a href="{{ base }}/request?kind=rectification">{{ _("Request correction") }}</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif state == "ok" %}
+<p>{{ _("No data recorded.") }}</p>
+{% elif state == "none" %}
+<p>{{ _("This module offers no overview.") }}</p>
+{% endif %}
+<p><a href="/data">{{ _("Back to “My data”") }}</a></p>
+{% endblock %}

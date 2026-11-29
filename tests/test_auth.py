@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from conftest import World, csrf, query, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
+from token_checks import assert_no_jwt_in_text
 
 
 @pytest.mark.concept("3.3")
@@ -44,12 +45,15 @@ def test_sign_in_sets_only_an_opaque_session_cookie(client: TestClient, world: W
     cookies = dict(client.cookies.items())
     assert set(cookies) == {"papaia_me_session"}
     value = cookies["papaia_me_session"]
-    # 32 random bytes, nothing that decodes to a token or claims.
-    assert len(value) == 43 and "." not in value
+    # 32 random bytes and their HMAC-SHA-256, nothing that decodes to a token or claims.
+    sid, mac = value.split(".")
+    assert len(sid) == 43 and len(mac) == 43
     page = client.get("/").text
     for token in world.idp.refresh:
+        # Kept as a substring check: a random secret has no clock- or id-derived look-alike.
         assert token not in page and token not in value
-    assert "eyJ" not in page  # no JWT anywhere in the page
+    # No JWT anywhere in the page; the CSRF token is random base64url and may hold `eyJ`.
+    assert_no_jwt_in_text(page, issued=world.idp.issued)
 
 
 @pytest.mark.concept("3.6")
@@ -178,7 +182,7 @@ def test_step_up_asks_the_provider_for_a_fresh_sign_in(client: TestClient, world
     r = client.get("/auth/step-up", params={"next": "/m/flow/deputies"})
     assert r.status_code == 302
     q = query(r.headers["location"])
-    assert q["prompt"] == "login" and q["max_age"] == "0"
+    assert q["prompt"] == "login" and q["max_age"] == "300"
 
 
 @pytest.mark.concept("3.6")

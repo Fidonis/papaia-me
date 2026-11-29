@@ -15,6 +15,12 @@ htmlcov/
 # --- Node (only for the one-off CSS build in docker/) ----------------------
 node_modules/
 
+# --- Design check (make design, CI job design) ----------------------------
+# Unpacked kit package with its peers (scripts/design-tools.sh) and the
+# report of pk-conform --design.
+.pk/
+design-report.json
+
 # --- Secrets and local configuration -------------------------------------
 .env
 .env.*
@@ -22,6 +28,8 @@ node_modules/
 *.pem
 *.key
 .secrets/
+# Secret files of the local check (docker/me/compose.yaml).
+docker/me/secrets/
 
 # --- Editors and OS -------------------------------------------------------
 .idea/

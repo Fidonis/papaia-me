@@ -1,15 +1,18 @@
 """Server-side sessions: the browser holds an opaque id, never a token.
 
 The concept (3.3) asks that no token reaches the browser. The cookie therefore
-carries 32 random bytes and nothing else; refresh token, access token and the
-exchanged module tokens stay in this process. The store is in memory: the
-image runs one worker, and a restart only means signing in again. Sessions
-end after an idle time and after a hard maximum.
+carries 32 random bytes and their HMAC-SHA-256 under `ME_SESSION_SECRET` (MF-42,
+ISB-B20) and nothing else; an id without a valid signature is no session.
+Refresh token, access token and the exchanged module tokens stay in this process.
+The store is in memory: the image runs one worker, and a restart only means
+signing in again. Sessions end after an idle time and after a hard maximum.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import secrets
 import time
@@ -18,14 +21,25 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
+from starlette.responses import Response
 
 COOKIE = "papaia_me_session"
+
+
+def expire_cookie(response: Response, name: str, path: str, *, secure: bool) -> None:
+    """Remove a cookie of the area with the attributes it was set with: the removal
+    carries HttpOnly, Secure and SameSite like every other cookie (ME-27-A3)."""
+    response.delete_cookie(name, path=path, secure=secure, httponly=True, samesite="lax")
+
+
 # One cookie per sign-in in progress: `<LOGIN_COOKIE>_<digest of the state>`.
 LOGIN_COOKIE = "papaia_me_login"
 LOGIN_TTL = 600
 # Sign-ins one browser may have in progress at once; older ones are dropped.
 LOGIN_PER_BROWSER = 4
 MAX_SESSIONS = 10_000
+# Bounds of a cookie value: 43 characters of id, a dot, 43 of signature.
+MAX_COOKIE = 128
 
 
 @dataclass
@@ -46,16 +60,27 @@ class Session:
     refresh_token: str = field(repr=False)
     access_token: str = field(repr=False)
     access_expires_at: float
+    # The provider's session (`sid` of the ID token); the back-channel sign-out names it.
+    provider_sid: str | None = field(default=None, repr=False)
     token_locale: str | None = None
     lang: str | None = None
+    # Appearance chosen with the frame's switch (light | dark); none follows the system.
+    appearance: str | None = None
+    # Roles of the ID token, for display only (switcher, tiles); they grant nothing.
+    roles: tuple[str, ...] = ()
     csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     module_tokens: dict[str, ModuleToken] = field(default_factory=dict, repr=False)
     # Short-lived page state; values only, never written anywhere else.
     flash: dict[str, Any] = field(default_factory=dict, repr=False)
-    undo: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+    # Previous values of a version 1 group with the time of the save (MF-21).
+    undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
+    # Version 2 undo tokens handed to this session: token -> (module, page, time).
+    undo_tokens: dict[str, tuple[str, str, float]] = field(default_factory=dict, repr=False)
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)
+    # Sensitive operations waiting for a fresh sign-in: ticket -> (operation, start).
+    fresh_tickets: dict[str, tuple[str, float]] = field(default_factory=dict, repr=False)
 
 
 @dataclass
@@ -68,6 +93,8 @@ class PendingLogin:
     # Set for a step-up: whose session asked, and its previous sign-in time.
     step_up_session: str | None = field(default=None, repr=False)
     previous_auth_time: int = 0
+    # Where a cancelled step-up returns to: the page the operation started from.
+    cancel: str = "/"
 
 
 def login_cookie(state: str) -> str:
@@ -119,10 +146,29 @@ class PendingSeal:
 
 
 class SessionStore:
-    def __init__(self, idle: int, maximum: int) -> None:
+    def __init__(self, idle: int, maximum: int, secret: str) -> None:
         self.idle = idle
         self.maximum = maximum
+        self._key = hashlib.sha256(b"papaia-me session cookie\0" + secret.encode()).digest()
         self._sessions: dict[str, Session] = {}
+
+    # -- cookie ----------------------------------------------------------------------
+    def _mac(self, sid: str) -> str:
+        digest = hmac.new(self._key, sid.encode(), hashlib.sha256).digest()
+        return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+    def sign(self, sid: str) -> str:
+        """The cookie value of a session: its id and the id's signature."""
+        return f"{sid}.{self._mac(sid)}"
+
+    def from_cookie(self, value: str | None) -> Session | None:
+        """The session a cookie names, or None when its signature does not match."""
+        if not value or len(value) > MAX_COOKIE:
+            return None
+        sid, dot, mac = value.partition(".")
+        if not dot or not hmac.compare_digest(mac.encode(), self._mac(sid).encode()):
+            return None
+        return self.get(sid)
 
     # -- sessions --------------------------------------------------------------------
     def create(self, **values: Any) -> Session:
@@ -147,6 +193,22 @@ class SessionStore:
 
     def drop(self, sid: str) -> Session | None:
         return self._sessions.pop(sid, None)
+
+    def end(self, *, sub: str | None, provider_sid: str | None) -> list[Session]:
+        """End the sessions of a provider session, or of a person when only `sub` is named.
+
+        With both named, a session must match both (Back-Channel Logout 1.0, 2.6)."""
+        ended = []
+        for session in list(self._sessions.values()):
+            if sub is not None and session.sub != sub:
+                continue
+            if provider_sid is not None and session.provider_sid != provider_sid:
+                continue
+            if sub is None and provider_sid is None:
+                continue
+            self._sessions.pop(session.id, None)
+            ended.append(session)
+        return ended
 
     def all(self) -> Iterator[Session]:
         return iter(list(self._sessions.values()))

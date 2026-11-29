@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ _("In my name") }}{% endblock %}
+{% block content %}
+{# MF-17: what Flow and the assistant may do in the person's name. The holders keep the
+   delegations; this page asks them and links to their grant page for granting and renewing.
+   Each delegation is a list row; revoking asks first on its own page (pattern 5). #}
+{% from "pk/components.html" import icon as pk_icon %}
+{% if receipt %}
+<div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{{ _("Revoked. Takes effect within 5 minutes.") }} {{ reference_label }}: <code>{{ receipt }}</code></div>
+{% endif %}
+
+<section id="delegations" aria-labelledby="delegations-heading">
+  <div class="pk-section-head">
+    <h2 id="delegations-heading">{{ _("Authorisations") }}</h2>
+  </div>
+  {% if empty %}
+  <div class="pk-empty" data-pk-state="empty">
+    {{ pk_icon("inbox", size="lg") }}
+    <p>{{ _("Nobody acts in your name.") }} {{ _("You grant authorisations where you need them, for example when you create a reminder on arrival.") }}</p>
+  </div>
+  {% endif %}
+  {% for s in sections %}
+  <section data-me-holder="{{ s.state }}" aria-labelledby="holder-{{ loop.index }}">
+    <div class="pk-section-head">
+      <h3 id="holder-{{ loop.index }}">{{ s.title }}</h3>
+      {% if s.grant_url %}
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ s.grant_url }}">{{ pk_icon("plus") }}{{ _("Grant authorisation") }}</a>
+      {% endif %}
+    </div>
+    {% if s.stopped %}
+    <div class="pk-alert" role="status" data-pk-tone="warning">
+      {{ pk_icon("warning") }}
+      <p class="pk-message-text">{{ s.stopped }}</p>
+    </div>
+    {% endif %}
+    {% if s.rows %}
+    <ul class="pk-list" aria-label="{{ s.title }}">
+      {% for r in s.rows %}
+      <li class="pk-list-row" data-me-delegation>
+        <div class="pk-list-body">
+          <p class="pk-list-primary">{{ r.purpose }}</p>
+          <p class="pk-list-meta">{{ _("Granted on %(date)s") | format(date=r.granted) }} · {% if r.used %}{{ _("Last used on %(moment)s") | format(moment=r.used) }}{% else %}{{ _("Not used yet") }}{% endif %}</p>
+          <p class="pk-list-meta" data-me-valid-until>{{ _("Valid until %(date)s") | format(date=r.valid_until) }}</p>
+          {% if r.idle_until %}
+          <p class="pk-list-meta" data-me-idle-until>{{ _("Expires on %(date)s if unused") | format(date=r.idle_until) }}</p>
+          {% endif %}
+        </div>
+        <span class="pk-list-trail">
+          {% if s.grant_url %}
+          <a class="pk-btn" data-pk-variant="ghost" data-pk-size="sm" href="{{ s.grant_url }}">{{ _("Renew the authorisation") }}</a>
+          {% endif %}
+          <a class="pk-btn" data-pk-variant="secondary" data-pk-size="sm" href="{{ r.revoke }}">{{ _("Revoke") }}</a>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% if registry %}
+  {# ME-13: modules that use the person's linked accounts at the connection registry. #}
+  <section data-me-registry aria-labelledby="registry-heading">
+    <div class="pk-section-head">
+      <h3 id="registry-heading">{{ _("Linked accounts") }}</h3>
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ registry.href }}">{{ _("Manage linked accounts") }}</a>
+    </div>
+    {% if registry.notice %}
+    {% with n = registry.notice %}{% include "_notice.html" %}{% endwith %}
+    {% elif registry.rows %}
+    <ul class="pk-list" aria-labelledby="registry-heading">
+      {% for r in registry.rows %}
+      <li class="pk-list-row" data-me-account-module>
+        <div class="pk-list-body">
+          <p class="pk-list-primary">{{ _("%(module)s uses the linked account “%(account)s”") | format(module=r.module, account=r.account) }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>{{ _("No module uses your linked accounts.") }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</section>
+
+{% if services %}
+{# ME-14-A4: per connected system, the services that may act there without a person.
+   Information only, from the catalog: no link, no button, no form. #}
+<section id="services" aria-labelledby="services-heading">
+  <div class="pk-section-head">
+    <h2 id="services-heading">{{ _("Services without a person") }}</h2>
+  </div>
+  <p>{{ _("These services work in your installation but do not act in your name.") }}</p>
+  <ul class="pk-list" aria-labelledby="services-heading">
+    {% for system in services %}
+    <li class="pk-list-row" data-me-service-system>
+      <div class="pk-list-body">
+        <p class="pk-list-primary">{{ system.title }}</p>
+        {% for line in system.lines %}
+        <p class="pk-list-meta">{{ line }}</p>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

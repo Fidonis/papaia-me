@@ -1,2 +1,5 @@
-<label for="{{ fs.id }}" class="block font-medium">{{ fs.title }}</label>
-<input type="number" inputmode="numeric" step="1" class="input input-bordered input-sm mt-1 w-32" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}"{% if fs.field.min is not none %} min="{{ fs.field.min }}"{% endif %}{% if fs.field.max is not none %} max="{{ fs.field.max }}"{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+<div class="pk-field">
+  <label for="{{ fs.id }}">{{ fs.title }}</label>
+  <input type="number" inputmode="numeric" step="1" id="{{ fs.id }}" name="{{ fs.name }}" value="{{ fs.value }}"{% if fs.field.min is not none %} min="{{ fs.field.min }}"{% endif %}{% if fs.field.max is not none %} max="{{ fs.field.max }}"{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
+  {% include "_field_notes.html" %}
+</div>

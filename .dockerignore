@@ -1,4 +1,6 @@
-# The image needs only docker/me/requirements.txt and src/app.
+# The image needs only docker/me/requirements.txt, vendor/ (the kit wheel) and src/app.
+# The kit's npm package serves only the design check.
+vendor/papaia-kit/*/*.tgz
 .git
 .github
 .venv
@@ -12,6 +14,7 @@ docs
 scripts
 spikes
 *.md
+!THIRD_PARTY_LICENSES.md
 .env
 .env.*
 *.pem

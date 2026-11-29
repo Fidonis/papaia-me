@@ -3,31 +3,91 @@
     "categories": [
       {
         "count": 1,
-        "id": "governance",
+        "data_class": "personal",
+        "id": "memory",
+        "purpose": {
+          "de": "Damit Assistant Ihre Vorlieben kennt.",
+          "en": "So the assistant knows your preferences."
+        },
+        "retention": {
+          "de": "Bis Sie den Eintrag löschen, höchstens 1095 Tage ab dem Anlegen; nach der Deaktivierung Ihres Kontos noch 30 Tage.",
+          "en": "Until you delete the entry, at most 1095 days from its creation; after your account is deactivated, 30 days more."
+        },
         "title": {
-          "de": "Protokoll der Aktionen",
-          "en": "Log of actions"
+          "de": "Gedächtnis",
+          "en": "Memory"
+        }
+      },
+      {
+        "count": 0,
+        "data_class": "personal",
+        "id": "reminders",
+        "purpose": {
+          "de": "Damit Assistant Sie erinnert.",
+          "en": "So the assistant reminds you."
+        },
+        "retention": {
+          "de": "Bis Sie die Erinnerung löschen; erledigte und abgesagte noch 30 Tage; nach der Deaktivierung Ihres Kontos noch 30 Tage.",
+          "en": "Until you delete the reminder; done and cancelled ones 30 days more; after your account is deactivated, 30 days more."
+        },
+        "title": {
+          "de": "Erinnerungen",
+          "en": "Reminders"
+        }
+      },
+      {
+        "count": 0,
+        "data_class": "personal",
+        "id": "conversations",
+        "purpose": {
+          "de": "Damit Sie Ihr Gespräch mit Assistant nachlesen.",
+          "en": "So you can read your conversation with the assistant again."
+        },
+        "retention": {
+          "de": "Die letzten 200 Nachrichten, bis Sie den Verlauf löschen; nach der Deaktivierung Ihres Kontos noch 30 Tage.",
+          "en": "The latest 200 messages, until you delete the conversation; after your account is deactivated, 30 days more."
+        },
+        "title": {
+          "de": "Chatverlauf",
+          "en": "Conversation"
         }
       },
       {
         "count": 1,
-        "id": "memory_entries",
-        "title": {
-          "de": "Gedächtnis der Assistenz",
-          "en": "Memory of the assistant"
-        }
-      },
-      {
-        "count": 1,
-        "id": "person_settings",
+        "data_class": "personal",
+        "id": "settings",
+        "purpose": {
+          "de": "Wie Ihr Assistant arbeitet.",
+          "en": "How your assistant works."
+        },
+        "retention": {
+          "de": "Solange Ihr Konto besteht, nach der Deaktivierung Ihres Kontos noch 30 Tage. Sie ändern sie unter Assistant.",
+          "en": "As long as your account exists, after your account is deactivated, 30 days more. You change them under Assistant."
+        },
         "title": {
           "de": "Einstellungen",
           "en": "Settings"
         }
+      },
+      {
+        "count": 1,
+        "data_class": "personal",
+        "id": "journal",
+        "purpose": {
+          "de": "Nachweis, was Assistant getan und gelöscht hat, ohne Inhalt.",
+          "en": "Proof of what the assistant did and deleted, without content."
+        },
+        "retention": {
+          "de": "Ihr Protokoll bis zum Ende Ihres Kontos, nach der Deaktivierung Ihres Kontos noch 30 Tage; Nachweise über Löschungen bleiben ohne Inhalt unveränderlich bestehen.",
+          "en": "Your log until your account ends, after your account is deactivated, 30 days more; proof of deletions stays unchangeable, without content."
+        },
+        "title": {
+          "de": "Protokoll der Vorgänge",
+          "en": "Log of operations"
+        }
       }
     ],
-    "contract": 1,
-    "erasure": "request"
+    "contract": 2
   },
   "headers": {
     "cache-control": "no-store",
@@ -36,7 +96,7 @@
   "request": {
     "headers": {},
     "method": "GET",
-    "path": "/api/v1/me/data/summary"
+    "path": "/api/v2/me/data/summary"
   },
   "status": 200
 }

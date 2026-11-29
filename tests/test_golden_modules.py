@@ -1,11 +1,15 @@
-"""Replay of the answers Flow and Assist recorded on their own routes (contract 3).
+"""Replay of the answers Flow recorded on its own routes (contract version 2), and the
+declarations of Flow and Assist as their add-on manifests carry them.
 
 tests/golden/<module>/ holds copies of the modules' recorded exchanges and of
-their declarations; scripts/check_golden.py compares the copies with the
-sources. Each test lets the area's module client meet one recorded exchange:
-the request the area sends must be the one the module recorded, and the
-area must understand the recorded answer. Recorded by the modules over their
-own test apps, not on a live system.
+their declarations; scripts/check_golden.py checks the copies against the
+digests and source states pinned in tests/golden/<module>/PIN. Each replay test
+lets the area's module client meet one recorded exchange: the request the
+area sends must be the one the module recorded, and the area must understand
+the recorded answer. Recorded by the modules over their
+own test apps, not on a live system. Assist declares contract version 2 and
+records only its data summary in version 2, so its declaration is read here and
+its summary in tests/test_purpose_retention.py (tests/golden/assist/PIN).
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import asyncio
 import datetime as dt
 import json
 import re
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -21,11 +26,21 @@ from typing import Any
 import httpx
 import pytest
 import yaml
+from papaia_kit.catalog import Catalog
+from test_contract_v2 import catalog, me_entry
 
 from app.auth.session import Session
 from app.core.fields import from_module
-from app.core.modules import QUERY_MIN, GroupView, Item, ModuleClient, Person
-from app.core.registry import Module, load_registry, parse_module
+from app.core.modules import (
+    QUERY_MIN,
+    GroupView,
+    Item,
+    ModuleClient,
+    Person,
+    contract_code,
+    new_idempotency_key,
+)
+from app.core.registry import V2_TYPES, Module, parse_module
 from conftest import World
 
 GOLDEN = Path(__file__).parent / "golden"
@@ -46,10 +61,29 @@ def exchange(module: str, name: str) -> dict[str, Any]:
     return loaded
 
 
+def manifest(module: str) -> dict[str, Any]:
+    raw: dict[str, Any] = yaml.safe_load(
+        (GOLDEN / module / "papaia-app.yaml").read_text(encoding="utf-8")
+    )
+    return raw
+
+
+def rendered_catalog(app: dict[str, Any]) -> Catalog:
+    """The catalog the core renders from the manifest's `exposes:` entries of kind me
+    (contract version 2 takes address and audience from there, never from the
+    declaration)."""
+    entries = []
+    for offer in app.get("exposes", []):
+        if isinstance(offer, dict) and offer.get("kind") == "me":
+            address = offer["address"]
+            url = f"http://{address['service']}:{address['port']}{address['path']}"
+            entries.append(me_entry(offer["id"], url, offer["audience"], provider=app["name"]))
+    return catalog(*entries)
+
+
 def declaration(module: str) -> Module:
-    name = {"flow": "papaia-app.yaml", "assist": "personal-settings.yaml"}[module]
-    raw = yaml.safe_load((GOLDEN / module / name).read_text(encoding="utf-8"))
-    return parse_module(raw["personal_settings"])
+    app = manifest(module)
+    return parse_module(app["personal_settings"], rendered_catalog(app))
 
 
 class Keeper:
@@ -134,18 +168,8 @@ def form_values(gv: GroupView, body: dict[str, Any]) -> dict[str, Any]:
 def test_the_declaration_of_the_module_is_read_in_full(module: str) -> None:
     m = declaration(module)
     assert all(g.supported for g in m.groups)
-    assert all(f.supported for g in m.groups for f in g.fields)
-
-
-@pytest.mark.concept("3.1", "3.5")
-def test_the_registry_the_core_renders_is_read() -> None:
-    registry = load_registry(GOLDEN / "core" / "registry.yaml")
-    assert registry.rejected == ()
-    # The core's recording also renders sections of its own test add-ons.
-    assert registry.module("assist") == declaration("assist")
-    ids = [n.id for n in registry.not_connected]
-    assert "chat" in ids and "identity" in ids
-    assert all(n.title["de"] and n.title["en"] for n in registry.not_connected)
+    # Types of version 2 without a form here are kept for display (their own pages).
+    assert all(f.supported or f.type in V2_TYPES for g in m.groups for f in g.fields)
 
 
 # -- Flow -------------------------------------------------------------------------------
@@ -209,6 +233,7 @@ def test_flow_put_sends_the_recorded_body_and_understands_each_answer(
             method="PUT",
             path="/api/v1/me/settings/notifications",
             body=exchange("flow", "put-428")["request"]["body"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert result.status == "stale"
@@ -225,6 +250,7 @@ def test_flow_put_sends_the_recorded_body_and_understands_each_answer(
             path=recorded["request"]["path"],
             body=recorded["request"]["body"],
             if_match=recorded["request"]["headers"]["if-match"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert result.status == "invalid"
@@ -248,7 +274,8 @@ def test_flow_deputy_is_named_renewed_and_ended(world: World, flow: Module) -> N
     }
     for name, status in [("item-create-403-step-up", "step_up"), ("item-create-201", "ok")]:
         replay = Replay("flow", name)
-        key = exchange("flow", name)["request"]["headers"]["idempotency-key"]
+        # Flow records its own key names; the form of the area carries a UUID.
+        key = str(uuid.uuid4())
 
         def create(c: ModuleClient, s: Session, k: str = key) -> Any:
             return c.create_item(s, flow, gv.group, values, fields=gv.fields, idempotency_key=k)
@@ -312,12 +339,13 @@ def test_flow_early_refusals_are_understood(world: World, flow: Module) -> None:
             method="POST",
             path=recorded["request"]["path"],
             body=recorded["request"]["body"],
-            idempotency_key=recorded["request"]["headers"]["idempotency-key"],
+            idempotency_key=new_idempotency_key(),
         ),
     )
     assert deputies.collection
-    # Nothing was written; the person is told the step does not fit and reloads.
-    assert result.status == "not_now"
+    # Version 2: a key used for another request is a conflict; nothing was written.
+    assert contract_code(recorded["body"]) == "conflict"
+    assert result.status == "conflict"
     created = exchange("flow", "item-create-201")
     assert created["headers"]["location"] == "/api/v1/me/settings/deputies/items/item-1"
 
@@ -337,7 +365,7 @@ def test_flow_person_search_is_understood(world: World, flow: Module) -> None:
     refused = exchange("flow", "persons-400")
     short = refused["request"]["path"].split("q=", 1)[1]
     assert len(short) < QUERY_MIN
-    assert refused["body"]["contract_code"] == "malformed_request"
+    assert contract_code(refused["body"]) == "malformed_request"
     nothing = run(world, Replay("flow"), lambda c, s: c.persons(s, flow, deputies, short))
     assert nothing.status == "too_short"
 
@@ -346,101 +374,6 @@ def test_flow_person_search_is_understood(world: World, flow: Module) -> None:
 def test_flow_summary_is_titled(world: World, flow: Module) -> None:
     summary = run(world, Replay("flow", "summary"), lambda c, s: c.summary(s, flow))
     recorded = exchange("flow", "summary")["body"]["categories"]
-    assert summary.state == "ok"
-    assert [(c.id, c.title, c.count) for c in summary.categories] == [
-        (c["id"], c["title"], c["count"]) for c in recorded
-    ]
-
-
-# -- Assist -----------------------------------------------------------------------------
-
-
-@pytest.fixture
-def assist() -> Module:
-    return declaration("assist")
-
-
-def read_assist(world: World, assist: Module) -> list[GroupView]:
-    view = run(world, Replay("assist", "get"), lambda c, s: c.read(s, assist, TODAY))
-    assert view.state == "ok"
-    groups: list[GroupView] = view.groups
-    return groups
-
-
-@pytest.mark.concept("3.1")
-def test_assist_read_takes_every_group_and_keeps_level_numbers(
-    world: World, assist: Module
-) -> None:
-    groups = read_assist(world, assist)
-    assert [(g.group.id, g.state, g.dropped) for g in groups] == [
-        (g.id, "ok", ()) for g in assist.groups
-    ]
-    approvals = group(groups, "approvals")
-    mark = next(f for f in approvals.fields if f.key == "mail_mark")
-    recorded = exchange("assist", "get")["body"]["groups"]["approvals"]["runtime"]["options"]
-    assert [o.value for o in mark.options or ()] == [str(o["value"]) for o in recorded["mail_mark"]]
-    assert mark.wire == "int"
-
-
-@pytest.mark.concept("3.2", "3.6")
-@pytest.mark.parametrize(
-    ("name", "gid", "status"),
-    [
-        ("put-200", "assistant", "ok"),
-        ("put-412", "assistant", "stale"),
-        ("put-403-step-up", "approvals", "step_up"),
-    ],
-)
-def test_assist_put_sends_the_recorded_body_and_understands_the_answer(
-    world: World, assist: Module, name: str, gid: str, status: str
-) -> None:
-    gv = group(read_assist(world, assist), gid)
-    recorded = exchange("assist", name)
-    values = form_values(gv, recorded["request"]["body"])
-    assert None not in values.values()
-    etag = recorded["request"]["headers"]["If-Match"]
-    result = run(
-        world, Replay("assist", name), lambda c, s: c.put_group(s, assist, gv.group, values, etag)
-    )
-    assert result.status == status
-
-
-@pytest.mark.concept("3.2", "3.4")
-@pytest.mark.parametrize(
-    ("name", "status", "errors"),
-    [
-        ("put-428", "stale", {}),
-        ("put-422", "invalid", {"person": "invalid", "tone": "invalid_choice"}),
-    ],
-)
-def test_assist_refusals_are_understood(
-    world: World, assist: Module, name: str, status: str, errors: dict[str, str]
-) -> None:
-    recorded = exchange("assist", name)["request"]
-    if_match = recorded["headers"].get("If-Match")
-    result = run(
-        world,
-        Replay("assist", name),
-        lambda c, s: c._write(  # noqa: SLF001 - requests the area would not send itself
-            s,
-            assist,
-            op="write",
-            method="PUT",
-            path=recorded["path"],
-            body=recorded["body"],
-            if_match=if_match,
-        ),
-    )
-    assert result.status == status
-    assert result.errors == errors
-    if errors:
-        assert result.messages["tone"] == "The request is not valid."
-
-
-@pytest.mark.concept("3.5")
-def test_assist_summary_is_titled(world: World, assist: Module) -> None:
-    summary = run(world, Replay("assist", "summary"), lambda c, s: c.summary(s, assist))
-    recorded = exchange("assist", "summary")["body"]["categories"]
     assert summary.state == "ok"
     assert [(c.id, c.title, c.count) for c in summary.categories] == [
         (c["id"], c["title"], c["count"]) for c in recorded

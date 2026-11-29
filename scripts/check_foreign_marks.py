@@ -48,7 +48,7 @@ _LICENSE_KEY_RE = re.compile(r"license[_-]?key", re.IGNORECASE)
 
 # Files that are meant to carry third-party notices or that state the rule.
 _NOTICE_FILES = {"LICENSE", "THIRD_PARTY_LICENSES.md"}
-_CLAIM_EXEMPT = {"AGENTS.md", "CONTRIBUTING.md"}
+_CLAIM_EXEMPT = {"CONTRIBUTING.md"}
 _SELF = PurePosixPath("scripts/check_foreign_marks.py")
 _BINARY_SUFFIXES = {".png", ".jpg", ".ico", ".woff", ".woff2", ".mo", ".gz"}
 

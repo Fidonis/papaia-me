@@ -63,7 +63,7 @@ def test_start_page_summarises_every_group_in_a_sentence(client: TestClient, wor
     assert r.status_code == 200
     page = r.text
     assert "Benachrichtigungen" in page
-    assert "E-Mail, dann Chat der Assistenz" in page
+    assert "E-Mail, dann Gespräch mit Assistant" in page
     assert "Ruhezeiten einhalten: an" in page
     assert "Einmal täglich gesammelt" in page
     assert "Keine Einträge" in page  # deputies collection is empty
@@ -75,8 +75,8 @@ def test_module_that_is_down_is_shown_as_unreachable(client: TestClient, world: 
     sign_in(client, world.idp, "anna")
     page = client.get("/").text
     assert "Dokumente" in page
-    assert "derzeit nicht erreichbar" in page
-    assert "nichts wurde geändert" in page
+    assert "Dokumente ist gerade nicht erreichbar." in page
+    assert "Es wurde nichts geändert." in page
 
 
 @pytest.mark.concept("3.3")
@@ -96,7 +96,7 @@ def test_slow_module_counts_as_unreachable(world: World) -> None:
     ) as c:
         sign_in(c, world.idp, "anna")
         page = c.get("/").text
-    assert page.count("derzeit nicht erreichbar") == 2  # docs and assist
+    assert page.count("ist gerade nicht erreichbar.") == 2  # docs and assist
     assert "Benachrichtigungen" in page
 
 
@@ -105,7 +105,7 @@ def test_oversized_module_answer_is_refused(client: TestClient, world: World) ->
     sign_in(client, world.idp, "anna")
     world.assist.raw_body = b'{"contract": 1, "groups": {}, "pad": "' + b"x" * 300_000 + b'"}'
     page = client.get("/").text
-    assert page.count("derzeit nicht erreichbar") == 2
+    assert page.count("ist gerade nicht erreichbar.") == 2
 
 
 @pytest.mark.concept("3.8")
@@ -211,7 +211,7 @@ def test_conflict_412_shows_a_clear_message_and_reloads(client: TestClient, worl
     )
     assert r.status_code == 409
     assert "inzwischen an anderer Stelle geändert" in r.text
-    assert "neu geladen" in r.text
+    assert "Prüfen Sie die aktuelle Fassung unten und ändern Sie erneut." in r.text
     # The reloaded form shows the current values of the module.
     assert 'name="notifications.digest" value="daily" checked' in r.text
     assert world.flow.get(ANNA, "notifications")["channels"] == ["chat"]
@@ -238,7 +238,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     assert r.headers["location"] == "/auth/step-up?next=/m/flow/deputies"
     r = client.get(r.headers["location"])
     q = query(r.headers["location"])
-    assert q["prompt"] == "login" and q["max_age"] == "0"
+    assert q["prompt"] == "login" and q["max_age"] == "300"
     world.flow.step_up_window = 300
     code, state = world.idp.authorize(r.headers["location"], "anna")
     r = client.get("/auth/callback", params={"code": code, "state": state})
@@ -247,7 +247,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     # The entered values come back so the person only confirms once more.
     assert "Bitte noch einmal" in page
     # The search runs again, so the chosen person is offered and checked.
-    assert 'value="p-ben" id="deputies--delegate-1" class="radio radio-sm" checked' in page
+    assert 'value="p-ben" id="deputies--delegate-1" checked' in page
     token = csrf(client, "/m/flow/deputies")
     form["csrf_token"] = token
     r = client.post("/m/flow/deputies/items", data=form)
@@ -272,7 +272,7 @@ def test_unreachable_module_shows_structure_without_values_and_no_saving(
     r = client.get("/m/docs/inbox")
     assert r.status_code == 200
     assert "Bei neuen Dokumenten melden" in r.text
-    assert "derzeit nicht erreichbar" in r.text
+    assert "Dokumente ist gerade nicht erreichbar." in r.text
     assert "<fieldset disabled" in r.text
     r = client.post(
         "/m/docs/inbox",
@@ -443,7 +443,8 @@ def test_a_boolean_fixed_by_the_module_cannot_be_switched(client: TestClient, wo
             {"code": "invalid", "errors": [{"pointer": "/values/x", "code": "duplicate"}]},
             "invalid",
         ),
-        (500, {}, "refused"),
+        # MF-09: a 5xx reads as "nicht erreichbar".
+        (500, {}, "unreachable"),
     ],
 )
 def test_write_answers_of_either_shape_are_understood(
@@ -530,7 +531,8 @@ def test_a_deeply_nested_settings_answer_marks_only_that_module_invalid(
     assert "Fido" in client.get("/m/assist/assistant").text
     page = client.get("/m/flow/notifications")
     assert page.status_code == 200
-    assert "nicht lesen" in page.text
+    # MF-09: an answer outside the contract reads as "nicht erreichbar", without values.
+    assert "Abläufe ist gerade nicht erreichbar." in page.text
 
 
 @pytest.mark.concept("3.6")

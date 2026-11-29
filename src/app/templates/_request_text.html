@@ -1,0 +1,15 @@
+{# The prepared request (MF-32, ME-11-A3): editable, to copy or to open in the mail
+   program. The area sends nothing itself. Needs `receipt.text` and `receipt.mailto`
+   or `text` and `mailto`, and `contact`. #}
+{% set body = receipt.text if receipt is defined and receipt else text %}
+{% set link = (receipt.mailto if receipt is defined and receipt else mailto) or "" %}
+{% if contact %}
+<p>{{ _("You can also send it to %(contact)s:") | format(contact=contact) }}</p>
+{% else %}
+<p>{{ _("Contact not set up, please ask the administration") }}.</p>
+{% endif %}
+<label for="request-text">{{ _("Text of the request (select it to copy, you can change it)") }}</label>
+<textarea id="request-text" class="pk-input" rows="5" cols="60">{{ body }}</textarea>
+{% if contact and link %}
+<p><a class="pk-btn" data-pk-variant="secondary" href="{{ link }}">{{ _("Open in the mail program") }}</a></p>
+{% endif %}

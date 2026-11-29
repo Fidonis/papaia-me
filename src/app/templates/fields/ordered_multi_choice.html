@@ -1,19 +1,22 @@
-{# Order by buttons, not only by dragging; works without script (concept 3.4). #}
-<fieldset>
-  <legend class="font-medium">{{ fs.title }} ({{ _("order") }})</legend>
-  <ol class="mt-1 grid gap-1">
+{# Order by symbol buttons "nach oben" / "nach unten", not only by dragging; plain
+   form buttons, so it works without script (concept 3.4, ME-42-A5). The names of
+   the buttons stay "<option> nach oben" and "<option> nach unten". #}
+{% from "pk/components.html" import icon as pk_icon %}
+<fieldset class="pk-field" id="{{ fs.id }}"{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}>
+  <legend>{{ fs.title }} ({{ _("order") }})</legend>
+  <ul class="pk-list" data-pk-density="compact" aria-label="{{ fs.title }}">
     {% for option, checked in fs.rows %}
-    <li class="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="{{ fs.name }}.order" value="{{ option.value }}">
-      <input type="checkbox" class="checkbox checkbox-sm" id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>
-      <label for="{{ fs.id }}-{{ option.value }}" class="min-w-[10rem]">{{ t(option.title) }}</label>
-      {% if not loop.first %}
-      <button class="btn btn-xs btn-ghost" name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:up" aria-label="{{ _("%(option)s up") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ _("Up") }}</button>
-      {% endif %}
-      {% if not loop.last %}
-      <button class="btn btn-xs btn-ghost" name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:down" aria-label="{{ _("%(option)s down") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ _("Down") }}</button>
-      {% endif %}
+    <li class="pk-list-row">
+      <div class="pk-list-body">
+        <input type="hidden" name="{{ fs.name }}.order" value="{{ option.value }}">
+        <label for="{{ fs.id }}-{{ option.value }}"><input type="checkbox" id="{{ fs.id }}-{{ option.value }}" name="{{ fs.name }}" value="{{ option.value }}"{% if checked %} checked{% endif %}{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}> {{ t(option.title) }}</label>
+      </div>
+      <span class="pk-list-trail">
+        {% if not loop.first %}<button class="pk-btn" data-pk-variant="ghost" data-pk-size="sm" data-pk-icon-only name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:up" aria-label="{{ _("%(option)s up") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ pk_icon("arrow-up") }}</button>{% endif %}
+        {% if not loop.last %}<button class="pk-btn" data-pk-variant="ghost" data-pk-size="sm" data-pk-icon-only name="_action" value="move:{{ fs.field.key }}:{{ option.value }}:down" aria-label="{{ _("%(option)s down") | format(option=t(option.title)) }}"{% if fs.disabled %} disabled{% endif %}>{{ pk_icon("arrow-down") }}</button>{% endif %}
+      </span>
     </li>
     {% endfor %}
-  </ol>
+  </ul>
+  {% include "_field_notes.html" %}
 </fieldset>

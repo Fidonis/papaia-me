@@ -19,13 +19,14 @@ readonly PATTERN_B64='XGIoY2xhdWRlfGFudGhyb3BpY3xvcGVuYWl8Y2hhdGdwdHxncHR8Y29waW
 
 pattern="$(printf '%s' "$PATTERN_B64" | base64 -d 2>/dev/null || printf '%s' "$PATTERN_B64" | base64 -D)"
 
-# Fixed identifiers: the engineering reference file name, the platform name
-# and the directory `ai/` of the core repository.
+# Fixed identifiers: the platform name, the directory `ai/` of the core
+# repository and the method of the Python database interface (PEP 249) that
+# opens a statement handle.
 readonly -a ALLOWED=(
-  "AGENTS.md"
   "Fidonis AI Plattform"
   "Fidonis AI Platform"
   "src/ai/"
+  "conn.cursor()"
 )
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,11 +34,8 @@ cd "$repo_root"
 
 if [[ $# -eq 0 ]]; then
   # Only what git would version: ignored and excluded paths are out of scope.
-  # Vendored and generated assets (unmodified, sums in src/app/static/SHA256SUMS)
-  # are third-party text, not our wording.
   mapfile -t files < <(git ls-files -co --exclude-standard -- . ':!:uv.lock' ':!:**/uv.lock' \
-    ':!:*.png' ':!:*.jpg' ':!:*.ico' ':!:*.woff2' ':!:*.mo' ':!:scripts/check-no-trace.sh' \
-    ':!:src/app/static/*.js' ':!:src/app/static/app.css')
+    ':!:*.png' ':!:*.jpg' ':!:*.ico' ':!:*.woff2' ':!:*.mo' ':!:scripts/check-no-trace.sh')
   set -- "${files[@]}"
 fi
 [[ $# -eq 0 ]] && { echo "check-no-trace: nothing to scan."; exit 0; }

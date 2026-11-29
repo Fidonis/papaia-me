@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Confirm that it is you") }}{% endblock %}
+{% block content %}
+{# A state page between the request and the operation (ME-33): nothing has run yet. #}
+{% from "pk/components.html" import icon as pk_icon %}
+<div class="pk-state-page">
+  {{ pk_icon("lock", size="lg") }}
+  <p>{{ _("For “%(action)s” please sign in again for security. Your entries are kept.") % {"action": _(action_label)} }}</p>
+  <div class="pk-cluster">
+    <a class="pk-btn" data-pk-variant="primary" href="{{ step_up }}">{{ _("Sign in again") }}</a>
+    <a class="pk-btn" data-pk-variant="secondary" href="{{ cancel }}">{{ _("Cancel") }}</a>
+  </div>
+</div>
+{% endblock %}

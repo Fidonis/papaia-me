@@ -1,0 +1,10 @@
+{# Pattern 2, state "error": the summary takes the focus and links each field (PLT-61-A9).
+   Each entry: `href` (the field's anchor, or none) and `text`. #}
+<div id="error-summary" class="pk-error-summary" role="alert" tabindex="-1" autofocus>
+  <p>{{ pk_ui.fixed(lang, "patterns", "error_summary") }}</p>
+  <ul>
+    {% for e in error_summary %}
+    <li>{% if e.href %}<a href="{{ e.href }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>

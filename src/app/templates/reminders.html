@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Reminders") }}{% endblock %}
+{% block content %}
+{% from "_reminder.html" import said, fields with context %}
+{% from "pk/components.html" import icon as pk_icon %}
+{# MF-15: the reminders of the assistant in the three groups of the display table of
+   states (d&a 2.7). Every value is escaped; the text is plain text with its lines. #}
+{% if not source %}
+<div class="pk-empty"><p>{{ _("No connected module keeps reminders for you.") }}</p></div>
+{% elif gone %}
+<div class="pk-empty">
+  <p>{{ _("This reminder no longer exists.") }}</p>
+  <p><a href="/reminders">{{ _("To the list of your reminders") }}</a></p>
+</div>
+{% else %}
+<p>{{ _("What %(module)s reminds you of: planned, waiting for you, done or cancelled.") | format(module=module_title) }}</p>
+
+{% if notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+<div id="notice" class="pk-toast" role="status" data-pk-tone="success"{% if outcome.undo %} data-pk-undo-ms="{{ undo_ms }}"{% endif %} tabindex="-1" autofocus>
+  {{ pk_icon("circle-check") }}
+  <span>{{ said(outcome.line) }}</span>
+  {% if outcome.undo %}
+  <form method="post" action="/undo">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="module" value="{{ outcome.undo.module }}">
+    <input type="hidden" name="undo_token" value="{{ outcome.undo.token }}">
+    <button type="submit" class="pk-btn" data-pk-variant="ghost">{{ outcome.undo.label }}</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+{% if can_create %}
+<div class="pk-actions">
+  <a class="pk-btn" data-pk-variant="primary" href="/reminders/new">{{ _("New reminder") }}</a>
+</div>
+{% endif %}
+
+{% if empty %}
+<div class="pk-empty"><p>{{ hint or _("You have no reminders planned.") }}</p></div>
+{% elif loaded %}
+{% set titles = {"planned": _("Planned"), "waiting": _("Waiting for your confirmation"), "closed": _("Done or cancelled")} %}
+{% for key in ("planned", "waiting", "closed") %}
+{% set cards = groups[key] %}
+{% if key == "closed" %}
+<details data-group="closed"{% if focus_group == "closed" %} open{% endif %}>
+  <summary>{{ titles[key] }}</summary>
+{% else %}
+<section data-group="{{ key }}" aria-labelledby="group-{{ key }}">
+  <h2 id="group-{{ key }}">{{ titles[key] }}</h2>
+{% endif %}
+  {% if not cards %}
+  <p>{{ _("None.") }}</p>
+  {% else %}
+  <ul>
+    {% for c in cards %}
+    {% set r = c.r %}
+    <li data-reminder="{{ r.id }}" id="reminder-{{ r.id }}"{% if r.id == first %} tabindex="-1" autofocus{% endif %}>
+      {% if edit and r.id == first %}
+      <form method="post" action="/reminders/{{ r.id }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="_etag" value="{{ form_etag }}">
+        <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
+        {{ fields(edit, errors, text_max, days, quick) }}
+        <div class="pk-form-actions">
+          <button type="submit" class="pk-btn" data-pk-variant="primary">{{ _("Save") }}</button>
+          <a class="pk-btn" data-pk-variant="secondary" href="/reminders/{{ r.id }}">{{ cancel_label }}</a>
+        </div>
+      </form>
+      {% else %}
+      <p data-reminder-text>{% for line in r.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+      {% endif %}
+      <ul>
+        {% for l in c.lines %}<li data-line{% if l.warning %} data-pk-tone="warning"{% endif %}>{% if l.warning %}<strong>{{ said(l) }}</strong>{% else %}{{ said(l) }}{% endif %}</li>{% endfor %}
+      </ul>
+      {% if not (edit and r.id == first) %}
+      <div class="pk-actions">
+        {% if c.renew_delegation %}
+        <a class="pk-btn" data-pk-variant="secondary" href="/delegations">{{ _("Renew authorisation") }}<span class="pk-sr-only">: {{ r.name }}</span></a>
+        {% endif %}
+        {% if "change" in c.actions %}
+        <a class="pk-btn" data-pk-variant="secondary" href="/reminders/{{ r.id }}?edit=1">{{ _("Change") }}<span class="pk-sr-only">: {{ r.name }}</span></a>
+        {% endif %}
+        {% if "cancel" in c.actions %}
+        <a class="pk-btn" data-pk-variant="secondary" href="/reminders/{{ r.id }}/cancel">{{ _("Call off") }}<span class="pk-sr-only">: {{ r.name }}</span></a>
+        {% endif %}
+        {% for action, label in [("done", _("Done")), ("snooze", _("Again in one hour")), ("restore", _("Restore"))] %}
+        {% if action in c.actions %}
+        <form method="post" action="/reminders/{{ r.id }}/{{ action }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="_etag" value="{{ r.etag or '' }}">
+          <button type="submit" class="pk-btn" data-pk-variant="secondary">{{ label }}<span class="pk-sr-only">: {{ r.name }}</span></button>
+        </form>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% if key == "closed" %}
+</details>
+{% else %}
+</section>
+{% endif %}
+{% endfor %}
+{% if first %}
+<p><a href="/reminders">{{ _("Show all reminders") }}</a></p>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

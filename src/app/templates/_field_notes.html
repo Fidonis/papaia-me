@@ -1,0 +1,7 @@
+{# The hint (with "Standard: …") and the error of one field, inside its `pk-field`. #}
+{% if fs.hint or fs.default_text %}
+  <p id="{{ fs.id }}-hint">{{ fs.hint }}{% if fs.hint and fs.default_text %} {% endif %}{{ fs.default_text }}</p>
+{% endif %}
+{% if fs.error %}
+  <p id="{{ fs.id }}-error" class="pk-field-error">{{ fs.error_text }}</p>
+{% endif %}

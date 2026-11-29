@@ -1,0 +1,62 @@
+{
+  "body": {
+    "categories": [
+      {
+        "count": 3,
+        "data_class": "personal",
+        "id": "runs",
+        "retention": {
+          "de": "Inhalte 7 Tage nach dem Ende des Laufs.",
+          "en": "Contents for 7 days after the run ended."
+        },
+        "title": {
+          "de": "Gestartete Läufe",
+          "en": "Runs you started"
+        }
+      },
+      {
+        "count": 1,
+        "data_class": "personal",
+        "id": "settings",
+        "purpose": {
+          "de": "Damit das Modul Ihre Wünsche kennt.",
+          "en": "So the module knows your wishes."
+        },
+        "retention": {
+          "de": "Bis Sie sie ändern."
+        },
+        "title": {
+          "de": "Ihre Einstellungen",
+          "en": "Your settings"
+        }
+      },
+      {
+        "count": 0,
+        "data_class": "personal",
+        "id": "records",
+        "purpose": {
+          "de": "Zur Sicherheit.",
+          "en": "For security."
+        },
+        "retention": {
+          "de": "90 Tage.",
+          "en": "90 days."
+        },
+        "title": {
+          "de": "Protokolle",
+          "en": "Records"
+        }
+      }
+    ],
+    "contract": 2
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/data/summary"
+  },
+  "status": 200
+}

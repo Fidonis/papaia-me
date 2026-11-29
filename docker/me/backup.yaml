@@ -1,0 +1,46 @@
+# Backup declaration of papaia Me for the core profile `me` (BE-14, MF-02, MF-62).
+#
+# `me-web` keeps nothing: sessions, exchanged tokens and the previous values for
+# "undo" live in memory and end with the process. What is saved is the rendered
+# registry in the configuration folder and the database `prefs-db` of `prefs`,
+# as a logical dump next to its volume. `make check-backup` checks this file
+# against docker/me/compose.yaml; scripts/live_backup_check.py runs the dump and
+# the load below against a real PostgreSQL.
+stateless:
+  - service: me-web
+    reason: sessions and tokens live in memory only; every person signs in again after a restart
+
+# Same form as `volumes[]` of the kit's exposes.v1 schema.
+volumes:
+  - name: prefs-db
+    backup: include
+
+backup:
+  items:
+    # Run in the database container, without a shell and without a password
+    # (local socket of the container). The dump goes to standard output, the
+    # load reads it from standard input; neither writes a file in the container.
+    - name: prefs-db
+      kind: database
+      service: prefs-db
+      volume: prefs-db
+      dump: [pg_dump, --format=custom, --no-owner, --no-privileges, --username=prefs, --dbname=prefs]
+      load:
+        - pg_restore
+        - --clean
+        - --if-exists
+        - --single-transaction
+        - --exit-on-error
+        - --no-owner
+        - --no-privileges
+        - --username=prefs
+        - --dbname=prefs
+      # prefs brings the schema of the loaded dump up to date when it starts.
+      after_load:
+        restart: [prefs]
+    # Relative to $PAPAIA_CONFIG_DIR; rendered again from the active modules
+    # after a restore, so the file in the archive is only a reference.
+    - name: personal-settings-registry
+      kind: config
+      path: personal-settings/registry.yaml
+      after_restore: render

@@ -5,8 +5,8 @@ per group, answers 422 with field pointers, asks for a fresh sign-in on
 sensitive groups and records every request it receives, so tests can show what
 the area sends. Switches make it answer like a broken or hostile module.
 
-Every style answers in the shapes of the contract (core
-`docs/personal-settings-contract.md`): the plain values object as the body of a
+Every style answers in the shapes of the contract (papaia ADR 0020, contract
+text in the kit): the plain values object as the body of a
 write, collections with `count` in the group answer and items with `fields`,
 `state` and `etag`, persons as `{id, display}`, titled summary categories, and
 the person search. `style` only changes the error envelope the contract allows:
@@ -91,13 +91,37 @@ class StandInModule:
     reject: dict[str, str] = field(default_factory=dict)  # key -> error code on PUT
     step_up_window: int = 300
     export_padding: int = 0
+    # Memory entries per person; a module with this set holds the category
+    # `memory_entries` in its summary and export (tables keyed by category).
+    memory: dict[str, list[dict[str, Any]]] | None = None
+    # The export answers `step_up_required` to a token whose sign-in is too old.
+    fresh_export: bool = False
     raw_body: bytes | None = None
     # An answer to every write, sent as it is (to test answers beyond the contract).
     raw_write: bytes | None = None
+    # Status and contract code every item create answers with instead of creating.
+    create_refusal: tuple[int, str] | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
+    # Version 2 shapes (kit `contract/me-contract.md`): `status` in every error,
+    # an `operation_id` in every write result and `Cache-Control: no-store`.
+    v2_shapes: bool = False
+    # Declared item fields per collection; a create with another key answers 422.
+    item_keys: dict[str, set[str]] = field(default_factory=dict)
     # Person searches allowed per person before 429 (contract 3.3).
     search_bound: int = 30
     searches: dict[str, int] = field(default_factory=dict)
+    # Version 2: a created item comes with a one-time undo token (D-08, MF-21).
+    issue_undo: bool = False
+    undo_tokens: dict[str, tuple[str, str, str]] = field(default_factory=dict)
+    # Seconds a refusal names in `retry_after` (error envelope, 429).
+    retry_after: int | None = None
+    # Delegations the module holds per person (MF-17), the rows of
+    # `GET .../delegations`; None: the module holds none and has no such route.
+    held: dict[str, list[dict[str, Any]]] | None = None
+    # Runs waiting per person that act in her name; revoking `flow.run` halts them
+    # (the holder's revocation, D-09) and records when.
+    waiting_runs: dict[str, list[str]] = field(default_factory=dict)
+    halted: dict[str, float] = field(default_factory=dict)
 
     # -- state helpers ----------------------------------------------------------
     def get(self, sub: str, group: str) -> dict[str, Any]:
@@ -132,6 +156,8 @@ class StandInModule:
         elif self.style == "assist":
             own = ASSIST_CODES.get(code, f"ASSIST-{code.upper()}")
             body = {"code": own, "contract_code": code, "message": "Bitte prüfen.", **extra}
+        elif self.v2_shapes:
+            body = {"status": status, "code": code, **extra}
         else:
             body = {"code": code, **extra}
         return JSONResponse(body, status)
@@ -176,6 +202,14 @@ class StandInModule:
         app = FastAPI()
         base = self.base_path
 
+        if self.v2_shapes:
+
+            @app.middleware("http")
+            async def no_store(request: Request, call_next: Any) -> Response:
+                response: Response = await call_next(request)
+                response.headers["Cache-Control"] = "no-store"
+                return response
+
         async def person(request: Request) -> str | Response:
             body = await request.body()
             auth = request.headers.get("authorization", "")
@@ -192,7 +226,11 @@ class StandInModule:
                 Seen(request.method, request.url.path, request.url.query, headers, body, sub)
             )
             if sub is None:
-                return JSONResponse({"code": "unauthorized"}, 401)
+                return (
+                    self.error(401, "unauthorized")
+                    if self.v2_shapes
+                    else JSONResponse({"code": "unauthorized"}, 401)
+                )
             if self.forbidden:
                 return JSONResponse({"code": "forbidden"}, 403)
             return sub
@@ -256,7 +294,10 @@ class StandInModule:
                 return self.invalid(errors)
             self.set(sub, group, values)
             tag = self.etag(sub, group)
-            return JSONResponse({"values": values, "etag": tag}, headers={"ETag": tag})
+            result: dict[str, Any] = {"values": values, "etag": tag}
+            if self.v2_shapes:
+                result["operation_id"] = f"op-{self.versions[(sub, group)]}"
+            return JSONResponse(result, headers={"ETag": tag})
 
         @app.get(base + "/{group}/items")
         async def list_items(group: str, request: Request) -> Response:
@@ -277,15 +318,46 @@ class StandInModule:
                 return self.error(400, "malformed_request")
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
+            if self.create_refusal is not None:
+                extra: dict[str, Any] = {}
+                if self.retry_after is not None:
+                    extra["retry_after"] = self.retry_after
+                status, code = self.create_refusal
+                return self.error(status, code, **extra)
             if key and key in self.idempotent:
                 return JSONResponse(self.shown_item(self.idempotent[key]), 201)
             fields = json.loads(await request.body())
+            if not isinstance(fields, dict):
+                return self.error(400, "malformed_request")
+            known = self.item_keys.get(group)
+            unknown = [(k, "unknown_key") for k in fields if known is not None and k not in known]
+            if unknown:
+                return self.invalid(unknown)
             items = self.items.setdefault((sub, group), [])
             item = {"id": f"i{len(items) + 1}", "state": "active", "fields": fields}
             items.append(item)
             if key:
                 self.idempotent[key] = item
-            return JSONResponse(self.shown_item(item), 201)
+            answer = self.shown_item(item)
+            if self.issue_undo:
+                token = f"u-{len(self.undo_tokens) + 1}-{item['id']}"
+                self.undo_tokens[token] = (sub, group, str(item["id"]))
+                answer.update(operation_id=f"op-{item['id']}", undo_token=token)
+            return JSONResponse(answer, 201)
+
+        @app.post(base + "/undo")
+        async def undo(request: Request) -> Response:
+            sub = await person(request)
+            if isinstance(sub, Response):
+                return sub
+            body = json.loads(await request.body() or b"{}")
+            taken = self.undo_tokens.pop(str(body.get("undo_token")), None)
+            if taken is None or taken[0] != sub:
+                return self.error(409, "undo_expired")
+            _sub, group, item_id = taken
+            items = self.items.get((sub, group), [])
+            self.items[(sub, group)] = [i for i in items if i["id"] != item_id]
+            return JSONResponse({"operation_id": f"op-undo-{item_id}"})
 
         @app.post(base + "/{group}/items/{item_id}/{operation}")
         async def operate(group: str, item_id: str, operation: str, request: Request) -> Response:
@@ -310,6 +382,9 @@ class StandInModule:
             body = json.loads(await request.body() or b"{}")
             if operation == "end":
                 item["state"] = "ended"
+            elif operation == "delete":
+                items.remove(item)
+                return JSONResponse({"operation_id": f"op-del-{item_id}"})
             elif operation == "renew":
                 item["fields"].update(body)
             return JSONResponse(self.shown_item(item))
@@ -347,6 +422,21 @@ class StandInModule:
                 return sub
             count = sum(1 for (s, _g) in self.values if s == sub)
             items = sum(len(v) for (s, _g), v in self.items.items() if s == sub)
+            if self.v2_shapes:
+                return JSONResponse(
+                    {
+                        "contract": 2,
+                        "categories": [
+                            {
+                                "id": "settings",
+                                "title": {"de": "Einstellungen", "en": "Settings"},
+                                "count": count,
+                                "purpose": {"de": "Ihre Einstellungen.", "en": "Your settings."},
+                                "retention": {"de": "Bis Sie sie ändern.", "en": "Until changed."},
+                            }
+                        ],
+                    }
+                )
             return JSONResponse(
                 {
                     "contract": 1,
@@ -355,8 +445,25 @@ class StandInModule:
                             "id": "settings",
                             "title": {"de": "Einstellungen", "en": "Settings"},
                             "count": count,
+                            "purpose": {"de": "Ihre Einstellungen.", "en": "Your settings."},
+                            "retention": {"de": "Bis Sie sie ändern.", "en": "Until changed."},
                         },
-                        {"id": "records", "title": {"de": "Einträge"}, "count": items},
+                        {
+                            "id": "records",
+                            "title": {"de": "Einträge", "en": "Records"},
+                            "count": items,
+                        },
+                        *(
+                            [
+                                {
+                                    "id": "memory_entries",
+                                    "title": {"de": "Gedächtnis", "en": "Memory"},
+                                    "count": len(self.memory.get(sub, [])),
+                                }
+                            ]
+                            if self.memory is not None
+                            else []
+                        ),
                     ],
                 }
             )
@@ -366,12 +473,55 @@ class StandInModule:
             sub = await person(request)
             if isinstance(sub, Response):
                 return sub
-            data = {
+            if self.fresh_export and not fresh(request):
+                return self.error(403, "step_up_required")
+            data: dict[str, Any] = {
                 "contract": 1,
                 "subject": sub,
                 "data": {g: self.get(sub, g) for g in self.groups if g not in self.collections},
                 "padding": "x" * self.export_padding,
             }
+            if self.memory is not None:
+                data["tables"] = {
+                    "memory_entries": self.memory.get(sub, []),
+                    "person_settings": [{"subject": sub, **self.get(sub, g)} for g in self.groups],
+                }
             return JSONResponse(data)
+
+        if self.held is not None:
+            held = self.held
+            root = base.rstrip("/").rpartition("/")[0] + "/delegations"
+
+            @app.get(root)
+            async def held_list(request: Request) -> Response:
+                sub = await person(request)
+                if isinstance(sub, Response):
+                    return sub
+                return JSONResponse(held.get(sub, []))
+
+            @app.delete(root + "/{did}/{purpose}")
+            async def held_revoke(did: str, purpose: str, request: Request) -> Response:
+                sub = await person(request)
+                if isinstance(sub, Response):
+                    return sub
+                row = next(
+                    (
+                        r
+                        for r in held.get(sub, [])
+                        if r["id"] == did
+                        and purpose in r["purposes"]
+                        and r.get("state", "active") == "active"
+                    ),
+                    None,
+                )
+                if row is None:
+                    return self.error(404, "not_found")
+                row["purposes"] = [p for p in row["purposes"] if p != purpose]
+                if not row["purposes"]:
+                    row["state"] = "revoked"
+                if purpose == "flow.run":
+                    for run in self.waiting_runs.pop(sub, []):
+                        self.halted[run] = time.time()
+                return Response(status_code=204)
 
         return app

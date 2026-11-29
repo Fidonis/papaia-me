@@ -1,53 +1,89 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Your settings") }}{% endblock %}
+{% block title %}{{ _("Overview") }}{% endblock %}
 {% block content %}
-<h1 class="font-brand text-2xl font-bold">{{ _("Your settings") }}</h1>
-<p class="mt-1 text-sm">{{ _("Each module keeps its own settings. Here you see and change them in one place.") }}</p>
-
-{% if rejected %}
-<div role="status" class="alert alert-warning mt-4">
-  <p>{{ _("Some modules could not be read and are left out:") }} {{ rejected | join(", ") }}</p>
-</div>
-{% endif %}
-
-<div class="mt-6 grid gap-4">
-{% for tile in tiles %}
-  {% if tile.state == "ok" %}
-    {% for g in tile.groups %}
-    <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-{{ g.view.key | replace('/', '-') }}">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="tile-{{ g.view.key | replace('/', '-') }}" class="text-lg font-semibold">{{ t(g.view.group.title) }} <span class="text-sm font-normal">({{ t(tile.module.title) }})</span></h2>
-        <a class="btn btn-sm btn-outline" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{% if g.empty %}{{ _("Set up") }}{% else %}{{ _("Change") }}{% endif %}<span class="sr-only">: {{ t(g.view.group.title) }}</span></a>
-      </div>
-      {% if g.view.state == "ok" %}
-      <p class="mt-2">{{ g.sentence }}</p>
-      {% else %}
-      <p class="mt-2">{{ _("The settings are shown read-only.") }}</p>
-      {% endif %}
-    </section>
-    {% endfor %}
-  {% else %}
-    <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-{{ tile.module.module }}">
-      <h2 id="tile-{{ tile.module.module }}" class="text-lg font-semibold">{{ t(tile.module.title) }}</h2>
-      {% if tile.state == "unreachable" %}
-      <p class="mt-2">{{ _("This module is currently unreachable. Values are not shown; nothing was changed.") }}</p>
-      {% else %}
-      <p class="mt-2">{{ _("This module uses a contract version that is not supported here.") }}</p>
-      {% endif %}
-      <ul class="mt-2 list-disc pl-6 text-sm">
-        {% for g in tile.groups %}
-        <li><a class="link" href="/m/{{ tile.module.module }}/{{ g.view.group.id }}">{{ t(g.view.group.title) }}</a></li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
+{#
+  MF-06 from the kit's components: tiles, the task list with its count, the
+  settings as cards. The order of the blocks is fixed (UXB-P16). On the first
+  visit the welcome (UXA-P13) stands first and its step marks one block.
+#}
+{% import "pk/components.html" as pk with context %}
+{% macro modules_block() %}
+{% if modules %}
+<ul class="pk-tiles">
+{% for tile in modules %}
+{{ pk.tile(**tile) | hook("li", "data-me-tile", tile.state) }}
 {% endfor %}
-  <section class="card bg-base-100 border border-base-300 p-4" aria-labelledby="tile-data">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="tile-data" class="text-lg font-semibold">{{ _("What the platform knows about me") }}</h2>
-      <a class="btn btn-sm btn-outline" href="/data">{{ _("View") }}</a>
-    </div>
-    <p class="mt-2">{{ _("%(n)s modules connected, %(m)s only through data protection.") | format(n=connected, m=others) }}</p>
-  </section>
-</div>
+</ul>
+{% else %}
+{{ pk.empty(_("The list of modules of this installation is not available."), symbol="info", compact=true) }}
+{% endif %}
+{% endmacro %}
+{% macro tasks_block() %}
+{% for hint in tasks.hints %}
+{{ pk.alert(hint | shown, tone="info") }}
+{% endfor %}
+{% if tasks.rows %}
+{% call pk.list(_("My tasks")) %}
+{% for item in tasks.rows %}
+{% set meta %}{{ _("in %(module)s") | format(module=item.source) }}{% if item.due %} · {{ _("due") }} {{ pk.datetime(item.due, "due", time_zone) }}{% endif %}{% endset %}
+{{ pk.list_row(item.title | shown, href=item.href, symbol="clock", meta=meta) }}
+{% endfor %}
+{% endcall %}
+{% elif not tasks.hints %}
+{{ pk.empty(_("No open tasks."), symbol="check", compact=true) }}
+{% endif %}
+{% endmacro %}
+{% macro settings_block() %}
+{% if rejected %}
+{{ pk.alert(_("Some modules could not be read and are left out:") ~ " " ~ (rejected | join(", ")) | shown, tone="warning") }}
+{% endif %}
+{% call pk.grid() %}
+{% for tile in tiles %}
+{% set module_title = t(tile.module.title) | shown %}
+{% if tile.state == "ok" %}
+{% for g in tile.groups %}
+{% call pk.card(t(g.view.group.title) | shown, "tile-" ~ tile.module.module ~ "-" ~ g.view.group.id, action={"label": g.action, "href": g.href}, foot=module_title) %}
+<p>{% if g.view.state == "ok" %}{{ g.sentence }}{% else %}{{ _("The settings are shown read-only.") }}{% endif %}</p>
+{% endcall %}
+{% endfor %}
+{% else %}
+{#- The kit's notice pattern: the state line of the card, its consequence as one
+    paragraph and the way on as the card's one action, to the module's groups. -#}
+{% call pk.card(module_title, "tile-" ~ tile.module.module, action={"label": _("View"), "href": "/groups/" ~ tile.module.module}, unavailable=tile.state in ("unreachable", "invalid")) %}
+{% if tile.state in ("unreachable", "invalid") %}
+<p>{{ tile.consequence }}</p>
+{% else %}
+{{ pk.alert(_("This module uses a contract version that is not supported here."), tone="warning") }}
+{% endif %}
+{% endcall %}
+{% endif %}
+{% endfor %}
+{% call pk.card(_("What the platform knows about me"), "tile-data", action={"label": _("View"), "href": "/data"}) %}
+<p>{{ _("%(n)s modules connected, %(m)s only through data protection.") | format(n=connected, m=others) }}</p>
+{% endcall %}
+{% endcall %}
+{% endmacro %}
+{% if welcome %}
+{{ pk.welcome(welcome.step, welcome.total, welcome.title, welcome.text, "welcome") }}
+{% endif %}
+{{ pk.lead(_("Your modules, your tasks and your settings in one place.")) }}
+{% if welcome and welcome.target == "modules" %}
+{% call pk.welcome_target(_("Modules"), "modules") %}{{ modules_block() }}{% endcall %}
+{% else %}
+{% call pk.section(_("Modules"), "modules") %}{{ modules_block() }}{% endcall %}
+{% endif %}
+{% if welcome and welcome.target == "tasks" %}
+{% filter hook("data", "data-me-count", tasks.count) %}
+{% call pk.welcome_target(_("My tasks"), "tasks", count=tasks.count) %}{{ tasks_block() }}{% endcall %}
+{% endfilter %}
+{% else %}
+{% filter hook("data", "data-me-count", tasks.count) %}
+{% call pk.section(_("My tasks"), "tasks", count=tasks.count) %}{{ tasks_block() }}{% endcall %}
+{% endfilter %}
+{% endif %}
+{% if welcome and welcome.target == "settings" %}
+{% call pk.welcome_target(_("Settings"), "settings") %}{{ settings_block() }}{% endcall %}
+{% else %}
+{% call pk.section(_("Settings"), "settings") %}{{ settings_block() }}{% endcall %}
+{% endif %}
 {% endblock %}

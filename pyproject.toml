@@ -1,7 +1,9 @@
 # papaia Me uv project.
 #
-# One service, `me-web`: the personal settings area of the Fidonis AI Plattform.
-# It stores no values; every module keeps and checks its own (concept 3.2).
+# Two services from one image: `me-web`, the personal settings area of the
+# Fidonis AI Plattform, which stores no values of the modules (concept 3.2), and
+# `prefs`, the core preference store (notification, language, appearance, time
+# zone) with its own database `prefs-db`.
 
 [project]
 name = "papaia-me"
@@ -15,14 +17,28 @@ dependencies = [
     "fastapi>=0.116",
     "httpx>=0.28",
     "jinja2>=3.1.6",
+    # Checks version 2 declarations against the kit's schema (registry.py).
+    "jsonschema>=4.23",
+    # Shared contract package: token exchange client, audit event check,
+    # check chain, audit writer, error envelope.
+    "papaia-kit==0.1.0",
+    # Driver of prefs-db (PostgreSQL), pure Python, BSD-3-Clause.
+    "pg8000>=1.31",
     "pyjwt>=2.10",
     "python-multipart>=0.0.20",
     "pyyaml>=6.0.2",
+    # IANA time zone names independent of the base image.
+    "tzdata>=2025.2",
     "uvicorn>=0.35",
 ]
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+# The kit is vendored with its SHA-256 in kit.lock; it is never resolved from
+# a package index.
+papaia-kit = { path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" }
 
 [dependency-groups]
 dev = [
@@ -47,7 +63,7 @@ ignore = ["PLR0913", "PLR0911", "PLR0912"]
 "scripts/*.py" = ["S603", "S607"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "conftest", "standins"]
+known-first-party = ["acceptance", "app", "conftest", "prefs", "standins", "token_checks"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -60,15 +76,24 @@ warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 explicit_package_bases = true
 mypy_path = ["src", "scripts", "tests"]
-files = ["src/app", "scripts", "tests"]
+files = ["src/app", "src/prefs", "scripts", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["babel", "babel.*", "bs4", "bs4.*"]
+module = ["babel", "babel.*", "bs4", "bs4.*", "pg8000", "pg8000.*"]
 ignore_missing_imports = true
 
 # The page checks walk parsed HTML; a missing element fails the test anyway.
 [[tool.mypy.overrides]]
-module = ["test_a11y", "test_render"]
+module = [
+  "test_a11y",
+  "test_a11y_baseline",
+  "test_data",
+  "test_kit_forms",
+  "test_kit_pages",
+  "test_platform_settings",
+  "test_render",
+  "test_shell_pages",
+]
 disable_error_code = ["union-attr", "call-overload", "index", "arg-type"]
 
 [tool.pytest.ini_options]

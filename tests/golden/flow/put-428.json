@@ -1,15 +1,13 @@
 {
   "body": {
-    "cause": "A group of settings is replaced only together with the entity tag it was read with (If-Match), so that no change made elsewhere is overwritten.",
-    "code": "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED",
-    "contract_code": "precondition_required",
+    "code": "precondition_required",
+    "correlation_id": "<correlation-id>",
     "detail": "send If-Match",
-    "next": "Read the settings first and send their entity tag in If-Match.",
-    "status": 428,
-    "title": "The version of the settings is missing.",
-    "type": "urn:papaia:flow:error:FLOW-ME-SETTINGS-PRECONDITION-REQUIRED"
+    "module_code": "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED",
+    "status": 428
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/problem+json"
   },
   "request": {
@@ -21,6 +19,9 @@
       "locale": "de",
       "mute_info": false,
       "quiet_hours": true
+    },
+    "headers": {
+      "idempotency-key": "golden-put-428"
     },
     "method": "PUT",
     "path": "/api/v1/me/settings/notifications"

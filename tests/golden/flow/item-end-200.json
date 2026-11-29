@@ -1,21 +1,24 @@
 {
   "body": {
-    "etag": "\"<etag>\"",
-    "fields": {
-      "delegate": {
-        "display": "Xaver Ernst",
-        "id": "P-xaver"
+    "item": {
+      "etag": "\"<etag>\"",
+      "fields": {
+        "delegate": {
+          "display": "Xaver Ernst",
+          "id": "P-xaver"
+        },
+        "folder": "/sales",
+        "reason": "personal settings",
+        "until": "<today+30>"
       },
-      "folder": "/sales",
-      "reason": "personal settings",
-      "until": "<today+30>"
+      "id": "<item-2>",
+      "operations": [],
+      "state": "ended"
     },
-    "id": "<item-2>",
-    "operations": [],
-    "role": "delegator",
-    "state": "ended"
+    "operation_id": "<operation-id>"
   },
   "headers": {
+    "cache-control": "no-store",
     "content-type": "application/json"
   },
   "request": {

@@ -15,7 +15,7 @@ superseded_by: null
 
 ADR 0002 ließ den Bereich die Antworten von Flow und Assist in deren eigenen
 Formen lesen (flache Einträge, Kategorien als Abbildung, nackte Optionswerte,
-Zeiger mit `/values/`). Der Nachtrag vom 20.11.2026 zu ADR 0015 des Kerns legt
+Zeiger mit `/values/`). Der Nachtrag vom 20.11.2026 zum Vertrag des Kerns (papaia ADR 0020) legt
 den Vertrag fest: reiner Schreibrumpf, Person als Kennung, Optionswerte als
 Zeichenkette, Zahl oder Wahrheitswert, Laufzeitoptionen als Objekte mit Titel,
 Pflichttitel in der Zusammenfassung, `not_connected` in der Registry und eine
@@ -38,7 +38,8 @@ dem Bereich alle wählbaren Personen ausgeliefert.
    angeboten bleibt.
 4. Die Antworten der Module werden als Kopien ihrer eigenen Aufzeichnungen
    abgespielt (`tests/test_golden_modules.py`); `scripts/check_golden.py`
-   vergleicht die Kopien mit den Quellen.
+   prüft die Kopien gegen die in `tests/golden/<modul>/PIN` festgelegten
+   Digests und Stände der Quellen.
 
 ## Folgen
 

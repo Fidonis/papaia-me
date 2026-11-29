@@ -1,0 +1,17 @@
+# Known design findings of Mein Bereich.
+#
+# Read by scripts/check_design.py over the report of the kit's
+# `pk-conform --design` (the pages of check_design.DESIGN_PAGES, both themes,
+# widths 1440, 390 and 320 px). Same form as ui/a11y-known.yaml:
+# every entry has exactly the four fields check (a design check of the kit:
+# font, spacing-scale, target-gap, primary-action, measure, narrow-text, outline,
+# reflow), page (a path of ui/pages.yaml), ticket (the issue `<repo>#<number>`
+# of the change that removes the finding) and reason, for example:
+#
+#   - check: measure
+#     page: /
+#     ticket: Fidonis/papaia-me#28
+#     reason: the overview text runs wider than the measure until the rebuild
+#
+# An entry that no longer matches a finding is stale and fails the check; it
+# is removed with the change that rebuilds the page. The list is empty.

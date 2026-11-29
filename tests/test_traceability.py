@@ -49,8 +49,8 @@ JOINT_RUN = "joint-cme-20261127T063650Z"
 JOINT_PROTOCOL = "joint-cme-20261127-0736"
 JOINT_REPORT = "ccc7c505d54bd176fb45d9ef2a7b0d28ec387050721498795aafa6fd48c5a2a6"
 JOINT_BOM = "d5a0c9f0dccf1c55f28cf0ee0c7dd8ca2765ae79a71775af14225823fd9e22b8"
-CI_RUN = "45944913419"
-CI_COMMIT = "a9d1b65ab93b6a1683a39246bb1f536081048351"
+CI_RUN = "46245447353"
+CI_COMMIT = "eaec79437da886ac02c310226746be1c68209e9f"
 
 FIXTURE = """# Traceability
 
@@ -177,9 +177,12 @@ def test_the_cited_module_ci_run_is_the_one_of_the_release_candidate(table: str)
     assert (ci.run_id, ci.commit) == (CI_RUN, CI_COMMIT)
     for job in ct.TEST_JOBS:
         assert ci.jobs[job] == "passed"
-    # The run is not claimed green: the image job failed in its upload step only.
-    assert ci.jobs["Image build"].startswith("failed: ")
-    assert "Keep the scan report" in ci.jobs["Image build"]
+    # Every job that runs on a push passed; the pull-request check does not run on a push.
+    for job, result in ci.jobs.items():
+        if job == "DCO, Conventional Commits and PR title":
+            assert result.startswith("skipped: ")
+        else:
+            assert result == "passed", job
 
 
 def test_the_cited_joint_run_is_the_rerun_on_the_candidates(table: str) -> None:

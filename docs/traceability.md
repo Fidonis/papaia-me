@@ -38,8 +38,8 @@ candidate:
 | Entry | Meaning |
 | --- | --- |
 | `ci:<run id>` | The module CI run below; it ran the named tests. A row that names tests cites it. |
-| `joint:<case>` | A case of the joint run of core, Me and connections below; it passed on the release candidates. |
-| stack part: release-candidate joint run | The stack part of the row needs the assistant or Flow in the stack, or is not a case of the joint run of core, Me and connections. It is proven in the joint run of the release candidate with all modules, which follows the release of Me; the release of Me does not wait for it. |
+| `joint:<case>` | A case of the joint run of core, Me and Connect below; it passed on the release candidates. |
+| stack part: release-candidate joint run | The stack part of the row needs the assistant or Flow in the stack, or is not a case of the joint run of core, Me and Connect. It is proven in the joint run of the release candidate with all modules, which follows the release of Me; the release of Me does not wait for it. |
 | release-day evidence (owner step) | Release evidence shown on the release day: the published image, the tag, the run list of the release commit and the branch protection applied when the repository becomes public. The rules and their tests are cited now. |
 | deferred until Studio and Data are released | The part that needs papaia Studio or papaia Data (see below). |
 
@@ -79,7 +79,7 @@ is release-day evidence (ME-29-A1).
 
 ### Joint run
 
-The joint run of the platform core, papaia Me and papaia Connections on their
+The joint run of the platform core, papaia Me and papaia Connect on their
 release candidates: installed together with the real installer, with real
 sign-in and real calls between them, then backed up, restored, partly switched
 off and upgraded. It is the release gate of Me.
@@ -95,7 +95,7 @@ off and upgraded. It is the release gate of Me.
 | Bill of materials sha256 | `d5a0c9f0dccf1c55f28cf0ee0c7dd8ca2765ae79a71775af14225823fd9e22b8` |
 | papaia | `319bc35862e75373b0938db32c2cc33ffec53f9d` (1.10.0-rc.1) |
 | papaia-me | `3e5f49044e379901ff7d041e96fbcf4792e061d1` |
-| papaia-connections | `120b4e7c9cd7b279ea1468840140b5b6efe1c414` |
+| papaia-connect | `120b4e7c9cd7b279ea1468840140b5b6efe1c414` |
 
 The report is kept by the release team; its sha256 above identifies it. The
 core candidate pins the Me image built from `3e5f490`
@@ -104,6 +104,15 @@ The module CI run above is of `a9d1b65`, which follows `3e5f490` with one
 commit that only takes fixed packages of the base image into the image; no
 code of the area changed. The upgrade cases start from an earlier pre-release
 of the core (1.10.0-rc.0) and upgrade to the candidate.
+
+The cited run tested commit `3e5f490` of this repository and commit `120b4e7`
+of papaia-connect, before the registry was renamed from papaia-connections to
+papaia-connect (the cases keep the names of that run). Release 0.1.0 finds the
+registry by the new names (catalog entry `connect`, audience
+`papaia-connect`, the variables `ME_CONNECT_*`) and binds the files of the
+kit release v0.1.0; the module tests of the CI run above cover this, and the
+joint run of the next core release candidate installs the images of both
+releases.
 
 Struck in this run, each with its reason in the report:
 `connections-mandate-ends` (a mandate started and ended by the person needs

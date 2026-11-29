@@ -5,7 +5,7 @@ its name and target, per module that may use it the dates of the delegation
 and the action to end it, and the last uses below. Ending asks first (pattern
 5, no fresh sign-in), needs the form token and is checked by the registry for
 the person of the token; the page is no control. Without the catalog entry
-`connections` or without the area's client certificate (the pairing with the
+`connect` or without the area's client certificate (the pairing with the
 registry) the page, its card on "Meine Anbindungen" and its rows on "In meinem
 Namen" are absent. Every check runs against the registry stand-in.
 """
@@ -37,7 +37,7 @@ from test_delegations import surface
 
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, csrf, hidden, sign_in
-from standins.connections import StandInRegistry
+from standins.connect import StandInRegistry
 from standins.idp import PEOPLE
 from standins.pki import Pki, make_pki
 
@@ -63,9 +63,9 @@ TECHNICAL = (
     "mail.example.test",
     "dms.example.test",
     "imap",
-    "papaia-connections",
+    "papaia-connect",
     "papaia-me",
-    "connections:8443",
+    "connect:8443",
 )
 
 

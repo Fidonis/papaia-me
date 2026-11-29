@@ -274,7 +274,7 @@ def _lifespan(
             # Connections (MF-16): the same per-name clients, each trusting its own CA only.
             app.state.connections = ConnectionReader(settings, module_http.client, keeper)
             # The connection registry (ME-13): address from the catalog entry
-            # `connections` only, the person's token, mutual TLS.
+            # `connect` only, the person's token, mutual TLS.
             app.state.connection_registry = RegistryClient(
                 settings, keeper, audit, _catalog_of(app), transport
             )

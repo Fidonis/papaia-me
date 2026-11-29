@@ -1,7 +1,7 @@
 """A throwaway platform CA with a server and a client certificate, for TLS tests.
 
 Everything is generated per test run below a temporary folder; no key ever
-leaves it. The server certificate names `127.0.0.1` and `connections`, the
+leaves it. The server certificate names `127.0.0.1` and `connect`, the
 client certificate carries `clientAuth`, as the platform PKI issues them.
 """
 
@@ -102,9 +102,9 @@ def make_pki(folder: Path) -> Pki:
     server_key, server_cert = _leaf(
         ca_key,
         ca_cert,
-        "connections",
+        "connect",
         ExtendedKeyUsageOID.SERVER_AUTH,
-        [x509.DNSName("connections"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))],
+        [x509.DNSName("connect"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))],
     )
     client_key, client_cert = _leaf(
         ca_key, ca_cert, "me-web", ExtendedKeyUsageOID.CLIENT_AUTH, [x509.DNSName("me-web")]

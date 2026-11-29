@@ -6,7 +6,7 @@
   run id, event, commit and date, and the result of every job; the jobs that
   run the tests (lint, tests, PostgreSQL) must have passed, every other job
   that did not pass states why;
-- the joint run of core, Me and connections on the release candidates
+- the joint run of core, Me and Connect on the release candidates
   (`joint:<case>` in a row): run id, protocol, date, duration, result, the
   sha256 of the report and of the bill of materials and the candidate
   commits; the result is a complete pass of exactly the listed cases, each
@@ -108,7 +108,7 @@ JOINT_FIELDS = {
     "Bill of materials sha256": SHA256,
     "papaia": COMMIT,
     "papaia-me": COMMIT,
-    "papaia-connections": COMMIT,
+    "papaia-connect": COMMIT,
 }
 # A citation stays public-safe: no path of a host, no URL, no address.
 NOT_PUBLIC = (

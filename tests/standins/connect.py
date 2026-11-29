@@ -3,7 +3,7 @@
 It answers `GET /api/v1/me/accounts`, `/api/v1/me/mandates`, `/api/v1/me/uses`
 and `DELETE /api/v1/me/mandates/{account}/{service}` for the person of the
 bearer token only, like the registry: the token must name the audience
-`papaia-connections` and the client `papaia-me`. What it was asked and for whom
+`papaia-connect` and the client `papaia-me`. What it was asked and for whom
 is recorded for the checks; the token itself is never kept. `answer` replaces
 the regular answer of a path (a registry outside the contract), `status`
 forces an HTTP status for the end of a mandate.
@@ -21,7 +21,7 @@ from papaia_kit.errors import build_envelope
 
 from standins.idp import IdP
 
-AUDIENCE = "papaia-connections"
+AUDIENCE = "papaia-connect"
 PERSON_CLIENT = "papaia-me"
 # The kit code the registry answers a forced status with.
 CODES = {

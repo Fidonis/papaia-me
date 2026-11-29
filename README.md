@@ -230,19 +230,19 @@ explains them.
    address or scope (ME-14-A4).
 
 16. **Connection registry (client only).** The connection registry
-   (`papaia-connections`) is the one store of saved credentials. The area
+   (`papaia-connect`) is the one store of saved credentials. The area
    reads the signed-in person's accounts (label, target, services), mandates
    (account, service, start, last use, end) and uses (service, account, time)
    from `GET /api/v1/me/accounts`, `/api/v1/me/mandates` and
    `/api/v1/me/uses`, and ends a mandate with
    `DELETE /api/v1/me/mandates/<account>/<service>`. The address comes from
-   the catalog entry `connections` only (kind `rest`, audience
-   `papaia-connections`, persons admitted, https); without it nothing is
+   the catalog entry `connect` only (kind `rest`, audience
+   `papaia-connect`, persons admitted, https); without it nothing is
    called, not even the exchange. Every call uses the person's token exchanged
-   for exactly `aud-papaia-connections` and mutual TLS with the area's client
-   certificate and the platform CA: `ME_CONNECTIONS_CA_FILE`,
-   `ME_CONNECTIONS_CERT_FILE` and `ME_CONNECTIONS_KEY_FILE`, which the core
-   mounts read-only while the profiles `me` and `connections` are both on;
+   for exactly `aud-papaia-connect` and mutual TLS with the area's client
+   certificate and the platform CA: `ME_CONNECT_CA_FILE`,
+   `ME_CONNECT_CERT_FILE` and `ME_CONNECT_KEY_FILE`, which the core
+   mounts read-only while the profiles `me` and `connect` are both on;
    without them the registry is not called. Unknown fields of an answer are
    dropped, texts and lists are bounded, and the registry never returns
    credentials. Ending a mandate counts as done on 204 and on 404 and writes
@@ -251,7 +251,7 @@ explains them.
    kit's error model and writes no row.
 
 17. **Page "Zugangskonten" (`/integrations/connections`).** Shown only when
-   the catalog has the entry `connections` and the area holds the three
+   the catalog has the entry `connect` and the area holds the three
    client files above (the pairing); otherwise the page answers "Nicht
    gefunden", and its card on "Meine Anbindungen" and its rows on "In meinem
    Namen" are absent, without an empty state. Per linked account: its name
@@ -623,7 +623,7 @@ and one decision record
 export are described in `docs/schemas/`.
 [docs/traceability.md](docs/traceability.md) names, for every MUSS criterion,
 the tests that prove it and the passing runs of the release candidate: the
-module CI run and the cases of the joint run of core, Me and connections;
+module CI run and the cases of the joint run of core, Me and Connect;
 `make check-traceability` (part of `make lint`) fails on a row without a run.
 `.github/branch-rules.yml` holds the rules of `main` and the release branches
 (pull request or merge queue, squash, every CI job required), applied by the

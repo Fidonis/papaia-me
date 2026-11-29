@@ -167,17 +167,17 @@
         "format": "path"
       },
       {
-        "name": "ME_CONNECTIONS_CA_FILE",
+        "name": "ME_CONNECT_CA_FILE",
         "required": false,
         "format": "path"
       },
       {
-        "name": "ME_CONNECTIONS_CERT_FILE",
+        "name": "ME_CONNECT_CERT_FILE",
         "required": false,
         "format": "path"
       },
       {
-        "name": "ME_CONNECTIONS_KEY_FILE",
+        "name": "ME_CONNECT_KEY_FILE",
         "required": false,
         "format": "path"
       },

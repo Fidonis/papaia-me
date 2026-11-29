@@ -95,11 +95,11 @@ class Settings:
     log_level: str = "INFO"
     # The connection registry (MF-16, ME-13): the platform CA and the area's client
     # certificate and key, mounted read-only by the core while the profiles `me`
-    # and `connections` are both on. The address comes from the catalog entry
-    # `connections` only; without these files the registry is never called.
-    connections_ca_file: Path | None = None
-    connections_cert_file: Path | None = None
-    connections_key_file: Path | None = field(default=None, repr=False)
+    # and `connect` are both on. The address comes from the catalog entry
+    # `connect` only; without these files the registry is never called.
+    connect_ca_file: Path | None = None
+    connect_cert_file: Path | None = None
+    connect_key_file: Path | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.prefs_url)
@@ -192,9 +192,9 @@ class Settings:
             # The folder of the source certificate is named, never guessed: it also
             # signs the area's audit rows for prefs (prefs.relay).
             raise SystemExit("setting ME_AUDIT_CLIENT_DIR is required with ME_AUDIT_URL")
-        conn_ca = opt("ME_CONNECTIONS_CA_FILE")
-        conn_cert = opt("ME_CONNECTIONS_CERT_FILE")
-        conn_key = opt("ME_CONNECTIONS_KEY_FILE")
+        conn_ca = opt("ME_CONNECT_CA_FILE")
+        conn_cert = opt("ME_CONNECT_CERT_FILE")
+        conn_key = opt("ME_CONNECT_KEY_FILE")
         prefs_url = (opt("ME_PREFS_URL") or "http://prefs:8080").rstrip("/")
         prefs = urlsplit(prefs_url)
         if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
@@ -244,9 +244,9 @@ class Settings:
             prefs_url=prefs_url,
             default_time_zone=time_zone,
             log_level=log_level,
-            connections_ca_file=Path(conn_ca) if conn_ca else None,
-            connections_cert_file=Path(conn_cert) if conn_cert else None,
-            connections_key_file=Path(conn_key) if conn_key else None,
+            connect_ca_file=Path(conn_ca) if conn_ca else None,
+            connect_cert_file=Path(conn_cert) if conn_cert else None,
+            connect_key_file=Path(conn_key) if conn_key else None,
         )
 
 
@@ -348,7 +348,7 @@ def audit_tls(settings: Settings) -> ssl.SSLContext | None:
     return context
 
 
-def connections_tls(settings: Settings) -> ssl.SSLContext | None:
+def connect_tls(settings: Settings) -> ssl.SSLContext | None:
     """TLS for the calls to the connection registry: the platform CA only, and the
     area's client certificate (the registry answers only callers that show one).
 
@@ -358,9 +358,9 @@ def connections_tls(settings: Settings) -> ssl.SSLContext | None:
     never a file's content.
     """
     ca, cert, key = (
-        settings.connections_ca_file,
-        settings.connections_cert_file,
-        settings.connections_key_file,
+        settings.connect_ca_file,
+        settings.connect_cert_file,
+        settings.connect_key_file,
     )
     if ca is None or cert is None or key is None:
         log.warning("connection registry client files not set; the registry is not called")
@@ -368,7 +368,7 @@ def connections_tls(settings: Settings) -> ssl.SSLContext | None:
     try:
         ca_text = ca.read_text(encoding="ascii")
         if "PRIVATE KEY" in ca_text:
-            log.warning("setting ME_CONNECTIONS_CA_FILE holds a key; the registry is not called")
+            log.warning("setting ME_CONNECT_CA_FILE holds a key; the registry is not called")
             return None
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.load_verify_locations(cadata=ca_text)

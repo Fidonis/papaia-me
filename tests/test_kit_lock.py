@@ -51,14 +51,14 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
 # build of 0.1.0, so only commit, source_date_epoch and checksums tell them apart.
 KIT_RELEASE = {
     "version": "0.1.0",
-    "commit": "849e344064472d94a5c934170f58162ef296c94c",
-    "source_date_epoch": 1795592298,
+    "commit": "b0d9d819b7eef89ad3efd3c9916d604c776663dc",
+    "source_date_epoch": 1795884962,
     "files": {
         "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl": (
-            "7ecccf90d47cce795a5b07712f9f4806839dcd0211aba71bf2f16eb6e7b1211e"
+            "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"
         ),
         "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz": (
-            "775af0d2b0d3332a67dbd91595a508401ba475177502f03d54403758735e23e6"
+            "a2e2f11b3b85412f4b6dd84804e742d6e3676d6364c04439622da3b1011847ad"
         ),
     },
 }

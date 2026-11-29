@@ -52,7 +52,7 @@ GIT += ("-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main")
 TABLE = (
     "#   7  `exposes:`, rendering of `services.json` (ADR 0017, 0018)\n"
     "#   8  `personal_settings:`; `me-web` and `prefs` attachable (ADR 0020)\n"
-    "#   9  `connections` attachable, registry client (ADR 0021)\n"
+    "#   9  `connect` attachable, registry client (ADR 0021)\n"
     "current=9\n"
 )
 

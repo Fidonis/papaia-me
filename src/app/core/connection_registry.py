@@ -1,17 +1,17 @@
 """Client of the connection registry: the person's accounts, mandates and uses (MF-16, ME-13).
 
-The registry (`papaia-connections`, PLT-53) is the one store of saved
+The registry (`papaia-connect`, PLT-53) is the one store of saved
 credentials. It answers `GET /api/v1/me/accounts`, `/api/v1/me/mandates` and
 `/api/v1/me/uses` and `DELETE /api/v1/me/mandates/{account}/{service}` for the
 person of the token; no request here names a person. This client
 
-- takes the registry's address from the platform catalog entry `connections`
+- takes the registry's address from the platform catalog entry `connect`
   only: without that entry (or with one it cannot use) the feature is off and
   nothing is called, not even the exchange;
 - uses the signed-in person's token, exchanged through the token keeper for
-  exactly the audience `papaia-connections`; never a service identity;
+  exactly the audience `papaia-connect`; never a service identity;
 - talks mutual TLS with the area's client certificate and the platform CA only
-  (`connections_tls`); without the files the registry is not called;
+  (`connect_tls`); without the files the registry is not called;
 - keeps of every answer only what the page shows (label, target name and
   services of an account; account, service, start, last use and end of a
   mandate; service, account and time of a use), bounded in length and number,
@@ -49,12 +49,12 @@ from app.audit import AuditLog
 from app.auth.oidc import OIDCError
 from app.auth.session import Session
 from app.auth.tokens import TokenKeeper
-from app.config import Settings, connections_tls
+from app.config import Settings, connect_tls
 
 access_log = logging.getLogger("app.access")
 
-ENTRY = "connections"
-AUDIENCE = "papaia-connections"
+ENTRY = "connect"
+AUDIENCE = "papaia-connect"
 ACCOUNTS = "/api/v1/me/accounts"
 MANDATES = "/api/v1/me/mandates"
 USES = "/api/v1/me/uses"
@@ -84,7 +84,7 @@ STATUS_CLASS = {
 
 
 class RegistryOff(Exception):  # noqa: N818 - a state of the installation, not a failure
-    """The catalog has no usable entry `connections`; nothing is called."""
+    """The catalog has no usable entry `connect`; nothing is called."""
 
 
 class RegistryError(Exception):
@@ -264,10 +264,10 @@ def _error(cls: ErrorClass, correlation_id: str) -> RegistryError:
 
 
 def endpoint_of(catalog: Catalog | None) -> Endpoint | None:
-    """The registry's https address from the catalog entry `connections`, or None.
+    """The registry's https address from the catalog entry `connect`, or None.
 
     The entry must be the registry as a person client reaches it: kind `rest`,
-    audience exactly `papaia-connections`, persons accepted and an https address
+    audience exactly `papaia-connect`, persons accepted and an https address
     without query or fragment (the registry speaks mutual TLS only).
     """
     entry = catalog.entry(ENTRY) if catalog is not None else None
@@ -320,15 +320,15 @@ class RegistryClient:
     def paired(self) -> bool:
         """Whether the area holds the client files the registry asks for (the pairing).
 
-        The core mounts them only while the profiles `me` and `connections` are both
+        The core mounts them only while the profiles `me` and `connect` are both
         on; without them every call would fail the handshake, so the pages leave the
         registry out instead of showing an error.
         """
         s = self.s
         return None not in (
-            s.connections_ca_file,
-            s.connections_cert_file,
-            s.connections_key_file,
+            s.connect_ca_file,
+            s.connect_cert_file,
+            s.connect_key_file,
         )
 
     def ready(self) -> bool:
@@ -398,7 +398,7 @@ class RegistryClient:
     def _base(self) -> str:
         endpoint = self.endpoint()
         if endpoint is None:
-            raise RegistryOff("no catalog entry connections")
+            raise RegistryOff("no catalog entry connect")
         if not endpoint.running:
             raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, new_correlation_id())
         return endpoint.base
@@ -409,7 +409,7 @@ class RegistryClient:
         return value
 
     async def _token(self, session: Session, cid: str) -> str:
-        if connections_tls(self.s) is None:
+        if connect_tls(self.s) is None:
             # No client certificate: the registry would refuse the handshake, so
             # neither the exchange nor the request is made.
             raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, cid)
@@ -437,7 +437,7 @@ class RegistryClient:
     async def _call(
         self, session: Session, method: str, base: str, path: str, *, token: str, cid: str
     ) -> tuple[int, str, bytes]:
-        context = connections_tls(self.s)
+        context = connect_tls(self.s)
         if context is None:
             raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, cid)
         headers = {

@@ -44,7 +44,7 @@ STACK_ROWS = frozenset(
     }
 )  # fmt: skip
 RELEASE_DAY_ROWS = frozenset({"ME-22-A1", "ME-29-A1", "ME-29-A4"})
-# The joint run of core, Me and connections on the release candidates.
+# The joint run of core, Me and Connect on the release candidates.
 JOINT_RUN = "joint-cme-20261127T063650Z"
 JOINT_PROTOCOL = "joint-cme-20261127-0736"
 JOINT_REPORT = "ccc7c505d54bd176fb45d9ef2a7b0d28ec387050721498795aafa6fd48c5a2a6"
@@ -85,7 +85,7 @@ FIXTURE = """# Traceability
 | Bill of materials sha256 | `d5a0c9f0dccf1c55f28cf0ee0c7dd8ca2765ae79a71775af14225823fd9e22b8` |
 | papaia | `319bc35862e75373b0938db32c2cc33ffec53f9d` |
 | papaia-me | `3e5f49044e379901ff7d041e96fbcf4792e061d1` |
-| papaia-connections | `120b4e7c9cd7b279ea1468840140b5b6efe1c414` |
+| papaia-connect | `120b4e7c9cd7b279ea1468840140b5b6efe1c414` |
 
 #### Cases of the joint run
 

@@ -6,6 +6,19 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- **Connection registry `papaia-connect`.** The area finds the registry by
+  the catalog entry `connect` with the audience `papaia-connect` (scope
+  `aud-papaia-connect`), the names of the module in the naming register of
+  papaia-kit 0.1.0. The core profile `connect` mounts the client certificate
+  as `ME_CONNECT_CA_FILE`, `ME_CONNECT_CERT_FILE` and `ME_CONNECT_KEY_FILE`
+  (before `ME_CONNECTIONS_*`).
+- **Address of the area.** `docker/me/compose.yaml` no longer defaults
+  `ME_PUBLIC_URL` to `http://localhost:8130`: empty, the address is the
+  catalog entry `me`. Only the development overlay
+  `docker/me/compose.direct-port.yaml` sets the loopback address.
+
 ## [0.1.0] - 2026-11-23
 
 The first release of papaia Me, the personal area of the Fidonis AI Plattform.
@@ -104,7 +117,7 @@ path from one.
   rules of `main` and the release branches: merged only through a pull request
   or the merge queue, squashed, with every CI job green.
 - The platform kit 0.1.0 is vendored with its digests in `kit.lock`: the
-  final build of the kit's release (commit `849e344`). Its shell indents
+  files of the kit release v0.1.0 (commit `b0d9d81`). Its shell indents
   quotes, names the light/dark switch by the appearance it turns on
   ("Dunkler Modus"/"Heller Modus", also when the system setting is followed)
   and labels the mobile menu button "Menü"/"Menu" with its symbol.

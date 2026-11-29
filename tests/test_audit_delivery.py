@@ -584,7 +584,7 @@ def _all_row_types(audit: AuditLog) -> list[str]:
         sub=ANNA,
         role="caller",
         correlation_id="c-mandate",
-        catalog_id="connections",
+        catalog_id="connect",
         object_ref={"type": "mandate", "id": "acc-1"},
     )
     audit.exchange_rejected(

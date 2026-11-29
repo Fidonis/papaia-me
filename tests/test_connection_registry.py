@@ -2,9 +2,9 @@
 
 ME-13 (A2, A4), PLT-53, MF-16, KE-05. Mein Bereich reads the signed-in
 person's accounts, mandates and uses from the registry and ends a mandate,
-always with the person's own token exchanged for exactly `papaia-connections`
+always with the person's own token exchanged for exactly `papaia-connect`
 and over mutual TLS with the area's client certificate. Without the catalog
-entry `connections` nothing is called. Every check runs against stand-ins: a
+entry `connect` nothing is called. Every check runs against stand-ins: a
 registry stand-in on the stand-in network and, for the handshake, one behind
 real TLS on 127.0.0.1; the run against the reference stack is listed in the
 pull request.
@@ -29,7 +29,7 @@ from value_checks import assert_values_absent
 
 from app.audit import AuditLog
 from app.auth.session import Session
-from app.config import Settings, connections_tls
+from app.config import Settings, connect_tls
 from app.core.connection_registry import (
     AUDIENCE,
     MAX_ACCOUNTS,
@@ -46,7 +46,7 @@ from app.core.connection_registry import (
 )
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, make_settings, sign_in
-from standins.connections import StandInRegistry
+from standins.connect import StandInRegistry
 from standins.idp import PEOPLE
 from standins.pki import Pki, make_pki
 from standins.tls_registry import tls_registry
@@ -55,14 +55,14 @@ ANNA = PEOPLE["anna"].sub
 BEN = PEOPLE["ben"].sub
 ACCOUNT_A = "4c1d0e9a7f2b4d0e9a7f2b4d0e9a7f2b"
 ACCOUNT_B = "9b8a7c6d5e4f40318a7c6d5e4f403182"
-HOST = "connections"
+HOST = "connect"
 ADDRESS = f"https://{HOST}:8443"
 
 
 def registry_entry(address: str = ADDRESS, **extra: Any) -> dict[str, Any]:
     entry: dict[str, Any] = {
-        "id": "connections",
-        "provider": "core:connections",
+        "id": "connect",
+        "provider": "core:connect",
         "version": "0.1.0",
         "kind": "rest",
         "state": "running",
@@ -106,9 +106,9 @@ def write_catalog(config_dir: Path, *entries: dict[str, Any]) -> None:
 def tls_settings(settings: Settings, pki: Pki) -> Settings:
     return dataclasses.replace(
         settings,
-        connections_ca_file=pki.ca,
-        connections_cert_file=pki.client_cert,
-        connections_key_file=pki.client_key,
+        connect_ca_file=pki.ca,
+        connect_cert_file=pki.client_cert,
+        connect_key_file=pki.client_key,
     )
 
 
@@ -236,14 +236,14 @@ def test_the_exchange_asks_for_exactly_the_registry_audience(
     sign_in(app_client, world.idp, "anna")
     session = session_of(app_client, ANNA)
     app_client.portal.call(reg(app_client).accounts, session)  # type: ignore[union-attr]
-    exchanges = [e for e in world.idp.exchanges if "papaia-connections" in e["scope"]]
+    exchanges = [e for e in world.idp.exchanges if "papaia-connect" in e["scope"]]
     assert len(exchanges) == 1
-    assert exchanges[0]["audience"] == "papaia-connections"
+    assert exchanges[0]["audience"] == "papaia-connect"
     assert [s for s in exchanges[0]["scope"].split() if s.startswith("aud-")] == [
-        "aud-papaia-connections"
+        "aud-papaia-connect"
     ]
     asked = registry.asked[-1]
-    assert asked.aud == "papaia-connections"
+    assert asked.aud == "papaia-connect"
     assert asked.azp == "papaia-me"
     assert asked.sub == ANNA
     assert asked.correlation_id
@@ -252,7 +252,7 @@ def test_the_exchange_asks_for_exactly_the_registry_audience(
 def test_without_the_catalog_entry_nothing_is_called(world: World, pki: Pki) -> None:
     stand_in = StandInRegistry(world.idp, accounts={ANNA: ACCOUNTS})
     world.net.add(HOST, stand_in.app())
-    write_catalog(world.config_dir)  # a catalog without `connections`
+    write_catalog(world.config_dir)  # a catalog without `connect`
     settings = tls_settings(world.settings, pki)
     with TestClient(
         create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
@@ -268,7 +268,7 @@ def test_without_the_catalog_entry_nothing_is_called(world: World, pki: Pki) -> 
             c.portal.call(client.end_mandate, session, ACCOUNT_A, "flow")  # type: ignore[union-attr]
     assert registry_requests(world) == []
     assert stand_in.asked == []
-    assert not [e for e in world.idp.exchanges if "papaia-connections" in e["scope"]]
+    assert not [e for e in world.idp.exchanges if "papaia-connect" in e["scope"]]
 
 
 def test_without_any_catalog_nothing_is_called(world: World, pki: Pki) -> None:
@@ -284,7 +284,7 @@ def test_without_any_catalog_nothing_is_called(world: World, pki: Pki) -> None:
     "entry",
     [
         registry_entry(audience="papaia-other"),
-        registry_entry(address="http://connections:8080"),
+        registry_entry(address="http://connect:8080"),
         registry_entry(identity=["service"]),
         registry_entry(kind="mcp", standard_operations=[]),
     ],
@@ -461,7 +461,7 @@ def test_ending_a_mandate_succeeds_on_204_and_404_with_one_audit_row(
     assert row["result"] == "allowed"
     assert row["effect"] == "delete"
     assert row["sub"] == ANNA
-    assert row["catalog_id"] == "connections"
+    assert row["catalog_id"] == "connect"
     assert row["correlation_id"] == cid
     assert row["object_ref"] == {"type": "mandate", "id": ACCOUNT_A}
     assert_values_absent(row, ("Postfach",))
@@ -643,14 +643,14 @@ def test_the_client_certificate_is_presented(tmp_path: Path, pki: Pki) -> None:
         client, keeper = _direct(settings, address)
         assert asyncio.run(client.accounts(_person())) == ()
     assert peers == ["me-web"]
-    assert keeper.audiences == ["papaia-connections"]
+    assert keeper.audiences == ["papaia-connect"]
 
 
 def test_without_the_client_certificate_no_request_is_made(
     tmp_path: Path, pki: Pki, caplog: pytest.LogCaptureFixture
 ) -> None:
     settings = dataclasses.replace(
-        tls_settings(make_settings(tmp_path), pki), connections_key_file=tmp_path / "missing.key"
+        tls_settings(make_settings(tmp_path), pki), connect_key_file=tmp_path / "missing.key"
     )
     with tls_registry(pki) as (address, peers):
         client, keeper = _direct(settings, address)
@@ -665,7 +665,7 @@ def test_without_the_client_certificate_no_request_is_made(
 
 def test_a_registry_outside_the_platform_ca_is_refused(tmp_path: Path, pki: Pki) -> None:
     settings = dataclasses.replace(
-        tls_settings(make_settings(tmp_path), pki), connections_ca_file=pki.other_ca
+        tls_settings(make_settings(tmp_path), pki), connect_ca_file=pki.other_ca
     )
     with tls_registry(pki) as (address, peers):
         client, _keeper = _direct(settings, address)
@@ -679,12 +679,12 @@ def test_tls_context_needs_all_three_files_and_never_logs_a_key(
     tmp_path: Path, pki: Pki, caplog: pytest.LogCaptureFixture
 ) -> None:
     settings = tls_settings(make_settings(tmp_path), pki)
-    assert connections_tls(settings) is not None
-    assert connections_tls(dataclasses.replace(settings, connections_cert_file=None)) is None
+    assert connect_tls(settings) is not None
+    assert connect_tls(dataclasses.replace(settings, connect_cert_file=None)) is None
     # A key in place of the CA file is refused, and its content is not logged.
-    wrong = dataclasses.replace(settings, connections_ca_file=pki.client_key)
+    wrong = dataclasses.replace(settings, connect_ca_file=pki.client_key)
     caplog.set_level(logging.DEBUG)
-    assert connections_tls(wrong) is None
+    assert connect_tls(wrong) is None
     key_text = pki.client_key.read_text(encoding="ascii")
     body = key_text.splitlines()[1]
     # Kept as a substring check: key material has no clock- or id-derived look-alike.
@@ -698,12 +698,12 @@ def test_the_settings_are_read_from_the_environment(tmp_path: Path) -> None:
         "ME_SESSION_SECRET": "stand-in-session-key-of-at-least-32-bytes",
         "ME_PUBLIC_URL": "https://me.test",
         "PAPAIA_CONFIG_DIR": str(tmp_path),
-        "ME_CONNECTIONS_CA_FILE": "/run/papaia/tls/ca.crt",
-        "ME_CONNECTIONS_CERT_FILE": "/run/papaia/tls/client.crt",
-        "ME_CONNECTIONS_KEY_FILE": "/run/papaia/tls/client.key",
+        "ME_CONNECT_CA_FILE": "/run/papaia/tls/ca.crt",
+        "ME_CONNECT_CERT_FILE": "/run/papaia/tls/client.crt",
+        "ME_CONNECT_KEY_FILE": "/run/papaia/tls/client.key",
     }
     s = Settings.from_env(env)
-    assert s.connections_ca_file == Path("/run/papaia/tls/ca.crt")
-    assert s.connections_cert_file == Path("/run/papaia/tls/client.crt")
-    assert s.connections_key_file == Path("/run/papaia/tls/client.key")
+    assert s.connect_ca_file == Path("/run/papaia/tls/ca.crt")
+    assert s.connect_cert_file == Path("/run/papaia/tls/client.crt")
+    assert s.connect_key_file == Path("/run/papaia/tls/client.key")
     assert "client.key" not in repr(s)

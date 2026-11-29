@@ -41,7 +41,7 @@ from test_shell_pages import ANNA_ROLES, tasks_app, write_catalog
 from app.main import create_app
 from conftest import FIXTURES, World, make_settings, make_world
 from standins.assistant import MODULE, AssistantModule
-from standins.connections import StandInRegistry
+from standins.connect import StandInRegistry
 from standins.idp import PEOPLE
 from standins.mcp import StandInMcp
 from standins.memory import BASE, Entry

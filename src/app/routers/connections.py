@@ -10,7 +10,7 @@ connection registry: per account the modules that may use it with the dates of
 their delegation, and the last uses. Ending one module's delegation asks first
 (pattern 5, no fresh sign-in), needs the form token and is decided by the
 registry for the person of the token; the page is no control. Without the
-catalog entry `connections` or without the pairing the page does not exist.
+catalog entry `connect` or without the pairing the page does not exist.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def linked_registry(request: Request) -> RegistryClient | None:
 
 
 def registry_card(request: Request, lang: str) -> dict[str, Any] | None:
-    """The card of the catalog entry `connections` on "Meine Anbindungen"."""
+    """The card of the catalog entry `connect` on "Meine Anbindungen"."""
     catalog = _catalog(request)
     entry = catalog.entry(ENTRY) if catalog is not None else None
     if entry is None or linked_registry(request) is None:

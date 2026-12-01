@@ -8,13 +8,13 @@ name: papaia-me-local
 
 services:
   me-web:
-    image: ghcr.io/fidonis/papaia-me:0.1.0
+    image: ghcr.io/fidonis/papaia-me:0.1.1
     build:
       context: ../..
       dockerfile: docker/me/Dockerfile
       # Same version as the tag above (scripts/check_release.py).
       args:
-        VERSION: "0.1.0"
+        VERSION: "0.1.1"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -46,7 +46,7 @@ services:
       de.fidonis.module: papaia-me
 
   prefs:
-    image: ghcr.io/fidonis/papaia-me:0.1.0
+    image: ghcr.io/fidonis/papaia-me:0.1.1
     entrypoint: ["python", "-m", "prefs"]
     restart: unless-stopped
     read_only: true

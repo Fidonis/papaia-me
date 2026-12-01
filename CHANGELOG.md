@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-01
+
+A security release of the image. The area and its interfaces are unchanged;
+the core profile `me` pins `ghcr.io/fidonis/papaia-me:0.1.1` in place of
+0.1.0.
+
 ### Security
 
 - **Fixed zlib in the image.** The image takes zlib1g 1:1.2.13.dfsg-1+deb12u1

@@ -102,9 +102,18 @@ def test_each_kind_of_change_appears_once_in_the_release_section() -> None:
     assert len(kinds) == len(set(kinds)), kinds
 
 
-def test_the_unreleased_section_is_empty_at_the_release() -> None:
+KINDS = ("### Added", "### Changed", "### Deprecated", "### Removed", "### Fixed", "### Security")
+
+
+def test_the_unreleased_section_sorts_its_entries_by_kind() -> None:
+    # Between releases the entries collect here, and the release renames the
+    # section (docs/release.md): empty right after a release, sorted in between.
     body = _section(CHANGELOG.read_text(encoding="utf-8"), "## [Unreleased]")
-    assert not any(line.strip() for line in body), body
+    content = [line for line in body if line.strip()]
+    kinds = [line for line in content if line.startswith("### ")]
+    assert set(kinds) <= set(KINDS), kinds
+    assert len(kinds) == len(set(kinds)), kinds
+    assert not content or content[0] in KINDS, content[:1]
 
 
 # --- no trace of the private plan ----------------------------------------------

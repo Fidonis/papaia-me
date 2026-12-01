@@ -56,8 +56,10 @@ FORM_TYPES = (
     "date",
     "person",
 )
-# Types of version 2 without a form here yet: shown as text, changed in the module.
+# Types of version 2. multiline_text has a form; the others are shown as text and
+# changed in the module.
 V2_TYPES = ("multiline_text", "datetime", "recurrence", "provenance")
+V2_FORM_TYPES = ("multiline_text",)
 FIELD_TYPES = FORM_TYPES + V2_TYPES
 OPTION_TYPES = {"choice", "multi_choice", "ordered_multi_choice"}
 # Version 1 knows the five-level names; version 2 only the platform's scale.
@@ -322,14 +324,18 @@ def _flag(raw: Mapping[str, Any], name: str, default: bool, where: str) -> bool:
     return value
 
 
+def _multiline_field(f: Field, raw: Mapping[str, Any], where: str) -> Field:
+    """Plain text with line breaks (contract version 2): a text area, no pattern."""
+    length = _int(raw.get("max_length"), f"{where}.max_length")
+    if length is None or not 1 <= length <= MULTILINE_LENGTH_MAX:
+        raise DeclarationError(f"{where}: max_length out of 1..{MULTILINE_LENGTH_MAX}")
+    f = replace(f, max_length=length)
+    return _with_default(f, raw["default"], where) if "default" in raw else f
+
+
 def _v2_field(f: Field, raw: Mapping[str, Any], where: str) -> Field:
     """A field of a type without a form here: kept for display, never written."""
     f = replace(f, supported=False, default=raw.get("default"), has_default="default" in raw)
-    if f.type == "multiline_text":
-        length = _int(raw.get("max_length"), f"{where}.max_length")
-        if length is None or not 1 <= length <= MULTILINE_LENGTH_MAX:
-            raise DeclarationError(f"{where}: max_length out of 1..{MULTILINE_LENGTH_MAX}")
-        f = replace(f, max_length=length)
     if f.type == "datetime":
         days = _int(raw.get("max_days"), f"{where}.max_days")
         if days is not None and not 1 <= days <= MAX_DAYS_MAX:
@@ -365,6 +371,8 @@ def parse_field(raw: object, where: str, api: int = API_CURRENT) -> Field:
             editable=_flag(raw, "editable", True, where),
             content=_flag(raw, "content", False, where),
         )
+    if ftype == "multiline_text":
+        return _multiline_field(f, raw, where)
     if ftype in V2_TYPES:
         return _v2_field(f, raw, where)
     if ftype in OPTION_TYPES:

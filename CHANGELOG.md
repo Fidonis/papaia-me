@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **Multiline text.** A setting of type `multiline_text` (personal-area
+  contract version 2) is a text area with its length limit; line breaks reach
+  the module as LF. A value that is content of the person (`content: true`)
+  stays out of the summary on the overview. This lets the area show and change
+  the notes for the model that the workplace declares.
+
 ## [0.1.1] - 2026-12-01
 
 A security release of the image. The area and its interfaces are unchanged;

@@ -1,0 +1,5 @@
+<div class="pk-field">
+  <label for="{{ fs.id }}">{{ fs.title }}</label>
+  <textarea id="{{ fs.id }}" name="{{ fs.name }}" rows="6" maxlength="{{ fs.field.max_length }}" autocomplete="off"{% if fs.disabled %} disabled{% endif %}{% if fs.describedby %} aria-describedby="{{ fs.describedby }}"{% endif %}{% if fs.error %} aria-invalid="true"{% endif %}>{{ fs.value }}</textarea>
+  {% include "_field_notes.html" %}
+</div>

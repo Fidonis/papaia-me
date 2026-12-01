@@ -20,6 +20,8 @@
   {% include "fields/integer.html" %}
 {% elif fs.field.type == "text" %}
   {% include "fields/text.html" %}
+{% elif fs.field.type == "multiline_text" %}
+  {% include "fields/multiline_text.html" %}
 {% elif fs.field.type == "time_range" %}
   {% include "fields/time_range.html" %}
 {% elif fs.field.type == "date" %}

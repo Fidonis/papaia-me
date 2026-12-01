@@ -8,6 +8,12 @@ semantic versioning.
 
 ### Added
 
+- **Page "Konto".** `/account` shows the profile as the sign-in service names
+  it (name, first and last name, user name and email address of the ID token)
+  and links the account console of the sign-in service, where these details
+  change; papaia-work sends its own profile page here. The navigation leads to
+  this page instead of linking the console directly. The console address is
+  `ME_ACCOUNT_URL` or, while it is empty, `<issuer>/account` as before.
 - **Multiline text.** A setting of type `multiline_text` (personal-area
   contract version 2) is a text area with its length limit; line breaks reach
   the module as LF. A value that is content of the person (`content: true`)

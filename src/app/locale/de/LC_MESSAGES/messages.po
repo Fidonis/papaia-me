@@ -1482,3 +1482,27 @@ msgstr "Die Testnachricht konnte nicht gesendet werden, weil dieser Kanal für S
 
 msgid "Choose another preferred channel."
 msgstr "Wählen Sie einen anderen Vorzugskanal."
+
+msgid "Account"
+msgstr "Konto"
+
+msgid "First name"
+msgstr "Vorname"
+
+msgid "Last name"
+msgstr "Nachname"
+
+msgid "User name"
+msgstr "Benutzername"
+
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
+msgid "These details come from the sign-in service. You change them there."
+msgstr "Diese Angaben kommen vom Anmeldedienst. Sie ändern sie dort."
+
+msgid "The sign-in service named no details of your account."
+msgstr "Der Anmeldedienst hat keine Angaben zu Ihrem Konto genannt."
+
+msgid "Name"
+msgstr "Name"

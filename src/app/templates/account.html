@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Account") }}{% endblock %}
+{% block content %}
+{# WORK-P28: the profile as the sign-in service names it, shown and never changed here;
+   the account console of the sign-in service is where it changes. #}
+<p>{{ _("These details come from the sign-in service. You change them there.") }}</p>
+{% if rows %}
+<dl class="pk-dl" data-me-profile>
+  {% for label, value in rows %}
+  <dt>{{ label }}</dt><dd>{{ value }}</dd>
+  {% endfor %}
+</dl>
+{% else %}
+<p>{{ _("The sign-in service named no details of your account.") }}</p>
+{% endif %}
+{% if console %}
+<p><a class="pk-btn" data-pk-variant="secondary" href="{{ console }}" data-me-account-console>{{ console_label }}</a></p>
+{% endif %}
+{% endblock %}

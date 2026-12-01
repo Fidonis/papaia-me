@@ -1,11 +1,13 @@
-"""The image of docker/me/Dockerfile carries the fixed pam and zstd packages.
+"""The image of docker/me/Dockerfile carries the fixed pam, zstd and zlib packages.
 
 The digest 935c3c5b... of python:3.12.16-slim-bookworm ships libpam-modules,
 libpam-modules-bin, libpam-runtime and libpam0g 1.5.2-6+deb12u2 with
 CVE-2025-6020 (HIGH, fixed in 1.5.2-6+deb12u3) and libzstd1 1.5.4+dfsg2-5 with
-CVE-2026-124851 (HIGH, fixed in 1.5.4+dfsg2-5+deb12u1). The image scan fails
-on them. Either the base is pinned to a later digest of the same tag, or,
-while no such digest carries the fixes, the image upgrades exactly these five
+CVE-2026-124851 (HIGH, fixed in 1.5.4+dfsg2-5+deb12u1) and zlib1g
+1:1.2.13.dfsg-1 with CVE-2026-85091 (HIGH, fixed in 1:1.2.13.dfsg-1+deb12u1).
+The image scan fails on them. Either the base is pinned to a later digest of
+the same tag, or, while no such digest carries the fixes, the image upgrades
+exactly these six
 packages to the fixed versions in one apt step that leaves no package lists
 behind.
 """
@@ -22,7 +24,8 @@ VULNERABLE = "sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9f
 PAM = ("libpam-modules", "libpam-modules-bin", "libpam-runtime", "libpam0g")
 FIXED = "1.5.2-6+deb12u3"
 ZSTD = ("libzstd1", "1.5.4+dfsg2-5+deb12u1")
-UPGRADED = (*PAM, ZSTD[0])
+ZLIB = ("zlib1g", "1:1.2.13.dfsg-1+deb12u1")
+UPGRADED = (*PAM, ZSTD[0], ZLIB[0])
 FROM = re.compile(r"^FROM\s+(?P<image>[^\s@]+)@(?P<digest>sha256:[0-9a-f]{64})\s*$", re.MULTILINE)
 
 
@@ -72,12 +75,21 @@ def test_the_image_does_not_keep_the_vulnerable_zstd_package() -> None:
     assert re.findall(r"\b(libzstd1)=(\S+)", step) == [ZSTD]
 
 
+def test_the_image_does_not_keep_the_vulnerable_zlib_package() -> None:
+    _, digest = base()
+    if digest != VULNERABLE:
+        return
+    step = upgrade_step()
+    assert step is not None, "the vulnerable base needs the zlib upgrade step"
+    assert re.findall(r"\b(zlib1g)=(\S+)", step) == [ZLIB]
+
+
 def test_the_upgrade_step_installs_nothing_else_and_cleans_up() -> None:
     step = upgrade_step()
     if step is None:
         return
     assert "--no-install-recommends" in step
-    named = re.findall(r"\s(lib[\w.+-]+)=", step)
+    named = re.findall(r"\s((?:lib|zlib)[\w.+-]+)=", step)
     assert sorted(named) == sorted(UPGRADED)
     assert "rm -rf /var/lib/apt/lists/*" in step
 
@@ -90,4 +102,5 @@ def test_the_upgrade_step_names_the_cve_and_goes_with_the_next_re_pin() -> None:
     comment = source[: source.rindex("RUN ", 0, index)].rsplit("\n\n", 1)[-1]
     assert "CVE-2025-6020" in comment
     assert "CVE-2026-124851" in comment
+    assert "CVE-2026-85091" in comment
     assert "re-pin" in comment

@@ -34,7 +34,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # 1.5.2-6+deb12u2; no digest of the tag carries the fixed 1.5.2-6+deb12u3 yet.
 # CVE-2026-124851 (HIGH): it ships libzstd1 1.5.4+dfsg2-5; the fix is
 # 1.5.4+dfsg2-5+deb12u1, and no digest of the tag carries it yet either.
-# This step upgrades exactly these five packages from bookworm-security and
+# CVE-2026-85091 (HIGH): it ships zlib1g 1:1.2.13.dfsg-1; the fix is
+# 1:1.2.13.dfsg-1+deb12u1, not in any digest of the tag yet.
+# This step upgrades exactly these six packages from bookworm-security and
 # goes away with the next base re-pin that includes them. It removes the
 # package lists, logs and caches apt and dpkg write, so two builds of one
 # commit still give the same image (docs/release.md, "Reproducible build").
@@ -45,6 +47,7 @@ RUN apt-get update \
        libpam-runtime=1.5.2-6+deb12u3 \
        libpam0g=1.5.2-6+deb12u3 \
        libzstd1=1.5.4+dfsg2-5+deb12u1 \
+       zlib1g=1:1.2.13.dfsg-1+deb12u1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/log/apt /var/log/dpkg.log \
        /var/cache/debconf/*-old /var/lib/dpkg/*-old /var/cache/ldconfig/aux-cache

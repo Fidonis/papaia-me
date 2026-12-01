@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Security
+
+- **Fixed zlib in the image.** The image takes zlib1g 1:1.2.13.dfsg-1+deb12u1
+  from bookworm-security in its package upgrade step (CVE-2026-85091, HIGH);
+  the pinned base still ships 1:1.2.13.dfsg-1.
+
 ## [0.1.0] - 2026-11-29
 
 The first release of papaia Me, the personal area of the Fidonis AI Plattform.

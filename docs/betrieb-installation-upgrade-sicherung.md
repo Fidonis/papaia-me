@@ -61,7 +61,11 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   Absenderdomäne des Relais), `PREFS_INSTALLATION_NAME` (Name der Installation, höchstens
   60 Zeichen) und `PREFS_NOTIFICATIONS_URL` (https-Verweis auf die Seite
   „Benachrichtigungen“). Fehlt eine dieser Angaben oder ist sie ungültig, startet `prefs`
-  nicht und nennt die Variable. Ohne `PREFS_SMTP_HOST` antwortet die Testnachricht mit
+  nicht und nennt die Variable. Ausnahme: Ist `PREFS_NOTIFICATIONS_URL` leer, weil Mein
+  Bereich keine https-Adresse hat, startet `prefs`, und der Kanal „E-Mail“ ist aus
+  (`GET /api/v1/channels`: `disabled` mit dem Grund `no_address`): Niemand kann ihn
+  wählen, die Testnachricht per Mail sendet nichts, und die Seite „Benachrichtigungen“
+  zeigt ihn ausgegraut. Ohne `PREFS_SMTP_HOST` antwortet die Testnachricht mit
   „nicht verfügbar“, sonst läuft `prefs` normal. `prefs` muss das Relais im Netz erreichen;
   es hält keine Zugangsdaten eines Mailservers. Je Person und Kanal gehen höchstens 3
   Testnachrichten in 10 Minuten hinaus; die Zählung liegt in `prefs-db` (Tabelle

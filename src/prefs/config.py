@@ -116,8 +116,20 @@ class PrefsSettings:
         if not (0 < len(name) <= MAX_INSTALLATION_NAME and name.isprintable() and name.strip()):
             raise ValueError("PREFS_INSTALLATION_NAME must be one line of 1 to 60 characters")
         url = self.notifications_url
-        if not url.startswith("https://") or not url.isprintable() or " " in url:
-            raise ValueError("PREFS_NOTIFICATIONS_URL must be an https URL")
+        # Empty: Mein Bereich has no https address for the link every mail carries, so
+        # the mail channel is off (off_channels); any other value must be that link.
+        if url and (not url.startswith("https://") or not url.isprintable() or " " in url):
+            raise ValueError("PREFS_NOTIFICATIONS_URL must be an https URL or empty")
+
+    @property
+    def mail_without_link(self) -> bool:
+        """The relay is set up, but Mein Bereich has no https address for the mail's link."""
+        return bool(self.smtp_host) and not self.notifications_url
+
+    @property
+    def off_channels(self) -> frozenset[str]:
+        """Channels nobody can choose: the operator's, and mail without its link."""
+        return self.disabled_channels | ({"mail"} if self.mail_without_link else frozenset())
 
     @property
     def jwks(self) -> str:

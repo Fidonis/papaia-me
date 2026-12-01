@@ -121,14 +121,23 @@ def parse_disabled_channels(raw: str) -> frozenset[str]:
     return frozenset(names)
 
 
-def channel_states(disabled: frozenset[str]) -> list[dict[str, str]]:
-    """Every channel with its state, in the order of CHANNELS (`GET /api/v1/channels`)."""
-    return [
-        {"channel": c, "state": "disabled", "reason": "operator"}
-        if c in disabled
-        else {"channel": c, "state": "enabled"}
-        for c in CHANNELS
-    ]
+def channel_states(
+    disabled: frozenset[str], no_address: frozenset[str] = frozenset()
+) -> list[dict[str, str]]:
+    """Every channel with its state, in the order of CHANNELS (`GET /api/v1/channels`).
+
+    The reason is `operator` for a channel the operator switched off and `no_address`
+    for mail while Mein Bereich has no https address for the link a mail carries.
+    """
+    states: list[dict[str, str]] = []
+    for c in CHANNELS:
+        if c in disabled:
+            states.append({"channel": c, "state": "disabled", "reason": "operator"})
+        elif c in no_address:
+            states.append({"channel": c, "state": "disabled", "reason": "no_address"})
+        else:
+            states.append({"channel": c, "state": "enabled"})
+    return states
 
 
 def effective_channel(values: Mapping[str, Any], disabled: frozenset[str]) -> str:

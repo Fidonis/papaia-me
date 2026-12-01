@@ -367,6 +367,10 @@ platform's mail relay only (`PREFS_SMTP_HOST`, `PREFS_SMTP_PORT`, default
   der Installation>.", and the footer of the kit's notification mail with the
   reason sentence and the link `PREFS_NOTIFICATIONS_URL`. Quiet hours do not
   apply.
+- With the relay set up but `PREFS_NOTIFICATIONS_URL` empty (Mein Bereich has
+  no https address for the link), the mail channel is off: the channels answer
+  names it `disabled` with the reason `no_address`, nobody can choose it and the
+  test message by mail sends nothing.
 - At most 3 calls per person and channel within 10 minutes, counted in
   `prefs-db` before anything else, so a restart does not reset the count and a
   refused or failed call counts too. The fourth answers `429` with

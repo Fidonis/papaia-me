@@ -37,7 +37,7 @@ SERVICE_SUB = "5e1f0c2d-0000-4000-8000-0000000000c1"
 RECORDED = Path(__file__).parent / "recorded" / "channels"
 
 
-def _store(tmp_path: Path, disabled: str) -> Store:
+def _store(tmp_path: Path, disabled: str, **relay: Any) -> Store:
     realm = Realm()
     allowlist = write_allowlist(
         tmp_path / "azp-allowlist.json",
@@ -54,6 +54,7 @@ def _store(tmp_path: Path, disabled: str) -> Store:
         database=DatabaseSettings(dialect="sqlite", sqlite_file=tmp_path / "prefs.sqlite3"),
         default_time_zone="Europe/Berlin",
         disabled_channels=model.parse_disabled_channels(disabled),
+        **relay,
     )
     database = Database(settings.database)
     migrate(database)
@@ -301,3 +302,34 @@ def test_the_recorded_answers_match_the_service(tmp_path: Path, path: Path) -> N
     for name, value in expected["headers"].items():
         assert r.headers[name] == value, name
     assert r.json() == expected["body"]
+
+
+# Relay set up, Mein Bereich without an https address: no link for the mail's footer.
+NO_LINK = {
+    "smtp_host": "smtp-relay",
+    "mail_from": "papaia@example.org",
+    "installation_name": "Musterfirma",
+    "notifications_url": "",
+}
+
+
+def test_without_the_link_of_mein_bereich_mail_is_off_with_its_reason(tmp_path: Path) -> None:
+    store = _store(tmp_path, "", **NO_LINK)
+    r = store.client.get(CHANNELS, headers=store.auth(ANNA))
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "channels": [
+            {"channel": "chat_window", "state": "enabled"},
+            {"channel": "mail", "state": "disabled", "reason": "no_address"},
+        ],
+        "effective_channel": "chat_window",
+    }
+
+
+def test_without_the_link_of_mein_bereich_choosing_mail_is_refused(tmp_path: Path) -> None:
+    store = _store(tmp_path, "", **NO_LINK)
+    moved = {"preferred_channel": "chat_window", "fallback_channel": "none"}
+    assert store.write(ANNA, moved).status_code == 200
+    r = store.write(ANNA, {"preferred_channel": "mail"})
+    assert r.status_code == 422, r.text
+    assert r.json()["contract_code"] == "channel_disabled"

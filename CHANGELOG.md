@@ -20,6 +20,14 @@ semantic versioning.
   stays out of the summary on the overview. This lets the area show and change
   the notes for the model that the workplace declares.
 
+### Changed
+
+- **Mail without the link of Mein Bereich.** With the mail relay set up but no
+  https address of Mein Bereich (`PREFS_NOTIFICATIONS_URL` empty), `prefs`
+  starts and the mail channel is off with the reason `no_address`, instead of
+  refusing to start; the page "Benachrichtigungen" shows it greyed out. The
+  personal area can thus run in an installation whose address is not https.
+
 ## [0.1.1] - 2026-12-01
 
 A security release of the image. The area and its interfaces are unchanged;

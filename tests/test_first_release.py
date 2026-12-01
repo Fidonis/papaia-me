@@ -21,6 +21,8 @@ import check_release as cr
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = "0.1.0"
+# The current release; 0.1.1 is a security release of the image.
+CURRENT = "0.1.1"
 CHANGELOG = ROOT / "CHANGELOG.md"
 EXPLAINED = "docs/requirement-ids.md"
 CORE_INSTALL = "https://github.com/Fidonis/papaia/blob/main/README.md#mein-bereich-me"
@@ -81,15 +83,16 @@ def _section(text: str, heading: str) -> list[str]:
 # --- the tag -------------------------------------------------------------------
 
 
-def test_the_tag_v0_1_0_passes_the_release_check() -> None:
-    assert cr.check(ROOT, tag=f"v{RELEASE}") == []
+def test_the_tag_of_the_current_release_passes_the_release_check() -> None:
+    assert cr.check(ROOT, tag=f"v{CURRENT}") == []
 
 
-def test_the_changelog_has_one_dated_section_for_the_first_release() -> None:
+def test_the_changelog_ends_with_the_first_release() -> None:
     sections = _sections(CHANGELOG.read_text(encoding="utf-8"))
     assert sections[0] == "## [Unreleased]"
-    assert re.fullmatch(r"## \[0\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}", sections[1]), sections
-    assert len(sections) == 2, "0.1.0 is the first release; no earlier section"  # noqa: PLR2004
+    assert re.fullmatch(r"## \[0\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}", sections[1]), sections
+    assert re.fullmatch(r"## \[0\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}", sections[2]), sections
+    assert len(sections) == 3, "0.1.0 is the first release; no earlier section"  # noqa: PLR2004
 
 
 def test_each_kind_of_change_appears_once_in_the_release_section() -> None:

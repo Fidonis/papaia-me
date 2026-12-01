@@ -23,7 +23,7 @@ CHANGELOG_RELEASED = """# Changelog
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-01
+## [0.1.1] - 2026-12-01
 
 ### Added
 
@@ -51,7 +51,7 @@ def run(*args: str) -> subprocess.CompletedProcess[str]:
 
 def test_this_checkout_names_one_version() -> None:
     assert cr.check(ROOT, tag=None) == []
-    assert cr.project_version(ROOT) == "0.1.0"
+    assert cr.project_version(ROOT) == "0.1.1"
 
 
 def test_the_command_passes_without_a_tag() -> None:
@@ -62,20 +62,20 @@ def test_the_command_passes_without_a_tag() -> None:
 def test_the_command_prints_the_version() -> None:
     result = run("--print-version")
     assert result.returncode == 0
-    assert result.stdout == "0.1.0\n"
+    assert result.stdout == "0.1.1\n"
 
 
 def test_a_compose_image_with_another_version_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     compose = root / "docker/me/compose.yaml"
-    compose.write_text(compose.read_text().replace("papaia-me:0.1.0", "papaia-me:0.1.1"))
+    compose.write_text(compose.read_text().replace("papaia-me:0.1.1", "papaia-me:0.0.9"))
     assert any("compose" in e for e in cr.check(root, tag=None))
 
 
 def test_a_compose_build_argument_with_another_version_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     compose = root / "docker/me/compose.yaml"
-    compose.write_text(compose.read_text().replace('VERSION: "0.1.0"', 'VERSION: "0.0.9"'))
+    compose.write_text(compose.read_text().replace('VERSION: "0.1.1"', 'VERSION: "0.0.9"'))
     assert any("build argument" in e for e in cr.check(root, tag=None))
 
 
@@ -83,7 +83,7 @@ def test_a_compose_build_argument_with_another_version_fails(tmp_path: Path) -> 
 def test_a_floating_compose_image_fails(tmp_path: Path, image: str) -> None:
     root = copy_repo(tmp_path)
     compose = root / "docker/me/compose.yaml"
-    compose.write_text(compose.read_text().replace("papaia-me:0.1.0", image))
+    compose.write_text(compose.read_text().replace("papaia-me:0.1.1", image))
     assert any("compose" in e for e in cr.check(root, tag=None))
 
 
@@ -109,7 +109,7 @@ def test_a_project_version_that_is_not_x_y_z_fails(tmp_path: Path, version: str)
     root = copy_repo(tmp_path)
     pyproject = root / "pyproject.toml"
     pyproject.write_text(
-        pyproject.read_text().replace('version = "0.1.0"', f'version = "{version}"', 1)
+        pyproject.read_text().replace('version = "0.1.1"', f'version = "{version}"', 1)
     )
     assert any("version" in e for e in cr.check(root, tag=None))
 
@@ -120,13 +120,13 @@ def test_a_project_version_that_is_not_x_y_z_fails(tmp_path: Path, version: str)
 def test_a_tag_with_its_changelog_section_passes(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_RELEASED)
-    assert cr.check(root, tag="v0.1.0") == []
+    assert cr.check(root, tag="v0.1.1") == []
 
 
 def test_a_tag_of_another_version_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_RELEASED)
-    assert any("tag" in e for e in cr.check(root, tag="v0.1.1"))
+    assert any("tag" in e for e in cr.check(root, tag="v0.0.9"))
 
 
 @pytest.mark.parametrize("tag", ["0.1.0", "v0.1", "v0.1.0-rc1", "v0.1.0\n", "release-0.1.0"])
@@ -142,33 +142,33 @@ CHANGELOG_UNRELEASED = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Sign-in
 def test_a_tag_without_a_changelog_section_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_UNRELEASED)
-    errors = cr.check(root, tag="v0.1.0")
+    errors = cr.check(root, tag="v0.1.1")
     assert any("CHANGELOG" in e for e in errors)
 
 
 def test_an_empty_changelog_section_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
-    (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0] - 2026-12-01\n\n## [0.0.9]\n")
-    assert any("CHANGELOG" in e for e in cr.check(root, tag="v0.1.0"))
+    (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.1] - 2026-12-01\n\n## [0.0.9]\n")
+    assert any("CHANGELOG" in e for e in cr.check(root, tag="v0.1.1"))
 
 
 def test_a_changelog_section_without_a_date_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_RELEASED.replace(" - 2026-12-01", ""))
-    assert any("CHANGELOG" in e for e in cr.check(root, tag="v0.1.0"))
+    assert any("CHANGELOG" in e for e in cr.check(root, tag="v0.1.1"))
 
 
 def test_a_tag_without_the_license_list_fails(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_RELEASED)
     (root / "THIRD_PARTY_LICENSES.md").write_text("# Third-party licenses\n")
-    assert any("THIRD_PARTY_LICENSES" in e for e in cr.check(root, tag="v0.1.0"))
+    assert any("THIRD_PARTY_LICENSES" in e for e in cr.check(root, tag="v0.1.1"))
 
 
 def test_the_command_fails_for_a_tag_without_changelog_section(tmp_path: Path) -> None:
     root = copy_repo(tmp_path)
     (root / "CHANGELOG.md").write_text(CHANGELOG_UNRELEASED)
-    result = run("--tag", "v0.1.0", "--root", str(root))
+    result = run("--tag", "v0.1.1", "--root", str(root))
     assert result.returncode == 1
     assert "CHANGELOG" in result.stderr
 

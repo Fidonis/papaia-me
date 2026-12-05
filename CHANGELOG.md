@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+The personal area for the workplace: it shows and changes the settings the
+workplace declares, has the page "Konto" with the profile of the sign-in
+service, keeps the mail channel off instead of refusing to start while the
+area has no https address, and binds kit 0.2.0. The core profile `me` pins
+`ghcr.io/fidonis/papaia-me:0.2.0` in place of 0.1.1.
+
 ### Added
 
 - **Page "Konto".** `/account` shows the profile as the sign-in service names

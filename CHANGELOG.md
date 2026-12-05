@@ -22,6 +22,11 @@ semantic versioning.
 
 ### Changed
 
+- **Kit 0.2.0.** The area binds papaia-kit 0.2.0 in place of 0.1.0 (wheel and
+  npm package under `vendor/papaia-kit/0.2.0/`, digests in `kit.lock`); every
+  page carries the stamp 0.2.0 and the image the label `platform-kit` 0.2.0.
+  The area uses neither the module panel nor module assets of the shell, so
+  its pages render as before.
 - **Mail without the link of Mein Bereich.** With the mail relay set up but no
   https address of Mein Bereich (`PREFS_NOTIFICATIONS_URL` empty), `prefs`
   starts and the mail channel is off with the reason `no_address`, instead of

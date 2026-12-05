@@ -45,20 +45,20 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
 
 
-# Release build record of the final kit 0.1.0, the first public kit release (MIT):
-# the build of the commit on the kit's releases/0.1.0 with `make release`, checked
-# with `make release-verify TAG=v0.1.0`. The version number equals an earlier
-# build of 0.1.0, so only commit, source_date_epoch and checksums tell them apart.
+# Release build record of kit 0.2.0, the release for the workplace (MIT): the build
+# of the tagged commit with `make release`, checked with `make release-verify
+# TAG=v0.2.0`. A build of the same version from another commit differs only in
+# commit, source_date_epoch and checksums.
 KIT_RELEASE = {
-    "version": "0.1.0",
-    "commit": "b0d9d819b7eef89ad3efd3c9916d604c776663dc",
-    "source_date_epoch": 1795884962,
+    "version": "0.2.0",
+    "commit": "99bf55e9e26c980d6761af03b6ad1d4f91d9931d",
+    "source_date_epoch": 1796480304,
     "files": {
-        "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl": (
-            "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"
+        "vendor/papaia-kit/0.2.0/papaia_kit-0.2.0-py3-none-any.whl": (
+            "0c84ad9eadac4ca28047cac21774c18a47c9642eee5e9ad47fa5f1dc2547bb7d"
         ),
-        "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz": (
-            "a2e2f11b3b85412f4b6dd84804e742d6e3676d6364c04439622da3b1011847ad"
+        "vendor/papaia-kit/0.2.0/papaia-kit-0.2.0.tgz": (
+            "f2742346372ef3aa552ef7ae35b65945aeca234cc43e71a9b73f47bae5ea1199"
         ),
     },
 }
@@ -72,15 +72,16 @@ _SUPERSEDED = (
 )
 
 # Kit versions that were never released: the internal milestones before the first
-# public release. A file that names one of them next to the kit is stale.
-_INTERNAL = r"0\.1\.[1-9]|0\.2\.[0-9]|0\.[12]\.x"
+# public release. A file that names one of them next to the kit is stale. 0.1.1
+# and 0.2.0 were released later, so the series 0.1.x and 0.2.x are real ones.
+_INTERNAL = r"0\.1\.[2-9]|0\.2\.[1-9]"
 _KIT_LINE = re.compile(
     rf"(?<![a-z])kit(?![a-z]).*?(?<![0-9.])({_INTERNAL})(?![0-9])", re.IGNORECASE
 )
 _KIT_PATH = re.compile(rf"papaia[-_]kit[-_/=]+({_INTERNAL})(?![0-9])")
 
 
-def test_vendored_kit_is_the_release_0_1_0() -> None:
+def test_vendored_kit_is_the_release_0_2_0() -> None:
     lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
     assert lock["version"] == KIT_RELEASE["version"]
     assert lock["commit"] == KIT_RELEASE["commit"]
@@ -89,9 +90,9 @@ def test_vendored_kit_is_the_release_0_1_0() -> None:
     for path, digest in KIT_RELEASE["files"].items():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     folders = sorted(p.name for p in (ROOT / "vendor" / "papaia-kit").iterdir())
-    assert folders == ["0.1.0"], "only the vendored version stays in vendor/"
-    assert papaia_kit.__version__ == "0.1.0"
-    assert metadata.version("papaia-kit") == "0.1.0"
+    assert folders == ["0.2.0"], "only the vendored version stays in vendor/"
+    assert papaia_kit.__version__ == "0.2.0"
+    assert metadata.version("papaia-kit") == "0.2.0"
 
 
 def test_no_file_names_the_superseded_kit_build() -> None:
@@ -119,8 +120,8 @@ def test_vendored_kit_is_mit_licensed() -> None:
     rows = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8").splitlines()
     wheel = [r for r in rows if r.startswith("| papaia-kit |")]
     npm = [r for r in rows if r.startswith("| @papaia/kit ")]
-    assert len(wheel) == 1 and wheel[0].startswith("| papaia-kit | 0.1.0 | MIT |")
-    assert len(npm) == 1 and npm[0].startswith("| @papaia/kit (npm package, 0.1.0) | MIT |")
+    assert len(wheel) == 1 and wheel[0].startswith("| papaia-kit | 0.2.0 | MIT |")
+    assert len(npm) == 1 and npm[0].startswith("| @papaia/kit (npm package, 0.2.0) | MIT |")
 
 
 def test_no_file_names_an_internal_kit_version() -> None:
@@ -144,7 +145,7 @@ def test_no_file_names_an_internal_kit_version() -> None:
 
 def test_internal_kit_version_patterns() -> None:
     # Built from their parts, so that this file names no internal version itself.
-    internal = [f"0.{minor}.{patch}" for minor, patch in ((1, 1), (1, 5), (2, 0), (2, 2), (2, 9))]
+    internal = [f"0.{minor}.{patch}" for minor, patch in ((1, 2), (1, 5), (2, 1), (2, 2), (2, 9))]
     for number in internal:
         for line in (
             f"- Kit {number} vendored",
@@ -154,11 +155,12 @@ def test_internal_kit_version_patterns() -> None:
             f"(`papaia_kit.exchange` {number}, vendored",
         ):
             assert _KIT_PATH.search(line) or _KIT_LINE.search(line), line
-    series = "0.{}.x"
-    assert _KIT_LINE.search(f"kit {series.format(2)} and {series.format(1)}")
     for line in (
         "- Kit 0.1.0 vendored",
         "COPY vendor/papaia-kit/0.1.0 /srv",
+        "- Kit 0.2.0 vendored",
+        "papaia-kit==0.1.1",
+        "kit 0.2.x and 0.1.x",
         'compose.replace("papaia-me:0.1.0", "papaia-me:0.1.1")',
         "| jsonschema | 4.26.0 | MIT | Transitive (papaia-kit: audit) |",
         "kit 10.2.1 or 0.2.10",

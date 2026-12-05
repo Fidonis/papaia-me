@@ -56,7 +56,7 @@ RUN useradd --system --no-log-init --uid 10001 --no-create-home --shell /usr/sbi
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
-COPY vendor/papaia-kit/0.1.0 /srv/vendor/papaia-kit/0.1.0
+COPY vendor/papaia-kit/0.2.0 /srv/vendor/papaia-kit/0.2.0
 # pip writes no byte code; compileall writes it with a hash of the source in
 # the header instead of the install time, so two builds give the same bytes.
 # unchecked-hash: the image file system is read-only at run time, so a source
@@ -74,7 +74,7 @@ COPY src/app/env-contract.json /app/env-contract.json
 # symbols with their licenses (PLT-40-A3).
 COPY LICENSE THIRD_PARTY_LICENSES.md /usr/share/licenses/papaia-me/
 
-LABEL de.fidonis.platform-kit="0.1.0"
+LABEL de.fidonis.platform-kit="0.2.0"
 
 USER 10001
 # No host port: me-web (8000) is reached through the edge proxy only, prefs

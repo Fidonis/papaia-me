@@ -367,6 +367,10 @@ platform's mail relay only (`PREFS_SMTP_HOST`, `PREFS_SMTP_PORT`, default
   der Installation>.", and the footer of the kit's notification mail with the
   reason sentence and the link `PREFS_NOTIFICATIONS_URL`. Quiet hours do not
   apply.
+- With the relay set up but `PREFS_NOTIFICATIONS_URL` empty (Mein Bereich has
+  no https address for the link), the mail channel is off: the channels answer
+  names it `disabled` with the reason `no_address`, nobody can choose it and the
+  test message by mail sends nothing.
 - At most 3 calls per person and channel within 10 minutes, counted in
   `prefs-db` before anything else, so a restart does not reset the count and a
   refused or failed call counts too. The fourth answers `429` with
@@ -606,7 +610,7 @@ The tests use a stand-in sign-in service and stand-in modules in process
 with `PREFS_TEST_POSTGRES=<host>:<port>` and `PREFS_TEST_POSTGRES_PASSWORD`
 (database and user `prefs`) they also run against PostgreSQL;
 `make test-postgres` runs them this way and fails on a single skipped test. The kit is
-vendored under `vendor/papaia-kit/<version>/` (0.1.0, MIT) with its digests,
+vendored under `vendor/papaia-kit/<version>/` (0.2.0, MIT) with its digests,
 source commit and `SOURCE_DATE_EPOCH` in `kit.lock`; they equal the kit's release
 build record, and `tests/test_kit_lock.py` pins them, since a build of the same
 version from another commit differs only there. Every page carries

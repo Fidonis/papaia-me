@@ -45,8 +45,11 @@ def _part(f: Field, value: Any, lang: str, _: Callable[[str], str]) -> str | Non
         return f"{title}: " + ", ".join(_option_title(f, v, lang) for v in value)
     if t == "integer":
         return f"{title}: {value}"
-    if t == "text":
-        text = str(value)
+    if f.content:
+        # Content of the person (notes for a model, a memory) stays on the group page.
+        return None
+    if t in ("text", "multiline_text"):
+        text = " ".join(str(value).split())
         short = text if len(text) <= TEXT_PREVIEW else text[: TEXT_PREVIEW - 1] + "…"
         return f"{title}: {short}"
     if t == "time_range":

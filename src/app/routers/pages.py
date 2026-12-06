@@ -27,6 +27,7 @@ from papaia_kit.ui.messages import text
 from starlette.datastructures import FormData
 
 from app.auth.csrf import csrf_ok
+from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
 from app.core import states
 from app.core.fields import editable, form_name, parse_form
@@ -348,6 +349,34 @@ async def own_area(request: Request) -> Response:
     """The kit's account menu links `/me` while no catalog is there (interface spec 2.3);
     in the area itself that is the overview, so the entry is never a dead link (ME-28-A4)."""
     return RedirectResponse(keep_from(request, "/"), 303)
+
+
+@router.get("/account")
+async def account_page(request: Request) -> Response:
+    """Konto (WORK-P28): the profile the sign-in service names, and the way to its account
+    console, where name, address, password and sessions are changed; papaia-work sends
+    its own profile page here."""
+    session = require_session(request)
+    _ = translator(request)
+    labels = {
+        "name": _("Name"),
+        "given_name": _("First name"),
+        "family_name": _("Last name"),
+        "preferred_username": _("User name"),
+        "email": _("Email address"),
+    }
+    profile = session.profile or ({"name": session.name} if session.name else {})
+    rows = [(labels[key], profile[key]) for key in PROFILE_CLAIMS if key in profile]
+    console = request.app.state.settings.account_console
+    account, service = _("Account and security"), _("sign-in service")
+    return render(
+        request,
+        "account.html",
+        session,
+        rows=rows,
+        console=console if console.startswith("https://") else None,
+        console_label=f"{account} ({service})",
+    )
 
 
 @router.get("/help")

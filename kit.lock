@@ -9,18 +9,18 @@
 # the commit below, copied unchanged with their sha256 from its SHA256SUMS.
 # tests/test_kit_lock.py checks that this file, the folder and uv.lock agree.
 # Check by hand with:
-#   shasum -a 256 vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl
-#   shasum -a 256 vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz
-# and rebuild in a kit checkout with: make release-verify TAG=v0.1.0
+#   shasum -a 256 vendor/papaia-kit/0.2.0/papaia_kit-0.2.0-py3-none-any.whl
+#   shasum -a 256 vendor/papaia-kit/0.2.0/papaia-kit-0.2.0.tgz
+# and rebuild in a kit checkout with: make release-verify TAG=v0.2.0
 
-version = "0.1.0"
-commit = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
-source_date_epoch = 1795884962
-
-[[files]]
-path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl"
-sha256 = "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"
+version = "0.2.0"
+commit = "99bf55e9e26c980d6761af03b6ad1d4f91d9931d"
+source_date_epoch = 1796480304
 
 [[files]]
-path = "vendor/papaia-kit/0.1.0/papaia-kit-0.1.0.tgz"
-sha256 = "a2e2f11b3b85412f4b6dd84804e742d6e3676d6364c04439622da3b1011847ad"
+path = "vendor/papaia-kit/0.2.0/papaia_kit-0.2.0-py3-none-any.whl"
+sha256 = "0c84ad9eadac4ca28047cac21774c18a47c9642eee5e9ad47fa5f1dc2547bb7d"
+
+[[files]]
+path = "vendor/papaia-kit/0.2.0/papaia-kit-0.2.0.tgz"
+sha256 = "f2742346372ef3aa552ef7ae35b65945aeca234cc43e71a9b73f47bae5ea1199"

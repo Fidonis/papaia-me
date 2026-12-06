@@ -6,6 +6,41 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+The personal area for the workplace: it shows and changes the settings the
+workplace declares, has the page "Konto" with the profile of the sign-in
+service, keeps the mail channel off instead of refusing to start while the
+area has no https address, and binds kit 0.2.0. The core profile `me` pins
+`ghcr.io/fidonis/papaia-me:0.2.0` in place of 0.1.1.
+
+### Added
+
+- **Page "Konto".** `/account` shows the profile as the sign-in service names
+  it (name, first and last name, user name and email address of the ID token)
+  and links the account console of the sign-in service, where these details
+  change; papaia-work sends its own profile page here. The navigation leads to
+  this page instead of linking the console directly. The console address is
+  `ME_ACCOUNT_URL` or, while it is empty, `<issuer>/account` as before.
+- **Multiline text.** A setting of type `multiline_text` (personal-area
+  contract version 2) is a text area with its length limit; line breaks reach
+  the module as LF. A value that is content of the person (`content: true`)
+  stays out of the summary on the overview. This lets the area show and change
+  the notes for the model that the workplace declares.
+
+### Changed
+
+- **Kit 0.2.0.** The area binds papaia-kit 0.2.0 in place of 0.1.0 (wheel and
+  npm package under `vendor/papaia-kit/0.2.0/`, digests in `kit.lock`); every
+  page carries the stamp 0.2.0 and the image the label `platform-kit` 0.2.0.
+  The area uses neither the module panel nor module assets of the shell, so
+  its pages render as before.
+- **Mail without the link of Mein Bereich.** With the mail relay set up but no
+  https address of Mein Bereich (`PREFS_NOTIFICATIONS_URL` empty), `prefs`
+  starts and the mail channel is off with the reason `no_address`, instead of
+  refusing to start; the page "Benachrichtigungen" shows it greyed out. The
+  personal area can thus run in an installation whose address is not https.
+
 ## [0.1.1] - 2026-12-01
 
 A security release of the image. The area and its interfaces are unchanged;

@@ -29,6 +29,7 @@ from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.fresh import CANCELLED
 from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, pkce_pair
+from app.auth.profile import profile_claims
 from app.auth.separation import taken_over
 from app.auth.session import (
     COOKIE,
@@ -255,6 +256,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         access_expires_at=tokens.access_expires_at,
         token_locale=locale if isinstance(locale, str) else None,
         roles=roles_of(claims),
+        profile=profile_claims(claims),
     )
     response = RedirectResponse(pending.next, 302)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN

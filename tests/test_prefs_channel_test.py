@@ -279,6 +279,17 @@ def test_a_switched_off_mail_channel_sends_nothing(
     assert mail.sink.connections == 0
 
 
+def test_without_the_link_of_mein_bereich_the_mail_channel_sends_nothing(
+    tmp_path: Path, frozen_clock: FrozenClock, sink: SmtpSink
+) -> None:
+    # The relay is set up, but Mein Bereich has no https address for the mail's link.
+    mail = _mail("sqlite", tmp_path, frozen_clock, sink, notifications_url="")
+    r = mail.call()
+    assert r.status_code == 409
+    assert r.json()["contract_code"] == "channel_disabled"
+    assert mail.sink.connections == 0
+
+
 def test_a_relay_that_refuses_answers_502_and_nothing_is_retried(mail: Mail) -> None:
     mail.sink.refuse = True
     r = mail.call()
@@ -477,7 +488,6 @@ def test_the_relay_settings_are_read_with_their_defaults() -> None:
         {"PREFS_INSTALLATION_NAME": ""},
         {"PREFS_INSTALLATION_NAME": "x" * 61},
         {"PREFS_INSTALLATION_NAME": "two\nlines"},
-        {"PREFS_NOTIFICATIONS_URL": ""},
         {"PREFS_NOTIFICATIONS_URL": "http://me.example/notifications"},
         {"PREFS_SMTP_PORT": "0"},
         {"PREFS_SMTP_PORT": "port"},
@@ -487,3 +497,10 @@ def test_the_relay_settings_are_read_with_their_defaults() -> None:
 def test_a_wrong_relay_setting_stops_the_start(change: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="PREFS_"):
         PrefsSettings.from_env(_env(**change))
+
+
+def test_an_empty_link_of_mein_bereich_switches_mail_off_instead_of_stopping_the_start() -> None:
+    settings = PrefsSettings.from_env(_env(PREFS_NOTIFICATIONS_URL=""))
+    assert settings.mail_without_link
+    assert settings.off_channels == frozenset({"mail"})
+    assert PrefsSettings.from_env(_env()).off_channels == frozenset()

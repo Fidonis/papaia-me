@@ -21,6 +21,7 @@ from typing import Any
 from app.core.pattern import safe
 from app.core.registry import (
     MAX_OPTIONS,
+    MULTILINE_LENGTH_MAX,
     OPTION_TYPES,
     TEXT_LENGTH_MAX,
     Field,
@@ -270,6 +271,11 @@ def validate(f: Field, value: Any, today: dt.date) -> str | None:  # noqa: PLR09
         ):
             return "pattern_mismatch"
         return None
+    if t == "multiline_text":
+        if not isinstance(value, str):
+            return "invalid"
+        length = f.max_length if f.max_length is not None else MULTILINE_LENGTH_MAX
+        return "too_long" if len(value) > length else None
     if t == "time_range":
         if not isinstance(value, Mapping) or set(value) != {"start", "end"}:
             return "invalid"
@@ -381,6 +387,9 @@ def parse_field_input(  # noqa: PLR0911
                 return raw, "not_a_number"
     elif t == "text":
         value = (form.get(name) or [""])[-1]
+    elif t == "multiline_text":
+        # Browsers send the line breaks of a text area as CRLF; the module gets LF.
+        value = (form.get(name) or [""])[-1].replace("\r\n", "\n").replace("\r", "\n")
     elif t == "time_range":
         start, end = _one(form, name + ".start"), _one(form, name + ".end")
         if not start and not end:

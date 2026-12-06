@@ -199,7 +199,6 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
 def frame_nav(request: Request, registry: Registry, session: Session, lang: str) -> dict[str, Any]:
     """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
     _ = gettext_for(lang)
-    settings: Settings = request.app.state.settings
     # Language and appearance first: they hold for every module (MF-13); then the
     # pages of the core service `prefs` (MF-12); then the modules' groups.
     rows = [
@@ -218,9 +217,8 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
         {"label": _("Activity"), "href": "/activity"},
         {"label": _("Search"), "href": "/search"},
     ]
-    if settings.account_console.startswith("https://"):
-        account, service = _("Account and security"), _("sign-in service")
-        more.append({"label": f"{account} ({service})", "href": settings.account_console})
+    # The account console of the sign-in service is linked from the page "Konto".
+    more.append({"label": _("Account"), "href": "/account"})
     groups.append({"label": _("More"), "items": more})
     return {"current": request.url.path, "groups": groups}
 

@@ -68,6 +68,8 @@ class Session:
     appearance: str | None = None
     # Roles of the ID token, for display only (switcher, tiles); they grant nothing.
     roles: tuple[str, ...] = ()
+    # Profile claims of the ID token (closed set, page "Konto"); display only.
+    profile: dict[str, str] = field(default_factory=dict, repr=False)
     csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     module_tokens: dict[str, ModuleToken] = field(default_factory=dict, repr=False)
     # Short-lived page state; values only, never written anywhere else.

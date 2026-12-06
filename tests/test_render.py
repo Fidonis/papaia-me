@@ -89,6 +89,7 @@ def test_one_fixed_template_per_field_type() -> None:
             "date",
             "integer",
             "multi_choice",
+            "multiline_text",
             "ordered_multi_choice",
             "person",
             "text",

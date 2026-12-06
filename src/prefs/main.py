@@ -12,7 +12,8 @@
   `welcome_seen` and any other attribute are refused (403).
 - `GET /api/v1/channels`: every channel with its state (`enabled`, or
   `disabled` with the reason `operator` when `PREFS_DISABLED_CHANNELS` names
-  it; ME-07-A7). The person's token also gets the effective channel of their
+  it, ME-07-A7, or `no_address` for mail while the relay is set up but
+  `PREFS_NOTIFICATIONS_URL` is empty). The person's token also gets the effective channel of their
   own record; the notify service accounts get the states alone. Nobody
   switches a channel through the interface: that is the operator's setting.
 - `POST /api/v1/channels/mail/test`: one plain text test mail to the verified
@@ -347,8 +348,11 @@ class Service:
     # -- records -------------------------------------------------------------------
     def channels(self, principal: Principal) -> dict[str, Any]:
         """Channel states; for a person also the effective channel of their record."""
-        disabled = self.settings.disabled_channels
-        body: dict[str, Any] = {"channels": model.channel_states(disabled)}
+        disabled = self.settings.off_channels
+        no_address = frozenset({"mail"}) if self.settings.mail_without_link else frozenset()
+        body: dict[str, Any] = {
+            "channels": model.channel_states(self.settings.disabled_channels, no_address)
+        }
         if principal.identity_kind is IdentityKind.PERSON:
             body["effective_channel"] = model.effective_channel(self.read(principal.sub), disabled)
         return body
@@ -405,7 +409,7 @@ class Service:
                 after = model.merge(before, change)
             except model.InvalidPreferencesError:
                 return _INPUT, 400, None
-            if model.newly_disabled(before, after, self.settings.disabled_channels):
+            if model.newly_disabled(before, after, self.settings.off_channels):
                 return _INPUT, 422, CHANNEL_DISABLED
             fields = model.changed_fields(before, after)
             etag, updated = current["etag"], current["updated_at"]
@@ -709,7 +713,7 @@ def _test_routes(app: FastAPI, service: Service) -> None:
             return refused("refused", _INPUT, 422)
         if not settings.smtp_host:
             return refused("unavailable", _UPSTREAM, 503)
-        if "mail" in settings.disabled_channels:
+        if "mail" in settings.off_channels:
             return refused("refused", _CONFLICT, 409, CHANNEL_DISABLED)
         recipient = mail.verified_address(_claims(request))
         if recipient is None:

@@ -6,7 +6,9 @@
 # required check below is green. The names are the names of the jobs in
 # .github/workflows/ci.yml; tests/test_branch_rules.py fails when a job a pull
 # request runs is missing here or a name here is no such job. The release
-# workflow runs for tags only and is no required check.
+# workflow runs for tags only and is no required check. The labelling
+# workflows (release-drafter.yml, label-issues-on-milestone-merge.yml) run
+# for pull requests too, but they judge nothing and are no required checks.
 branches: [main, "releases/**"]
 merge: squash
 required_checks:

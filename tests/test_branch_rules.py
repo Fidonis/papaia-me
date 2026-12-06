@@ -17,6 +17,10 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / ".github" / "branch-rules.yml"
 WORKFLOWS = ROOT / ".github" / "workflows"
+# Workflows that run for pull requests only to keep labels in order: their jobs read
+# the pull request's metadata, never check out its code and judge nothing, so they
+# are no required checks.
+LABELLING = ("label-issues-on-milestone-merge.yml", "release-drafter.yml")
 
 
 def _load(path: Path) -> dict[Any, Any]:
@@ -38,7 +42,7 @@ def jobs_of_a_pull_request() -> set[str]:
     for path in sorted(WORKFLOWS.glob("*.yml")):
         flow = _load(path)
         triggers = _triggers(flow)
-        if "pull_request" not in triggers:
+        if "pull_request" not in triggers or path.name in LABELLING:
             continue
         assert "merge_group" in triggers, path.name
         for job in flow["jobs"].values():
@@ -59,6 +63,17 @@ def test_the_branch_rules_require_every_job_a_pull_request_runs() -> None:
     assert isinstance(required, list)
     assert len(required) == len(set(required))
     assert set(required) == jobs_of_a_pull_request()
+
+
+def test_the_labelling_workflows_never_check_out_the_change() -> None:
+    required = set(_load(RULES)["required_checks"])
+    for name in LABELLING:
+        flow = _load(WORKFLOWS / name)
+        assert "pull_request" in _triggers(flow), name
+        for job in flow["jobs"].values():
+            assert job["name"] not in required, name
+            for step in job.get("steps", []):
+                assert not str(step.get("uses", "")).startswith("actions/checkout"), name
 
 
 def test_the_release_workflow_runs_for_tags_only() -> None:

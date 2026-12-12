@@ -38,7 +38,7 @@ class FakeDocker:
         *,
         pushed: str = DIGEST,
         stored: str = DIGEST,
-        version_label: str = "0.2.0",
+        version_label: str = "0.2.1",
         fail_on: str | None = None,
     ) -> None:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
@@ -85,7 +85,7 @@ class FakeDocker:
 
 def plan(**changes: Any) -> dry.Plan:
     base: dict[str, Any] = {
-        "tag": "v0.2.0",
+        "tag": "v0.2.1",
         "project": "itk-dry",
         "port": 56940,
         "subnet": "10.211.177.0/24",
@@ -138,14 +138,14 @@ def test_the_image_goes_only_to_the_local_registry() -> None:
     docker = FakeDocker()
     dry.run(plan(port=56941), docker, ROOT)
     (_, (source, target)) = next(c for c in docker.calls if c[0] == "push")
-    assert target == "127.0.0.1:56941/fidonis/papaia-me:0.2.0"
+    assert target == "127.0.0.1:56941/fidonis/papaia-me:0.2.1"
     assert not source.startswith("ghcr.io")
     assert "ghcr.io" not in json.dumps([list(map(str, args)) for _, args in docker.calls])
 
 
 def test_the_report_names_the_local_pin_and_the_key_fingerprint() -> None:
     report = dry.run(plan(), FakeDocker(), ROOT)
-    assert report.pin == f"127.0.0.1:56940/fidonis/papaia-me:0.2.0@{DIGEST}"
+    assert report.pin == f"127.0.0.1:56940/fidonis/papaia-me:0.2.1@{DIGEST}"
     assert report.digest == DIGEST
     assert re.fullmatch(r"[0-9a-f]{64}", report.key_fingerprint)
     text = json.dumps(report.as_dict())
@@ -282,14 +282,14 @@ def test_the_payload_has_the_shape_cosign_writes() -> None:
     [
         ["--tag", "0.1.0", "--project", "itk-x", "--port", "56940"],
         ["--tag", "v0.1.0-rc1", "--project", "itk-x", "--port", "56940"],
-        ["--tag", "v0.2.0", "--project", "ITK X", "--port", "56940"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "80"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "70000"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--subnet", "nope"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--expect-digest", "x"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--scanner", "trivy"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--no-scan", "--scanner", "a"],
-        ["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--unknown"],
+        ["--tag", "v0.2.1", "--project", "ITK X", "--port", "56940"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "80"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "70000"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--subnet", "nope"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--expect-digest", "x"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--scanner", "trivy"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--no-scan", "--scanner", "a"],
+        ["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--unknown"],
     ],
 )
 def test_malformed_arguments_are_refused(argv: list[str]) -> None:
@@ -300,8 +300,8 @@ def test_malformed_arguments_are_refused(argv: list[str]) -> None:
 
 def test_a_scanner_or_an_explicit_no_scan_is_required() -> None:
     with pytest.raises(SystemExit):
-        dry.parse_args(["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940"])
-    args = dry.parse_args(["--tag", "v0.2.0", "--project", "itk-x", "--port", "56940", "--no-scan"])
+        dry.parse_args(["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940"])
+    args = dry.parse_args(["--tag", "v0.2.1", "--project", "itk-x", "--port", "56940", "--no-scan"])
     assert args.scanner is None
 
 

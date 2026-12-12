@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+A maintenance release for suite 1.12.0: the area binds kit 0.3.1 like
+papaia-manager 1.10.0 and papaia-work 0.2.0, because the modules of a suite
+that render kit UI move to 0.3.1 together. Functions and interfaces are
+unchanged; the core profile `me` pins `ghcr.io/fidonis/papaia-me:0.2.1` in
+place of 0.2.0.
+
 ### Changed
 
 - **Kit 0.3.1.** The area binds papaia-kit 0.3.1 in place of 0.2.0 (wheel and

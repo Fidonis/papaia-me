@@ -1,13 +1,16 @@
-"""The image of docker/me/Dockerfile carries the fixed pam, zstd and zlib packages.
+"""The image of docker/me/Dockerfile carries the fixed pam, zstd, zlib, glibc and
+util-linux packages.
 
 The digest 935c3c5b... of python:3.12.16-slim-bookworm ships libpam-modules,
 libpam-modules-bin, libpam-runtime and libpam0g 1.5.2-6+deb12u2 with
 CVE-2025-6020 (HIGH, fixed in 1.5.2-6+deb12u3) and libzstd1 1.5.4+dfsg2-5 with
 CVE-2026-124851 (HIGH, fixed in 1.5.4+dfsg2-5+deb12u1) and zlib1g
-1:1.2.13.dfsg-1 with CVE-2026-85091 (HIGH, fixed in 1:1.2.13.dfsg-1+deb12u1).
-The image scan fails on them. Either the base is pinned to a later digest of
-the same tag, or, while no such digest carries the fixes, the image upgrades
-exactly these six
+1:1.2.13.dfsg-1 with CVE-2026-85091 (HIGH, fixed in 1:1.2.13.dfsg-1+deb12u1),
+libc6 and libc-bin 2.36-9+deb12u14 with CVE-2026-136270 (HIGH, fixed in
+2.36-9+deb12u15) and the util-linux packages 2.38.1-5+deb12u3 with
+CVE-2026-53613 (HIGH, fixed in 2.38.1-5+deb12u4). The image scan fails on
+them. Either the base is pinned to a later digest of the same tag, or, while
+no such digest carries the fixes, the image upgrades exactly these sixteen
 packages to the fixed versions in one apt step that leaves no package lists
 behind.
 """
@@ -25,7 +28,18 @@ PAM = ("libpam-modules", "libpam-modules-bin", "libpam-runtime", "libpam0g")
 FIXED = "1.5.2-6+deb12u3"
 ZSTD = ("libzstd1", "1.5.4+dfsg2-5+deb12u1")
 ZLIB = ("zlib1g", "1:1.2.13.dfsg-1+deb12u1")
-UPGRADED = (*PAM, ZSTD[0], ZLIB[0])
+GLIBC = (("libc6", "2.36-9+deb12u15"), ("libc-bin", "2.36-9+deb12u15"))
+UTIL_LINUX = (
+    ("bsdutils", "1:2.38.1-5+deb12u4"),
+    ("libblkid1", "2.38.1-5+deb12u4"),
+    ("libmount1", "2.38.1-5+deb12u4"),
+    ("libsmartcols1", "2.38.1-5+deb12u4"),
+    ("libuuid1", "2.38.1-5+deb12u4"),
+    ("mount", "2.38.1-5+deb12u4"),
+    ("util-linux", "2.38.1-5+deb12u4"),
+    ("util-linux-extra", "2.38.1-5+deb12u4"),
+)
+UPGRADED = (*PAM, ZSTD[0], ZLIB[0], *(n for n, _ in GLIBC), *(n for n, _ in UTIL_LINUX))
 FROM = re.compile(r"^FROM\s+(?P<image>[^\s@]+)@(?P<digest>sha256:[0-9a-f]{64})\s*$", re.MULTILINE)
 
 
@@ -84,12 +98,32 @@ def test_the_image_does_not_keep_the_vulnerable_zlib_package() -> None:
     assert re.findall(r"\b(zlib1g)=(\S+)", step) == [ZLIB]
 
 
+def test_the_image_does_not_keep_the_vulnerable_glibc_packages() -> None:
+    _, digest = base()
+    if digest != VULNERABLE:
+        return
+    step = upgrade_step()
+    assert step is not None, "the vulnerable base needs the glibc upgrade step"
+    assert sorted(re.findall(r"\s(libc6|libc-bin)=(\S+)", step)) == sorted(GLIBC)
+
+
+def test_the_image_does_not_keep_the_vulnerable_util_linux_packages() -> None:
+    _, digest = base()
+    if digest != VULNERABLE:
+        return
+    step = upgrade_step()
+    assert step is not None, "the vulnerable base needs the util-linux upgrade step"
+    names = {name for name, _ in UTIL_LINUX}
+    packages = [p for p in re.findall(r"\s([a-z0-9][a-z0-9.+-]*)=(\S+)", step) if p[0] in names]
+    assert sorted(packages) == sorted(UTIL_LINUX)
+
+
 def test_the_upgrade_step_installs_nothing_else_and_cleans_up() -> None:
     step = upgrade_step()
     if step is None:
         return
     assert "--no-install-recommends" in step
-    named = re.findall(r"\s((?:lib|zlib)[\w.+-]+)=", step)
+    named = re.findall(r"\s([a-z0-9][a-z0-9.+-]*)=", step)
     assert sorted(named) == sorted(UPGRADED)
     assert "rm -rf /var/lib/apt/lists/*" in step
 
@@ -103,4 +137,6 @@ def test_the_upgrade_step_names_the_cve_and_goes_with_the_next_re_pin() -> None:
     assert "CVE-2025-6020" in comment
     assert "CVE-2026-124851" in comment
     assert "CVE-2026-85091" in comment
+    assert "CVE-2026-136270" in comment
+    assert "CVE-2026-53613" in comment
     assert "re-pin" in comment

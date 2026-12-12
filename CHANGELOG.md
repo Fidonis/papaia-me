@@ -10,9 +10,9 @@ semantic versioning.
 
 A maintenance release for suite 1.12.0: the area binds kit 0.3.1 like
 papaia-manager 1.10.0 and papaia-work 0.2.0, because the modules of a suite
-that render kit UI move to 0.3.1 together. Functions and interfaces are
-unchanged; the core profile `me` pins `ghcr.io/fidonis/papaia-me:0.2.1` in
-place of 0.2.0.
+that render kit UI move to 0.3.1 together, and the image takes the fixed
+glibc and util-linux packages. Functions and interfaces are unchanged; the
+core profile `me` pins `ghcr.io/fidonis/papaia-me:0.2.1` in place of 0.2.0.
 
 ### Changed
 
@@ -22,6 +22,13 @@ place of 0.2.0.
   Above the kit's width cap the page column is centred; the area uses no side
   panel, so nothing else moves. The kit marks 0.3.0 and 0.3.1 as visual: the
   modules of a suite that render kit UI move to 0.3.1 together.
+
+### Security
+
+- **Fixed glibc and util-linux in the image.** The image takes libc6 and
+  libc-bin 2.36-9+deb12u15 (CVE-2026-136270, HIGH) and the util-linux
+  packages 2.38.1-5+deb12u4 (CVE-2026-53613, HIGH) in its package upgrade
+  step; the pinned base still ships 2.36-9+deb12u14 and 2.38.1-5+deb12u3.
 
 ## [0.2.0] - 2026-12-05
 

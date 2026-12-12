@@ -24,7 +24,7 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | typing_extensions, typing-inspection, annotated-types, annotated-doc | 4.16.0, 0.4.5, 0.8.0, 0.0.7 | PSF-2.0, MIT | Transitive (fastapi, pydantic) |
 | click | 8.5.1 | BSD-3-Clause | Transitive (uvicorn) |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Transitive (fastapi) |
-| papaia-kit | 0.2.0 | MIT | Shared contract package of the platform: token exchange client, audit event check, check chain, audit writer, error envelope (`prefs`), catalog reader and personal-area contract schema; vendored with its digest in `kit.lock` |
+| papaia-kit | 0.3.1 | MIT | Shared contract package of the platform: token exchange client, audit event check, check chain, audit writer, error envelope (`prefs`), catalog reader and personal-area contract schema; vendored with its digest in `kit.lock` |
 | jsonschema, jsonschema-specifications, referencing, rpds-py, attrs | 4.26.0, 2025.9.1, 0.37.0, 2026.9.1, 26.1.0 | MIT | Transitive (papaia-kit: audit and envelope schemas) |
 | pg8000, scramp, asn1crypto, python-dateutil | 1.31.6, 1.5.0, 1.5.1, 4.0.0 | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause | Driver of `prefs-db` (PostgreSQL), pure Python, no weak-copyleft driver needed |
 | tzdata | 2026.6 | Apache-2.0 | IANA time zone names for the check of `time_zone`, independent of the base image |
@@ -42,7 +42,7 @@ is needed instead of own code. GPL and AGPL libraries are excluded.
 | gitleaks | MIT | Secret scan in CI; release binary pinned by version and sha256 in the workflow |
 | cosign | Apache-2.0 | Signs and verifies the image in the release workflow; release 2.4.1 installed by the pinned installer action |
 | osv-scanner | Apache-2.0 | Vulnerability scan of `uv.lock` in CI; release binary pinned by version and sha256 |
-| @papaia/kit (npm package, 0.2.0) | MIT | `pk-conform` of the design check (`make design`, CI job `design`); npm package of the kit's release build at the commit in `kit.lock`, vendored next to the wheel with its sha256 there, kit license and third-party list inside; excluded from the image |
+| @papaia/kit (npm package, 0.3.1) | MIT | `pk-conform` of the design check (`make design`, CI job `design`); npm package of the kit's release build at the commit in `kit.lock`, vendored next to the wheel with its sha256 there, kit license and third-party list inside; excluded from the image |
 | playwright-core | Apache-2.0 | Browser driver of `pk-conform`; 1.65.1 as the kit pins it, locked with its integrity in `scripts/design/package-lock.json` |
 | axe-core | MPL-2.0 (unmodified) | Accessibility rules run by `pk-conform`; 4.14.1 as the kit pins it, locked like playwright-core |
 | Chromium | BSD-3-Clause and others | Browser build of playwright-core 1.65.1, downloaded by `scripts/design-tools.sh` for the design check only |

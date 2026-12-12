@@ -6,6 +6,15 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- **Kit 0.3.1.** The area binds papaia-kit 0.3.1 in place of 0.2.0 (wheel and
+  npm package under `vendor/papaia-kit/0.3.1/`, digests in `kit.lock`); every
+  page carries the stamp 0.3.1 and the image the label `platform-kit` 0.3.1.
+  Above the kit's width cap the page column is centred; the area uses no side
+  panel, so nothing else moves. The kit marks 0.3.0 and 0.3.1 as visual: the
+  modules of a suite that render kit UI move to 0.3.1 together.
+
 ## [0.2.0] - 2026-12-05
 
 The personal area for the workplace: it shows and changes the settings the

@@ -113,7 +113,7 @@ def test_module_with_another_contract_is_read_only(client: TestClient, world: Wo
     sign_in(client, world.idp, "anna")
     world.assist.contract = 2
     page = client.get("/m/assist/assistant").text
-    assert "nicht unterstützt" in page
+    assert "passt nicht zu dieser Version von Mein Bereich" in page
     assert "disabled" in page
 
 

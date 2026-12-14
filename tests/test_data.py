@@ -118,7 +118,7 @@ def test_services_without_overview_are_named_with_the_way_to_information(
     for text in items:
         assert text.endswith(
             "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über "
-            "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden."
+            "Ihre Ansprechstelle."
         )
 
 

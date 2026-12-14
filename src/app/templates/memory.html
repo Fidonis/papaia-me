@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Memory") }}{% endblock %}
 {% block content %}
+{% import "pk/components.html" as pk with context %}
 {# MF-14: the entries of the assistant's memory as plain text. Every value is escaped;
    line breaks are kept as lines, nothing is rendered as markup (ME-03-A3). #}
 {% if not source %}
 <div class="pk-empty"><p>{{ _("No connected module keeps a memory for you.") }}</p></div>
 {% else %}
-<p>{{ _("What %(module)s remembered about you, where it came from and until when it is kept.") | format(module=module_title) }}</p>
+{{ pk.lead(_("What %(module)s remembered about you, where it came from and until when it is kept.") | format(module=module_title)) }}
 
 {% if notice %}
 {% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}

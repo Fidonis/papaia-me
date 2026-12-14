@@ -5,6 +5,10 @@
    delegations; this page asks them and links to their grant page for granting and renewing.
    Each delegation is a list row; revoking asks first on its own page (pattern 5). #}
 {% from "pk/components.html" import icon as pk_icon %}
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain, back_link with context %}
+{{ pk.lead(_("Who may act for you: modules with your authorisation and people who stand in for you.")) }}
+{{ explain(_("An authorisation lets a module act in your name, for example to send a reminder. You can revoke each one here.")) }}
 {% if receipt %}
 <div id="notice" role="status" data-pk-receipt tabindex="-1" autofocus>{{ _("Revoked. Takes effect within 5 minutes.") }} {{ reference_label }}: <code>{{ receipt }}</code></div>
 {% endif %}

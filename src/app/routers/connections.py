@@ -35,7 +35,17 @@ from app.core.connection_registry import (
 )
 from app.core.connections import Access, ConnectionReader, State, connections_of
 from app.core.text import pick
-from app.web import error_page, lang_of, not_found_page, render, require_session, translator
+from app.web import (
+    contact_name,
+    contact_of,
+    error_page,
+    lang_of,
+    mailto,
+    not_found_page,
+    render,
+    require_session,
+    translator,
+)
 
 router = APIRouter()
 
@@ -82,18 +92,36 @@ def failure(error: RegistryError, lang: str) -> states.Notice:
 async def integrations(request: Request) -> Response:
     session = require_session(request)
     lang = lang_of(request, session)
+    _ = translator(request)
     catalog = _catalog(request)
     reader: ConnectionReader = request.app.state.connections
     cards = await reader.cards(session, connections_of(catalog) if catalog is not None else [])
-    branding = (catalog.branding if catalog is not None else None) or {}
-    contact = (branding.get("contact") or {}).get("name") or ""
+    name, mail = contact_of(request)
+    views = []
+    for card in cards:
+        title = pick(card.connection.title, lang)
+        view: dict[str, Any] = {"card": card, "title": title, "request": None}
+        if card.state == State.NO_ACCESS:
+            # The next step without access (MF-32 pattern): a prepared mail to the
+            # contact point; the area sends nothing itself.
+            view["request"] = mailto(
+                mail,
+                _("Access to %(connection)s") % {"connection": title},
+                (
+                    _("Please give me access to %(connection)s.") % {"connection": title}
+                    + " "
+                    + session.name
+                ).strip(),
+            )
+        views.append(view)
     return render(
         request,
         "connections.html",
         session,
-        cards=cards,
+        cards=views,
         registry=registry_card(request, lang),
-        contact=contact,
+        contact=contact_name(request, lang),
+        has_contact=name is not None,
         State=State,
         Access=Access,
     )

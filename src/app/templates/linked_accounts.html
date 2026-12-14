@@ -5,7 +5,8 @@
    modules that may use it, each with the dates of its permission and "Erlaubnis beenden"
    (pattern 5 on its own page); the last uses below. Names only: no host, client or audience. #}
 {% from "pk/components.html" import icon as pk_icon %}
-<p>{{ _("Modules use these linked accounts in your name. You can end the permission of one module; the others keep theirs.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("Modules use these linked accounts in your name. You can end the permission of one module; the others keep theirs.")) }}
 
 {% if notice %}
 {% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}

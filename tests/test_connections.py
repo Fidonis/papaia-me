@@ -72,7 +72,8 @@ QDRANT = mcp_entry(
 PROBE = mcp_entry("probe.echo", "Probe-Anbindung", "probe-mcp", "mcp-probe")
 
 
-def catalog_doc(*entries: dict[str, Any]) -> dict[str, Any]:
+def catalog_doc(*entries: dict[str, Any], mail: str | None = None) -> dict[str, Any]:
+    contact = {"name": CONTACT, **({"mail": mail} if mail else {})}
     return {
         "format": "papaia.platform-services/1",
         "generated_at": "2026-11-22T10:00:00Z",
@@ -84,14 +85,15 @@ def catalog_doc(*entries: dict[str, Any]) -> dict[str, Any]:
         },
         "services": list(entries),
         "models": [],
-        "branding": {"name": "Musterfirma", "contact": {"name": CONTACT}},
+        "branding": {"name": "Musterfirma", "contact": contact},
     }
 
 
-def write_catalog(config_dir: Path, *entries: dict[str, Any]) -> None:
+def write_catalog(config_dir: Path, *entries: dict[str, Any], mail: str | None = None) -> None:
     platform = config_dir / "platform"
     platform.mkdir(parents=True, exist_ok=True)
-    (platform / "services.json").write_text(json.dumps(catalog_doc(*entries)), encoding="utf-8")
+    doc = catalog_doc(*entries, mail=mail)
+    (platform / "services.json").write_text(json.dumps(doc), encoding="utf-8")
 
 
 @pytest.fixture
@@ -111,8 +113,8 @@ def cards(client: TestClient) -> dict[str, Tag]:
     r = client.get("/integrations")
     assert r.status_code == 200, r.text
     doc = BeautifulSoup(r.text, "html.parser")
-    found = doc.select("li[data-me-connection]")
-    return {c.h2.get_text(strip=True) if c.h2 else "": c for c in found}
+    found = doc.select("article[data-me-connection]")
+    return {c.h3.get_text(strip=True) if c.h3 else "": c for c in found}
 
 
 def text(card: Tag) -> str:
@@ -131,7 +133,7 @@ def test_each_catalog_connection_is_a_card_of_the_same_build(
     assert list(found) == ["Archiv", "Wissensdatenbank"]
     for card in found.values():
         labels = [dt.get_text(strip=True) for dt in card.select("dt")]
-        assert labels == ["Art", "Zustand", "Was darf ich hier?"]
+        assert labels == ["Zustand", "Was darf ich hier?"]
     assert "Dokumentenarchiv" in text(found["Archiv"])
     assert "Verbunden" in text(found["Archiv"])
     # No technical names on the page (ME-12-A5): no server, audience or entry id.
@@ -174,6 +176,34 @@ def test_no_access_shows_the_card_without_any_names_of_the_system(
     )
     page = client.get("/integrations").text
     assert "c-team" not in page and "document" not in page
+    # Without a mail address of the contact point the sentence is the next step.
+    assert archive.select_one('a[href^="mailto:"]') is None
+
+
+def test_no_access_offers_a_prepared_request_for_access(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    write_catalog(world.config_dir, PAPERLESS, QDRANT, mail="it@musterfirma.example")
+    sign_in(client, world.idp, "ben")
+    archive = cards(client)["Archiv"]
+    link = archive.select_one('a[href^="mailto:"]')
+    assert link is not None and link.get_text(strip=True) == "Zugang anfragen"
+    href = str(link["href"])
+    assert href.startswith("mailto:it@musterfirma.example?subject=Zugang%20zu%20Archiv&body=")
+    assert "Bitte%20geben%20Sie%20mir%20Zugang%20zu%20Archiv." in href
+    # A connection the person can use offers no request.
+    assert cards(client)["Wissensdatenbank"].select_one('a[href^="mailto:"]') is None
+
+
+def test_the_page_explains_itself_with_a_way_to_the_words(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    sign_in(client, world.idp, "anna")
+    doc = BeautifulSoup(client.get("/integrations").text, "html.parser")
+    assert doc.select_one("main p.pk-lead") is not None
+    explain = doc.select_one("main [data-me-explain]")
+    assert explain is not None
+    assert explain.select_one('a[href="/help#help-terms"]') is not None
 
 
 # -- ME-15: rights per connection ----------------------------------------------------------
@@ -269,7 +299,10 @@ def test_an_unreachable_or_stopped_connection_is_shown_as_such(
     sign_in(client, world.idp, "anna")
     found = cards(client)
     for card in found.values():
-        assert "Derzeit nicht erreichbar" in text(card)
+        assert "Gerade nicht erreichbar" in text(card)
+        # The next step of the state: try later, with a way to check again (#84).
+        assert "Versuchen Sie es später erneut." in text(card)
+        assert card.select_one('a[href="/integrations"]') is not None
         assert "Keine Rechteauskunft verfügbar" in text(card)
     assert servers["qdrant"].calls == []
 

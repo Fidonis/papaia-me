@@ -272,7 +272,7 @@ def test_my_connections_has_a_card_leading_to_the_page(anna: TestClient) -> None
     doc = soup(anna.get("/integrations").text)
     card = doc.select_one("main [data-me-registry]")
     assert card is not None
-    assert card.find("h2").get_text(strip=True) == "Verbindungen"  # type: ignore[union-attr]
+    assert card.find("h3").get_text(strip=True) == "Verbindungen"  # type: ignore[union-attr]
     link = card.select_one(f'a[href="{PAGE}"]')
     assert link is not None and link.get_text(strip=True) == "Zugangskonten ansehen"
 

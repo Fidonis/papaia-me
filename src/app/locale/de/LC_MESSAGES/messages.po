@@ -226,16 +226,13 @@ msgid "This group has a kind of setting this area cannot offer as a form. It is 
 msgstr "Diese Gruppe enthält eine Art von Einstellung, die Mein Bereich nicht als Formular anbieten kann. Sie wird nur angezeigt; ändern Sie sie in %(module)s."
 
 msgid "This module uses a contract version that is not supported here."
-msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird."
+msgstr "Dieses Modul passt nicht zu dieser Version von Mein Bereich."
 
 msgid "This module uses a contract version that is not supported here. The settings are shown read-only; please change them in the module."
-msgstr "Dieses Modul nutzt eine Vertragsversion, die hier nicht unterstützt wird. Die Einstellungen werden nur angezeigt; bitte im Modul ändern."
+msgstr "Dieses Modul passt nicht zu dieser Version von Mein Bereich. Die Einstellungen werden nur angezeigt; ändern Sie sie im Modul selbst."
 
 msgid "This number is outside the allowed range."
 msgstr "Diese Zahl liegt außerhalb des erlaubten Bereichs."
-
-msgid "This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area."
-msgstr "Diese Übersicht ist nicht vollständig: Sie umfasst nur die an diesen Bereich angeschlossenen Module. Dieser Bereich speichert nichts von dem, was hier angezeigt wird."
 
 msgid "This person is not known."
 msgstr "Diese Person ist nicht bekannt."
@@ -377,9 +374,6 @@ msgstr "Ansprechstelle"
 msgid "Help for My area"
 msgstr "Hilfe zu Mein Bereich"
 
-msgid "Here you see and change in one place what the modules keep about you."
-msgstr "Hier sehen und ändern Sie an einer Stelle, was die Module über Sie speichern."
-
 msgid "Modules"
 msgstr "Module"
 
@@ -435,7 +429,7 @@ msgid "Entry"
 msgstr "Eintrag"
 
 msgid "Sign-in is unreachable right now, so you cannot open My area at the moment."
-msgstr "Die Anmeldung ist gerade nicht erreichbar, deshalb können Sie Mein Bereich derzeit nicht öffnen."
+msgstr "Die Anmeldung ist gerade nicht erreichbar, deshalb können Sie Mein Bereich gerade nicht öffnen."
 
 msgid "Sign-in unavailable"
 msgstr "Anmeldung nicht erreichbar"
@@ -507,7 +501,7 @@ msgid "My area cannot show this data. You get information through %(contact)s."
 msgstr "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie über %(contact)s."
 
 msgid "Contact not set up, please ask the administration"
-msgstr "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden"
+msgstr "Keine Ansprechstelle hinterlegt; fragen Sie die Person, die diese Installation betreut"
 
 msgid "%(module)s, scrolls horizontally"
 msgstr "%(module)s, waagerecht rollbar"
@@ -601,23 +595,11 @@ msgstr "Erneuern"
 msgid "My connections"
 msgstr "Meine Anbindungen"
 
-msgid "Every connection checks your rights on each request. This page shows what it reports and changes nothing."
-msgstr "Jede Anbindung prüft Ihre Rechte bei jedem Zugriff. Diese Seite zeigt, was sie meldet, und ändert nichts."
-
-msgid "Kind"
-msgstr "Art"
-
-msgid "Connection"
-msgstr "Anbindung"
-
 msgid "State"
 msgstr "Zustand"
 
 msgid "Connected"
 msgstr "Verbunden"
-
-msgid "Currently unreachable"
-msgstr "Derzeit nicht erreichbar"
 
 msgid "No access"
 msgstr "Kein Zugang"
@@ -643,14 +625,11 @@ msgstr "Keine Rechteauskunft verfügbar"
 msgid "You have no access to %(connection)s. You get access through %(contact)s."
 msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über %(contact)s."
 
-msgid "You have no access to %(connection)s. You get access through the administration of this installation."
-msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über die Verwaltung dieser Installation."
-
 msgid "No connections are set up."
 msgstr "Es sind keine Anbindungen eingerichtet."
 
 msgid "%(module)s is currently unreachable; its activity is not shown."
-msgstr "%(module)s ist derzeit nicht erreichbar; die Aktivität dort wird nicht angezeigt."
+msgstr "%(module)s ist gerade nicht erreichbar; die Aktivität dort fehlt deshalb. Versuchen Sie es später erneut."
 
 msgid "Activity"
 msgstr "Aktivität"
@@ -662,10 +641,10 @@ msgid "All modules"
 msgstr "Alle Module"
 
 msgid "Audit log queries about you"
-msgstr "Abfragen im Audit-Log zu Ihnen"
+msgstr "Wer die Aufzeichnungen über Sie angesehen hat"
 
 msgid "Audit log queries cannot be shown in this installation."
-msgstr "Abfragen im Audit-Log können in dieser Installation nicht angezeigt werden."
+msgstr "Diese Installation zeigt nicht an, wer die Aufzeichnungen über Sie angesehen hat."
 
 msgid "Data deleted"
 msgstr "Daten gelöscht"
@@ -682,9 +661,6 @@ msgstr "Eintrag geändert"
 msgid "Entry deleted"
 msgstr "Eintrag gelöscht"
 
-msgid "Here you see what was done in your name and when someone looked into the audit log about you. My area keeps no list of its own; it asks the modules and the audit log when you open this page."
-msgstr "Hier sehen Sie, was in Ihrem Namen getan wurde und wann jemand im Audit-Log zu Ihnen nachgesehen hat. Mein Bereich führt keine eigene Liste; er fragt die Module und das Audit-Log, wenn Sie diese Seite öffnen."
-
 msgid "Last %(n)s days"
 msgstr "Letzte %(n)s Tage"
 
@@ -695,7 +671,7 @@ msgid "No activity is available for %(modules)s."
 msgstr "Für %(modules)s ist keine Aktivität verfügbar."
 
 msgid "Nobody viewed your events in the audit log with a person filter in this period."
-msgstr "Niemand hat in diesem Zeitraum mit einem Personenfilter Ihre Ereignisse im Audit-Log angesehen."
+msgstr "In diesem Zeitraum hat niemand gezielt die Aufzeichnungen über Sie angesehen."
 
 msgid "On %(date)s at %(time)s a person with the auditor role viewed your events from %(start)s to %(end)s. A second person confirmed this. The contents of your work are not stored in the audit log."
 msgstr "Am %(date)s um %(time)s hat eine Person mit der Rolle Audit-Prüfung Ihre Ereignisse vom %(start)s bis %(end)s angesehen. Eine zweite Person hat das bestätigt. Inhalte Ihrer Arbeit sind im Audit-Log nicht gespeichert."
@@ -716,7 +692,7 @@ msgid "Show"
 msgstr "Anzeigen"
 
 msgid "The audit log queries are currently unreachable; this list may be incomplete."
-msgstr "Die Abfragen im Audit-Log sind derzeit nicht erreichbar; diese Liste ist möglicherweise unvollständig."
+msgstr "Wer die Aufzeichnungen über Sie angesehen hat, lässt sich gerade nicht abrufen; diese Liste kann deshalb unvollständig sein. Versuchen Sie es später erneut."
 
 msgid "There is no activity in this period."
 msgstr "In diesem Zeitraum gibt es keine Aktivität."
@@ -883,13 +859,10 @@ msgid "%(module)s offers no request through this area. Send the prepared text to
 msgstr "%(module)s nimmt keinen Antrag über Mein Bereich entgegen. Schicken Sie den vorbereiteten Text an die Ansprechstelle für Datenschutz; Mein Bereich versendet nichts selbst."
 
 msgid "%(module)s registers the request and hands it to the data protection contact. You then get a request id and a prepared text you can also send yourself."
-msgstr "%(module)s trägt den Antrag ein und gibt ihn an die Ansprechstelle für Datenschutz weiter. Sie erhalten danach eine Antragskennung und einen vorbereiteten Text, den Sie zusätzlich selbst schicken können."
+msgstr "%(module)s trägt den Antrag ein und gibt ihn an die Ansprechstelle für Datenschutz weiter. Sie erhalten danach eine Kennung des Antrags und einen vorbereiteten Text, den Sie zusätzlich selbst schicken können."
 
 msgid "A deletion needs a sign-in of at most five minutes ago; otherwise you are asked to sign in again first."
 msgstr "Eine Löschung verlangt eine Anmeldung, die höchstens fünf Minuten zurückliegt; sonst werden Sie zuerst erneut angemeldet."
-
-msgid "Back"
-msgstr "Zurück"
 
 msgid "Back to “My data”"
 msgstr "Zurück zu „Meine Daten“"
@@ -940,7 +913,7 @@ msgid "Request for deletion: %(module)s"
 msgstr "Antrag auf Löschung: %(module)s"
 
 msgid "Request id: %(id)s."
-msgstr "Antragskennung: %(id)s."
+msgstr "Kennung des Antrags: %(id)s."
 
 msgid "Text of the request (select it to copy, you can change it)"
 msgstr "Text des Antrags (zum Kopieren markieren, Sie können ihn ändern)"
@@ -949,7 +922,7 @@ msgid "The note may hold at most 2000 characters of plain text, without links or
 msgstr "Die Anmerkung darf höchstens 2000 Zeichen reinen Text enthalten, ohne Links und Auszeichnungen."
 
 msgid "The request is registered with %(module)s. Request id: %(id)s"
-msgstr "Der Antrag ist bei %(module)s eingetragen. Antragskennung: %(id)s"
+msgstr "Der Antrag ist bei %(module)s eingetragen. Kennung des Antrags: %(id)s"
 
 msgid "This module offers no deletion through this area."
 msgstr "Dieses Modul bietet keine Löschung über Mein Bereich an."
@@ -1384,9 +1357,6 @@ msgstr "Für dieses Modul ist keine Beschreibung hinterlegt."
 msgid "The overview is therefore incomplete."
 msgstr "Die Übersicht ist deshalb unvollständig."
 
-msgid "The welcome walks you through the overview once more."
-msgstr "Die Begrüßung führt Sie noch einmal durch die Übersicht."
-
 msgid "What waits for you in the modules, with its due date. Each task opens in its module."
 msgstr "Was in den Modulen auf Sie wartet, mit Fälligkeit. Jede Aufgabe öffnet sich in ihrem Modul."
 
@@ -1510,9 +1480,6 @@ msgstr "Benutzername"
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
-msgid "These details come from the sign-in service. You change them there."
-msgstr "Diese Angaben kommen vom Anmeldedienst. Sie ändern sie dort."
-
 msgid "The sign-in service named no details of your account."
 msgstr "Der Anmeldedienst hat keine Angaben zu Ihrem Konto genannt."
 
@@ -1539,3 +1506,97 @@ msgid "Only data from %(n)s more module."
 msgid_plural "Only data from %(n)s more modules."
 msgstr[0] "Nur Daten aus %(n)s weiteren Modul."
 msgstr[1] "Nur Daten aus %(n)s weiteren Modulen."
+
+
+msgid "A connection checks your rights each time it is used. This page only shows them; you change nothing here."
+msgstr "Eine Anbindung prüft Ihre Rechte bei jeder Nutzung. Diese Seite zeigt sie nur an; Sie ändern hier nichts."
+
+msgid "A greyed tile or a connection without access means that you lack the role for it. The page names whom to ask, and “Help” explains the words."
+msgstr "Eine graue Kachel oder eine Anbindung ohne Zugang heißt: Ihnen fehlt die Rolle dafür. Die Seite nennt, wen Sie fragen, und „Hilfe“ erklärt die Begriffe."
+
+msgid "A tile opens a module. A task waits for your decision. A card leads to one group of your settings."
+msgstr "Eine Kachel öffnet ein Modul. Eine Aufgabe wartet auf Ihre Entscheidung. Eine Karte führt zu einer Gruppe Ihrer Einstellungen."
+
+msgid "Access to %(connection)s"
+msgstr "Zugang zu %(connection)s"
+
+msgid "An authorisation lets a module act in your name, for example to send a reminder. You can revoke each one here."
+msgstr "Mit einer Vollmacht handelt ein Modul in Ihrem Namen, zum Beispiel wenn es Sie erinnert. Sie können jede Vollmacht hier widerrufen."
+
+msgid "Ask %(module)s to delete or correct data about you."
+msgstr "Bitten Sie %(module)s, Daten über Sie zu löschen oder zu berichtigen."
+
+msgid "Back to “%(page)s”"
+msgstr "Zurück zu „%(page)s“"
+
+msgid "Changes appear here, pure reading does not. My area keeps no list of its own; it asks the modules and the platform's records each time you open this page."
+msgstr "Hier erscheinen Ihre Änderungen, reines Lesen nicht. Mein Bereich führt keine eigene Liste; er fragt die Module und die Aufzeichnungen der Plattform, wenn Sie diese Seite öffnen."
+
+msgid "Check again"
+msgstr "Erneut prüfen"
+
+msgid "Not reachable right now"
+msgstr "Gerade nicht erreichbar"
+
+msgid "Please give me access to %(connection)s."
+msgstr "Bitte geben Sie mir Zugang zu %(connection)s."
+
+msgid "Request access"
+msgstr "Zugang anfragen"
+
+msgid "The search finds settings of every module by their title and hint; it does not search your documents."
+msgstr "Die Suche findet Einstellungen aller Module nach Titel und Hinweis; Ihre Dokumente durchsucht sie nicht."
+
+msgid "The settings %(module)s keeps for you, one card per group."
+msgstr "Die Einstellungen, die %(module)s für Sie führt, eine Karte je Gruppe."
+
+msgid "The systems the modules reach for you, such as an archive or a knowledge base, and what you may do there."
+msgstr "Die Systeme, die die Module für Sie erreichen, etwa ein Archiv oder eine Wissensdatenbank, und was Sie dort dürfen."
+
+msgid "The welcome walks you through the overview and the pages of My area once more."
+msgstr "Die Begrüßung führt Sie noch einmal durch die Übersicht und die Seiten von Mein Bereich."
+
+msgid "The words of My area explained, and whom to ask about access and rights."
+msgstr "Die Begriffe von Mein Bereich erklärt, und wen Sie zu Zugang und Rechten fragen."
+
+msgid "These details come from the sign-in service. You change them there, together with your password."
+msgstr "Diese Angaben kommen vom Anmeldedienst. Dort ändern Sie sie, auch Ihr Passwort."
+
+msgid "This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area."
+msgstr "Diese Übersicht umfasst die Module, die an Mein Bereich angeschlossen sind; weitere Dienste stehen weiter unten. Mein Bereich speichert nichts davon."
+
+msgid "Try again later. If it stays like this, tell %(contact)s."
+msgstr "Versuchen Sie es später erneut. Bleibt es so, wenden Sie sich an %(contact)s."
+
+msgid "Under “My connections” in the navigation you see which systems, such as an archive, the modules reach for you, and what you may do there."
+msgstr "Unter „Meine Anbindungen“ in der Navigation sehen Sie, welche Systeme, etwa ein Archiv, die Module für Sie erreichen und was Sie dort dürfen."
+
+msgid "Under “My data” you see what each module keeps about you, what for and how long. From there you export, correct or delete it."
+msgstr "Unter „Meine Daten“ sehen Sie, was jedes Modul über Sie speichert, wozu und wie lange. Von dort exportieren, berichtigen oder löschen Sie es."
+
+msgid "What is kept about you"
+msgstr "Was über Sie gespeichert ist"
+
+msgid "What the words mean"
+msgstr "Was die Begriffe bedeuten"
+
+msgid "What you changed in the modules, and whether someone looked at the records about you."
+msgstr "Was Sie in den Modulen geändert haben und ob jemand die Aufzeichnungen über Sie angesehen hat."
+
+msgid "When you lack access"
+msgstr "Wenn Ihnen der Zugang fehlt"
+
+msgid "Who may act for you: modules with your authorisation and people who stand in for you."
+msgstr "Wer für Sie handeln darf: Module mit Ihrer Vollmacht und Personen, die Sie vertreten."
+
+msgid "Write what you want to be reminded of and when. Check the time before you save."
+msgstr "Schreiben Sie, woran und wann Sie erinnert werden möchten. Prüfen Sie die Zeit, bevor Sie speichern."
+
+msgid "Your connections"
+msgstr "Ihre Anbindungen"
+
+msgid "Your name and email address as the sign-in service knows them."
+msgstr "Ihr Name und Ihre E-Mail-Adresse, wie der Anmeldedienst sie kennt."
+
+msgid "Your settings in %(module)s."
+msgstr "Ihre Einstellungen in %(module)s."

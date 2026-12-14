@@ -250,7 +250,7 @@ def test_another_person_does_not_see_annas_audit_query(
     sign_in(area, world.idp, "ben")
     text = main_text(page(area))
     assert "Rolle Audit-Prüfung Ihre Ereignisse" not in text
-    assert "Niemand hat in diesem Zeitraum mit einem Personenfilter" in text
+    assert "In diesem Zeitraum hat niemand gezielt die Aufzeichnungen über Sie angesehen." in text
 
 
 @pytest.mark.concept("GV-31")
@@ -315,7 +315,7 @@ def test_an_answer_outside_the_contract_is_not_shown(
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))
     assert "Dana Prüferin" not in text and "Rolle Audit-Prüfung Ihre" not in text
-    assert "Die Abfragen im Audit-Log sind derzeit nicht erreichbar" in text
+    assert "Wer die Aufzeichnungen über Sie angesehen hat, lässt sich gerade nicht abrufen" in text
 
 
 @pytest.mark.concept("GV-31")
@@ -323,7 +323,7 @@ def test_unreachable_audit_says_so(area: TestClient, world: World) -> None:
     world.net.down.add(AUDIT_HOST)
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))
-    assert "Die Abfragen im Audit-Log sind derzeit nicht erreichbar" in text
+    assert "Wer die Aufzeichnungen über Sie angesehen hat, lässt sich gerade nicht abrufen" in text
 
 
 @pytest.mark.concept("GV-31")
@@ -332,7 +332,9 @@ def test_without_the_audit_service_the_page_says_it_cannot_show_reads(
 ) -> None:
     sign_in(client, world.idp, "anna")
     text = main_text(page(client))
-    assert "Abfragen im Audit-Log können in dieser Installation nicht angezeigt werden" in text
+    assert (
+        "Diese Installation zeigt nicht an, wer die Aufzeichnungen über Sie angesehen hat." in text
+    )
     assert not [r for r in world.net.seen if r.url.host == AUDIT_HOST]
 
 
@@ -418,7 +420,7 @@ def test_an_activity_answer_outside_the_contract_is_dropped(
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))
     assert "geheimer Wert" not in text and "format_disk" not in text
-    assert "Abläufe ist derzeit nicht erreichbar" in text
+    assert "Abläufe ist gerade nicht erreichbar" in text
 
 
 @pytest.mark.concept("MF-18")
@@ -426,7 +428,7 @@ def test_an_unreachable_module_is_named(area: TestClient, world: World) -> None:
     sign_in(area, world.idp, "anna")
     world.net.down.add("flow-api")
     text = main_text(page(area))
-    assert "Abläufe ist derzeit nicht erreichbar" in text
+    assert "Abläufe ist gerade nicht erreichbar" in text
 
 
 # -- boundary: the page takes no person and nothing unknown -------------------------------
@@ -485,7 +487,7 @@ def test_a_missing_ca_file_switches_the_section_off(
     ) as c:
         sign_in(c, world.idp, "anna")
         text = main_text(page(c))
-    assert "können in dieser Installation nicht angezeigt werden" in text
+    assert "Diese Installation zeigt nicht an, wer die Aufzeichnungen" in text
     assert audit.calls == []
 
 

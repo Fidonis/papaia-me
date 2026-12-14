@@ -7,6 +7,7 @@
   visit the welcome (UXA-P13) stands first and its step marks one block.
 #}
 {% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain with context %}
 {% macro modules_block() %}
 {% if modules %}
 <ul class="pk-tiles">
@@ -67,6 +68,7 @@
 {{ pk.welcome(welcome.step, welcome.total, welcome.title, welcome.text, "welcome") }}
 {% endif %}
 {{ pk.lead(_("Your modules, your tasks and your settings in one place.")) }}
+{{ explain(_("A tile opens a module. A task waits for your decision. A card leads to one group of your settings.")) }}
 {% if welcome and welcome.target == "modules" %}
 {% call pk.welcome_target(_("Modules"), "modules") %}{{ modules_block() }}{% endcall %}
 {% else %}

@@ -2,7 +2,10 @@
 {% block title %}{{ _("Activity") }}{% endblock %}
 {% block content %}
 {% from "pk/components.html" import icon as pk_icon %}
-<p>{{ _("Here you see what was done in your name and when someone looked into the audit log about you. My area keeps no list of its own; it asks the modules and the audit log when you open this page.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain, back_link with context %}
+{{ pk.lead(_("What you changed in the modules, and whether someone looked at the records about you.")) }}
+{{ explain(_("Changes appear here, pure reading does not. My area keeps no list of its own; it asks the modules and the platform's records each time you open this page.")) }}
 
 <form method="get" action="/activity">
   <div class="pk-cluster">

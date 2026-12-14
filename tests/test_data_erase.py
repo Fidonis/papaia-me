@@ -370,7 +370,9 @@ def test_without_a_contact_the_page_says_so(world: World) -> None:
         request_form(c, "papaia-probe", "messages")
         after = c.get("/data/papaia-probe").text
     for text in (page, after):
-        assert "Kontakt nicht hinterlegt, bitte an die Verwaltung wenden." in text
+        assert (
+            "Keine Ansprechstelle hinterlegt; fragen Sie die Person, die diese Installation" in text
+        )
         assert "mailto:" not in text
 
 

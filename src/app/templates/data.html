@@ -2,8 +2,9 @@
 {% block title %}{{ _("My data") }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain with context %}
 {{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it.")) }}
-<p>{{ _("This overview is not complete: it covers only the modules connected to this area. Nothing shown here is stored by this area.") }}</p>
+{{ explain(_("This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area.")) }}
 
 {% if notice %}
 {{ pk.alert(notice, tone="info") }}
@@ -52,7 +53,7 @@
 {% endcall %}
 
 {% call pk.section(_("Without single view"), "data-others", description=_("These services also keep data about you but offer no overview to this area.")) %}
-{% set way = _("My area cannot show this data. You get information through %(contact)s.") | format(contact=contact or _("Contact not set up, please ask the administration")) %}
+{% set way = _("My area cannot show this data. You get information through %(contact)s.") | format(contact=contact) %}
 {% if not_connected %}
 {% call pk.list(_("Without single view")) %}
 {% for n in not_connected %}

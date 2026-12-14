@@ -976,3 +976,42 @@ def test_counts_have_their_plural_form(n: int, german: str) -> None:
     assert english % {"n": n} == (
         "Settings from 1 module." if n == 1 else "Settings from 2 modules."
     )
+
+
+MAIN_PAGES = ["/", "/data", "/delegations", "/integrations", "/activity", "/search", "/account"]
+
+
+@pytest.mark.parametrize("path", MAIN_PAGES)
+def test_each_main_page_has_a_lead_and_an_explanation_with_the_words(
+    client: TestClient, world: World, platform: Path, path: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    doc = page(client, path)
+    assert len(doc.select("main p.pk-lead")) == 1
+    explain = doc.select_one("main [data-me-explain]")
+    assert explain is not None
+    assert explain.select_one('a[href="/help#help-terms"]') is not None
+    # The words the link leads to are on the help page under that id.
+    assert page(client, "/help").select_one("#help-terms") is not None
+
+
+@pytest.mark.parametrize(
+    "path", ["/help", "/m/flow/notifications", "/notifications", "/groups/platform"]
+)
+def test_other_pages_open_with_the_kits_lead(
+    client: TestClient, world: World, platform: Path, path: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert len(page(client, path).select("main p.pk-lead")) == 1
+
+
+def test_language_and_appearance_has_no_hidden_focusable_button(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    sign_in(client, world.idp, "anna")
+    doc = page(client, "/groups/platform")
+    assert doc.select('main [aria-hidden="true"]:is(button, a, input)') == []
+    # Enter in a field still saves: "Save" is the form's first submit button.
+    form = doc.select_one('main form[action^="/groups/platform"]')
+    first = form.select_one("button")
+    assert first["value"] == "save" and first.get_text(strip=True) == "Speichern"

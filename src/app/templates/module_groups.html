@@ -2,6 +2,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("The settings %(module)s keeps for you, one card per group.") | format(module=title)) }}
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
 {% endif %}

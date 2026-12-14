@@ -2,6 +2,9 @@
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain with context %}
+{{ pk.lead(_("Enter a word to search titles and hints of all settings.")) }}
+{{ explain(_("The search finds settings of every module by their title and hint; it does not search your documents.")) }}
 <div role="search">
 <form method="get" action="/search">
 {{ pk.field("search", "q", _("Search term"), value=q, autocomplete="off") }}
@@ -19,7 +22,5 @@
 {% else %}
 {{ pk.empty(_("No results for “%(q)s”.") | format(q=q), symbol="search") }}
 {% endif %}
-{% else %}
-{{ pk.lead(_("Enter a word to search titles and hints of all settings.")) }}
 {% endif %}
 {% endblock %}

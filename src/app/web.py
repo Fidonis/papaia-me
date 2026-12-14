@@ -8,8 +8,9 @@ language) and is escaped like any other value.
 from __future__ import annotations
 
 import logging
+import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -61,7 +62,7 @@ extend_environment(env, sprite=KIT_SPRITE)
 
 # Attributes the area's tests and checks find its blocks by (`data-me-*`); a kit
 # macro has no place for them, so `hook` adds one to the first element it names.
-HOOKS = frozenset({"data-me-tile", "data-me-count"})
+HOOKS = frozenset({"data-me-tile", "data-me-count", "data-me-connection", "data-me-registry"})
 # Characters a kit macro refuses in a shown text (control, format, private use,
 # surrogate, line and paragraph separators), and its longest text.
 HIDDEN = frozenset({"Cc", "Cf", "Co", "Cs", "Zl", "Zp"})
@@ -393,10 +394,37 @@ def contact_name(request: Request, lang: str) -> str:
     cache = request.app.state.registry
     catalog = cache.catalog.get() if cache.catalog is not None else None
     contact = ((catalog.branding if catalog is not None else None) or {}).get("contact") or {}
-    name = contact.get("name") if isinstance(contact, dict) else None
+    name = contact.get("name") if isinstance(contact, Mapping) else None
     if isinstance(name, str) and name.strip():
         return shown(name)
     return str(load_catalog().contact_default[lang])
+
+
+# A contact address fit for a mailto link (catalog: branding.contact.mail).
+MAIL = re.compile(r"^[^@\s?&#%<>\"]+@[^@\s?&#%<>\"]+\.[^@\s?&#%<>\"]+$")
+
+
+def contact_of(request: Request) -> tuple[str | None, str | None]:
+    """Name and mail address of the installation's contact point (catalog branding)."""
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    branding = (catalog.branding if catalog is not None else None) or {}
+    contact = branding.get("contact")
+    if not isinstance(contact, Mapping):
+        return None, None
+    name, mail = contact.get("name"), contact.get("mail")
+    return (
+        name if isinstance(name, str) and name else None,
+        mail if isinstance(mail, str) and MAIL.match(mail) else None,
+    )
+
+
+def mailto(mail: str | None, subject: str, body: str) -> str | None:
+    """A prepared mail for the person's own mail program; the area sends nothing itself."""
+    if mail is None:
+        return None
+    query = f"subject={quote(subject, safe='')}&body={quote(body, safe='')}"
+    return f"mailto:{quote(mail, safe='@')}?{query}"
 
 
 def translator(request: Request) -> Callable[[str], str]:

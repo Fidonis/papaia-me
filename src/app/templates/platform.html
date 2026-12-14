@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Language and appearance") }}{% endblock %}
 {% block content %}
-<p>{{ _("These settings apply in every module. Other modules take them over on their next page.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("These settings apply in every module. Other modules take them over on their next page.")) }}
 
 {% if error_summary %}
 {% include "_error_summary.html" %}
@@ -19,8 +20,6 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# The version the person sees; saving sends it as If-Match. #}
   <input type="hidden" name="_etag" value="{{ form_etag }}">
-  {# Pressing Enter in a field saves; this button comes first so it is the form's default. #}
-  <button class="pk-btn pk-sr-only" data-pk-variant="ghost" name="_action" value="save" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
   <fieldset{% if not writable %} disabled{% endif %} id="group-platform">
     <legend>{{ _("Language and appearance") }}</legend>
     {% for f in fields %}

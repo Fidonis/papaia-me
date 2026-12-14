@@ -3,7 +3,10 @@
 {% block content %}
 {# WORK-P28: the profile as the sign-in service names it, shown and never changed here;
    the account console of the sign-in service is where it changes. #}
-<p>{{ _("These details come from the sign-in service. You change them there.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain, back_link with context %}
+{{ pk.lead(_("Your name and email address as the sign-in service knows them.")) }}
+{{ explain(_("These details come from the sign-in service. You change them there, together with your password.")) }}
 {% if rows %}
 <dl class="pk-dl" data-me-profile>
   {% for label, value in rows %}

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t(module.title) }}{% endblock %}
 {% block content %}
-<p>{{ _("What %(module)s keeps about you, what for and how long, and how you correct or delete it.") | format(module=t(module.title)) }}</p>
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain, back_link with context %}
+{{ pk.lead(_("What %(module)s keeps about you, what for and how long, and how you correct or delete it.") | format(module=t(module.title))) }}
 
 {% if receipt and receipt.kind == "erased" %}
 <div role="status" id="notice" tabindex="-1" autofocus data-pk-receipt><p>{{ _("%(count)s %(category)s deleted. Reference: %(id)s") | format(count=receipt.deleted, category=t(receipt.category), id=receipt.receipt_id) }}</p></div>
@@ -73,5 +75,5 @@
 {% elif state == "none" %}
 <p>{{ _("This module offers no overview.") }}</p>
 {% endif %}
-<p><a href="/data">{{ _("Back to “My data”") }}</a></p>
+{{ back_link(_("Back to “My data”"), "/data") }}
 {% endblock %}

@@ -226,11 +226,13 @@ def _due(raw: object) -> dt.datetime | None:
     return moment if moment.utcoffset() is not None else None
 
 
-# -- welcome (MF-06, UXA-P13) ----------------------------------------------------------
+# -- welcome (MF-06, UXA-P13, #84) ------------------------------------------------------
 
-# The three steps of the landing page, each with the block it marks; the titles
-# are the kit's (`welcome.landing.*`), the sentences the area's.
-WELCOME_STEPS = ("modules", "tasks", "settings")
+# The steps of the welcome. The first three mark a block of the overview and carry
+# the kit's titles (`welcome.landing.*`); the others lead to the area's own pages
+# and the way to access, with the area's titles, and mark no block.
+WELCOME_STEPS = ("modules", "tasks", "settings", "connections", "data", "access")
+KIT_STEPS = frozenset({"modules", "tasks", "settings"})
 WELCOME_PARAM = "welcome"
 
 
@@ -244,24 +246,48 @@ def welcome_step(
     `prefs` does not answer, nothing is shown: a skip could not be recorded.
     """
     values = request.query_params.getlist(WELCOME_PARAM)
+    steps = [str(n) for n in range(1, len(WELCOME_STEPS) + 1)]
     step = None
-    if len(values) == 1 and values[0] in ("1", "2", "3"):
+    if len(values) == 1 and values[0] in steps:
         step = int(values[0])
     elif answer.platform is not None and WELCOME_KEY not in answer.platform.welcome_seen:
         step = 1
     if step is None:
         return None
-    texts = (
-        _("Open a module from its tile. A greyed tile names who gives you access."),
-        _("What waits for you in the modules, with its due date. Each task opens in its module."),
-        _("Each card sums up a group of your settings. “Change” opens the page where you set it."),
-    )
+    texts = {
+        "modules": _("Open a module from its tile. A greyed tile names who gives you access."),
+        "tasks": _(
+            "What waits for you in the modules, with its due date. Each task opens in its module."
+        ),
+        "settings": _(
+            "Each card sums up a group of your settings. “Change” opens the page where you set it."
+        ),
+        "connections": _(
+            "Under “My connections” in the navigation you see which systems, such as an "
+            "archive, the modules reach for you, and what you may do there."
+        ),
+        "data": _(
+            "Under “My data” you see what each module keeps about you, what for and how long. "
+            "From there you export, correct or delete it."
+        ),
+        "access": _(
+            "A greyed tile or a connection without access means that you lack the role for it. "
+            "The page names whom to ask, and “Help” explains the words."
+        ),
+    }
+    titles = {
+        "connections": _("Your connections"),
+        "data": _("What is kept about you"),
+        "access": _("When you lack access"),
+    }
     target = WELCOME_STEPS[step - 1]
     return {
         "step": step,
         "total": len(WELCOME_STEPS),
-        "title": text("welcome", lang, f"landing.{target}"),
-        "text": texts[step - 1],
+        "title": text("welcome", lang, f"landing.{target}")
+        if target in KIT_STEPS
+        else titles[target],
+        "text": texts[target],
         "target": target,
     }
 
@@ -348,6 +374,7 @@ def module_tiles(
 
 # Terms of the help page (MF-07), in this order; texts from the kit's glossary.
 HELP_TERMS = (
+    "rolle",
     "gedaechtnis",
     "erinnerung",
     "benachrichtigungskanal",

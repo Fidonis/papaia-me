@@ -16,7 +16,8 @@
 {% if key in errors %}<p id="{{ key | replace('.', '-') }}-error" class="pk-field-error">{{ errors[key] }}</p>{% endif %}
 {%- endmacro %}
 {% from "pk/components.html" import icon as pk_icon %}
-<p>{{ _("How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”.") }}</p>
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("How and when reminders and notices of all modules reach you. Requests to act in Flow also always appear under “My tasks”.")) }}
 
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}

@@ -32,7 +32,6 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
@@ -55,8 +54,11 @@ from app.core.registry import DataCategory, Group, Module, Registry
 from app.core.text import pick
 from app.i18n import gettext_for
 from app.web import (
+    contact_name,
+    contact_of,
     error_page,
     lang_of,
+    mailto,
     not_found_page,
     render,
     require_session,
@@ -76,8 +78,6 @@ CATEGORY_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 MODULE_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 # Categories the person deletes on their own page (ME-11, KE-04): id -> group role.
 OWN_PAGE = {"memory": "memory", "memory_entries": "memory", "reminders": "reminders"}
-# A contact address fit for a mailto link (catalog: branding.contact.mail).
-MAIL = re.compile(r"^[^@\s?&#%<>\"]+@[^@\s?&#%<>\"]+\.[^@\s?&#%<>\"]+$")
 
 
 async def _confirmed(request: Request, session: Session) -> str | Response:
@@ -186,7 +186,8 @@ async def data(request: Request) -> Response:
         session,
         cards=[{"summary": s, "rows": _categories(s, lang, _)} for s in visible],
         not_connected=registry.not_connected,
-        contact=contact,
+        # Without a contact point the kit's general wording ("Ihre Ansprechstelle").
+        contact=contact or contact_name(request, lang),
         notice=notice(request, session, "/data"),
     )
 
@@ -302,21 +303,6 @@ class Row:
         return True
 
 
-def _contact(request: Request) -> tuple[str | None, str | None]:
-    """Name and mail address of the installation's data protection contact."""
-    cache = request.app.state.registry
-    catalog = cache.catalog.get() if cache.catalog is not None else None
-    branding = (catalog.branding if catalog is not None else None) or {}
-    contact = branding.get("contact")
-    if not isinstance(contact, Mapping):
-        return None, None
-    name, mail = contact.get("name"), contact.get("mail")
-    return (
-        name if isinstance(name, str) and name else None,
-        mail if isinstance(mail, str) and MAIL.match(mail) else None,
-    )
-
-
 def _own_page(module: Module, category_id: str) -> Group | None:
     role = OWN_PAGE.get(category_id)
     return next((g for g in module.groups if role is not None and g.role == role), None)
@@ -391,13 +377,6 @@ def request_text(
     return f"{text} {name}".strip()
 
 
-def _mailto(mail: str | None, subject: str, body: str) -> str | None:
-    if mail is None:
-        return None
-    query = f"subject={quote(subject, safe='')}&body={quote(body, safe='')}"
-    return f"mailto:{quote(mail, safe='@')}?{query}"
-
-
 def _module_page(
     request: Request,
     session: Session,
@@ -418,9 +397,9 @@ def _module_page(
         notice = flashed
     elif isinstance(flashed, dict):
         receipt = flashed
-    name, mail = _contact(request)
+    name, mail = contact_of(request)
     if receipt is not None and receipt.get("text"):
-        receipt = {**receipt, "mailto": _mailto(mail, receipt["subject"], receipt["text"]) or ""}
+        receipt = {**receipt, "mailto": mailto(mail, receipt["subject"], receipt["text"]) or ""}
     if summary.state == "unreachable":
         notice = notice or states.Notice(
             "warning",
@@ -592,7 +571,7 @@ async def request_page(
             receipt_id=None,
         )
         subject = _subject(_, kind, module)
-    name, mail = _contact(request)
+    name, mail = contact_of(request)
     return render(
         request,
         "data_request.html",
@@ -604,7 +583,7 @@ async def request_page(
         action=f"/data/{module_name}/{category_id}/request",
         back=f"/data/{module_name}",
         text=text,
-        mailto=_mailto(mail, subject, text) if text else None,
+        mailto=mailto(mail, subject, text) if text else None,
         contact=name,
         note_max=2000,
     )

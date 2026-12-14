@@ -3,6 +3,7 @@
 {% block content %}
 {% from "_reminder.html" import said, fields with context %}
 {% from "pk/components.html" import icon as pk_icon %}
+{% import "pk/components.html" as pk with context %}
 {# MF-15: the reminders of the assistant in the three groups of the display table of
    states (d&a 2.7). Every value is escaped; the text is plain text with its lines. #}
 {% if not source %}
@@ -13,7 +14,7 @@
   <p><a href="/reminders">{{ _("To the list of your reminders") }}</a></p>
 </div>
 {% else %}
-<p>{{ _("What %(module)s reminds you of: planned, waiting for you, done or cancelled.") | format(module=module_title) }}</p>
+{{ pk.lead(_("What %(module)s reminds you of: planned, waiting for you, done or cancelled.") | format(module=module_title)) }}
 
 {% if notice %}
 {% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}

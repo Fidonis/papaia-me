@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{% if kind == "erasure" %}{{ _("Request deletion") }}{% else %}{{ _("Request correction") }}{% endif %}{% endblock %}
 {% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import explain, back_link with context %}
+{{ pk.lead(_("Ask %(module)s to delete or correct data about you.") | format(module=module_title)) }}
 <dl class="pk-dl">
   <dt>{{ _("Module of the request") }}</dt><dd>{{ module_title }}</dd>
   <dt>{{ _("Category") }}</dt><dd>{{ category }}</dd>
@@ -23,6 +26,6 @@
 {% else %}
 <p>{{ _("%(module)s offers no request through this area. Send the prepared text to the data protection contact; this area sends nothing itself.") | format(module=module_title) }}</p>
 {% include "_request_text.html" %}
-<p><a href="{{ back }}">{{ _("Back") }}</a></p>
+{{ back_link(_("Back to “%(page)s”") | format(page=module_title), back) }}
 {% endif %}
 {% endblock %}

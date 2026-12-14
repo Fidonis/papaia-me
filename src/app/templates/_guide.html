@@ -1,0 +1,14 @@
+{#- Guidance of a main page (#84): what the page is for in two sentences at most, and
+    the way to the words of the help page. Import with context:
+    {% from "_guide.html" import explain, back_link with context %} -#}
+{% import "pk/components.html" as pk with context %}
+{% macro explain(text) -%}
+<div class="pk-alert" data-pk-tone="info" data-me-explain>
+{{ pk.icon("info") }}
+<p class="pk-message-text">{{ text }} <a href="/help#help-terms">{{ _("What the words mean") }}</a></p>
+</div>
+{%- endmacro %}
+{#- The one way back of a page below another, the same on every page. -#}
+{% macro back_link(label, href) -%}
+<p>{{ pk.button(label, variant="ghost", href=href, symbol="arrow-left") }}</p>
+{%- endmacro %}

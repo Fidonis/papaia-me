@@ -2,7 +2,7 @@
 {% block title %}{{ _("Help for My area") }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
-{{ pk.lead(_("Here you see and change in one place what the modules keep about you.")) }}
+{{ pk.lead(_("The words of My area explained, and whom to ask about access and rights.")) }}
 {% call pk.section(_("Help topics"), "help-topics") %}
 {% call pk.stack() %}
 {# The glossary needs the full width for its two columns. #}
@@ -19,7 +19,7 @@
 {% endcall %}
 {% call pk.card(pk_text("welcome", "label"), "help-welcome") %}
 {% call pk.stack() %}
-<p>{{ _("The welcome walks you through the overview once more.") }}</p>
+<p>{{ _("The welcome walks you through the overview and the pages of My area once more.") }}</p>
 {{ pk.welcome_restart() }}
 {% endcall %}
 {% endcall %}

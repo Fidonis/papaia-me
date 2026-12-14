@@ -193,7 +193,7 @@ def test_an_unreachable_module_is_an_unavailable_card_within_five_seconds(
 # -- welcome (UXA-P13, PLT-58-A5) -------------------------------------------------------------
 
 
-def test_the_welcome_leads_through_three_steps_without_script(
+def test_the_welcome_leads_through_its_steps_without_script(
     catalog: Path, anna: TestClient, world: World
 ) -> None:
     doc = page(anna, "/")
@@ -203,7 +203,7 @@ def test_the_welcome_leads_through_three_steps_without_script(
     assert doc.select_one("main > *") is welcome
     assert welcome["data-pk-welcome-step"] == "1"
     assert welcome.select_one("h2").get_text(strip=True) == "Das sind Ihre Module"
-    assert "Schritt 1 von 3" in welcome.get_text()
+    assert "Schritt 1 von 6" in welcome.get_text()
     target = doc.select_one("[data-pk-welcome-target]")
     assert target.select_one("h2")["id"] == "modules"
     assert target.select("li.pk-tile")
@@ -235,9 +235,26 @@ def test_the_welcome_leads_through_three_steps_without_script(
     assert welcome.select_one("h2").get_text(strip=True) == (
         "Hier stellen Sie Sprache und Benachrichtigungen ein"
     )
+    # Then the pages of the area and the way to access (#84): no block of the
+    # overview is marked, the text names the page in the navigation.
+    later = {
+        4: ("Ihre Anbindungen", "Meine Anbindungen"),
+        5: ("Was über Sie gespeichert ist", "Meine Daten"),
+        6: ("Wenn Ihnen der Zugang fehlt", "Rolle"),
+    }
+    for step in (3, 4, 5):
+        r = anna.post("/welcome/next", data={"pk_csrf": token(anna), "step": str(step)})
+        assert r.headers["location"] == f"/?welcome={step + 1}"
+        doc = page(anna, r.headers["location"])
+        welcome = doc.select_one("section.pk-welcome")
+        title, named = later[step + 1]
+        assert welcome.select_one("h2").get_text(strip=True) == title
+        assert named in welcome.get_text()
+        assert f"Schritt {step + 1} von 6" in welcome.get_text()
+        assert doc.select_one("[data-pk-welcome-target]") is None
     # Nothing was written until the last step.
     assert world.prefs.writes == []
-    r = anna.post("/welcome/next", data={"pk_csrf": token(anna), "step": "3"})
+    r = anna.post("/welcome/next", data={"pk_csrf": token(anna), "step": "6"})
     assert r.status_code == 303 and r.headers["location"] == "/"
     assert SEEN.match(world.prefs.records[ANNA]["welcome_seen"]["me"])
     assert page(anna, "/").select_one("section.pk-welcome") is None
@@ -292,7 +309,7 @@ def test_help_starts_the_welcome_again(anna: TestClient, world: World) -> None:
     [
         ("/welcome/next", {"step": "1"}),
         ("/welcome/next", {"step": "0", "pk_csrf": None}),
-        ("/welcome/next", {"step": "4", "pk_csrf": None}),
+        ("/welcome/next", {"step": "7", "pk_csrf": None}),
         ("/welcome/next", {"step": "x", "pk_csrf": None}),
         ("/welcome/next", {"pk_csrf": None}),
         ("/welcome/skip", {"pk_csrf": None, "extra": "1"}),
@@ -316,7 +333,7 @@ def test_welcome_forms_need_a_session(client: TestClient) -> None:
     assert r.headers["location"].startswith("/auth/login")
 
 
-@pytest.mark.parametrize("value", ["0", "4", "abc", "1x", ""])
+@pytest.mark.parametrize("value", ["0", "7", "abc", "1x", ""])
 def test_an_invalid_step_in_the_address_is_ignored(
     anna: TestClient, world: World, value: str
 ) -> None:
@@ -405,5 +422,5 @@ def test_help_sections_are_cards_and_the_glossary_a_description_list(
     doc = page(anna, "/help")
     cards = {c.select_one("h3").get_text(strip=True): c for c in doc.select("article.pk-card")}
     assert list(cards) == ["Begriffe", "Ansprechstelle", "Begrüßung"]
-    assert len(cards["Begriffe"].select("dl.pk-dl dt")) == 9  # noqa: PLR2004
+    assert len(cards["Begriffe"].select("dl.pk-dl dt")) == 10  # noqa: PLR2004
     assert CONTACT in cards["Ansprechstelle"].get_text()

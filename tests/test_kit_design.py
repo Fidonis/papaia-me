@@ -476,7 +476,7 @@ def test_design_serve_shows_memory_reminders_connections_and_delegations_with_da
             reminders = BeautifulSoup(c.get("/reminders").text, "html.parser")
             assert len(reminders.select("main [data-reminder]")) >= 3  # noqa: PLR2004
             integrations = BeautifulSoup(c.get("/integrations").text, "html.parser")
-            found = integrations.select("li[data-me-connection]")
+            found = integrations.select("article[data-me-connection]")
             assert len(found) >= 2  # noqa: PLR2004
             assert all("Verbunden" in card.get_text() for card in found)
             # The linked accounts of the registry with their modules and uses (ME-13).

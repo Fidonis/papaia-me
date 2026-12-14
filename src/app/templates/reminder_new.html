@@ -2,6 +2,8 @@
 {% block title %}{{ _("New reminder") }}{% endblock %}
 {% block content %}
 {% from "_reminder.html" import said, fields with context %}
+{% import "pk/components.html" as pk with context %}
+{{ pk.lead(_("Write what you want to be reminded of and when. Check the time before you save.")) }}
 {# ME-48: a reminder from a plain form, without any language model. "Check the time"
    names the weekday before anything is sent (EW-02); "Create" sends it to the module. #}
 {% if notice %}

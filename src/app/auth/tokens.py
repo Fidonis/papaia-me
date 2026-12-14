@@ -154,7 +154,7 @@ class TokenKeeper:
             )
             if exc.error_class == ErrorClass.IDENTITY_REVOKED:
                 raise SessionEnded("the provider no longer accepts the session") from None
-            raise ModuleTokenError("exchange refused", exc.reason) from None
+            raise ModuleTokenError("exchange refused", exc.reason, exc.error_class) from None
         try:
             claims = await self.oidc.verify(issued.access_token, audience=audience)
             check_module_token(

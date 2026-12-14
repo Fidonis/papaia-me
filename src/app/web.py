@@ -17,13 +17,14 @@ from urllib.parse import quote, urlsplit
 
 import papaia_kit
 from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup, escape
 from papaia_kit.catalog import ReturnTarget, resolve_from
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
+from papaia_kit.errors import load_catalog
 from papaia_kit.ui import extend_environment
 
 from app import shell
@@ -320,6 +321,51 @@ def render(
     )
     html = shell.frame(shell.checked(doc, settings.installation_name), body)
     return HTMLResponse(html, status_code=status_code)
+
+
+def set_frame_cookie(
+    request: Request,
+    response: Response,
+    name: str,
+    value: str,
+    *,
+    httponly: bool,
+    max_age: int | None = None,
+) -> None:
+    """A cookie of the kit's frame (`pk_ui`, `pk_sidebar`), shared by the modules.
+
+    With `ME_COOKIE_DOMAIN` it is set for the platform domain, so every module
+    below it reads the same value; a host-only cookie of the same name left from
+    before is removed in the same answer, so it cannot hide the new one.
+    Without the setting it stays a cookie of the area's own host."""
+    settings: Settings = request.app.state.settings
+    domain = settings.cookie_domain
+    if domain is not None:
+        response.delete_cookie(
+            name, path="/", secure=settings.secure_cookies, httponly=httponly, samesite="lax"
+        )
+    response.set_cookie(
+        name,
+        value,
+        max_age=max_age,
+        path="/",
+        domain=domain,
+        secure=settings.secure_cookies,
+        httponly=httponly,
+        samesite="lax",
+    )
+
+
+def contact_name(request: Request, lang: str) -> str:
+    """The installation's contact point from the catalog branding, else the kit's
+    general wording ("Ihre Ansprechstelle")."""
+    cache = request.app.state.registry
+    catalog = cache.catalog.get() if cache.catalog is not None else None
+    contact = ((catalog.branding if catalog is not None else None) or {}).get("contact") or {}
+    name = contact.get("name") if isinstance(contact, dict) else None
+    if isinstance(name, str) and name.strip():
+        return shown(name)
+    return str(load_catalog().contact_default[lang])
 
 
 def translator(request: Request) -> Callable[[str], str]:

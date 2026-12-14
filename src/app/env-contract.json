@@ -188,6 +188,11 @@
         "default": "http://prefs:8080"
       },
       {
+        "name": "ME_COOKIE_DOMAIN",
+        "required": false,
+        "format": "text"
+      },
+      {
         "name": "ME_DEFAULT_TIME_ZONE",
         "aliases": [
           "PREFS_DEFAULT_TIME_ZONE"

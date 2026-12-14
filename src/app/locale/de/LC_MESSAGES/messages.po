@@ -1506,3 +1506,9 @@ msgstr "Der Anmeldedienst hat keine Angaben zu Ihrem Konto genannt."
 
 msgid "Name"
 msgstr "Name"
+
+msgid "My area has no access to the settings service yet."
+msgstr "Mein Bereich hat noch keinen Zugriff auf den Einstellungsdienst."
+
+msgid "Ask %(contact)s to set up the access of My area to the settings service."
+msgstr "Bitten Sie %(contact)s, den Zugriff von Mein Bereich auf den Einstellungsdienst einzurichten."

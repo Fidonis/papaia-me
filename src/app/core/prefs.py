@@ -8,6 +8,18 @@ was built from as `If-Match`; a stale one is a conflict (412). Every answer is
 bounded in time and size and checked against the closed sets of `prefs` before
 anything of it is shown. The values are never logged.
 
+Before every page of a signed-in person the area compares the etag of the frame
+cookie `pk_ui` with the etag of the record its session took language and
+appearance from (`follow`, as the kit's `current_preferences` does); another
+etag means another module changed them, and `prefs` is read again before the
+page renders, so its first byte is in the new language and appearance. A
+matching etag costs no call; a failed read keeps the session's values and is
+not tried again for RETRY_AFTER seconds.
+
+A refused exchange for `papaia-prefs` (the provider does not release the
+audience to the area, for example while the pairing waits for approval) is
+`no_access`, not `unreachable`: trying again later does not help.
+
 The welcome of the overview (MF-06, UXA-P13) is recorded in the same record, in
 `welcome_seen` under the area's own key `me` (RE-44): the change comes from the
 kit (`papaia_kit.ui.prefs.welcome_change`), and the area keeps nothing of it.
@@ -19,16 +31,18 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
 import httpx
-from papaia_kit.correlation import CORRELATION_HEADER
-from papaia_kit.ui.prefs import PreferencesError, welcome_change
+from papaia_kit.correlation import CORRELATION_HEADER, new_correlation_id
+from papaia_kit.errors import ErrorClass
+from papaia_kit.ui.prefs import PreferencesError, parse_ui_cookie, welcome_change
 
-from app.auth.oidc import OIDCError
+from app.auth.oidc import ModuleTokenError, OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings
@@ -48,8 +62,12 @@ WELCOME_KEY = "me"
 WELCOME_KEYS_MAX = 32
 _SURFACE = re.compile(r"[a-z][a-z0-9-]{0,31}")
 _SEEN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+# How long `prefs` is left alone for one session after a reload failed (as the manager).
+RETRY_AFTER = 30.0
+# The audit code of a write refused because the area gets no token for `prefs`.
+NO_ACCESS_CODE = "exchange_refused"
 
-Status = Literal["ok", "stale", "invalid", "refused", "unreachable"]
+Status = Literal["ok", "stale", "invalid", "refused", "unreachable", "no_access"]
 
 
 @dataclass(frozen=True)
@@ -73,6 +91,7 @@ class Platform:
         """The area's own pages follow the stored values from the next answer on."""
         session.lang = None if self.locale == "browser" else self.locale
         session.appearance = None if self.appearance == "system" else self.appearance
+        session.prefs_etag = self.etag
 
 
 @dataclass(frozen=True)
@@ -172,6 +191,13 @@ class PrefsClient:
             token = await self.keeper.module_token(session, AUDIENCE)
         except SessionEnded:
             raise
+        except ModuleTokenError as exc:
+            if exc.error_class == ErrorClass.FORBIDDEN_OR_NOT_FOUND:
+                # Not a fault that passes: the provider does not release `prefs` to the area.
+                log.warning("no token for prefs: exchange refused (%s)", exc.code)
+                return Answer("no_access", correlation_id=correlation_id)
+            log.warning("no token for prefs: %s", exc.__class__.__name__)
+            return Answer("unreachable", correlation_id=correlation_id)
         except OIDCError as exc:
             log.warning("no token for prefs: %s", exc.__class__.__name__)
             return Answer("unreachable", correlation_id=correlation_id)
@@ -217,3 +243,31 @@ class PrefsClient:
             status, "refused" if status in (401, 403) else "unreachable"
         )
         return Answer(outcome, correlation_id=correlation_id)
+
+
+def reload_needed(session: Session, cookie_header: str | None) -> bool:
+    """Whether `pk_ui` names another record than the session's (kit `current_preferences`).
+
+    The session holds no etag yet, or the cookie carries another one. Without a
+    readable cookie the session's values stand."""
+    if session.prefs_etag is None:
+        return True
+    cookie = parse_ui_cookie(cookie_header)
+    return cookie is not None and cookie.etag != session.prefs_etag
+
+
+async def follow(client: PrefsClient, session: Session, cookie_header: str | None) -> None:
+    """Take a change made in another module over before the page renders.
+
+    Reads `prefs` only when `reload_needed`; a failure leaves the session's values
+    and holds further reads back for RETRY_AFTER seconds, so neither a stopped
+    `prefs` nor a missing pairing slows every page down."""
+    if not reload_needed(session, cookie_header) or time.monotonic() < session.prefs_retry_at:
+        return
+    answer = await client.read(session, new_correlation_id())
+    if answer.platform is None:
+        log.info("prefs not followed: %s", answer.status)
+        session.prefs_retry_at = time.monotonic() + RETRY_AFTER
+        return
+    session.prefs_retry_at = 0.0
+    answer.platform.apply(session)

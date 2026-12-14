@@ -96,7 +96,19 @@ explains them.
    "Rückgängig" brings the previous values back within the undo window. After
    a save the area sets the session cookie `pk_ui = <appearance>.<locale>.<etag>`
    (readable by the kit's script), so other modules take the new values over
-   on their next page without a new sign-in. `/groups/<module>` lists the
+   on their next page without a new sign-in. With `ME_COOKIE_DOMAIN` (a
+   lower-case host name such as `papaia.example.org`; the core passes its
+   platform domain) `pk_ui` and the frame's `pk_sidebar` are set for that
+   domain, so every module below it reads them; empty, both are cookies of the
+   area's own host. Before every page the area compares the etag in `pk_ui`
+   with the record its session took language and appearance from and reads
+   `prefs` again only when they differ, so a change made in another module is
+   in the first byte of the next page; a failed read keeps the session's values
+   and is not tried again for 30 seconds. When the provider refuses the token
+   exchange for `papaia-prefs` (for example while the pairing waits for
+   approval), the area says that it has no access yet and names the contact
+   point (403) instead of "try again later", and audits the attempt as
+   `denied` with `error_code: exchange_refused`. `/groups/<module>` lists the
    groups a module declared for this page (groups with a role have their own
    pages) with a link to each form. Every write attempt leaves one audit row
    (`platform_settings`, `language`, `appearance`) without values.

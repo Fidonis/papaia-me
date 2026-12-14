@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -29,6 +30,7 @@ from app.core.connections import ConnectionReader
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.notifications import PrefsClient
 from app.core.prefs import PrefsClient as PlatformPrefsClient
+from app.core.prefs import follow
 from app.core.registry import RegistryCache
 from app.routers import (
     activity,
@@ -68,6 +70,8 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Fetch metadata of a request the browser made from this origin or by the person
 # (address bar, bookmark); anything else is another site.
 OWN_FETCH_SITES = frozenset({"same-origin", "none"})
+# No page of a signed-in person is rendered under these paths.
+NO_PAGE = ("/_kit/", "/auth/", "/healthz", "/readyz")
 
 
 def foreign_origin(request: Request, own_origin: str) -> bool:
@@ -151,6 +155,30 @@ def _refuse_foreign_writes(app: FastAPI, settings: Settings) -> None:
                 _("Request refused"),
                 _("The form has expired. Please reload the page."),
             )
+        return await call_next(request)
+
+
+def _follow_prefs(app: FastAPI) -> None:
+    """Before a page of a signed-in person: language and appearance as `prefs` holds them.
+
+    A change made in another module shows on the first byte of the area's next
+    page (`app.core.prefs.follow`); a page is never held up or broken by `prefs`."""
+
+    @app.middleware("http")
+    async def follow_prefs(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        client = getattr(request.app.state, "platform_prefs", None)
+        if (
+            client is not None
+            and request.method in ("GET", "HEAD")
+            and not request.url.path.startswith(NO_PAGE)
+        ):
+            session = current_session(request)
+            if session is not None:
+                # On SessionEnded the page itself ends the session the way it always does.
+                with contextlib.suppress(SessionEnded):
+                    await follow(client, session, request.headers.get("cookie"))
         return await call_next(request)
 
 
@@ -377,6 +405,8 @@ def create_app(
     # also the one that replaces a request whose audit rows prefs did not take; the
     # hand-over wraps the refusal of foreign writes, which writes a row too.
     _refuse_foreign_writes(app, settings)
+    # Inside the hand-over: a refused exchange during the reload leaves audit rows.
+    _follow_prefs(app)
     app.add_middleware(AuditHandOver, audit=audit, failed=_audit_failed)
     _security_headers(app, _csp(settings))
     _error_handlers(app)

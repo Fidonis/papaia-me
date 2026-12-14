@@ -86,6 +86,8 @@ class IdP:
     refresh: dict[str, Grant] = field(default_factory=dict)
     access_lifetime: int = 300
     exchange_mode: str = "ok"
+    # Audiences the realm does not release to the area (a pairing still waiting).
+    refused_audiences: set[str] = field(default_factory=set)
     exchanges: list[dict[str, str]] = field(default_factory=list)
     ended: list[str] = field(default_factory=list)
     ignore_prompt_login: bool = False
@@ -315,7 +317,7 @@ class IdP:
                         "correlation_id": request.headers.get("x-papaia-correlation-id", ""),
                     }
                 )
-                if self.exchange_mode == "refuse":
+                if self.exchange_mode == "refuse" or self.refused_audiences & set(audiences):
                     return JSONResponse({"error": "access_denied"}, 403)
                 # Realm policies papaia-one-audience-*: two managed audience scopes are refused.
                 if len(scopes) > 1 or len(audiences) > 1:

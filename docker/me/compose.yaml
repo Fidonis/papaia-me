@@ -36,6 +36,8 @@ services:
       ME_REGISTRY_FILE: /registry/registry.yaml
       ME_CATALOG_FILE: /platform/services.json
       ME_PREFS_URL: http://prefs:8080
+      # The platform domain for the frame cookies pk_ui and pk_sidebar; empty: own host only.
+      ME_COOKIE_DOMAIN: ${ME_COOKIE_DOMAIN:-}
       ME_DEFAULT_TIME_ZONE: ${PREFS_DEFAULT_TIME_ZONE:-Europe/Berlin}
     volumes:
       - ${PAPAIA_CONFIG_DIR:-./config}/personal-settings:/registry:ro

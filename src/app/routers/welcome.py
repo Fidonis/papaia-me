@@ -20,7 +20,7 @@ from papaia_kit.correlation import new_correlation_id
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core.prefs import PrefsClient
-from app.routers.groups import record
+from app.routers.groups import not_saved_page, record, record_failure
 from app.routers.pages import WELCOME_PARAM, WELCOME_STEPS
 from app.web import error_page, require_session, translator
 
@@ -63,14 +63,8 @@ async def _seen(request: Request, session: Session) -> Response:
             session, dt.datetime.now(dt.UTC), answer.platform.etag, cid
         )
     if answer.platform is None:
-        record(request, session, cid, operation=OPERATION, result="error", error_code=answer.status)
-        _ = translator(request)
-        return error_page(
-            request,
-            503,
-            _("Not saved"),
-            _("The setting could not be saved. Please try again later."),
-        )
+        record_failure(request, session, answer, operation=OPERATION)
+        return not_saved_page(request, session, answer)
     record(request, session, cid, operation=OPERATION, result="allowed")
     return RedirectResponse("/", 303)
 

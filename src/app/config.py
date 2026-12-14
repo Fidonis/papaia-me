@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import ssl
 import zoneinfo
 from collections.abc import Mapping
@@ -24,6 +25,9 @@ MIN_SESSION_SECRET = 32
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MAX_CATALOG_BYTES = 4 * 1024 * 1024
 OWN_SURFACE = "me"
+# A lower-case host name, as the manager's PREFS_COOKIE_DOMAIN and the kit's pk_ui take it.
+_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_DOMAIN = re.compile(rf"(?=.{{1,253}}$){_LABEL}(?:\.{_LABEL})*")
 
 
 @dataclass(frozen=True)
@@ -100,8 +104,17 @@ class Settings:
     connect_ca_file: Path | None = None
     connect_cert_file: Path | None = None
     connect_key_file: Path | None = field(default=None, repr=False)
+    # The platform domain the frame cookies `pk_ui` and `pk_sidebar` are set for
+    # (for example `papaia.example.org`), so every module below it sees a change on
+    # its next page; None: cookies for the area's own host only.
+    cookie_domain: str | None = None
 
     def __post_init__(self) -> None:
+        if self.cookie_domain is not None and not self.cookie_domain.strip():
+            # Empty, as the core passes an unset platform domain: host-only cookies.
+            object.__setattr__(self, "cookie_domain", None)
+        if self.cookie_domain is not None and not _DOMAIN.fullmatch(self.cookie_domain):
+            raise ValueError("setting ME_COOKIE_DOMAIN must be a lower-case host name")
         parts = urlsplit(self.prefs_url)
         if (
             parts.scheme not in ("http", "https")
@@ -199,6 +212,9 @@ class Settings:
         prefs = urlsplit(prefs_url)
         if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
             raise SystemExit("setting ME_PREFS_URL must be http(s)://<host>[:<port>]")
+        cookie_domain = opt("ME_COOKIE_DOMAIN")
+        if cookie_domain is not None and not _DOMAIN.fullmatch(cookie_domain):
+            raise SystemExit("setting ME_COOKIE_DOMAIN must be a lower-case host name")
         time_zone = opt("ME_DEFAULT_TIME_ZONE", "PREFS_DEFAULT_TIME_ZONE") or "Europe/Berlin"
         if time_zone not in zoneinfo.available_timezones():
             raise SystemExit("setting ME_DEFAULT_TIME_ZONE is not an IANA time zone")
@@ -247,6 +263,7 @@ class Settings:
             connect_ca_file=Path(conn_ca) if conn_ca else None,
             connect_cert_file=Path(conn_cert) if conn_cert else None,
             connect_key_file=Path(conn_key) if conn_key else None,
+            cookie_domain=cookie_domain,
         )
 
 

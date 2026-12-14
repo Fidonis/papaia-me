@@ -143,8 +143,6 @@ def keep_unread(gv: GroupView, values: dict[str, Any]) -> tuple[dict[str, Any], 
 @router.get("/")
 async def home(request: Request) -> Response:
     session = require_session(request)
-    lang = lang_of(request, session)
-    _ = translator(request)
     registry = registry_of(request)
     platform: PlatformPrefs = request.app.state.platform_prefs
     # The modules and `prefs` are asked at once; each call is bounded by the
@@ -153,6 +151,11 @@ async def home(request: Request) -> Response:
         client_of(request).read_all(session, registry.modules, dt.date.today()),
         platform.read(session, new_correlation_id()),
     )
+    if answer.platform is not None:
+        # The record just read is what the page shows: its language and appearance too.
+        answer.platform.apply(session)
+    lang = lang_of(request, session)
+    _ = translator(request)
     tiles: list[dict[str, Any]] = []
     for view in views:
         remember(session, view)

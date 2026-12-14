@@ -219,8 +219,9 @@ def test_rights_are_asked_with_the_persons_token_for_exactly_that_connection(
         assert calls[-1].tool == "describe_access"
         assert calls[-1].session == SESSION
         assert calls[-1].correlation_id
+    # Besides the connections, only `prefs` for the page's own language and appearance.
     exchanged = [e["audience"] for e in world.idp.exchanges]
-    assert sorted(set(exchanged)) == ["mcp-paperless", "mcp-qdrant"]
+    assert sorted(set(exchanged)) == ["mcp-paperless", "mcp-qdrant", "papaia-prefs"]
 
 
 # ME-15-A4

@@ -70,9 +70,12 @@ class LogoutRequest:
 
 
 class ModuleTokenError(OIDCError):
-    def __init__(self, message: str, code: str) -> None:
+    def __init__(self, message: str, code: str, error_class: str | None = None) -> None:
         super().__init__(message)
         self.code = code
+        # The kit's error class of a refused exchange (`forbidden_or_not_found` when the
+        # provider does not release the audience to the area); None for the area's checks.
+        self.error_class = error_class
 
 
 @dataclass(frozen=True)

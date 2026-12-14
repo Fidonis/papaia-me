@@ -171,6 +171,27 @@ def undo_expired(lang: str, _: Callable[[str], str], correlation_id: str = "") -
     )
 
 
+def no_access(
+    lang: str,
+    _: Callable[[str], str],
+    contact: str,
+    *,
+    writing: bool,
+    correlation_id: str = "",
+) -> Notice:
+    """The settings service does not let the area in (the provider refuses the token
+    exchange, for example while the pairing waits for approval): trying again later
+    does not help, the contact point can set it up."""
+    return Notice(
+        "error",
+        _("My area has no access to the settings service yet."),
+        _consequence(lang, "not_saved" if writing else "no_values"),
+        _("Ask %(contact)s to set up the access of My area to the settings service.")
+        % {"contact": contact},
+        correlation_id,
+    )
+
+
 def sign_in_down(_: Callable[[str], str], contact: str) -> Notice:
     """MF-08 last row (ME-43-A3): the sign-in service does not answer."""
     return Notice(

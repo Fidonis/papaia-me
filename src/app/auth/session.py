@@ -66,6 +66,11 @@ class Session:
     lang: str | None = None
     # Appearance chosen with the frame's switch (light | dark); none follows the system.
     appearance: str | None = None
+    # Etag of the `prefs` record `lang` and `appearance` were taken from; a `pk_ui`
+    # with another etag (a change in another module) reloads them before the page.
+    prefs_etag: str | None = None
+    # Monotonic time before which `prefs` is not asked again after a failed reload.
+    prefs_retry_at: float = 0.0
     # Roles of the ID token, for display only (switcher, tiles); they grant nothing.
     roles: tuple[str, ...] = ()
     # Profile claims of the ID token (closed set, page "Konto"); display only.

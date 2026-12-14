@@ -33,18 +33,29 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
-from app.core.prefs import ETAG, FIELDS, UI_COOKIE, Answer, Platform, PrefsClient, valid_value
+from app.core.prefs import (
+    ETAG,
+    FIELDS,
+    NO_ACCESS_CODE,
+    UI_COOKIE,
+    Answer,
+    Platform,
+    PrefsClient,
+    valid_value,
+)
 from app.core.states import Notice
 from app.core.summary import sentence
 from app.core.text import pick
 from app.routers.pages import client_of, form_of, registry_of, remember
 from app.web import (
+    contact_name,
     error_page,
     keep_from,
     lang_of,
     not_found_page,
     render,
     require_session,
+    set_frame_cookie,
     translator,
 )
 
@@ -98,15 +109,7 @@ def set_ui_cookie(request: Request, response: Response, platform: Platform) -> N
     the etag of the record, nothing else of the person."""
     if not _COOKIE_SAFE.fullmatch(platform.etag):
         return
-    settings: Settings = request.app.state.settings
-    response.set_cookie(
-        UI_COOKIE,
-        platform.cookie,
-        path="/",
-        secure=settings.secure_cookies,
-        httponly=False,
-        samesite="lax",
-    )
+    set_frame_cookie(request, response, UI_COOKIE, platform.cookie, httponly=False)
 
 
 def record(
@@ -150,13 +153,54 @@ def _attempt(
     )
 
 
+def record_failure(request: Request, session: Session, answer: Answer, *, operation: str) -> None:
+    """The audit row of a write `prefs` did not take: refused when the area gets no
+    token for it (`exchange_refused`), else an error named by the answer."""
+    if answer.status == "no_access":
+        record(
+            request,
+            session,
+            answer.correlation_id,
+            operation=operation,
+            result="denied",
+            error_code=NO_ACCESS_CODE,
+        )
+        return
+    record(
+        request,
+        session,
+        answer.correlation_id,
+        operation=operation,
+        result="error",
+        error_code=answer.status,
+    )
+
+
+def not_saved_page(request: Request, session: Session, answer: Answer) -> Response:
+    """The page of a frame or welcome form whose value `prefs` did not take."""
+    _ = translator(request)
+    if answer.status == "no_access":
+        lang = lang_of(request, session)
+        notice = states.no_access(
+            lang,
+            _,
+            contact_name(request, lang),
+            writing=True,
+            correlation_id=answer.correlation_id,
+        )
+        return render(request, "error.html", session, 403, heading=_("Not saved"), notice=notice)
+    return error_page(
+        request, 503, _("Not saved"), _("The setting could not be saved. Please try again later.")
+    )
+
+
 async def write_one(
     request: Request, session: Session, *, operation: str, name: str, value: str
-) -> Platform | None:
+) -> Answer:
     """One field from the frame's menu (`/_kit/language`, `/_kit/appearance`) into `prefs`.
 
-    Returns the stored record, or None when `prefs` did not take it; the caller
-    then shows that nothing was saved."""
+    Returns the answer; without a stored record the caller shows that nothing
+    was saved (`not_saved_page`)."""
     cid = new_correlation_id()
     client = _prefs(request)
     current = await client.read(session, cid)
@@ -164,11 +208,11 @@ async def write_one(
     if current.platform is not None:
         answer = await client.write(session, {name: value}, current.platform.etag, cid)
     if answer.platform is None:
-        record(request, session, cid, operation=operation, result="error", error_code=answer.status)
-        return None
+        record_failure(request, session, answer, operation=operation)
+        return answer
     record(request, session, cid, operation=operation, result="allowed")
     answer.platform.apply(session)
-    return answer.platform
+    return answer
 
 
 # -- /groups/platform ---------------------------------------------------------------------
@@ -222,11 +266,9 @@ def _page(
     notice: Notice | None = None,
     outcome: dict[str, Any] | None = None,
 ) -> Response:
-    lang = lang_of(request, session)
-    _ = translator(request)
     platform = answer.platform
     if notice is None and platform is None:
-        notice = states.stopped(lang, _("Settings service"), writing=False)
+        notice = _missing(request, session, answer, writing=False)
     shown = typed if typed is not None else (platform.values() if platform else {})
     fields = _fields(request, shown, errors or {})
     summary = [
@@ -244,6 +286,29 @@ def _page(
         outcome=outcome,
         error_summary=summary,
     )
+
+
+def _missing(request: Request, session: Session, answer: Answer, *, writing: bool) -> Notice:
+    """Why the page has no record of `prefs`: no access for the area, or not reached."""
+    lang = lang_of(request, session)
+    _ = translator(request)
+    cid = answer.correlation_id if writing else ""
+    if answer.status == "no_access":
+        contact = contact_name(request, lang)
+        return states.no_access(lang, _, contact, writing=writing, correlation_id=cid)
+    return states.stopped(lang, _("Settings service"), writing=writing, correlation_id=cid)
+
+
+def _failed(request: Request, session: Session, current: Answer, answer: Answer) -> Response:
+    """The page after a save `prefs` did not take, with its one audit row."""
+    if answer.status == "no_access":
+        _attempt(request, session, answer.correlation_id, "denied", NO_ACCESS_CODE)
+        notice = _missing(request, session, answer, writing=True)
+        return _page(request, session, current, status_code=403, notice=notice)
+    result: Result = "denied" if answer.status in ("invalid", "refused") else "error"
+    _attempt(request, session, answer.correlation_id, result, answer.status)
+    notice = _missing(request, session, answer, writing=True)
+    return _page(request, session, current, status_code=503, notice=notice)
 
 
 def _outcome(request: Request, session: Session, flash: object) -> dict[str, Any] | None:
@@ -321,7 +386,6 @@ def _change(
 async def platform_post(request: Request) -> Response:  # noqa: PLR0911
     session = require_session(request)
     _ = translator(request)
-    lang = lang_of(request, session)
     form = form_of(await request.form())
     if not csrf_ok(request, session, (form.get("csrf_token") or [""])[-1]):
         return error_page(
@@ -337,9 +401,7 @@ async def platform_post(request: Request) -> Response:  # noqa: PLR0911
     client = _prefs(request)
     current = await client.read(session, cid)
     if current.platform is None:
-        _attempt(request, session, cid, "error", current.status)
-        notice = states.stopped(lang, _("Settings service"), writing=True, correlation_id=cid)
-        return _page(request, session, current, status_code=503, notice=notice)
+        return _failed(request, session, current, current)
     seen = fields.get("_etag", "")
     etag = seen if ETAG.fullmatch(seen) else current.platform.etag
 
@@ -359,10 +421,7 @@ async def platform_post(request: Request) -> Response:  # noqa: PLR0911
         )
         return _page(request, session, fresh, status_code=409, notice=notice)
     if answer.platform is None:
-        result: Result = "denied" if answer.status in ("invalid", "refused") else "error"
-        _attempt(request, session, cid, result, answer.status)
-        notice = states.stopped(lang, _("Settings service"), writing=True, correlation_id=cid)
-        return _page(request, session, current, status_code=503, notice=notice)
+        return _failed(request, session, current, answer)
 
     _attempt(request, session, cid, "allowed")
     if action == "undo":

@@ -78,6 +78,8 @@ CORE_ME_WEB = {
     "ME_MODULE_PORT": "8080",
     "ME_DEFAULT_LANG": "de",
     "ME_INSTALLATION_NAME": "",
+    # The core passes an unset platform domain as an empty value.
+    "ME_COOKIE_DOMAIN": "",
 }
 
 

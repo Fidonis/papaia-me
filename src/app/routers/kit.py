@@ -29,7 +29,7 @@ from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
-from app.routers.groups import set_ui_cookie, write_one
+from app.routers.groups import not_saved_page, set_ui_cookie, write_one
 from app.shell import LANGUAGE_SETTINGS, SIDEBARS
 from app.web import (
     SIDEBAR_COOKIE,
@@ -38,6 +38,7 @@ from app.web import (
     error_page,
     render,
     safe_next,
+    set_frame_cookie,
     translator,
 )
 
@@ -152,17 +153,11 @@ async def _to_prefs(request: Request, *, operation: str, name: str, value: str) 
     session = current_session(request)
     if session is None:
         raise NeedsLogin("/")
-    platform = await write_one(request, session, operation=operation, name=name, value=value)
-    if platform is None:
-        _ = translator(request)
-        return error_page(
-            request,
-            503,
-            _("Not saved"),
-            _("The setting could not be saved. Please try again later."),
-        )
+    answer = await write_one(request, session, operation=operation, name=name, value=value)
+    if answer.platform is None:
+        return not_saved_page(request, session, answer)
     response = RedirectResponse(_back(request), 303)
-    set_ui_cookie(request, response, platform)
+    set_ui_cookie(request, response, answer.platform)
     return response
 
 
@@ -175,16 +170,9 @@ async def sidebar(request: Request) -> Response:
     audit.operation(
         operation="sidebar", effect="write", result="allowed", sub=chosen[0].sub, role="server"
     )
-    settings: Settings = request.app.state.settings
     response = RedirectResponse(_back(request), 303)
-    response.set_cookie(
-        SIDEBAR_COOKIE,
-        chosen[1],
-        max_age=SIDEBAR_MAX_AGE,
-        path="/",
-        httponly=True,
-        secure=settings.secure_cookies,
-        samesite="lax",
+    set_frame_cookie(
+        request, response, SIDEBAR_COOKIE, chosen[1], httponly=True, max_age=SIDEBAR_MAX_AGE
     )
     return response
 

@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 from test_contract_v2 import catalog_doc, declaration, me_entry
 from test_fresh_login import age, fresh_sign_in, step_up_link
+from test_shell_pages import surface
 from value_checks import assert_values_absent
 
 from app.main import create_app
@@ -108,8 +109,8 @@ def anna(world: World, probes: dict[str, ErasureModule]) -> Any:
         yield c
 
 
-FIELDS = ("Anzahl", "Wozu", "Wie lange", "Löschen", "Berichtigung")
-LINE_FIELDS = {"retention": "Wie lange", "deletion": "Löschen", "correction": "Berichtigung"}
+FIELDS = ("Anzahl", "Wozu", "Aufbewahrung", "Löschen", "Berichtigung")
+LINE_FIELDS = {"retention": "Aufbewahrung", "deletion": "Löschen", "correction": "Berichtigung"}
 
 
 def rows(page: str) -> dict[str, list[str]]:
@@ -507,8 +508,9 @@ CRM: dict[str, tuple[dict[str, str], str]] = {
 }
 
 
-def _connect_crm(world: World) -> ErasureModule:
-    """A third module next to the two of `_connect`, declaring `erasure: none` throughout."""
+def _connect_crm(world: World, *, surface_url: bool = False) -> ErasureModule:
+    """A third module next to the two of `_connect`, declaring `erasure: none` throughout;
+    with `surface_url` the catalog also names its own surface (https://crm.example.test/)."""
     crm = ErasureModule(world.idp, "papaia-crm", copy.deepcopy(CRM), prefix="crm")
     world.net.add("crm-api", crm.app())
     for n, cid in enumerate(CRM, start=1):
@@ -527,6 +529,8 @@ def _connect_crm(world: World) -> ErasureModule:
     services = world.config_dir / "platform" / "services.json"
     doc = json.loads(services.read_text(encoding="utf-8"))
     doc["services"].append(me_entry("crm.me", "http://crm-api:8443/api/me", "papaia-crm"))
+    if surface_url:
+        doc["services"].append(surface("crm", "CRM", 40, []))
     services.write_text(json.dumps(doc), "utf-8")
     return crm
 
@@ -587,6 +591,19 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
         assert card.select("dl") == []
 
 
+RECORDS = (
+    "Dienstliche Daten: Sie bearbeiten sie in CRM selbst; gelöscht werden sie nach der "
+    "Aufbewahrungsregel, nicht auf Antrag."
+)
+
+
+def _crm_client(world: World, *, surface_url: bool = False) -> tuple[TestClient, ErasureModule]:
+    """The area with the probe modules and the CRM, and the CRM's stand-in."""
+    crm = _connect_crm(world, surface_url=surface_url)
+    app = create_app(world.settings, transport=world.net)
+    return TestClient(app, base_url=PUBLIC_URL, follow_redirects=False), crm
+
+
 @pytest.mark.concept("ME-11-A1")
 def test_values_equal_for_every_category_are_one_line_below_the_table(
     overview: BeautifulSoup,
@@ -602,24 +619,38 @@ def test_values_equal_for_every_category_are_one_line_below_the_table(
         "Notizen",
     ]
     assert body[2] == ["Verkaufschancen", "3", "Für die Arbeit."]
-    assert lines == [
-        "Aufbewahrung: Bis Sie löschen.",
-        "Löschen: Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar.",
-    ]
+    assert lines == ["Aufbewahrung: Bis Sie löschen.", f"Bearbeiten und Löschen: {RECORDS}"]
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")
-def test_a_module_without_deletion_offers_correction_only(overview: BeautifulSoup) -> None:
+def test_business_records_offer_neither_correction_nor_deletion(overview: BeautifulSoup) -> None:
+    """A module with every category `none` keeps business records: the person edits them
+    in the module itself; the area offers no request and, without a surface, no link."""
     card = _module_card(overview, "papaia-crm")
     text = card.get_text(" ", strip=True)
-    assert "nicht auf Antrag löschbar" in text
-    for offer in ("Ansprechstelle für Datenschutz auf Antrag", "selbst löschen", "beantragen"):
+    for offer in ("Korrigieren", "Ansprechstelle", "selbst löschen", "beantragen", "öffnen"):
         assert offer not in text
-    buttons = card.select(".pk-card-head a.pk-btn")
-    assert [(a.get_text(strip=True), a["href"]) for a in buttons] == [
-        ("Korrigieren", "/data/papaia-crm")
-    ]
-    assert [a["href"] for a in card.select("a[href]")] == ["/data/papaia-crm"]
+    assert card.select("a[href]") == []
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_business_records_link_into_the_module_when_the_catalog_names_it(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    client, _crm = _crm_client(world, surface_url=True)
+    with client as c:
+        sign_in(c, world.idp, "anna")
+        doc = BeautifulSoup(c.get("/data").text, "html.parser")
+    card = _module_card(doc, "papaia-crm")
+    links = [(a.get_text(strip=True), a["href"]) for a in card.select("a[href]")]
+    assert links == [("In CRM öffnen", "https://crm.example.test/")]
+    assert card.select_one(".pk-card-head a.pk-btn").get("data-pk-variant") != "primary"
+    # A module with a deletion route keeps its way to correction and deletion.
+    probe = _module_card(doc, "papaia-probe").select_one(".pk-card-head a.pk-btn")
+    assert (probe.get_text(strip=True), probe["href"]) == (
+        "Korrigieren oder löschen",
+        "/data/papaia-probe",
+    )
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")
@@ -645,35 +676,53 @@ def test_values_that_differ_between_categories_are_columns(overview: BeautifulSo
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")
-def test_the_page_of_a_module_without_deletion_offers_correction_only(
+def test_the_page_of_business_records_offers_neither_correction_nor_deletion(
     world: World, probes: dict[str, ErasureModule]
 ) -> None:
-    _connect_crm(world)
-    app = create_app(world.settings, transport=world.net)
-    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+    client, _crm = _crm_client(world)
+    with client as c:
         sign_in(c, world.idp, "anna")
         r = c.get("/data/papaia-crm")
     assert r.status_code == 200
     doc = BeautifulSoup(r.text, "html.parser")
     lead = doc.select_one("main .pk-lead")
     assert lead is not None
-    assert lead.get_text(strip=True) == (
-        "Was CRM über Sie speichert, wozu und wie lange, und wie Sie es berichtigen lassen."
-    )
-    # Every field but kind, count and purpose is the same for all six: one line each.
+    assert lead.get_text(strip=True) == "Was CRM über Sie speichert, wozu und wie lange."
     heads = [th.get_text(strip=True) for th in doc.select("main table thead th")]
     assert heads == ["Datenart", "Anzahl", "Wozu"]
-    assert doc.select("main table a") == []
     lines = [" ".join(p.get_text().split()) for p in doc.select("main p[data-me-line]")]
-    titles = ", ".join(title["de"] for title, _mode in CRM.values())
-    assert lines == [
-        "Wie lange: Bis Sie löschen.",
-        "Löschen: Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar.",
-        f"Berichtigung beantragen für: {titles}",
+    assert lines == ["Aufbewahrung: Bis Sie löschen.", f"Bearbeiten und Löschen: {RECORDS}"]
+    hrefs = [str(a["href"]) for a in doc.select("main a[href]")]
+    assert not [h for h in hrefs if h.startswith("/data/papaia-crm/")]
+    main = doc.select_one("main")
+    assert main is not None and "beantragen" not in main.get_text()
+
+
+@pytest.mark.concept("MF-32")
+def test_business_records_refuse_every_request_and_send_nothing(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    crm_paths = [
+        "/data/papaia-crm/accounts/request?kind=rectification",
+        "/data/papaia-crm/accounts/request?kind=erasure",
+        "/data/papaia-crm/accounts/erase",
     ]
-    links = [a["href"] for a in doc.select("main p[data-me-line] a")]
-    assert links == [f"/data/papaia-crm/{cid}/request?kind=rectification" for cid in CRM]
-    assert not [a for a in doc.select("main a[href]") if "erase" in a["href"]]
+    client, crm = _crm_client(world)
+    with client as c:
+        sign_in(c, world.idp, "anna")
+        for path in crm_paths:
+            assert c.get(path).status_code == 404, path
+        token = csrf(c, "/data/papaia-crm")
+        for kind in ("rectification", "erasure"):
+            r = c.post(
+                "/data/papaia-crm/accounts/request", data={"csrf_token": token, "kind": kind}
+            )
+            assert r.status_code == 404
+        r = c.post(
+            "/data/papaia-crm/accounts/erase", data={"csrf_token": token, "_confirmed": "yes"}
+        )
+        assert r.status_code == 404
+    assert crm.writes() == []
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")
@@ -685,7 +734,7 @@ def test_the_module_page_keeps_columns_only_for_what_differs(anna: TestClient) -
     lines = [
         " ".join(p.get_text(" ", strip=True).split()) for p in doc.select("main p[data-me-line]")
     ]
-    assert lines == ["Wie lange: Bis Sie löschen."]
+    assert lines == ["Aufbewahrung: Bis Sie löschen."]
     notes = doc.select_one("main tr#c-notes")
     assert notes is not None
     button = notes.select_one('a.pk-btn[data-pk-variant="danger"]')

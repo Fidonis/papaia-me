@@ -616,7 +616,7 @@ falls behind.
 | fresh sign-in | sign-in with `prompt=login` and `max_age=300`, asked for before a sensitive write or export |
 | Meine Daten | categories per module with count, purpose, retention and deletion route, and the ZIP export (`index.json`, one `<module>.json` per module, `LIESMICH.txt`) |
 | In meinem Namen | the delegations Flow and the assistant hold for the person, with revocation |
-| deletion route | per category `self` (deleted in "Meine Daten" after a fresh sign-in, with the module's receipt), `request` (registered in the module, prepared text for the data protection contact) or `none` (kept for the stated period); without a route in the module the request is only guided and the area sends nothing |
+| deletion route | per category `self` (deleted in "Meine Daten" after a fresh sign-in, with the module's receipt), `request` (registered in the module, prepared text for the data protection contact) or `none` (kept for the stated period; a module with every category `none` keeps business records the person edits in the module itself, so the area offers no request for correction or deletion there); without a route in the module the request is only guided and the area sends nothing |
 | connection | a catalog entry of kind `mcp` for persons ("Anbindung"), shown under "Meine Anbindungen" |
 
 ## Development

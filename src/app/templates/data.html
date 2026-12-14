@@ -25,8 +25,17 @@
 {% set title = t(s.module.title) | shown %}
 {% set id = "data-" ~ s.module.module %}
 {% if s.state == "ok" %}
-{% set label = _("Correct or delete") if card.erases else _("Correct data") %}
-{% call pk.card(title, id, action={"label": label, "href": "/data/" ~ s.module.module}) %}
+{#- Business records (`erasure: none` throughout) are edited in the module itself:
+    no correction or deletion here, only the way into the module when the catalog
+    names its surface. -#}
+{% if card.erases %}
+{% set action = {"label": _("Correct or delete"), "href": "/data/" ~ s.module.module} %}
+{% elif card.open %}
+{% set action = {"label": card.open.label, "href": card.open.href} %}
+{% else %}
+{% set action = none %}
+{% endif %}
+{% call pk.card(title, id, action=action) %}
 {% if card.rows %}
 {% call pk.stack(gap="sm") %}
 {{ data_table(title, card) }}

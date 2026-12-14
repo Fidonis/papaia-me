@@ -7,7 +7,7 @@
 {% if table.erases %}
 {{ pk.lead(_("What %(module)s keeps about you, what for and how long, and how you correct or delete it.") | format(module=t(module.title))) }}
 {% else %}
-{{ pk.lead(_("What %(module)s keeps about you, what for and how long, and how you have it corrected.") | format(module=t(module.title))) }}
+{{ pk.lead(_("What %(module)s keeps about you, what for and how long.") | format(module=t(module.title))) }}
 {% endif %}
 
 {% if receipt and receipt.kind == "erased" %}

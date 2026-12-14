@@ -50,7 +50,7 @@ from app.core.modules import (
     WriteResult,
     request_note,
 )
-from app.core.registry import DataCategory, Group, Module, Registry
+from app.core.registry import DataCategory, Group, Module, Registry, surface_of
 from app.core.text import pick
 from app.i18n import gettext_for
 from app.web import (
@@ -188,8 +188,32 @@ def _base_row(c: Category, lang: str, _: Callable[[str], str]) -> dict[str, Any]
 
 
 def _erases(module: Module, modes: list[str]) -> bool:
-    """False when no category is deleted, neither by the person nor on request."""
+    """False when no category is deleted, neither by the person nor on request: the
+    module keeps business records, which the person edits in the module itself."""
     return any(m != "none" for m in modes) if modes else module.data.erasure != "none"
+
+
+def _records_line(module: Module, lang: str, _: Callable[[str], str]) -> tuple[str, dict[str, Any]]:
+    """The field of a module of business records: edited in the module, kept by its rule."""
+    text = _(
+        "Business data: you edit it in %(module)s yourself; it is deleted according to "
+        "the retention rule, not on request."
+    ) % {"module": shown(pick(module.title, lang))}
+    return _("Edit and delete"), _cell(text)
+
+
+def _open_link(
+    request: Request, module: Module, lang: str, _: Callable[[str], str]
+) -> dict[str, Any] | None:
+    """A link into the module's own surface, when the catalog names one."""
+    cache = request.app.state.registry
+    surface = surface_of(cache.catalog.get() if cache.catalog is not None else None, module)
+    if surface is None:
+        return None
+    return {
+        "label": _("Open in %(module)s") % {"module": shown(pick(module.title, lang))},
+        "href": surface.public_url,
+    }
 
 
 def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
@@ -198,12 +222,17 @@ def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[st
         return {"rows": [], "columns": [], "lines": [], "erases": True}
     texts = _deletion_texts(_)
     modes = [erasure_of(summary.module, c) for c in summary.categories]
+    erases = _erases(summary.module, modes)
+    label, records = _records_line(summary.module, lang, _)
     rows = [
-        {**_base_row(c, lang, _), "deletion": _cell(texts.get(mode, texts["none"]))}
+        {
+            **_base_row(c, lang, _),
+            "deletion": _cell(texts.get(mode, texts["none"])) if erases else records,
+        }
         for c, mode in zip(summary.categories, modes, strict=True)
     ]
-    fields = [("retention", _("Retention")), ("deletion", _("Deletion"))]
-    return {**_collapse(rows, fields), "erases": _erases(summary.module, modes)}
+    fields = [("retention", _("Retention")), ("deletion", _("Deletion") if erases else label)]
+    return {**_collapse(rows, fields), "erases": erases}
 
 
 @router.get("/data")
@@ -225,7 +254,14 @@ async def data(request: Request) -> Response:
         request,
         "data.html",
         session,
-        cards=[{"summary": s, **_categories(s, lang, _)} for s in visible],
+        cards=[
+            {
+                "summary": s,
+                **_categories(s, lang, _),
+                "open": _open_link(request, s.module, lang, _),
+            }
+            for s in visible
+        ],
         not_connected=registry.not_connected,
         # Without a contact point the kit's general wording ("Ihre Ansprechstelle").
         contact=contact or contact_name(request, lang),
@@ -322,6 +358,9 @@ class Row:
     declared: DataCategory | None
     # The page where the category is deleted instead (memory, reminders).
     page: Group | None
+    # Every category of the module is `none`: business records the person edits in
+    # the module itself; no correction or deletion is requested here.
+    records: bool = False
 
     @property
     def erasable(self) -> bool:
@@ -337,7 +376,7 @@ class Row:
 
     def offers(self, kind: str) -> bool:
         """A request of `kind` (registered or guided) fits this category."""
-        if self.page is not None or kind not in REQUEST_KINDS:
+        if self.records or self.page is not None or kind not in REQUEST_KINDS:
             return False
         if kind == "erasure":
             return self.mode == "request" or (self.mode == "self" and not self.erasable)
@@ -352,9 +391,11 @@ def _own_page(module: Module, category_id: str) -> Group | None:
 def _rows(summary: Summary) -> list[Row]:
     module = summary.module
     declared = {c.id: c for c in module.data.categories}
+    modes = [erasure_of(module, c) for c in summary.categories]
+    records = not _erases(module, modes)
     return [
-        Row(c, erasure_of(module, c), declared.get(c.id), _own_page(module, c.id))
-        for c in summary.categories
+        Row(c, mode, declared.get(c.id), _own_page(module, c.id), records)
+        for c, mode in zip(summary.categories, modes, strict=True)
     ]
 
 
@@ -423,6 +464,18 @@ def _module_table(
 ) -> dict[str, Any]:
     """The table of the module's page: retention, deletion and correction with their actions."""
     texts = _deletion_texts(_)
+    modes = [r.mode for r in rows]
+    if not _erases(module, modes):
+        # Business records: no correction or deletion here, edited in the module itself.
+        label, records = _records_line(module, lang, _)
+        plain = [
+            {**_base_row(r.category, lang, _), "anchor": f"c-{r.category.id}", "deletion": records}
+            for r in rows
+        ]
+        return {
+            **_collapse(plain, [("retention", _("Retention")), ("deletion", label)]),
+            "erases": False,
+        }
     out = []
     for r in rows:
         c = r.category
@@ -458,11 +511,11 @@ def _module_table(
             }
         )
     fields = [
-        ("retention", _("How long")),
+        ("retention", _("Retention")),
         ("deletion", _("Deletion")),
         ("correction", _("Correction")),
     ]
-    return {**_collapse(out, fields), "erases": _erases(module, [r.mode for r in rows])}
+    return {**_collapse(out, fields), "erases": True}
 
 
 def _module_page(

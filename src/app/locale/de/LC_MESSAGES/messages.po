@@ -482,8 +482,14 @@ msgstr "Daten in %(module)s"
 msgid "%(action)s for:"
 msgstr "%(action)s für:"
 
-msgid "Correct data"
-msgstr "Korrigieren"
+msgid "Edit and delete"
+msgstr "Bearbeiten und Löschen"
+
+msgid "Business data: you edit it in %(module)s yourself; it is deleted according to the retention rule, not on request."
+msgstr "Dienstliche Daten: Sie bearbeiten sie in %(module)s selbst; gelöscht werden sie nach der Aufbewahrungsregel, nicht auf Antrag."
+
+msgid "Open in %(module)s"
+msgstr "In %(module)s öffnen"
 
 msgid "What"
 msgstr "Was"
@@ -493,9 +499,6 @@ msgstr "Anzahl"
 
 msgid "What for"
 msgstr "Wozu"
-
-msgid "How long"
-msgstr "Wie lange"
 
 msgid "Deletion"
 msgstr "Löschen"
@@ -942,8 +945,8 @@ msgstr "Dieses Modul bietet keine Löschung über Mein Bereich an."
 msgid "What %(module)s keeps about you, what for and how long, and how you correct or delete it."
 msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen oder löschen."
 
-msgid "What %(module)s keeps about you, what for and how long, and how you have it corrected."
-msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen lassen."
+msgid "What %(module)s keeps about you, what for and how long."
+msgstr "Was %(module)s über Sie speichert, wozu und wie lange."
 
 msgid "You can also send it to %(contact)s:"
 msgstr "Zusätzlich können Sie ihn an %(contact)s schicken:"

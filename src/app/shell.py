@@ -57,26 +57,31 @@ def label(text: object, fallback: str) -> str:
     return cleaned or fallback
 
 
-def roles_of(claims: Mapping[str, Any]) -> tuple[str, ...]:
-    """The person's roles for display (switcher, tiles), from `roles` or the realm roles.
+def roles_of(*claim_sets: Mapping[str, Any]) -> tuple[str, ...]:
+    """The person's roles for display (switcher, tiles): `roles` and the realm roles of
+    every given token, together.
 
-    Anything that is not a short plain string is dropped; the list grants nothing.
+    Keycloak's `roles` scope writes `realm_access` into the access token alone, so the ID
+    token by itself names no role. Anything that is not a short plain string is dropped;
+    the list grants nothing.
     """
-    raw = claims.get("roles")
-    if not isinstance(raw, list):
-        realm = claims.get("realm_access")
-        raw = realm.get("roles") if isinstance(realm, Mapping) else None
-    if not isinstance(raw, list):
-        return ()
     out: list[str] = []
-    for role in raw:
-        if (
-            isinstance(role, str)
-            and 0 < len(role) <= MAX_ROLE
-            and not _CONTROL.search(role)
-            and role not in out
+    for claims in claim_sets:
+        realm = claims.get("realm_access")
+        for raw in (
+            claims.get("roles"),
+            realm.get("roles") if isinstance(realm, Mapping) else None,
         ):
-            out.append(role)
+            if not isinstance(raw, list):
+                continue
+            for role in raw:
+                if (
+                    isinstance(role, str)
+                    and 0 < len(role) <= MAX_ROLE
+                    and not _CONTROL.search(role)
+                    and role not in out
+                ):
+                    out.append(role)
     return tuple(out[:MAX_ROLES])
 
 

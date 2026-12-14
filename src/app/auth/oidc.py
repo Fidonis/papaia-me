@@ -81,6 +81,10 @@ class TokenSet:
     access_token: str = field(repr=False)
     refresh_token: str = field(repr=False)
     access_expires_at: float
+    # Claims of the access token, checked like the ID token but for any audience; empty when
+    # it cannot be checked. Keycloak's `roles` scope writes `realm_access` into the access
+    # token alone, so the person's roles for display come from here as well.
+    access_claims: dict[str, Any] = field(default_factory=dict, repr=False)
 
 
 def pkce_pair() -> tuple[str, str]:
@@ -205,7 +209,26 @@ class OIDCClient:
             raise OIDCError("id_token lacks sub")
         expires_in = body.get("expires_in")
         lifetime = float(expires_in) if isinstance(expires_in, int | float) else 60.0
-        return TokenSet(claims, access, refresh, time.time() + lifetime)
+        return TokenSet(
+            claims,
+            access,
+            refresh,
+            time.time() + lifetime,
+            await self._access_claims(access, claims),
+        )
+
+    async def _access_claims(self, access: str, id_claims: Mapping[str, Any]) -> dict[str, Any]:
+        """The access token's claims for display (roles), or empty: signed by the provider,
+        issued to the area and for the person of the ID token. It grants nothing here."""
+        try:
+            claims = await self.verify(access, audience=None)
+        except OIDCError as exc:
+            log.info("access token not read for display: %s", exc)
+            return {}
+        if claims.get("azp") != self.s.client_id or claims.get("sub") != id_claims.get("sub"):
+            log.info("access token not read for display: another client or person")
+            return {}
+        return claims
 
     async def exchange_code(self, code: str, verifier: str, nonce: str) -> TokenSet:
         body = await self._token(
@@ -261,7 +284,8 @@ class OIDCClient:
                     return key
         raise OIDCError("signing key not found")
 
-    async def verify(self, token: str, *, audience: str) -> dict[str, Any]:
+    async def verify(self, token: str, *, audience: str | None) -> dict[str, Any]:
+        """A token signed by the provider; `audience` None skips only the audience check."""
         try:
             header = jwt.get_unverified_header(token)
         except jwt.PyJWTError as exc:
@@ -279,7 +303,10 @@ class OIDCClient:
                 audience=audience,
                 issuer=self.s.issuer,
                 leeway=LEEWAY,
-                options={"require": ["exp", "iat", "iss", "sub"]},
+                options={
+                    "require": ["exp", "iat", "iss", "sub"],
+                    "verify_aud": audience is not None,
+                },
             )
         except jwt.PyJWTError as exc:
             raise OIDCError(f"token rejected: {exc.__class__.__name__}") from exc

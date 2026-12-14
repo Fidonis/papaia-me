@@ -39,7 +39,8 @@ class Person:
     username: str
     name: str
     locale: str | None = None
-    # Realm roles in `realm_access.roles`, as Keycloak puts them into every token.
+    # Realm roles in `realm_access.roles`: Keycloak's `roles` scope puts them into the access
+    # token and the exchanged ones, never into the ID token.
     roles: tuple[str, ...] = ()
 
 
@@ -162,6 +163,8 @@ class IdP:
         self.issued.append(refresh)
         id_claims = self._base(grant, aud=CLIENT_ID)
         id_claims["nonce"] = grant.nonce
+        # Keycloak's `roles` scope writes the realm roles into the access token alone.
+        id_claims.pop("realm_access", None)
         return {
             "access_token": self.sign(self._base(grant, aud=CLIENT_ID)),
             "id_token": self.sign(id_claims),

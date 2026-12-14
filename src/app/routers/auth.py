@@ -255,7 +255,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         access_token=tokens.access_token,
         access_expires_at=tokens.access_expires_at,
         token_locale=locale if isinstance(locale, str) else None,
-        roles=roles_of(claims),
+        roles=roles_of(claims, tokens.access_claims),
         profile=profile_claims(claims),
     )
     response = RedirectResponse(pending.next, 302)

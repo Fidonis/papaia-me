@@ -26,6 +26,7 @@ from app.audit import AuditLog
 from app.auth.oidc import ModuleTokenError, OIDCClient, OIDCError, check_module_token
 from app.auth.separation import taken_over
 from app.auth.session import ModuleToken, Session
+from app.shell import roles_of
 
 SKEW = 30.0
 MAX_LOCKS = 4096
@@ -129,6 +130,8 @@ class TokenKeeper:
             session.access_token = tokens.access_token
             session.refresh_token = tokens.refresh_token
             session.access_expires_at = tokens.access_expires_at
+            # A role given or taken shows from the next refresh on (display only).
+            session.roles = roles_of(tokens.claims, tokens.access_claims)
             session.module_tokens.clear()
             return session.access_token
 

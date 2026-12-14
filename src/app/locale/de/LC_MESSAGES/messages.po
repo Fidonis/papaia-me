@@ -1625,3 +1625,21 @@ msgstr "Änderungen, die Sie über andere Module vorgenommen haben, etwa im Chat
 
 msgid "Here appear the settings and entries you change, in My area and in the other modules, also through the chat or Assistant, and what was sent or deleted in your name. Pure reading does not appear."
 msgstr "Hier erscheinen die Einstellungen und Einträge, die Sie ändern, in Mein Bereich und in den anderen Modulen, auch über den Chat oder Assistant, und was in Ihrem Namen gesendet oder gelöscht wurde. Reines Lesen erscheint nicht."
+
+msgid "Not approved yet"
+msgstr "Noch nicht freigegeben"
+
+msgid "Shown after the approval"
+msgstr "Sichtbar nach der Freigabe"
+
+msgid "My area may not ask %(connection)s for your rights yet. Ask %(contact)s for the approval."
+msgstr "Mein Bereich darf %(connection)s noch nicht nach Ihren Rechten fragen. Bitten Sie %(contact)s um die Freigabe."
+
+msgid "Ask for the approval"
+msgstr "Um Freigabe bitten"
+
+msgid "Approval of My area for %(connection)s"
+msgstr "Freigabe von Mein Bereich für %(connection)s"
+
+msgid "Please approve that My area may ask %(connection)s for my rights."
+msgstr "Bitte geben Sie frei, dass Mein Bereich %(connection)s nach meinen Rechten fragen darf."

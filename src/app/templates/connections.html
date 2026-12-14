@@ -1,37 +1,57 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My connections") }}{% endblock %}
 {% block content %}
-{#- MF-16: one kit card per connection of the catalog, each with its state, what the
-    person may do there and the one next step its state needs. -#}
+{#- MF-16: one kit list row per connection of the catalog: name and kind, its state
+    (text and symbol, never the colour alone), what the person may do there and the one
+    next step its state needs. The rows stack on a narrow screen without a scroll. -#}
 {% import "pk/components.html" as pk with context %}
 {% from "_guide.html" import explain with context %}
 {{ pk.lead(_("The systems the modules reach for you, such as an archive or a knowledge base, and what you may do there.")) }}
 {{ explain(_("A connection checks your rights each time it is used. This page only shows them; you change nothing here.")) }}
-{% set states = {State.CONNECTED: _("Connected"), State.UNREACHABLE: _("Not reachable right now"), State.NO_ACCESS: _("No access")} %}
-{% set rights = {Access.READ_WRITE: _("Read and write"), Access.READ_ONLY: _("Read only"), Access.PARTLY: _("Read and write in part, read only in part"), Access.NONE: _("No rights"), Access.UNAVAILABLE: _("No rights information available")} %}
+{% set states = {
+  State.CONNECTED: (_("Connected"), "success", "circle-check"),
+  State.NOT_RELEASED: (_("Not approved yet"), "info", "clock"),
+  State.UNREACHABLE: (_("Not reachable right now"), "warning", "warning"),
+  State.NO_ACCESS: (_("No access"), "neutral", "lock"),
+} %}
+{% set rights = {Access.READ_WRITE: _("Read and write"), Access.READ_ONLY: _("Read only"), Access.PARTLY: _("Read and write in part, read only in part"), Access.NONE: _("No rights"), Access.UNAVAILABLE: _("No rights information available"), Access.PENDING: _("Shown after the approval")} %}
 {% if cards or registry %}
-{% call pk.grid() %}
-{% for view in cards %}
-{% set card = view.card %}
-{% set name = view.title | shown %}
-{% filter hook("article", "data-me-connection", card.state) %}
-{% call pk.card(name, "connection-" ~ loop.index, unavailable=card.state == State.UNREACHABLE) %}
-{% call pk.stack(gap="sm") %}
-{% if card.connection.kind %}<p>{{ t(card.connection.kind) | shown }}</p>{% endif %}
-{{ pk.dl([(_("State"), states[card.state]), (_("What may I do here?"), rights[card.access])]) }}
-{% if card.state == State.NO_ACCESS %}
-<p>{{ _("You have no access to %(connection)s. You get access through %(contact)s.") | format(connection=name, contact=contact) }}</p>
-{% if view.request %}
-<p><a class="pk-btn" data-pk-variant="secondary" href="{{ view.request }}">{{ _("Request access") }}</a></p>
+{% call pk.stack() %}
+{% if cards %}
+<ul class="pk-list" aria-label="{{ _("My connections") }}">
+  {% for view in cards %}
+  {% set card = view.card %}
+  {% set name = view.title | shown %}
+  {% set label, tone, symbol = states[card.state] %}
+  <li class="pk-list-row" data-me-connection="{{ card.state }}">
+    <div class="pk-list-body">
+      {% call pk.stack(gap="sm") %}
+      <p class="pk-list-primary">{{ name }}</p>
+      {% if card.connection.kind %}<p class="pk-list-meta">{{ t(card.connection.kind) | shown }}</p>{% endif %}
+      <dl class="pk-dl">
+        <dt>{{ _("State") }}</dt>
+        <dd>{{ pk.badge(label, tone=tone, symbol=symbol) }}</dd>
+        <dt>{{ _("What may I do here?") }}</dt>
+        <dd>{{ rights[card.access] }}</dd>
+      </dl>
+      {% if card.state == State.NO_ACCESS %}
+      <p>{{ _("You have no access to %(connection)s. You get access through %(contact)s.") | format(connection=name, contact=contact) }}</p>
+      {% elif card.state == State.NOT_RELEASED %}
+      <p>{{ _("My area may not ask %(connection)s for your rights yet. Ask %(contact)s for the approval.") | format(connection=name, contact=contact) }}</p>
+      {% elif card.state == State.UNREACHABLE %}
+      <p>{{ _("Try again later. If it stays like this, tell %(contact)s.") | format(contact=contact) }}</p>
+      {% endif %}
+      {% if view.request %}
+      <p><a class="pk-btn" data-pk-variant="secondary" href="{{ view.request }}">{{ pk.icon("mail") }}{{ _("Request access") if card.state == State.NO_ACCESS else _("Ask for the approval") }}</a></p>
+      {% elif card.state == State.UNREACHABLE %}
+      <p>{{ pk.button(_("Check again"), href="/integrations", symbol="refresh-cw") }}</p>
+      {% endif %}
+      {% endcall %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
 {% endif %}
-{% elif card.state == State.UNREACHABLE %}
-<p>{{ _("Try again later. If it stays like this, tell %(contact)s.") | format(contact=contact) }}</p>
-{{ pk.button(_("Check again"), href="/integrations", symbol="refresh-cw") }}
-{% endif %}
-{% endcall %}
-{% endcall %}
-{% endfilter %}
-{% endfor %}
 {% if registry %}
 {#- ME-13: the connection registry keeps the person's linked accounts; its own page. -#}
 {% filter hook("article", "data-me-registry", "linked-accounts") %}

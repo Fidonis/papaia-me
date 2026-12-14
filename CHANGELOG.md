@@ -22,10 +22,21 @@ semantic versioning.
 
 ### Changed
 
+- **My connections as a list.** "Meine Anbindungen" shows one list row per
+  connection (name and kind, state as word and symbol, "Was darf ich hier?",
+  the one next step) in place of one card each (#88).
 - **Navigation.** The area's own pages and the help page come first, then
   the settings for every module, then one group per module (#83).
 - **Wording.** Plural forms for counts; plain German with one word list
   ("gerade nicht erreichbar", "Ansprechstelle") (#83, #84).
+
+### Fixed
+
+- **Refused exchange on "Meine Anbindungen".** A token exchange the provider
+  refuses (`forbidden_or_not_found`, no pairing `papaia-me -> <audience>`
+  yet) reads "Noch nicht freigegeben" with the contact point as next step,
+  not "gerade nicht erreichbar"; a connection that does not answer keeps
+  "nicht erreichbar" (#88).
 
 ## [0.2.1] - 2026-12-12
 

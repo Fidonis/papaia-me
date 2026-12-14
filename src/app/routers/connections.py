@@ -1,6 +1,6 @@
 """'Meine Anbindungen' (`/integrations`, MF-16) and the linked accounts of the registry.
 
-`/integrations` shows one card per connection of the catalog. The page reads; it
+`/integrations` shows one list row per connection of the catalog. The page reads; it
 writes nothing and grants nothing. The rights shown are the connection's own
 answer for the person in the token (ME-15); the connection checks them again on
 every request it serves.
@@ -101,18 +101,18 @@ async def integrations(request: Request) -> Response:
     for card in cards:
         title = pick(card.connection.title, lang)
         view: dict[str, Any] = {"card": card, "title": title, "request": None}
+        # The next step without access or without approval (MF-32 pattern): a prepared
+        # mail to the contact point; the area sends nothing itself.
         if card.state == State.NO_ACCESS:
-            # The next step without access (MF-32 pattern): a prepared mail to the
-            # contact point; the area sends nothing itself.
-            view["request"] = mailto(
-                mail,
-                _("Access to %(connection)s") % {"connection": title},
-                (
-                    _("Please give me access to %(connection)s.") % {"connection": title}
-                    + " "
-                    + session.name
-                ).strip(),
-            )
+            subject = _("Access to %(connection)s") % {"connection": title}
+            body = _("Please give me access to %(connection)s.") % {"connection": title}
+            view["request"] = mailto(mail, subject, (body + " " + session.name).strip())
+        elif card.state == State.NOT_RELEASED:
+            subject = _("Approval of My area for %(connection)s") % {"connection": title}
+            body = _("Please approve that My area may ask %(connection)s for my rights.") % {
+                "connection": title
+            }
+            view["request"] = mailto(mail, subject, (body + " " + session.name).strip())
         views.append(view)
     return render(
         request,

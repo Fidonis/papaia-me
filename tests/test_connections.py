@@ -1,7 +1,7 @@
 """'Meine Anbindungen' and the rights of the person per connection (MF-16).
 
 ME-12, ME-15, PLT-10. Every connection of the platform catalog appears as a
-card of the same build; the rights come from the connection's own
+list row of the same build; the rights come from the connection's own
 `describe_access`, asked with the person's token for exactly that connection.
 All checks run against stand-ins (an MCP stand-in per connection); the run
 against the reference stack is listed in the pull request.
@@ -9,16 +9,27 @@ against the reference stack is listed in the pull request.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from papaia_kit.catalog import content_hash, parse_services
+from papaia_kit.errors import ErrorClass
 
-from app.core.connections import Access, connections_of, rights_of
+from app.auth.oidc import ModuleTokenError
+from app.core.connections import (
+    Access,
+    Connection,
+    ConnectionReader,
+    State,
+    connections_of,
+    rights_of,
+)
 from conftest import World, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
 from standins.mcp import SESSION, StandInMcp
@@ -110,11 +121,18 @@ def servers(world: World) -> dict[str, StandInMcp]:
 
 
 def cards(client: TestClient) -> dict[str, Tag]:
+    """The rows of the connections by name (one list row per connection, #88)."""
     r = client.get("/integrations")
     assert r.status_code == 200, r.text
     doc = BeautifulSoup(r.text, "html.parser")
-    found = doc.select("article[data-me-connection]")
-    return {c.h3.get_text(strip=True) if c.h3 else "": c for c in found}
+    found = doc.select("main ul.pk-list > li.pk-list-row[data-me-connection]")
+    assert len(found) == len(doc.select("[data-me-connection]"))
+    return {_primary(c): c for c in found}
+
+
+def _primary(row: Tag) -> str:
+    primary = row.select_one(".pk-list-primary")
+    return primary.get_text(strip=True) if primary else ""
 
 
 def text(card: Tag) -> str:
@@ -307,6 +325,80 @@ def test_an_unreachable_or_stopped_connection_is_shown_as_such(
     assert servers["qdrant"].calls == []
 
 
+def test_the_connections_are_one_labelled_list_with_the_state_in_words(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    sign_in(client, world.idp, "anna")
+    doc = BeautifulSoup(client.get("/integrations").text, "html.parser")
+    lists = doc.select("main ul.pk-list")
+    assert len(lists) == 1
+    assert lists[0].get("aria-label") == "Meine Anbindungen"
+    rows = lists[0].select(":scope > li.pk-list-row")
+    assert [_primary(r) for r in rows] == ["Archiv", "Wissensdatenbank"]
+    # No card per connection any more; only the linked accounts keep their card.
+    assert doc.select("main article.pk-card[data-me-connection]") == []
+    for row in rows:
+        assert row["data-me-connection"] == "connected"
+        badge = row.select_one("dd .pk-badge")
+        # The state is a word with a symbol, not a colour alone.
+        assert badge is not None and badge.get_text(strip=True) == "Verbunden"
+        assert badge.select_one("svg.pk-icon") is not None
+        # A connection that works needs no next step.
+        assert row.select_one("a.pk-btn") is None
+
+
+# #88: a refused token exchange is a missing approval, not an outage.
+def test_a_refused_exchange_reads_not_approved_yet_with_the_contact(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    world.idp.refused_audiences.add("mcp-paperless")
+    sign_in(client, world.idp, "anna")
+    found = cards(client)
+    archive = found["Archiv"]
+    assert archive["data-me-connection"] == "not_released"
+    badge = archive.select_one("dd .pk-badge")
+    assert badge is not None and badge.get_text(strip=True) == "Noch nicht freigegeben"
+    assert "Sichtbar nach der Freigabe" in text(archive)
+    assert (
+        f"Mein Bereich darf Archiv noch nicht nach Ihren Rechten fragen. "
+        f"Bitten Sie {CONTACT} um die Freigabe." in text(archive)
+    )
+    for outage in ("nicht erreichbar", "Keine Rechteauskunft verfügbar", "später erneut"):
+        assert outage not in text(archive)
+    # No "check again" and, without a mail address of the contact point, no mail.
+    assert archive.select_one("a.pk-btn") is None
+    assert servers["paperless"].calls == []
+    # The other connection is asked as before.
+    assert "Verbunden" in text(found["Wissensdatenbank"])
+    assert "mcp-paperless" in [e["audience"] for e in world.idp.exchanges]
+
+
+def test_a_refused_exchange_offers_a_prepared_mail_for_the_approval(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    write_catalog(world.config_dir, PAPERLESS, QDRANT, mail="it@musterfirma.example")
+    world.idp.refused_audiences.add("mcp-paperless")
+    sign_in(client, world.idp, "anna")
+    link = cards(client)["Archiv"].select_one('a[href^="mailto:"]')
+    assert link is not None and link.get_text(strip=True) == "Um Freigabe bitten"
+    href = str(link["href"])
+    assert href.startswith(
+        "mailto:it@musterfirma.example?subject=Freigabe%20von%20Mein%20Bereich%20f%C3%BCr%20Archiv"
+    )
+    assert "Mein%20Bereich%20Archiv%20nach%20meinen%20Rechten%20fragen%20darf." in href
+
+
+def test_a_connection_that_does_not_answer_stays_not_reachable(
+    client: TestClient, world: World, servers: dict[str, StandInMcp]
+) -> None:
+    world.net.down.add("paperless-mcp")
+    sign_in(client, world.idp, "anna")
+    archive = cards(client)["Archiv"]
+    assert archive["data-me-connection"] == "unreachable"
+    assert "Gerade nicht erreichbar" in text(archive)
+    assert "Noch nicht freigegeben" not in text(archive)
+
+
 def test_the_page_needs_a_session(client: TestClient, servers: dict[str, StandInMcp]) -> None:
     r = client.get("/integrations")
     assert r.status_code == 303
@@ -360,3 +452,41 @@ def test_only_connections_for_persons_count() -> None:
 )
 def test_rights_follow_the_answer_and_nothing_else(payload: Any, access: Access) -> None:
     assert rights_of(payload) is access
+
+
+class _Refusing:
+    """A token keeper whose exchange the provider refuses with one error class."""
+
+    def __init__(self, error_class: str | None) -> None:
+        self.error_class = error_class
+
+    async def module_token(self, session: object, audience: str) -> str:
+        raise ModuleTokenError("exchange refused", "exchange_refused", self.error_class)
+
+
+@pytest.mark.parametrize(
+    ("error_class", "state", "access"),
+    [
+        (ErrorClass.FORBIDDEN_OR_NOT_FOUND, State.NOT_RELEASED, Access.PENDING),
+        (ErrorClass.UPSTREAM_UNAVAILABLE, State.UNREACHABLE, Access.UNAVAILABLE),
+        (None, State.UNREACHABLE, Access.UNAVAILABLE),
+    ],
+)
+def test_only_a_refused_exchange_is_a_missing_approval(
+    error_class: str | None, state: State, access: Access
+) -> None:
+    connection = Connection(
+        id="paperless.documents",
+        title={"de": "Archiv", "en": "Archive"},
+        kind=None,
+        url="https://paperless-mcp/mcp",
+        audience="mcp-paperless",
+        running=True,
+        describes=True,
+    )
+    settings: Any = SimpleNamespace(security_profile="standard")
+    keeper: Any = _Refusing(error_class)
+    reader = ConnectionReader(settings, lambda _id: pytest.fail("nothing is sent"), keeper)
+    session: Any = SimpleNamespace(sub=ANNA)
+    card = asyncio.run(reader.card(session, connection))
+    assert (card.state, card.access) == (state, access)

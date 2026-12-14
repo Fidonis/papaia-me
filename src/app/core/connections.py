@@ -1,7 +1,7 @@
 """'Meine Anbindungen': the connections of the catalog and the person's rights (MF-16).
 
 Which connections exist comes from the platform catalog only (PLT-02): every
-entry of kind `mcp` that accepts persons is one card, so an add-on installed
+entry of kind `mcp` that accepts persons is one row, so an add-on installed
 through the catalog appears without a change here and disappears with its
 entry. The rights come from the connection itself through its standard
 operation `describe_access` (V-05, PLT-10), asked with the person's token
@@ -11,8 +11,14 @@ The answer is shown, never acted on: every connection decides on every
 request itself (security 2.3). Only the summary sentence reaches the page; the
 ids and patterns of the answer are technical names and stay out of it (ME-12-A5),
 and nothing is kept beyond the request, so a withdrawn right shows on the next
-load. An answer outside the contract is no basis for a guess: the card says
+load. An answer outside the contract is no basis for a guess: the row says
 that no rights information is available.
+
+A token exchange for the connection's audience the provider refuses with
+`forbidden_or_not_found` (no pairing `papaia-me -> <audience>` approved yet) is
+`not_released`, not `unreachable`: the connection may well answer, the area is
+just not allowed to ask it, and trying again later does not help. The same
+classification as the page "Benachrichtigungen" for `papaia-prefs`.
 """
 
 from __future__ import annotations
@@ -29,8 +35,9 @@ from typing import Any
 import httpx
 from papaia_kit.catalog import Catalog
 from papaia_kit.correlation import CORRELATION_HEADER, mcp_meta, new_correlation_id
+from papaia_kit.errors import ErrorClass
 
-from app.auth.oidc import OIDCError
+from app.auth.oidc import ModuleTokenError, OIDCError
 from app.auth.session import Session
 from app.auth.tokens import TokenKeeper
 from app.config import Settings
@@ -58,12 +65,16 @@ class Access(StrEnum):
     PARTLY = "partly"
     NONE = "none"
     UNAVAILABLE = "unavailable"
+    # The area may not ask the connection yet; its answer follows the approval.
+    PENDING = "pending"
 
 
 class State(StrEnum):
     CONNECTED = "connected"
     UNREACHABLE = "unreachable"
     NO_ACCESS = "no_access"
+    # The provider refuses the exchange for the connection's audience (no pairing yet).
+    NOT_RELEASED = "not_released"
 
 
 @dataclass(frozen=True)
@@ -241,6 +252,12 @@ class ConnectionReader:
             return unreachable
         try:
             token = await self.keeper.module_token(session, connection.audience)
+        except ModuleTokenError as exc:
+            if exc.error_class == ErrorClass.FORBIDDEN_OR_NOT_FOUND:
+                # Not a fault that passes: the provider does not release the audience to
+                # the area (the refusal is already in the audit log of the exchange).
+                return Card(connection, State.NOT_RELEASED, Access.PENDING)
+            return unreachable
         except OIDCError:
             return unreachable
         try:

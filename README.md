@@ -183,13 +183,14 @@ explains them.
    (password reset by the administration, database and backup of the modules)
    and their measures are described in German in
    [docs/betrieb-trennung.md](docs/betrieb-trennung.md).
-13. **Meine Anbindungen.** `/integrations` shows one card of the same build
-   per connection: every catalog entry of kind `mcp` that accepts persons, so
-   an add-on installed through the catalog appears without a change here and
-   disappears with its entry. A card names the connection, its kind (the
-   entry's description), its state ("Verbunden", "Derzeit nicht erreichbar",
-   "Kein Zugang") and "Was darf ich hier?": the area calls the connection's
-   standard operation `describe_access` with the person's token exchanged for
+13. **Meine Anbindungen.** `/integrations` shows one list with a row of the
+   same build per connection: every catalog entry of kind `mcp` that accepts
+   persons, so an add-on installed through the catalog appears without a
+   change here and disappears with its entry. A row names the connection, its
+   kind (the entry's description), its state as word and symbol ("Verbunden",
+   "Noch nicht freigegeben", "Gerade nicht erreichbar", "Kein Zugang"), "Was
+   darf ich hier?" and the one next step of its state. For the rights the
+   area calls the connection's standard operation `describe_access` with the person's token exchanged for
    exactly that connection's audience (MCP `initialize`, then `tools/call`,
    two seconds, 256 KiB) and shows only the summary ("Lesen und schreiben",
    "Nur lesen", "Teils lesen und schreiben, teils nur lesen"). No id, pattern
@@ -197,8 +198,15 @@ explains them.
    withdrawn right shows on the next load. An entry without `describe_access`,
    an answer outside the contract or a refused call reads "Keine
    Rechteauskunft verfügbar"; a refusal with `forbidden_or_not_found` or an
-   empty answer reads "Kein Zugang" with the installation's contact. The page
-   writes nothing; each connection checks rights on every request itself.
+   empty answer reads "Kein Zugang" with the installation's contact and a
+   prepared mail "Zugang anfragen" when the contact has a mail address. A
+   token exchange the provider refuses with `forbidden_or_not_found` (no
+   pairing `papaia-me -> <audience>` approved yet) reads "Noch nicht
+   freigegeben": the connection is not asked, and the next step is the
+   contact point (a prepared mail "Um Freigabe bitten" when it has a mail
+   address). A connection that does not answer or is stopped reads "Gerade
+   nicht erreichbar" with "Erneut prüfen". The page writes nothing; each
+   connection checks rights on every request itself.
 
 14. **Activity.** `/activity` shows the person's own writes and every read of
    the audit log with a person filter about her; the area keeps no list of its

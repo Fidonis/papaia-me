@@ -3,7 +3,11 @@
 {% block content %}
 {% import "pk/components.html" as pk with context %}
 {% from "_guide.html" import explain, back_link with context %}
+{% if erases %}
 {{ pk.lead(_("What %(module)s keeps about you, what for and how long, and how you correct or delete it.") | format(module=t(module.title))) }}
+{% else %}
+{{ pk.lead(_("What %(module)s keeps about you, what for and how long, and how you have it corrected.") | format(module=t(module.title))) }}
+{% endif %}
 
 {% if receipt and receipt.kind == "erased" %}
 <div role="status" id="notice" tabindex="-1" autofocus data-pk-receipt><p>{{ _("%(count)s %(category)s deleted. Reference: %(id)s") | format(count=receipt.deleted, category=t(receipt.category), id=receipt.receipt_id) }}</p></div>
@@ -54,8 +58,7 @@
           {{ _("The data protection contact deletes this data on request.") }}
           <a href="{{ base }}/request?kind=erasure">{{ _("Request deletion") }}</a>
         {% else %}
-          {{ _("Kept as stated under “How long”; not deleted on request.") }}
-          {% if c.retention %}{{ t(c.retention) }}{% endif %}
+          {{ _("Kept according to the retention rule; cannot be deleted on request.") }}
         {% endif %}
       </td>
       <td>

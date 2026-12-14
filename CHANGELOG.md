@@ -28,9 +28,10 @@ semantic versioning.
 - **"Meine Daten" as tables.** One table per module over the full width
   (Datenart, Anzahl, Wozu); retention and deletion route are one line below
   the table when they are the same for every category, else columns. A module
-  declaring `erasure: none` throughout says its records are not deleted on
-  request and offers correction only ("Korrigieren"); the lead no longer
-  promises deletion (#89).
+  declaring `erasure: none` throughout says its records are kept by the
+  retention rule and cannot be deleted on request, and offers correction
+  only ("Korrigieren"), on "Meine Daten" and on its own page; the lead no
+  longer promises deletion (#89).
 - **Navigation.** The area's own pages and the help page come first, then
   the settings for every module, then one group per module (#83).
 - **Wording.** Plural forms for counts; plain German with one word list

@@ -467,8 +467,8 @@ msgstr "Sie können diese Daten selbst löschen."
 msgid "The data protection contact deletes this data on request."
 msgstr "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
 
-msgid "Business records; they are not deleted on request but according to the retention rule."
-msgstr "Dienstliche Datensätze; sie werden nicht auf Antrag gelöscht, sondern nach der Aufbewahrungsregel."
+msgid "Kept according to the retention rule; cannot be deleted on request."
+msgstr "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
 
 msgid "Retention"
 msgstr "Aufbewahrung"
@@ -499,9 +499,6 @@ msgstr "Löschen"
 
 msgid "not stated"
 msgstr "nicht angegeben"
-
-msgid "Kept as stated under “How long”; not deleted on request."
-msgstr "Wird wie unter „Wie lange“ angegeben aufbewahrt; keine Löschung auf Antrag."
 
 msgid "%(module)s is currently unreachable. The overview is therefore incomplete."
 msgstr "%(module)s ist gerade nicht erreichbar. Die Übersicht ist deshalb unvollständig."
@@ -944,6 +941,9 @@ msgstr "Dieses Modul bietet keine Löschung über Mein Bereich an."
 
 msgid "What %(module)s keeps about you, what for and how long, and how you correct or delete it."
 msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen oder löschen."
+
+msgid "What %(module)s keeps about you, what for and how long, and how you have it corrected."
+msgstr "Was %(module)s über Sie speichert, wozu und wie lange, und wie Sie es berichtigen lassen."
 
 msgid "You can also send it to %(contact)s:"
 msgstr "Zusätzlich können Sie ihn an %(contact)s schicken:"

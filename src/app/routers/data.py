@@ -153,9 +153,7 @@ def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[st
         "self": _("You can delete this data yourself."),
         "request": _("The data protection contact deletes this data on request."),
     }
-    kept = _(
-        "Business records; they are not deleted on request but according to the retention rule."
-    )
+    kept = _("Kept according to the retention rule; cannot be deleted on request.")
     modes = [erasure_of(summary.module, c) for c in summary.categories]
     rows = [
         {
@@ -431,6 +429,10 @@ def _module_page(
         notice=notice,
         receipt=receipt,
         contact=name,
+        # Only correction when no category is deleted, by the person or on request.
+        erases=any(r.mode != "none" for r in rows)
+        if rows
+        else summary.module.data.erasure != "none",
         crumbs=[
             {"label": _("My data"), "href": "/data"},
             {"label": pick(summary.module.title, lang)},

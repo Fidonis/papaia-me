@@ -148,8 +148,13 @@ def test_the_module_page_shows_the_form_of_deletion_per_category(anna: TestClien
         "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
         in shown["Nachrichten"][3]
     )
-    # Kept: the module's own reason, no action.
-    assert "Bis Sie löschen." in shown["Nutzung"][3]
+    # Kept by the retention rule, no action; the retention stands in its own column.
+    assert shown["Nutzung"][2] == "Bis Sie löschen."
+    assert shown["Nutzung"][3] == (
+        "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
+    )
+    lead = BeautifulSoup(r.text, "html.parser").select_one("main .pk-lead")
+    assert lead is not None and lead.get_text(strip=True).endswith("berichtigen oder löschen.")
     doc = BeautifulSoup(r.text, "html.parser")
     links = {a["href"] for a in doc.select("main a[href]")}
     assert "/data/papaia-probe/notes/erase" in links
@@ -577,8 +582,7 @@ def test_values_equal_for_every_category_are_one_line_below_the_table(
     assert body[2] == ["Verkaufschancen", "3", "Für die Arbeit."]
     assert lines == [
         "Aufbewahrung: Bis Sie löschen.",
-        "Löschen: Dienstliche Datensätze; sie werden nicht auf Antrag gelöscht, "
-        "sondern nach der Aufbewahrungsregel.",
+        "Löschen: Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar.",
     ]
 
 
@@ -586,7 +590,7 @@ def test_values_equal_for_every_category_are_one_line_below_the_table(
 def test_a_module_without_deletion_offers_correction_only(overview: BeautifulSoup) -> None:
     card = _module_card(overview, "papaia-crm")
     text = card.get_text(" ", strip=True)
-    assert "auf Antrag gelöscht" in text
+    assert "nicht auf Antrag löschbar" in text
     for offer in ("Ansprechstelle für Datenschutz auf Antrag", "selbst löschen", "beantragen"):
         assert offer not in text
     buttons = card.select(".pk-card-head a.pk-btn")
@@ -608,9 +612,36 @@ def test_values_that_differ_between_categories_are_columns(overview: BeautifulSo
     assert deletion["Nachrichten"] == (
         "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
     )
-    assert deletion["Nutzung"].startswith("Dienstliche Datensätze;")
+    assert deletion["Nutzung"] == (
+        "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
+    )
     action = card.select_one(".pk-card-head a.pk-btn")
     assert (action.get_text(strip=True), action["href"]) == (
         "Korrigieren oder löschen",
         "/data/papaia-probe",
     )
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_the_page_of_a_module_without_deletion_offers_correction_only(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    _connect_crm(world)
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        sign_in(c, world.idp, "anna")
+        r = c.get("/data/papaia-crm")
+    assert r.status_code == 200
+    doc = BeautifulSoup(r.text, "html.parser")
+    lead = doc.select_one("main .pk-lead")
+    assert lead is not None
+    assert lead.get_text(strip=True) == (
+        "Was CRM über Sie speichert, wozu und wie lange, und wie Sie es berichtigen lassen."
+    )
+    shown = rows(r.text)
+    assert len(shown) == len(CRM)
+    for cells in shown.values():
+        assert cells[3] == "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
+    actions = [a.get_text(" ", strip=True) for a in doc.select("main table a")]
+    assert actions == ["Berichtigung beantragen"] * len(CRM)
+    assert not [a for a in doc.select("main a[href]") if "erase" in a["href"]]

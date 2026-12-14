@@ -13,6 +13,11 @@ asks the owner of the channel for a test message (ME-07-A8, `POST
 /notifications/test`): mail through `prefs`, the chat window through the
 assistant. The receipt or the error is shown at that channel. Delivery itself
 is not part of this page.
+
+When the provider refuses the area's token exchange for `papaia-prefs` (the
+pairing waits for approval), the page says the area has no access yet and
+names the contact point (403 for a save or a test, nothing sent) instead of
+asking to try again later.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ from app.core.modules import WriteResult
 from app.core.states import Notice
 from app.forms import error_text
 from app.web import (
+    contact_name,
     error_page,
     keep_from,
     lang_of,
@@ -50,8 +56,14 @@ PAGE = "/notifications"
 TEST_PAGE = "/notifications/test"
 # The flash entry of a sent test message (shown once, at its channel).
 TEST_KEY = "prefs/channel-test"
-TEST_STATUS = {"rate_limited": 429, "down": 502, "no_address": 409, "refused": 409}
-WRITE_STATUS = {"unreachable": 503, "rate_limited": 429, "invalid": 422}
+TEST_STATUS = {
+    "rate_limited": 429,
+    "down": 502,
+    "no_address": 409,
+    "refused": 409,
+    "no_access": 403,
+}
+WRITE_STATUS = {"unreachable": 503, "rate_limited": 429, "invalid": 422, "no_access": 403}
 
 router = APIRouter()
 
@@ -97,6 +109,22 @@ def _errors(errors: dict[str, str], _: Callable[[str], str]) -> dict[str, str]:
     return {key: own.get(code) or error_text(code, None, _) for key, code in errors.items()}
 
 
+def _missing(
+    request: Request,
+    loaded_state: str,
+    lang: str,
+    _: Callable[[str], str],
+    *,
+    writing: bool,
+    correlation_id: str = "",
+) -> Notice:
+    """Why the page has no values of `prefs`: no access for the area, or not reached."""
+    if loaded_state == "no_access":
+        contact = contact_name(request, lang)
+        return states.no_access(lang, _, contact, writing=writing, correlation_id=correlation_id)
+    return states.stopped(lang, _store_name(_), writing=writing, correlation_id=correlation_id)
+
+
 def _channel_notice(
     values: dict[str, Any] | None,
     disabled: frozenset[str],
@@ -139,7 +167,7 @@ async def _page(
     writable = loaded.state == "ok"
     state_notice = None
     if loaded.state != "ok" and not (notice and notice.alert):
-        state_notice = states.stopped(lang, _store_name(_), writing=False)
+        state_notice = _missing(request, loaded.state, lang, _, writing=False)
     texts = _errors(errors or {}, _)
     channel_titles = {"chat_window": _("Conversation with Assistant"), "mail": _("Email")}
     known: frozenset[str] | None = None
@@ -255,8 +283,13 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
         log.info(
             "me.write_refused module=prefs state=%s correlation_id=%s", loaded.state, correlation_id
         )
-        notice = states.stopped(lang, _store_name(_), writing=True, correlation_id=correlation_id)
-        return await _page(request, session, loaded, status_code=503, notice=notice)
+        if loaded.state == "no_access":
+            client.refuse_write(session, correlation_id)
+        notice = _missing(
+            request, loaded.state, lang, _, writing=True, correlation_id=correlation_id
+        )
+        status_code = 403 if loaded.state == "no_access" else 503
+        return await _page(request, session, loaded, status_code=status_code, notice=notice)
     # Read once per request; the checks below and the page shown again use the same states.
     disabled = await client.disabled(session)
     form = prefs.keep_switched_off(form, loaded.values, disabled)
@@ -358,9 +391,14 @@ async def _refused(
             errors=result.errors,
             form_etag=etag,
         )
-    notice = states.for_write(result, lang, _store_name(_), _) or states.stopped(
-        lang, _store_name(_), writing=True, correlation_id=result.correlation_id
-    )
+    if result.status == "no_access":
+        notice = _missing(
+            request, "no_access", lang, _, writing=True, correlation_id=result.correlation_id
+        )
+    else:
+        notice = states.for_write(result, lang, _store_name(_), _) or states.stopped(
+            lang, _store_name(_), writing=True, correlation_id=result.correlation_id
+        )
     if result.status == "stale":
         # The current values, read again; the person changes them once more.
         fresh = await _client(request).read(session)
@@ -399,13 +437,21 @@ def _test_texts(_: Callable[[str], str]) -> dict[str, str]:
             "The test message could not be sent because this channel is not available to you."
         ),
         "refused_todo": _("Choose another preferred channel."),
+        "no_access": _("My area has no access to the settings service yet."),
     }
 
 
-def _test_notice(channel: str, outcome: Outcome, lang: str, _: Callable[[str], str]) -> Notice:
+def _test_notice(
+    channel: str, outcome: Outcome, lang: str, _: Callable[[str], str], contact: str
+) -> Notice:
     """The message at the channel (MF-09): receipt, limit, or what failed and what to do."""
     texts = _test_texts(_)
     cid = outcome.correlation_id
+    if outcome.status == "no_access":
+        todo = _("Ask %(contact)s to set up the access of My area to the settings service.") % {
+            "contact": contact
+        }
+        return Notice("error", texts["no_access"], texts["nothing_sent"], todo, cid)
     if outcome.status == "sent":
         return Notice("success", texts["sent"])
     if outcome.status == "rate_limited":
@@ -444,15 +490,19 @@ async def notifications_test(request: Request) -> Response:
         return not_found_page(request)
     known = await client.channel_states(session) if loaded.state == "ok" else None
     tester = _tester(request)
+    contact = contact_name(request, lang)
     if channel not in tester.offered(known):
-        # Not offered (switched off, no assistant, or prefs cannot tell): nothing is called.
-        refused = tester.refuse(session, channel, down=known is None)
+        # Not offered (switched off, no assistant, no access, or prefs cannot tell):
+        # nothing is called.
+        refused = tester.refuse(
+            session, channel, down=known is None, no_access=loaded.state == "no_access"
+        )
         return await _page(
             request,
             session,
             loaded,
             status_code=TEST_STATUS[refused.status],
-            notice=_test_notice(channel, refused, lang, _),
+            notice=_test_notice(channel, refused, lang, _, contact),
             channel_states=known,
         )
     outcome = await tester.send(session, channel)
@@ -465,5 +515,5 @@ async def notifications_test(request: Request) -> Response:
         loaded,
         status_code=TEST_STATUS.get(outcome.status, 502),
         channel_states=known,
-        test=(channel, _test_notice(channel, outcome, lang, _)),
+        test=(channel, _test_notice(channel, outcome, lang, _, contact)),
     )

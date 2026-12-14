@@ -11,6 +11,12 @@ Each write leaves one `papaia.audit/1` row of the caller with the correlation
 id it sent, never a value. The states of the channels come from
 `GET /api/v1/channels` of `prefs`: a channel the operator switched off is shown
 but cannot be chosen (ME-07-A7).
+
+A token exchange for `papaia-prefs` the provider refuses (it does not release
+the audience to the area, for example while the pairing waits for approval) is
+`no_access`, not `unreachable`: trying again later does not help. Reads show
+it with the contact point; a write is refused and audited as denied with
+`exchange_refused`.
 """
 
 from __future__ import annotations
@@ -27,13 +33,15 @@ from typing import Any
 import httpx
 from babel.dates import get_timezone_location, get_timezone_name
 from papaia_kit.correlation import CORRELATION_HEADER, new_correlation_id
+from papaia_kit.errors import ErrorClass
 
 from app.audit import AuditLog, Result
-from app.auth.oidc import OIDCError
+from app.auth.oidc import ModuleTokenError, OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
 from app.core.modules import WriteResult
+from app.core.prefs import NO_ACCESS_CODE
 from prefs import model
 
 log = logging.getLogger(__name__)
@@ -84,6 +92,10 @@ _ZONE_PREFIXES = (
     "Indian/",
     "Pacific/",
 )
+
+
+class NoAccessError(ConnectionError):
+    """The provider refuses the exchange for `papaia-prefs`: the area gets no token."""
 
 
 class FormRefusedError(ValueError):
@@ -260,7 +272,7 @@ def time_zones(lang: str) -> tuple[tuple[str, str], ...]:
 
 @dataclass
 class Preferences:
-    state: str  # ok | unreachable | forbidden
+    state: str  # ok | unreachable | forbidden | no_access
     values: dict[str, Any] | None = None
     etag: str | None = None
 
@@ -319,6 +331,13 @@ class PrefsClient:
             token = await self.keeper.module_token(session, AUDIENCE)
         except SessionEnded:
             raise
+        except ModuleTokenError as exc:
+            if exc.error_class == ErrorClass.FORBIDDEN_OR_NOT_FOUND:
+                # Not a fault that passes: the provider does not release `prefs` to the area.
+                log.warning("no token for prefs: exchange refused (%s)", exc.code)
+                raise NoAccessError("exchange refused") from None
+            log.warning("no token for prefs: %s", exc)
+            raise ConnectionError("token") from exc
         except OIDCError as exc:
             log.warning("no token for prefs: %s", exc)
             raise ConnectionError("token") from exc
@@ -358,6 +377,8 @@ class PrefsClient:
     async def read(self, session: Session) -> Preferences:
         try:
             status, raw, tag = await self._send(session, "GET", correlation_id=new_correlation_id())
+        except NoAccessError:
+            return Preferences("no_access")
         except ConnectionError:
             return Preferences("unreachable")
         if status in (401, 403, 404):
@@ -411,6 +432,8 @@ class PrefsClient:
                 session, "PUT", body=values, if_match=etag, correlation_id=correlation_id
             )
             result = _result(status, raw, tag)
+        except NoAccessError:
+            result = WriteResult("no_access")
         except ConnectionError:
             result = WriteResult("unreachable")
         result.correlation_id = correlation_id
@@ -419,6 +442,17 @@ class PrefsClient:
             outcome = "allowed"
         elif result.status == "unreachable":
             outcome = "error"
+        code = NO_ACCESS_CODE if result.status == "no_access" else result.status
+        self._record(session, correlation_id, outcome, None if outcome == "allowed" else code)
+        return result
+
+    def refuse_write(self, session: Session, correlation_id: str) -> None:
+        """The audit row of a save refused before sending: the area gets no token."""
+        self._record(session, correlation_id, "denied", NO_ACCESS_CODE)
+
+    def _record(
+        self, session: Session, correlation_id: str, outcome: Result, error_code: str | None
+    ) -> None:
         self.audit.operation(
             operation="me.write",
             effect="write",
@@ -426,10 +460,9 @@ class PrefsClient:
             sub=session.sub,
             role="caller",
             correlation_id=correlation_id,
-            error_code=None if outcome == "allowed" else result.status,
+            error_code=error_code,
             catalog_id=CATALOG_ID,
         )
-        return result
 
 
 def _result(status: int, raw: bytes, tag: str | None) -> WriteResult:

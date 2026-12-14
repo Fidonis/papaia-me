@@ -5,6 +5,8 @@ the channel, with the signed-in person's token and never a service identity:
 
 - mail: `POST /api/v1/channels/mail/test` of the core service `prefs`, with the
   person's token of the audience `papaia-prefs` (the existing `prefs` client);
+  A refused exchange for `papaia-prefs` is `no_access` (the contact point
+  can set the access up), not a mail exit that does not answer;
 - chat window: `POST /api/v1/channels/chat_window/test` of the assistant, at
   the service and port of the catalog entry `assist.me`, with a module token of
   that entry's audience from the token keeper.
@@ -33,7 +35,8 @@ from app.auth.oidc import OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings
-from app.core.notifications import PrefsClient
+from app.core.notifications import NoAccessError, PrefsClient
+from app.core.prefs import NO_ACCESS_CODE
 from app.core.registry import AUDIENCE as AUDIENCE_NAME
 from app.core.registry import HOST
 
@@ -54,7 +57,7 @@ RETRY_MAX = 24 * 60 * 60
 
 @dataclass(frozen=True)
 class Outcome:
-    # sent | rate_limited | no_address | refused | down
+    # sent | rate_limited | no_address | refused | no_access | down
     status: str
     correlation_id: str
     retry_after: int | None = None
@@ -137,6 +140,7 @@ _RESULT: dict[str, Result] = {
     "rate_limited": "denied",
     "no_address": "denied",
     "refused": "denied",
+    "no_access": "denied",
     "down": "error",
 }
 
@@ -173,11 +177,15 @@ class ChannelTester:
             out.append(CHAT)
         return tuple(out)
 
-    def refuse(self, session: Session, channel: str, *, down: bool = False) -> Outcome:
+    def refuse(
+        self, session: Session, channel: str, *, down: bool = False, no_access: bool = False
+    ) -> Outcome:
         """A button use for a channel that is not offered: nothing is called, one row.
 
-        `down`: `prefs` could not say which channels are on."""
-        outcome = Outcome("down" if down else "refused", new_correlation_id())
+        `down`: `prefs` could not say which channels are on; `no_access`: the area
+        gets no token for `prefs`."""
+        status = "no_access" if no_access else "down" if down else "refused"
+        outcome = Outcome(status, new_correlation_id())
         self._record(session, channel, outcome)
         return outcome
 
@@ -195,6 +203,9 @@ class ChannelTester:
         catalog_id = PREFS_CATALOG if channel == MAIL else ASSIST_ENTRY
         cid = outcome.correlation_id
         result = _RESULT[outcome.status]
+        code: str | None = NO_ACCESS_CODE if outcome.status == "no_access" else outcome.status
+        if outcome.status == "sent":
+            code = None
         self.audit.operation(
             operation="channel.test",
             effect="send",
@@ -202,7 +213,7 @@ class ChannelTester:
             sub=session.sub,
             role="caller",
             correlation_id=cid,
-            error_code=None if outcome.status == "sent" else outcome.status,
+            error_code=code,
             catalog_id=catalog_id,
             object_ref={"type": "channel", "id": channel},
         )
@@ -210,6 +221,8 @@ class ChannelTester:
     async def _mail(self, session: Session, cid: str) -> Outcome:
         try:
             status, raw = await self.prefs.mail_test(session, cid)
+        except NoAccessError:
+            return Outcome("no_access", cid)
         except ConnectionError:
             return Outcome("down", cid)
         return outcome_of(status, raw, None, cid)

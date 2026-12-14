@@ -9,21 +9,28 @@ and leaves one `papaia.audit/1` row per write. Runs against the stand-in of
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import html
 import json
 import time
 from typing import Any
 
+import httpx
 import pytest
 from bs4 import BeautifulSoup
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
+from papaia_kit.errors import ErrorClass
 from test_contract_v2 import catalog_doc, me_entry
 from value_checks import assert_values_absent
 
+from app.audit import AuditLog
+from app.auth.oidc import ModuleTokenError
+from app.auth.session import Session
 from app.core import notifications, states
+from app.core.channel_test import ChannelTester
 from conftest import FrozenClock, World, audit_rows, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
@@ -904,3 +911,186 @@ def test_a8_each_button_use_leaves_one_audit_row_without_content(
         assert "detail" not in row
     assert rows[0]["correlation_id"] == world.prefs.mail_tests[-1][3]
     assert rows[1]["correlation_id"] == chat.calls[-1][3]
+
+
+# -- a refused exchange for papaia-prefs: no access, not "try again later" ---------------
+
+NO_ACCESS = "keinen Zugriff auf den Einstellungsdienst"
+CONTACT = "Ihre Ansprechstelle"
+LATER = "später erneut"
+
+
+def alert_of(page: str) -> str:
+    alert = BeautifulSoup(page, "html.parser").select_one('[role="alert"]')
+    assert alert is not None
+    return " ".join(alert.get_text(" ").split())
+
+
+def refuse_prefs_from_now_on(client: TestClient, world: World) -> None:
+    """The provider stops releasing `papaia-prefs`; tokens already issued are dropped."""
+    world.idp.refused_audiences.add("papaia-prefs")
+    for session in client.app.state.sessions.all():  # type: ignore[attr-defined]
+        session.module_tokens.clear()
+    client.app.state.prefs.keeper.exchange_client.forget(ANNA)  # type: ignore[attr-defined]
+
+
+def test_the_page_says_no_access_when_the_exchange_is_refused(
+    client: TestClient, world: World
+) -> None:
+    # The pairing papaia-me -> papaia-prefs still waits for approval.
+    world.idp.refused_audiences.add("papaia-prefs")
+    sign_in(client, world.idp, "anna")
+    r = client.get(PAGE)
+    assert r.status_code == 200
+    alert = alert_of(r.text)
+    assert NO_ACCESS in alert
+    assert CONTACT in alert
+    assert LATER not in alert
+    assert "nicht erreichbar" not in alert
+    assert "<fieldset disabled" in r.text
+    # Without the channel states no test button is offered.
+    assert buttons_of(r.text) == {}
+
+
+def test_a_save_without_access_is_refused_and_audited_as_denied(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    sign_in(client, world.idp, "anna")
+    data = form(client)
+    refuse_prefs_from_now_on(client, world)
+    caplog.clear()
+    with caplog.at_level("INFO", logger="papaia.audit"):
+        r = client.post(PAGE, data=data)
+    assert r.status_code == 403
+    alert = alert_of(html.unescape(r.text))
+    assert NO_ACCESS in alert
+    assert LATER not in alert
+    assert world.prefs.writes == []
+    rows = [row for row in audit_rows(caplog) if row.get("operation") == "me.write"]
+    assert [(row["result"], row["error_code"], row["catalog_id"]) for row in rows] == [
+        ("denied", "exchange_refused", "prefs")
+    ]
+    assert rows[0]["correlation_id"] in r.text
+
+
+def test_a_test_message_without_access_sends_nothing_and_names_the_contact(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    sign_in(client, world.idp, "anna")
+    page = client.get(PAGE).text
+    refuse_prefs_from_now_on(client, world)
+    caplog.clear()
+    with caplog.at_level("INFO", logger="papaia.audit"):
+        r = client.post(
+            TEST_PAGE, data={"csrf_token": hidden(page, "csrf_token"), "channel": "mail"}
+        )
+    assert r.status_code == 403
+    alert = alert_of(html.unescape(r.text))
+    assert NO_ACCESS in alert
+    assert NOTHING_SENT in alert
+    assert CONTACT in alert
+    assert MAIL_DOWN not in html.unescape(r.text)
+    assert world.prefs.mail_tests == []
+    rows = [row for row in audit_rows(caplog) if row.get("operation") == "channel.test"]
+    assert [(row["result"], row["error_code"]) for row in rows] == [("denied", "exchange_refused")]
+
+
+def test_a_prefs_that_is_down_still_reads_not_reachable(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    world.net.down.add("prefs")
+    alert = alert_of(html.unescape(client.get(PAGE).text))
+    assert "ist gerade nicht erreichbar" in alert
+    assert NO_ACCESS not in alert
+
+
+class RefusingKeeper:
+    """A token keeper whose exchange for every audience the provider refuses."""
+
+    def __init__(self, error_class: str = ErrorClass.FORBIDDEN_OR_NOT_FOUND) -> None:
+        self.error_class = error_class
+
+    async def module_token(self, session: Session, audience: str) -> str:
+        raise ModuleTokenError("exchange refused", "access_denied", self.error_class)
+
+
+def _session() -> Session:
+    return Session(
+        id="s1",
+        sub=ANNA,
+        name="Anna",
+        created=0.0,
+        seen=0.0,
+        auth_time=0,
+        refresh_token="r",
+        access_token="a",
+        access_expires_at=0.0,
+    )
+
+
+def _refusing_client(
+    world: World, error_class: str = ErrorClass.FORBIDDEN_OR_NOT_FOUND
+) -> tuple[notifications.PrefsClient, RefusingKeeper, AuditLog]:
+    keeper = RefusingKeeper(error_class)
+    audit = AuditLog(world.settings.client_id)
+    client = notifications.PrefsClient(world.settings, keeper, audit)  # type: ignore[arg-type]
+    return client, keeper, audit
+
+
+def test_a_write_whose_exchange_is_refused_is_no_access(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, _, _ = _refusing_client(world)
+
+    async def run() -> tuple[str, Any]:
+        try:
+            read = await client.read(_session())
+            return read.state, await client.write(_session(), dict(ANNA_NOTIFICATIONS), '"1"')
+        finally:
+            await client.aclose()
+
+    with caplog.at_level("INFO", logger="papaia.audit"):
+        state, result = asyncio.run(run())
+    assert state == "no_access"
+    assert result.status == "no_access"
+    rows = [row for row in audit_rows(caplog) if row.get("operation") == "me.write"]
+    assert [(row["result"], row["error_code"]) for row in rows] == [("denied", "exchange_refused")]
+    assert rows[0]["correlation_id"] == result.correlation_id
+
+
+def test_another_refused_exchange_stays_unreachable(world: World) -> None:
+    client, _, _ = _refusing_client(world, ErrorClass.UPSTREAM_UNAVAILABLE)
+
+    async def run() -> str:
+        try:
+            return (await client.read(_session())).state
+        finally:
+            await client.aclose()
+
+    assert asyncio.run(run()) == "unreachable"
+
+
+def test_a_mail_test_whose_exchange_is_refused_is_no_access(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, keeper, audit = _refusing_client(world)
+
+    async def run() -> str:
+        chat_http = httpx.AsyncClient()
+        tester = ChannelTester(
+            world.settings,
+            keeper,  # type: ignore[arg-type]
+            audit,
+            catalog=lambda: None,
+            prefs=client,
+            chat_http=chat_http,
+        )
+        try:
+            return (await tester.send(_session(), "mail")).status
+        finally:
+            await client.aclose()
+            await chat_http.aclose()
+
+    with caplog.at_level("INFO", logger="papaia.audit"):
+        assert asyncio.run(run()) == "no_access"
+    rows = [row for row in audit_rows(caplog) if row.get("operation") == "channel.test"]
+    assert [(row["result"], row["error_code"]) for row in rows] == [("denied", "exchange_refused")]

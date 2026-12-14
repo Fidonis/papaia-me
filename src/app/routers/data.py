@@ -193,13 +193,19 @@ def _erases(module: Module, modes: list[str]) -> bool:
     return any(m != "none" for m in modes) if modes else module.data.erasure != "none"
 
 
-def _records_line(module: Module, lang: str, _: Callable[[str], str]) -> tuple[str, dict[str, Any]]:
-    """The field of a module of business records: edited in the module, kept by its rule."""
-    text = _(
-        "Business data: you edit it in %(module)s yourself; it is deleted according to "
-        "the retention rule, not on request."
-    ) % {"module": shown(pick(module.title, lang))}
-    return _("Edit and delete"), _cell(text)
+def _records_table(
+    categories: list[Category], lang: str, _: Callable[[str], str], *, anchors: bool = False
+) -> dict[str, Any]:
+    """The table of a module of business records: kind of data, count and purpose only.
+
+    The person edits these records in the module itself; they are neither corrected nor
+    deleted on request, so no further field or line is shown, on either page.
+    """
+    rows = [
+        {**_base_row(c, lang, _), **({"anchor": f"c-{c.id}"} if anchors else {})}
+        for c in categories
+    ]
+    return {"rows": rows, "columns": [], "lines": [], "erases": False}
 
 
 def _open_link(
@@ -223,17 +229,14 @@ def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[st
         return {"rows": [], "columns": [], "lines": [], "erases": True}
     texts = _deletion_texts(_)
     modes = [erasure_of(summary.module, c) for c in summary.categories]
-    erases = _erases(summary.module, modes)
-    label, records = _records_line(summary.module, lang, _)
+    if not _erases(summary.module, modes):
+        return _records_table(summary.categories, lang, _)
     rows = [
-        {
-            **_base_row(c, lang, _),
-            "deletion": _cell(texts.get(mode, texts["none"])) if erases else records,
-        }
+        {**_base_row(c, lang, _), "deletion": _cell(texts.get(mode, texts["none"]))}
         for c, mode in zip(summary.categories, modes, strict=True)
     ]
-    fields = [("retention", _("Retention")), ("deletion", _("Deletion") if erases else label)]
-    return {**_collapse(rows, fields), "erases": erases}
+    fields = [("retention", _("Retention")), ("deletion", _("Deletion"))]
+    return {**_collapse(rows, fields), "erases": True}
 
 
 @router.get("/data")
@@ -467,16 +470,7 @@ def _module_table(
     texts = _deletion_texts(_)
     modes = [r.mode for r in rows]
     if not _erases(module, modes):
-        # Business records: no correction or deletion here, edited in the module itself.
-        label, records = _records_line(module, lang, _)
-        plain = [
-            {**_base_row(r.category, lang, _), "anchor": f"c-{r.category.id}", "deletion": records}
-            for r in rows
-        ]
-        return {
-            **_collapse(plain, [("retention", _("Retention")), ("deletion", label)]),
-            "erases": False,
-        }
+        return _records_table([r.category for r in rows], lang, _, anchors=True)
     out = []
     for r in rows:
         c = r.category

@@ -482,12 +482,6 @@ msgstr "Daten in %(module)s"
 msgid "%(action)s for:"
 msgstr "%(action)s für:"
 
-msgid "Edit and delete"
-msgstr "Bearbeiten und Löschen"
-
-msgid "Business data: you edit it in %(module)s yourself; it is deleted according to the retention rule, not on request."
-msgstr "Dienstliche Daten: Sie bearbeiten sie in %(module)s selbst; gelöscht werden sie nach der Aufbewahrungsregel, nicht auf Antrag."
-
 msgid "Open in %(module)s"
 msgstr "In %(module)s öffnen"
 

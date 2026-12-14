@@ -31,10 +31,10 @@ semantic versioning.
   module's own page does the same, correction included, and both say
   "Aufbewahrung". A module declaring `erasure: none` throughout keeps
   business records the person edits in the module itself: no request for
-  correction or deletion, its request routes answer "not found", one line
-  "Bearbeiten und Löschen" says so, and the card links "In <Modul> öffnen"
-  when the catalog names the module's surface (in a new tab when the
-  surface opens in one). The lead of "Meine Daten" and the welcome step
+  correction or deletion, its request routes answer "not found", its table
+  shows kind, count and purpose with no line below, and the card links
+  "In <Modul> öffnen" when the catalog names the module's surface (in a
+  new tab when the surface opens in one). The lead of "Meine Daten" and the welcome step
   promise neither correction nor deletion (#89).
 - **Navigation.** The area's own pages and the help page come first, then
   the settings for every module, then one group per module (#83).

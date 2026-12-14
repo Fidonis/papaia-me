@@ -591,12 +591,6 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
         assert card.select("dl") == []
 
 
-RECORDS = (
-    "Dienstliche Daten: Sie bearbeiten sie in CRM selbst; gelöscht werden sie nach der "
-    "Aufbewahrungsregel, nicht auf Antrag."
-)
-
-
 def _crm_client(world: World, *, opens_in: str | None = None) -> tuple[TestClient, ErasureModule]:
     """The area with the probe modules and the CRM, and the CRM's stand-in."""
     crm = _connect_crm(world, opens_in=opens_in)
@@ -605,9 +599,8 @@ def _crm_client(world: World, *, opens_in: str | None = None) -> tuple[TestClien
 
 
 @pytest.mark.concept("ME-11-A1")
-def test_values_equal_for_every_category_are_one_line_below_the_table(
-    overview: BeautifulSoup,
-) -> None:
+def test_business_records_show_only_kind_count_and_purpose(overview: BeautifulSoup) -> None:
+    """Business records (every category `none`) show the table and nothing below it."""
     head, body, lines = _table(_module_card(overview, "papaia-crm"))
     assert head == ["Datenart", "Anzahl", "Wozu"]
     assert [r[0] for r in body] == [
@@ -619,7 +612,7 @@ def test_values_equal_for_every_category_are_one_line_below_the_table(
         "Notizen",
     ]
     assert body[2] == ["Verkaufschancen", "3", "Für die Arbeit."]
-    assert lines == ["Aufbewahrung: Bis Sie löschen.", f"Bearbeiten und Löschen: {RECORDS}"]
+    assert lines == []
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")
@@ -716,8 +709,8 @@ def test_the_page_of_business_records_offers_neither_correction_nor_deletion(
     assert lead.get_text(strip=True) == "Was CRM über Sie speichert, wozu und wie lange."
     heads = [th.get_text(strip=True) for th in doc.select("main table thead th")]
     assert heads == ["Datenart", "Anzahl", "Wozu"]
-    lines = [" ".join(p.get_text().split()) for p in doc.select("main p[data-me-line]")]
-    assert lines == ["Aufbewahrung: Bis Sie löschen.", f"Bearbeiten und Löschen: {RECORDS}"]
+    assert doc.select("main p[data-me-line]") == []
+    assert [tr["id"] for tr in doc.select("main table tbody tr")] == [f"c-{cid}" for cid in CRM]
     hrefs = [str(a["href"]) for a in doc.select("main a[href]")]
     assert not [h for h in hrefs if h.startswith("/data/papaia-crm/")]
     main = doc.select_one("main")

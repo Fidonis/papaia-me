@@ -36,8 +36,8 @@ semantic versioning.
   <Modul> öffnen" when the catalog names the module's surface (in a new tab
   when the surface opens in one). The lead of "Meine Daten" and the welcome
   step promise neither correction nor deletion. On "Meine Daten" each module
-  is closed at first and shows its name and action; "<n> Datenarten
-  anzeigen" opens its table (#89).
+  that answers is closed at first; its name opens it and shows its table and
+  action (#89).
 - **Navigation.** The area's own pages and the help page come first, then
   the settings for every module, then one group per module (#83).
 - **Wording.** Plural forms for counts; plain German with one word list

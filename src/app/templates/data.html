@@ -17,51 +17,50 @@
 {% endcall %}
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
-{#- The table of a module is closed at first: the page lists the modules, and a person
-    opens the one she wants. Native `details`, as the closed reminders: it opens by
-    keyboard and announces its state without script; the kit has no disclosure pattern. -#}
-{% macro body(card, title) -%}
-{% if card.rows %}
-<details data-me-module>
-<summary>{{ ngettext("Show %(n)s kind of data", "Show %(n)s kinds of data", card.rows | length) | format(n=card.rows | length) }}</summary>
-{% call pk.stack(gap="sm") %}
-{{ data_table(title, card) }}
-{% endcall %}
-</details>
-{% else %}
-<p>{{ _("No data recorded.") }}</p>
+{#- The action of a module, in the opened part of its card: a link inside `summary`
+    is not allowed. A surface that opens in a new tab gets the kit's symbol and hint, as
+    the kit's tile does; the kit's button macro has no target, so the link is written
+    out with its classes. -#}
+{% macro action(card, module) -%}
+{% if card.erases %}
+{{ pk.button(_("Correct or delete"), href="/data/" ~ module) }}
+{% elif card.open %}
+<a class="pk-btn" data-pk-variant="secondary" href="{{ card.open.href }}"
+{%- if card.open.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} data-me-open>
+{%- if card.open.new_tab %}{{ pk.icon("external-link") }}{% endif %}{{ card.open.label }}
+{%- if card.open.new_tab %}<span class="pk-sr-only"> {{ pk_ui.fixed(pk_lang, "patterns", "new_tab") }}</span>{% endif -%}
+</a>
 {% endif %}
 {%- endmacro %}
 
 {% call pk.section(_("Modules"), "data-modules") %}
-{#- One card per module with its table over the full width (`_data_table.html`). -#}
+{#- One card per module. A module that answers is closed at first: its name is the
+    `summary` of a native `details` (the kit has no disclosure pattern), the whole head
+    row opens it by click or keyboard and the state is announced without script. Opened,
+    it shows the table over the full width (`_data_table.html`) and the module's action.
+    A module that does not answer or offers no overview keeps its message in view. -#}
 {% call pk.stack() %}
 {% for card in cards %}
 {% set s = card.summary %}
 {% set title = t(s.module.title) | shown %}
 {% set id = "data-" ~ s.module.module %}
 {% if s.state == "ok" %}
-{% if card.erases %}
-{% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}{{ body(card, title) }}{% endcall %}
-{% elif card.open %}
-{#- Business records (`erasure: none` throughout) are edited in the module itself: no
-    correction or deletion here, only the way into the module. The kit's card action
-    cannot open a new tab, so this card is the kit's card markup with the link written
-    out, as the kit's tile does for `opens_in: new_tab`. -#}
 <article class="pk-card" aria-labelledby="{{ id }}">
-<div class="pk-card-head">
-<h3 id="{{ id }}">{{ title }}</h3>
-<a class="pk-btn" data-pk-variant="secondary" href="{{ card.open.href }}"
-{%- if card.open.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} data-me-open>
-{%- if card.open.new_tab %}{{ pk.icon("external-link") }}{% endif %}{{ card.open.label }}
-{%- if card.open.new_tab %}<span class="pk-sr-only"> {{ pk_ui.fixed(pk_lang, "patterns", "new_tab") }}</span>{% endif -%}
-</a>
-</div>
-<div class="pk-card-body">{{ body(card, title) }}</div>
-</article>
+<details data-me-module>
+<summary class="pk-card-head"><h3 id="{{ id }}">{{ title }}</h3>{{ pk.icon("chevron-down") }}</summary>
+<div class="pk-card-body">
+{% call pk.stack(gap="sm") %}
+{% if card.rows %}
+{{ data_table(title, card) }}
 {% else %}
-{% call pk.card(title, id) %}{{ body(card, title) }}{% endcall %}
+<p>{{ _("No data recorded.") }}</p>
 {% endif %}
+{% set act %}{{ action(card, s.module.module) }}{% endset %}
+{% if act | trim %}<div class="pk-cluster">{{ act }}</div>{% endif %}
+{% endcall %}
+</div>
+</details>
+</article>
 {% elif s.state == "unreachable" %}
 {% call pk.card(title, id, unavailable=true) %}
 <p>{{ _("The overview is therefore incomplete.") }}</p>

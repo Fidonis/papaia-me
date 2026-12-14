@@ -380,7 +380,7 @@ def test_my_data_is_one_card_per_module_with_a_table(anna: TestClient, world: Wo
     assert rows["Einstellungen"]["Aufbewahrung"] == "Bis Sie sie ändern."
     assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"]["Löschen"]
     assert rows["Einträge"]["Wozu"] == "nicht angegeben"
-    assert flow.select_one(".pk-card-head a.pk-btn")["href"] == "/data/flow"
+    assert flow.select_one(".pk-card-body a.pk-btn")["href"] == "/data/flow"
     assist = cards["Assistant"]
     assert "Sie können diese Daten selbst löschen." in assist.get_text()
     docs = cards["Dokumente"]

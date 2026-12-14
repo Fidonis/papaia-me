@@ -575,7 +575,7 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
     )
     for module, title in (("papaia-probe", "Probe"), ("papaia-crm", "CRM")):
         card = _module_card(overview, module)
-        box = card.select_one(".pk-card-body > details > .pk-stack > div.pk-table-scroll")
+        box = card.select_one("details > .pk-card-body > .pk-stack > div.pk-table-scroll")
         assert box is not None and box["tabindex"] == "0"
         assert box["aria-label"] == f"Daten in {title}"
         table = box.select_one("table.pk-table")
@@ -593,23 +593,31 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
 
 @pytest.mark.concept("ME-11-A1", "MF-30")
 def test_every_module_on_my_data_is_closed_until_opened(overview: BeautifulSoup) -> None:
-    """The page lists the modules by name; each opens to its table (native `details`)."""
-    for module, title, count in (("papaia-probe", "Probe", 4), ("papaia-crm", "CRM", 6)):
+    """The page lists the modules by name; the name opens the module (native `details`)."""
+    for module, title, count, action in (
+        ("papaia-probe", "Probe", 4, ("Korrigieren oder löschen", "/data/papaia-probe")),
+        ("papaia-crm", "CRM", 6, None),
+    ):
         card = _module_card(overview, module)
-        # The head keeps the name and the module's action, outside the closed part.
-        assert card.select_one(".pk-card-head h3").get_text(strip=True) == title
-        assert card.select_one(".pk-card-head details") is None
-        disclosure = card.select(".pk-card-body > details[data-me-module]")
-        assert len(disclosure) == 1 and not disclosure[0].has_attr("open")
-        summary = disclosure[0].find("summary", recursive=False)
-        assert summary is not None and summary.get_text(strip=True) == (
-            f"{count} Datenarten anzeigen"
-        )
-        # Opening shows the same table and lines as before: all of them sit inside.
-        assert disclosure[0].select_one("table.pk-table") is not None
-        assert len(disclosure[0].select("tbody tr")) == count
-        outside = [p for p in card.select("p[data-me-line]") if p.find_parent("details") is None]
-        assert outside == []
+        disclosure = card.find("details", recursive=False)
+        assert disclosure is not None and disclosure.get("data-me-module") == ""
+        assert not disclosure.has_attr("open")
+        # The whole head row is the summary: the module's name (its h3) and a chevron.
+        summary = disclosure.find("summary", recursive=False)
+        assert summary is not None and summary["class"] == ["pk-card-head"]
+        h3 = summary.find("h3", recursive=False)
+        assert h3 is not None and h3.get_text(strip=True) == title
+        assert h3["id"] == card["aria-labelledby"]
+        assert summary.select_one('svg[data-pk-symbol="chevron-down"][aria-hidden="true"]')
+        assert summary.get_text(strip=True) == title
+        # No link in the summary; the action and the table sit in the opened part.
+        assert summary.select("a, button") == []
+        body = disclosure.find("div", class_="pk-card-body", recursive=False)
+        assert body is not None
+        assert len(body.select("table.pk-table tbody tr")) == count
+        links = [(a.get_text(strip=True), a["href"]) for a in body.select("a.pk-btn")]
+        assert links == ([action] if action else [])
+        assert [c for c in card.find_all(recursive=False) if c.name != "details"] == []
     # A module that does not answer has nothing to open; its state stays in view.
     docs = overview.select_one('article.pk-card[aria-labelledby="data-docs"]')
     assert docs is not None and docs.select("details") == []
@@ -671,12 +679,13 @@ def test_business_records_link_into_the_module_when_the_catalog_names_it(
         "In CRM öffnen",
         "https://crm.example.test/",
     )
-    # The kit's secondary button in the card's head, in the same tab.
-    assert link.parent.get("class") == ["pk-card-head"]
+    # The kit's secondary button in the opened part of the card, in the same tab.
+    assert link.find_parent("summary") is None
+    assert link.find_parent("div", class_="pk-card-body") is not None
     assert (link["class"], link["data-pk-variant"]) == (["pk-btn"], "secondary")
     assert link.get("target") is None and link.get("rel") is None
     # A module with a deletion route keeps its way to correction and deletion.
-    probe = _module_card(doc, "papaia-probe").select_one(".pk-card-head a.pk-btn")
+    probe = _module_card(doc, "papaia-probe").select_one(".pk-card-body a.pk-btn")
     assert (probe.get_text(strip=True), probe["href"]) == (
         "Korrigieren oder löschen",
         "/data/papaia-probe",
@@ -712,7 +721,7 @@ def test_values_that_differ_between_categories_are_columns(overview: BeautifulSo
     assert deletion["Nutzung"] == (
         "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
     )
-    action = card.select_one(".pk-card-head a.pk-btn")
+    action = card.select_one(".pk-card-body a.pk-btn")
     assert (action.get_text(strip=True), action["href"]) == (
         "Korrigieren oder löschen",
         "/data/papaia-probe",

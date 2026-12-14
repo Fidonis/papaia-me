@@ -455,8 +455,8 @@ msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
 msgid "“%(object)s” will be ended for good."
 msgstr "„%(object)s“ wird endgültig beendet."
 
-msgid "What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it."
-msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren, berichtigen und löschen Sie sie."
+msgid "What the modules of this installation keep about you, what for and how long. From here you export it and see how to have it corrected or deleted."
+msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren Sie sie und sehen, wie Sie sie berichtigen oder löschen lassen."
 
 msgid "Export all data"
 msgstr "Alle Daten exportieren"
@@ -466,6 +466,21 @@ msgstr "Sie können diese Daten selbst löschen."
 
 msgid "The data protection contact deletes this data on request."
 msgstr "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
+
+msgid "Business records; they are not deleted on request but according to the retention rule."
+msgstr "Dienstliche Datensätze; sie werden nicht auf Antrag gelöscht, sondern nach der Aufbewahrungsregel."
+
+msgid "Retention"
+msgstr "Aufbewahrung"
+
+msgid "Kind of data"
+msgstr "Datenart"
+
+msgid "Data in %(module)s"
+msgstr "Daten in %(module)s"
+
+msgid "Correct data"
+msgstr "Korrigieren"
 
 msgid "What"
 msgstr "Was"

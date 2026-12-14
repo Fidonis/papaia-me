@@ -354,9 +354,7 @@ def test_prefs_down_shows_no_welcome_and_skip_says_not_saved(
 # -- Meine Daten ------------------------------------------------------------------------------
 
 
-def test_my_data_is_one_card_per_module_with_a_description_list(
-    anna: TestClient, world: World
-) -> None:
+def test_my_data_is_one_card_per_module_with_a_table(anna: TestClient, world: World) -> None:
     world.flow.set(
         ANNA, "notifications", {"channels": ["mail"], "quiet_hours": True, "digest": "off"}
     )
@@ -367,14 +365,14 @@ def test_my_data_is_one_card_per_module_with_a_description_list(
         "Gedächtnis exportieren",
     ]
     cards = {c.select_one("h3").get_text(strip=True): c for c in doc.select("article.pk-card")}
-    # One card per row: the description lists get the width for term and value side by side.
+    # One card per row: its table gets the full width of the content.
     assert {c.parent.get("class")[0] for c in cards.values()} == {"pk-stack"}
     flow = cards["Abläufe"]
     rows = categories(flow)
     assert "Einstellungen" in rows and "Einträge" in rows
     assert rows["Einstellungen"]["Anzahl"] == "1"
     assert rows["Einstellungen"]["Wozu"] == "Ihre Einstellungen."
-    assert rows["Einstellungen"]["Wie lange"] == "Bis Sie sie ändern."
+    assert rows["Einstellungen"]["Aufbewahrung"] == "Bis Sie sie ändern."
     assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"]["Löschen"]
     assert rows["Einträge"]["Wozu"] == "nicht angegeben"
     assert flow.select_one(".pk-card-head a.pk-btn")["href"] == "/data/flow"

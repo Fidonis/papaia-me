@@ -461,3 +461,156 @@ def test_a_stopped_module_is_named_and_offers_nothing(anna: TestClient) -> None:
         assert r.status_code == 503  # noqa: PLR2004
         assert "Dokumente ist gerade nicht erreichbar." in r.text
         assert "/erase" not in BeautifulSoup(r.text, "html.parser").select_one("main").decode()  # type: ignore[union-attr]
+
+
+# -- the overview: one table per module, equal values once (ME-11-A1) ----------------------
+
+# A module of business records in the shape of a CRM: six categories, none deleted on
+# request, all kept by the same rule (synthetic).
+CRM: dict[str, tuple[dict[str, str], str]] = {
+    cid: ({"de": de, "en": en}, "none")
+    for cid, de, en in (
+        ("accounts", "Firmen", "Accounts"),
+        ("contacts", "Kontakte", "Contacts"),
+        ("opportunities", "Verkaufschancen", "Opportunities"),
+        ("calls", "Anrufe", "Calls"),
+        ("tasks", "Aufgaben", "Tasks"),
+        ("notes", "Notizen", "Notes"),
+    )
+}
+
+
+def _connect_crm(world: World) -> ErasureModule:
+    """A third module next to the two of `_connect`, declaring `erasure: none` throughout."""
+    crm = ErasureModule(world.idp, "papaia-crm", copy.deepcopy(CRM), prefix="crm")
+    world.net.add("crm-api", crm.app())
+    for n, cid in enumerate(CRM, start=1):
+        crm.counts[(ANNA, cid)] = n
+    raw_declaration = _declaration("papaia-crm", "crm.me", "CRM")
+    raw_declaration["data"] = {
+        "summary": "/api/me/data/summary",
+        "export": "/api/me/data/export",
+        "erasure": "none",
+        "categories": [{"id": cid, "erasure": "none"} for cid in CRM],
+    }
+    path = world.config_dir / "personal-settings" / "registry.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["modules"].append(raw_declaration)
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    services = world.config_dir / "platform" / "services.json"
+    doc = json.loads(services.read_text(encoding="utf-8"))
+    doc["services"].append(me_entry("crm.me", "http://crm-api:8443/api/me", "papaia-crm"))
+    services.write_text(json.dumps(doc), "utf-8")
+    return crm
+
+
+@pytest.fixture
+def overview(world: World, probes: dict[str, ErasureModule]) -> BeautifulSoup:
+    """'Meine Daten' with the two probe modules and the CRM."""
+    _connect_crm(world)
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as c:
+        sign_in(c, world.idp, "anna")
+        r = c.get("/data")
+    assert r.status_code == 200
+    return BeautifulSoup(r.text, "html.parser")
+
+
+def _module_card(doc: BeautifulSoup, module: str) -> Any:
+    card = doc.select_one(f'article.pk-card[aria-labelledby="data-{module}"]')
+    assert card is not None, module
+    return card
+
+
+def _table(card: Any) -> tuple[list[str], list[list[str]], list[str]]:
+    """Column headers, rows (row header first) and the lines below the table of a card."""
+    table = card.select_one("table.pk-table")
+    assert table is not None
+    head = [th.get_text(strip=True) for th in table.select("thead th")]
+    body = [
+        [" ".join(c.get_text(" ", strip=True).split()) for c in tr.select("th, td")]
+        for tr in table.select("tbody tr")
+    ]
+    lines = [p.get_text(" ", strip=True) for p in card.select("p[data-me-line]")]
+    return head, body, lines
+
+
+@pytest.mark.concept("ME-11-A1", "MF-30")
+def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulSoup) -> None:
+    lead = overview.select_one("main .pk-lead")
+    assert lead is not None
+    assert lead.get_text(strip=True).endswith(
+        "Von hier aus exportieren Sie sie und sehen, wie Sie sie berichtigen oder löschen lassen."
+    )
+    for module, title in (("papaia-probe", "Probe"), ("papaia-crm", "CRM")):
+        card = _module_card(overview, module)
+        box = card.select_one(".pk-card-body > .pk-stack > div.pk-table-scroll")
+        assert box is not None and box["tabindex"] == "0"
+        assert box["aria-label"] == f"Daten in {title}"
+        table = box.select_one("table.pk-table")
+        assert table.select_one("caption").get_text(strip=True) == f"Daten in {title}"
+        heads = table.select("thead th")
+        assert [th["scope"] for th in heads] == ["col"] * len(heads)
+        assert heads[0].get_text(strip=True) == "Datenart"
+        assert "pk-num" in heads[1]["class"]
+        for tr in table.select("tbody tr"):
+            assert tr.select_one("th")["scope"] == "row"
+            assert "pk-num" in tr.select("td")[0]["class"]
+        # The description list per category is gone.
+        assert card.select("dl") == []
+
+
+@pytest.mark.concept("ME-11-A1")
+def test_values_equal_for_every_category_are_one_line_below_the_table(
+    overview: BeautifulSoup,
+) -> None:
+    head, body, lines = _table(_module_card(overview, "papaia-crm"))
+    assert head == ["Datenart", "Anzahl", "Wozu"]
+    assert [r[0] for r in body] == [
+        "Firmen",
+        "Kontakte",
+        "Verkaufschancen",
+        "Anrufe",
+        "Aufgaben",
+        "Notizen",
+    ]
+    assert body[2] == ["Verkaufschancen", "3", "Für die Arbeit."]
+    assert lines == [
+        "Aufbewahrung: Bis Sie löschen.",
+        "Löschen: Dienstliche Datensätze; sie werden nicht auf Antrag gelöscht, "
+        "sondern nach der Aufbewahrungsregel.",
+    ]
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_a_module_without_deletion_offers_correction_only(overview: BeautifulSoup) -> None:
+    card = _module_card(overview, "papaia-crm")
+    text = card.get_text(" ", strip=True)
+    assert "auf Antrag gelöscht" in text
+    for offer in ("Ansprechstelle für Datenschutz auf Antrag", "selbst löschen", "beantragen"):
+        assert offer not in text
+    buttons = card.select(".pk-card-head a.pk-btn")
+    assert [(a.get_text(strip=True), a["href"]) for a in buttons] == [
+        ("Korrigieren", "/data/papaia-crm")
+    ]
+    assert [a["href"] for a in card.select("a[href]")] == ["/data/papaia-crm"]
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_values_that_differ_between_categories_are_columns(overview: BeautifulSoup) -> None:
+    card = _module_card(overview, "papaia-probe")
+    head, body, lines = _table(card)
+    # Same retention for all four categories, a different deletion route per category.
+    assert head == ["Datenart", "Anzahl", "Wozu", "Löschen"]
+    assert lines == ["Aufbewahrung: Bis Sie löschen."]
+    deletion = {r[0]: r[3] for r in body}
+    assert deletion["Notizen"] == "Sie können diese Daten selbst löschen."
+    assert deletion["Nachrichten"] == (
+        "Diese Daten löscht die Ansprechstelle für Datenschutz auf Antrag."
+    )
+    assert deletion["Nutzung"].startswith("Dienstliche Datensätze;")
+    action = card.select_one(".pk-card-head a.pk-btn")
+    assert (action.get_text(strip=True), action["href"]) == (
+        "Korrigieren oder löschen",
+        "/data/papaia-probe",
+    )

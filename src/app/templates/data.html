@@ -3,7 +3,7 @@
 {% block content %}
 {% import "pk/components.html" as pk with context %}
 {% from "_guide.html" import explain with context %}
-{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export, correct and delete it.")) }}
+{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export it and see how to have it corrected or deleted.")) }}
 {{ explain(_("This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area.")) }}
 
 {% if notice %}
@@ -17,22 +17,49 @@
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
 {% call pk.section(_("Modules"), "data-modules") %}
-{#- One card per row: each category is a description list with whole sentences as
-    values, which needs the width for term and value side by side. -#}
+{#- One card per module with one table over the full width: kind of data, count and
+    purpose per category. Retention and deletion are one line each below the table when
+    they are the same for every category, else columns of their own. On a narrow screen
+    the table scrolls inside its own box (the kit's table pattern), never the page. -#}
 {% call pk.stack() %}
 {% for card in cards %}
 {% set s = card.summary %}
 {% set title = t(s.module.title) | shown %}
 {% set id = "data-" ~ s.module.module %}
 {% if s.state == "ok" %}
-{% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}
+{% set label = _("Correct or delete") if card.erases else _("Correct data") %}
+{% call pk.card(title, id, action={"label": label, "href": "/data/" ~ s.module.module}) %}
 {% if card.rows %}
-{% call pk.stack(gap="lg") %}
-{% for category in card.rows %}
 {% call pk.stack(gap="sm") %}
-<h4>{{ category.title }}</h4>
-{{ pk.dl(category["items"]) }}
-{% endcall %}
+<div class="pk-table-scroll" tabindex="0" aria-label="{{ _("Data in %(module)s") | format(module=title) }}">
+<table class="pk-table" data-me-categories>
+  <caption class="pk-sr-only">{{ _("Data in %(module)s") | format(module=title) }}</caption>
+  <thead>
+    <tr>
+      <th scope="col">{{ _("Kind of data") }}</th>
+      <th scope="col" class="pk-num">{{ _("Count") }}</th>
+      <th scope="col">{{ _("What for") }}</th>
+      {% for column in card.columns %}
+      <th scope="col">{{ column.label }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in card.rows %}
+    <tr>
+      <th scope="row">{{ row.title }}</th>
+      <td class="pk-num">{{ row.count }}</td>
+      <td>{{ row.purpose }}</td>
+      {% for column in card.columns %}
+      <td>{{ row[column.key] }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% for line in card.lines %}
+<p data-me-line>{{ line.label }}: {{ line.text }}</p>
 {% endfor %}
 {% endcall %}
 {% else %}

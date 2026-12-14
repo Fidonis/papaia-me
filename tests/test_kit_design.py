@@ -442,9 +442,8 @@ def test_design_serve_shows_a_drawn_logo_and_demo_data(tmp_path: Path) -> None:
             )
             doc = BeautifulSoup(c.get("/data").text, "html.parser")
             counts = [
-                dt.find_next_sibling("dd").get_text(strip=True)  # type: ignore[union-attr]
-                for dt in doc.select("dl.pk-dl dt")
-                if dt.get_text(strip=True) == "Anzahl"
+                td.get_text(strip=True)
+                for td in doc.select("table[data-me-categories] tbody td.pk-num")
             ]
             assert counts and any(n != "0" for n in counts)
             # "In meinem Namen" shows the services of a connected system (ME-14-A4).

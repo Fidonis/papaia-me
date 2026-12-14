@@ -140,29 +140,43 @@ def notice(request: Request, session: Session, origin: str) -> str:
     return gettext_for(lang_of(request, session))(msgid) if isinstance(msgid, str) else ""
 
 
-def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> list[dict[str, Any]]:
-    """The categories of a module: per category its title and the pairs count, purpose,
-    retention and deletion, for one description list each."""
+def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+    """The table of a module: per category its title, count and purpose.
+
+    Retention and deletion are the same for every category of most modules; then each is
+    one line below the table, else a column of its own (`columns`). `erases` is false when
+    no category of the module is deleted, neither by the person nor on request.
+    """
     if summary.state != "ok":
-        return []
+        return {"rows": [], "columns": [], "lines": [], "erases": True}
     erasure = {
         "self": _("You can delete this data yourself."),
         "request": _("The data protection contact deletes this data on request."),
     }
-    rows = []
-    for c in summary.categories:
-        mode = erasure_of(summary.module, c)
-        items = [
-            (_("Count"), str(c.count)),
-            (_("What for"), shown(pick(c.purpose, lang)) if c.purpose else _("not stated")),
-            (_("How long"), shown(pick(c.retention, lang)) if c.retention else _("not stated")),
-            (
-                _("Deletion"),
-                erasure.get(mode, _("Kept as stated under “How long”; not deleted on request.")),
-            ),
-        ]
-        rows.append({"title": shown(pick(c.title, lang)), "items": items})
-    return rows
+    kept = _(
+        "Business records; they are not deleted on request but according to the retention rule."
+    )
+    modes = [erasure_of(summary.module, c) for c in summary.categories]
+    rows = [
+        {
+            "title": shown(pick(c.title, lang)),
+            "count": str(c.count),
+            "purpose": shown(pick(c.purpose, lang)) if c.purpose else _("not stated"),
+            "retention": shown(pick(c.retention, lang)) if c.retention else _("not stated"),
+            "deletion": erasure.get(mode, kept),
+        }
+        for c, mode in zip(summary.categories, modes, strict=True)
+    ]
+    columns: list[dict[str, str]] = []
+    lines: list[dict[str, str]] = []
+    for key, label in (("retention", _("Retention")), ("deletion", _("Deletion"))):
+        values = {r[key] for r in rows}
+        if len(values) > 1:
+            columns.append({"key": key, "label": label})
+        elif values:
+            lines.append({"label": label, "text": values.pop()})
+    erases = any(m != "none" for m in modes) if modes else summary.module.data.erasure != "none"
+    return {"rows": rows, "columns": columns, "lines": lines, "erases": erases}
 
 
 @router.get("/data")
@@ -184,7 +198,7 @@ async def data(request: Request) -> Response:
         request,
         "data.html",
         session,
-        cards=[{"summary": s, "rows": _categories(s, lang, _)} for s in visible],
+        cards=[{"summary": s, **_categories(s, lang, _)} for s in visible],
         not_connected=registry.not_connected,
         # Without a contact point the kit's general wording ("Ihre Ansprechstelle").
         contact=contact or contact_name(request, lang),

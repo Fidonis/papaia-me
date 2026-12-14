@@ -47,15 +47,19 @@ def _near(page: BeautifulSoup, heading: str, name: str, *, parent: bool = False)
 
 
 def categories(card: Tag) -> dict[str, dict[str, str]]:
-    """Per category of a module card: its heading and its description list (term → value)."""
+    """Per category of a module card: its table row (column header → value).
+
+    A value the module states once below the table for every category ("Aufbewahrung: …",
+    "Löschen: …") is folded back into each row under the same name as its column.
+    """
+    table = card.select_one("table.pk-table")
+    assert isinstance(table, Tag), card.get_text()
+    headers = [th.get_text(strip=True) for th in table.select("thead th")]
+    lines = dict(p.get_text(" ", strip=True).split(": ", 1) for p in card.select("p[data-me-line]"))
     found: dict[str, dict[str, str]] = {}
-    for h4 in card.select(".pk-card-body h4"):
-        dl = h4.find_next_sibling("dl", class_="pk-dl")
-        assert isinstance(dl, Tag), h4.get_text()
-        found[h4.get_text(strip=True)] = {
-            dt.get_text(strip=True): dt.find_next_sibling("dd").get_text(" ", strip=True)
-            for dt in dl.select("dt")
-        }
+    for tr in table.select("tbody tr"):
+        cells = [" ".join(c.get_text(" ", strip=True).split()) for c in tr.select("th, td")]
+        found[cells[0]] = {**dict(zip(headers[1:], cells[1:], strict=True)), **lines}
     return found
 
 
@@ -79,13 +83,15 @@ def test_summary_shows_categories_with_counts_purpose_and_retention(
     page = BeautifulSoup(anna.get("/data").text, "html.parser")
     flow = _card(page, "Abläufe")
     rows = categories(flow)
-    assert list(rows["Einstellungen"]) == ["Anzahl", "Wozu", "Wie lange", "Löschen"]
-    values = list(rows["Einstellungen"].values())
-    assert values[:3] == ["1", "Ihre Einstellungen.", "Bis Sie sie ändern."]
-    assert "Ansprechstelle für Datenschutz auf Antrag" in values[3]
+    assert list(rows["Einstellungen"])[:2] == ["Anzahl", "Wozu"]
+    assert set(rows["Einstellungen"]) == {"Anzahl", "Wozu", "Aufbewahrung", "Löschen"}
+    assert rows["Einstellungen"]["Anzahl"] == "1"
+    assert rows["Einstellungen"]["Wozu"] == "Ihre Einstellungen."
+    assert rows["Einstellungen"]["Aufbewahrung"] == "Bis Sie sie ändern."
+    assert "Ansprechstelle für Datenschutz auf Antrag" in rows["Einstellungen"]["Löschen"]
     # A category without purpose or retention (contract 1) says so, never a blank value.
     assert rows["Einträge"]["Wozu"] == "nicht angegeben"
-    assert rows["Einträge"]["Wie lange"] == "nicht angegeben"
+    assert rows["Einträge"]["Aufbewahrung"] == "nicht angegeben"
     assist = _card(page, "Assistant")
     assert "Sie können diese Daten selbst löschen." in assist.get_text()
 

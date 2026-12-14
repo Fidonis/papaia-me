@@ -141,7 +141,7 @@ def test_meine_daten_shows_the_recorded_purpose_and_retention(world: World) -> N
         assert list(rows) == [c["title"]["de"] for c in recorded]
         for c in recorded:
             row = rows[c["title"]["de"]]
-            assert (row["Anzahl"], row["Wozu"], row["Wie lange"]) == (
+            assert (row["Anzahl"], row["Wozu"], row["Aufbewahrung"]) == (
                 str(c["count"]),
                 c["purpose"]["de"],
                 c["retention"]["de"],

@@ -19,13 +19,14 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
-from papaia_kit.catalog import Catalog, Surface, visible_modules
+from papaia_kit.catalog import Catalog, Surface
 from papaia_kit.correlation import new_correlation_id
 from papaia_kit.ui.glossary import load_glossary
 from papaia_kit.ui.macros import symbol_names
 from papaia_kit.ui.messages import text
 from starlette.datastructures import FormData
 
+from app import shell
 from app.auth.csrf import csrf_ok
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
@@ -265,10 +266,14 @@ def welcome_step(
     }
 
 
-# Surfaces of the catalog that are modules for the person (glossary "Modul",
-# plus Chat); the manager is a tool of the administration, not a tile, and
-# Mein Bereich is the page itself, so it has no tile here.
-TILE_SURFACES = ("chat", "studio", "data", "flow", "assistant")
+# Surfaces of the catalog that are no tile: Mein Bereich is the page itself, and the
+# manager is a tool of the administration, not a place of the person's work. Every
+# other `ui` surface of the catalog, an add-on's included, is a tile. The catalog of
+# kit 0.3.1 has no field that marks a surface as a tile (`placement`,
+# papaia-kit#78); once it has, that field replaces this set.
+NO_TILE = frozenset({shell.SURFACE_ID, "manager"})
+# Tiles the person can open first, then the stopped ones, then those without access.
+TILE_ORDER = ("open", "stopped", "no_access")
 
 
 def tile_purpose(catalog: Catalog, s: Surface, lang: str) -> str | None:
@@ -282,33 +287,49 @@ def tile_purpose(catalog: Catalog, s: Surface, lang: str) -> str | None:
     return str(description) if description else None
 
 
+def tile_state(s: Surface, roles: frozenset[str]) -> str:
+    """`open`, `stopped` or `no_access` of the kit's tile for the person's roles.
+
+    A person without the role sees the tile without access, whether or not the
+    module runs; a person with it sees a stopped module as stopped. A surface
+    without a state counts as stopped, as the kit's `link_state` does."""
+    if s.visible_for_roles and roles.isdisjoint(s.visible_for_roles):
+        return "no_access"
+    return "open" if s.running else "stopped"
+
+
 def module_tiles(
     catalog: Catalog | None, roles: tuple[str, ...], lang: str, _: Callable[[str], str]
 ) -> list[dict[str, Any]]:
-    """One kit tile per module the person sees, then the others greyed (PLT-66, PLT-58).
+    """One kit tile per `ui` surface of the catalog (PLT-66, PLT-58): first those the
+    person can open, then stopped ones, then those without access, each by `order`
+    and title.
 
-    Titles, symbols and sentences come from the catalog only. Showing or greying
-    a tile grants nothing: each module checks rights on every request.
+    Titles, symbols and sentences come from the catalog only; no module is named
+    here. Showing or greying a tile grants nothing: each module checks rights on
+    every request.
     """
     if catalog is None:
         return []
-    visible = visible_modules(catalog, roles)
-    seen = {s.id for s in visible}
+    held = frozenset(roles)
     branding = catalog.branding or {}
     contact = (branding.get("contact") or {}).get("name") or None
     symbols = symbol_names()
-    tiles: list[dict[str, Any]] = []
-    for s in visible:
-        if s.id not in TILE_SURFACES:
+    placed: list[tuple[int, int, str, dict[str, Any]]] = []
+    for s in catalog.surfaces:
+        if s.id in NO_TILE:
             continue
-        name = shown(s.title[lang])
-        purpose = tile_purpose(catalog, s, lang)
-        example = (s.data.get("example") or {}).get(lang)
-        tiles.append(
-            {
-                "state": "open",
-                "name": name,
-                "symbol": s.icon if s.icon in symbols else "go",
+        state = tile_state(s, held)
+        name = shown(s.title.get(lang) or s.id)
+        tile: dict[str, Any] = {
+            "state": state,
+            "name": name,
+            "symbol": s.icon if s.icon in symbols else ("go" if state == "open" else "lock"),
+        }
+        if state == "open":
+            purpose = tile_purpose(catalog, s, lang)
+            example = (s.data.get("example") or {}).get(lang)
+            tile |= {
                 "href": s.public_url,
                 "new_tab": s.opens_in == "new_tab",
                 "purpose": shown(purpose)
@@ -316,19 +337,11 @@ def module_tiles(
                 else _("No description is provided for this module."),
                 "example": shown(example) if example else None,
             }
-        )
-    for s in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
-        if s.id in seen or s.id not in TILE_SURFACES or not s.running:
-            continue
-        tiles.append(
-            {
-                "state": "no_access",
-                "name": shown(s.title[lang]),
-                "symbol": s.icon if s.icon in symbols else "lock",
-                "contact": shown(contact) if contact else None,
-            }
-        )
-    return tiles
+        elif state == "no_access":
+            tile["contact"] = shown(contact) if contact else None
+        placed.append((TILE_ORDER.index(state), s.order, name.casefold(), tile))
+    placed.sort(key=lambda t: t[:3])
+    return [t[3] for t in placed]
 
 
 # -- help --------------------------------------------------------------------------------

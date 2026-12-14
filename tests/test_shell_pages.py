@@ -118,6 +118,11 @@ def surface(sid: str, title: str, order: int, roles: list[str], **extra: Any) ->
     return entry
 
 
+def rehashed(entry: dict[str, Any]) -> dict[str, Any]:
+    entry = {k: v for k, v in entry.items() if k != "content_hash"}
+    return {**entry, "content_hash": content_hash(entry)}
+
+
 def task_source(sid: str, audience: str, host: str) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "id": sid,
@@ -162,8 +167,19 @@ SURFACES = {
 }
 
 
-def write_catalog(config_dir: Path, *, without: tuple[str, ...] = ()) -> Path:
-    services = [s for sid, s in SURFACES.items() if sid not in without]
+def write_catalog(
+    config_dir: Path,
+    *,
+    without: tuple[str, ...] = (),
+    extra: tuple[dict[str, Any], ...] = (),
+    stopped: tuple[str, ...] = (),
+) -> Path:
+    services = [
+        rehashed({**s, "state": "stopped"}) if sid in stopped else s
+        for sid, s in SURFACES.items()
+        if sid not in without
+    ]
+    services += list(extra)
     if "flow" not in without:
         services.append(task_source("flow.tasks", "flow", "flow-tasks"))
     services.append(task_source("data.tasks", "papaia-data", "data-tasks"))
@@ -374,6 +390,84 @@ def test_overview_shows_a_tile_per_visible_module_and_greys_the_others(
     assert headings == ["Module", "Meine Aufgaben", "Einstellungen"]
     cards = [next(h.stripped_strings) for h in doc.select("main article.pk-card h3")]
     assert "Was die Plattform über mich weiß" in cards
+
+
+# An add-on's surface (the document archive): not one of the core modules.
+ARCHIVE = surface(
+    "archive",
+    "Archiv",
+    35,
+    ["paperless-member"],
+    summary={"de": "Dokumente ablegen und finden.", "en": "File and find documents."},
+)
+
+
+def overview_tiles(client: TestClient) -> dict[str, Any]:
+    doc = page(client, "/")
+    modules = doc.select_one('section[aria-labelledby="modules"]')
+    return {
+        next(t.select_one("h3").stripped_strings): t for t in modules.select("li[data-me-tile]")
+    }
+
+
+@pytest.mark.concept("PLT-66")
+def test_an_add_on_surface_is_a_tile_for_a_person_with_its_role(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    write_catalog(world.config_dir, extra=(ARCHIVE,))
+    PEOPLE["anna"].roles = (*ANNA_ROLES, "paperless-member")
+    sign_in(client, world.idp, "anna")
+    tiles = overview_tiles(client)
+    # Open tiles by `order`: the archive (35) stands between Chat (10) and Flow (40).
+    assert list(tiles) == ["Chat", "Archiv", "Flow", "Assistant", "Studio", "Data"]
+    archive = tiles["Archiv"]
+    assert archive["data-me-tile"] == "open"
+    assert archive.select_one("a")["href"] == "https://archive.example.test/"
+    assert "Dokumente ablegen und finden." in archive.get_text()
+
+
+@pytest.mark.concept("PLT-66")
+def test_an_add_on_surface_without_the_role_is_greyed(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    write_catalog(world.config_dir, extra=(ARCHIVE,))
+    sign_in(client, world.idp, "anna")
+    tiles = overview_tiles(client)
+    assert list(tiles) == ["Chat", "Flow", "Assistant", "Studio", "Data", "Archiv"]
+    archive = tiles["Archiv"]
+    assert archive["data-me-tile"] == "no_access"
+    assert archive.select_one("a") is None
+    assert f"Zugang erhalten Sie über {CONTACT}." in archive.get_text()
+
+
+def test_without_the_add_on_there_is_no_tile_and_no_error(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert "Archiv" not in overview_tiles(client)
+
+
+@pytest.mark.concept("PLT-66")
+def test_a_stopped_module_has_the_kits_stopped_tile(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    write_catalog(world.config_dir, stopped=("flow", "studio"))
+    sign_in(client, world.idp, "anna")
+    tiles = overview_tiles(client)
+    # Anna holds the role of Flow: stopped. She lacks the role of Studio: no access.
+    assert list(tiles) == ["Chat", "Assistant", "Flow", "Studio", "Data"]
+    flow = tiles["Flow"]
+    assert flow["data-me-tile"] == "stopped"
+    assert flow.select_one("a") is None
+    assert "Flow ist gerade nicht erreichbar." in flow.get_text(" ", strip=True)
+    assert tiles["Studio"]["data-me-tile"] == "no_access"
+
+
+def test_the_tile_builder_names_no_module() -> None:
+    source = (ROOT / "src/app/routers/pages.py").read_text(encoding="utf-8")
+    builder = source[source.index("def module_tiles(") : source.index("# -- help")]
+    for sid in ("chat", "studio", "data", "flow", "assistant"):
+        assert f'"{sid}"' not in builder
 
 
 def test_a_module_left_out_of_the_catalog_disappears_without_restart(

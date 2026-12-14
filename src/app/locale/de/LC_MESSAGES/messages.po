@@ -479,6 +479,11 @@ msgstr "Datenart"
 msgid "Data in %(module)s"
 msgstr "Daten in %(module)s"
 
+msgid "Show %(n)s kind of data"
+msgid_plural "Show %(n)s kinds of data"
+msgstr[0] "%(n)s Datenart anzeigen"
+msgstr[1] "%(n)s Datenarten anzeigen"
+
 msgid "%(action)s for:"
 msgstr "%(action)s für:"
 

@@ -17,11 +17,17 @@
 {% endcall %}
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
+{#- The table of a module is closed at first: the page lists the modules, and a person
+    opens the one she wants. Native `details`, as the closed reminders: it opens by
+    keyboard and announces its state without script; the kit has no disclosure pattern. -#}
 {% macro body(card, title) -%}
 {% if card.rows %}
+<details data-me-module>
+<summary>{{ ngettext("Show %(n)s kind of data", "Show %(n)s kinds of data", card.rows | length) | format(n=card.rows | length) }}</summary>
 {% call pk.stack(gap="sm") %}
 {{ data_table(title, card) }}
 {% endcall %}
+</details>
 {% else %}
 <p>{{ _("No data recorded.") }}</p>
 {% endif %}

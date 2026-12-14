@@ -575,7 +575,7 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
     )
     for module, title in (("papaia-probe", "Probe"), ("papaia-crm", "CRM")):
         card = _module_card(overview, module)
-        box = card.select_one(".pk-card-body > .pk-stack > div.pk-table-scroll")
+        box = card.select_one(".pk-card-body > details > .pk-stack > div.pk-table-scroll")
         assert box is not None and box["tabindex"] == "0"
         assert box["aria-label"] == f"Daten in {title}"
         table = box.select_one("table.pk-table")
@@ -589,6 +589,31 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
             assert "pk-num" in tr.select("td")[0]["class"]
         # The description list per category is gone.
         assert card.select("dl") == []
+
+
+@pytest.mark.concept("ME-11-A1", "MF-30")
+def test_every_module_on_my_data_is_closed_until_opened(overview: BeautifulSoup) -> None:
+    """The page lists the modules by name; each opens to its table (native `details`)."""
+    for module, title, count in (("papaia-probe", "Probe", 4), ("papaia-crm", "CRM", 6)):
+        card = _module_card(overview, module)
+        # The head keeps the name and the module's action, outside the closed part.
+        assert card.select_one(".pk-card-head h3").get_text(strip=True) == title
+        assert card.select_one(".pk-card-head details") is None
+        disclosure = card.select(".pk-card-body > details[data-me-module]")
+        assert len(disclosure) == 1 and not disclosure[0].has_attr("open")
+        summary = disclosure[0].find("summary", recursive=False)
+        assert summary is not None and summary.get_text(strip=True) == (
+            f"{count} Datenarten anzeigen"
+        )
+        # Opening shows the same table and lines as before: all of them sit inside.
+        assert disclosure[0].select_one("table.pk-table") is not None
+        assert len(disclosure[0].select("tbody tr")) == count
+        outside = [p for p in card.select("p[data-me-line]") if p.find_parent("details") is None]
+        assert outside == []
+    # A module that does not answer has nothing to open; its state stays in view.
+    docs = overview.select_one('article.pk-card[aria-labelledby="data-docs"]')
+    assert docs is not None and docs.select("details") == []
+    assert docs.select_one(".pk-card-status") is not None
 
 
 def _crm_client(world: World, *, opens_in: str | None = None) -> tuple[TestClient, ErasureModule]:

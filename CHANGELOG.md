@@ -6,6 +6,27 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **Tiles from the catalog.** Every `ui` surface of the catalog is a tile on
+  the overview, an add-on's included; only Mein Bereich and the manager are
+  left out. Stopped modules show the kit state `stopped` (#75).
+- **Guidance.** Every main page opens with the kit's lead and a short
+  explanation with a link to the words on the help page; the welcome adds
+  steps for connections, data and access; a connection without access offers
+  a prepared request to the contact point, an unreachable one "try again
+  later" (#84).
+- **Operations in "Aktivität".** The person's own operations from
+  `GET /v1/me/operations` of papaia-audit join the module entries, titled
+  from the catalog, without double entries (papaia-kit#103).
+
+### Changed
+
+- **Navigation.** The area's own pages and the help page come first, then
+  the settings for every module, then one group per module (#83).
+- **Wording.** Plural forms for counts; plain German with one word list
+  ("gerade nicht erreichbar", "Ansprechstelle") (#83, #84).
+
 ## [0.2.1] - 2026-12-12
 
 A maintenance release for suite 1.12.0: the area binds kit 0.3.1 like

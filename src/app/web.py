@@ -33,7 +33,7 @@ from app.config import Settings
 from app.core import states
 from app.core.registry import Registry
 from app.core.text import pick
-from app.i18n import choose, gettext_for
+from app.i18n import choose, gettext_for, ngettext_for
 
 KIT_VERSION = papaia_kit.__version__
 log = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
 KIT_SPRITE = f"/_kit/{KIT_VERSION}/icons/sprite.svg"
 SIDEBAR_COOKIE = "pk_sidebar"
 MAX_NAV_ROWS = 30
+MAX_NAV_GROUPS = 12
 # The way back to the calling module (MF-05): `?from=<module>:<target>:<key>`.
 FROM = "from"
 
@@ -190,37 +191,66 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         if m.module in hidden:
             continue
         for g in m.groups:
-            title = f"{pick(m.title, lang)}: {pick(g.title, lang)}"
             href = OWN_PAGES.get(g.role or "", "") if g.collection else ""
             href = href or f"/m/{m.module}/{g.id}"
-            out.append(NavGroup(m.module, g.id, title, href))
+            out.append(NavGroup(m.module, g.id, pick(g.title, lang), href))
     return out
 
 
 def frame_nav(request: Request, registry: Registry, session: Session, lang: str) -> dict[str, Any]:
-    """The navigation of the area after the fixed first row "Übersicht" (MF-04)."""
+    """The navigation of the area after the fixed first row "Übersicht" (MF-04).
+
+    The area's own pages come first, with the help page last; then the settings that
+    hold for every module (MF-13) and the pages of the core service `prefs` (MF-12);
+    then one group per module with its settings, named by the module. The kit's frame
+    takes at most MAX_NAV_GROUPS groups: modules beyond the last one share it, each
+    row with the module's name in front."""
     _ = gettext_for(lang)
-    # Language and appearance first: they hold for every module (MF-13); then the
-    # pages of the core service `prefs` (MF-12); then the modules' groups.
-    rows = [
-        {"label": _("Language and appearance"), "href": "/groups/platform"},
-        {"label": _("Notifications"), "href": "/notifications"},
+    groups: list[dict[str, Any]] = [
+        {
+            "label": _("My area"),
+            "items": [
+                {"label": _("My data"), "href": "/data"},
+                {"label": _("In my name"), "href": "/delegations"},
+                {"label": _("My connections"), "href": "/integrations"},
+                {"label": _("Activity"), "href": "/activity"},
+                {"label": _("Search"), "href": "/search"},
+                # The account console of the sign-in service is linked from "Konto".
+                {"label": _("Account"), "href": "/account"},
+                {"label": _("Help"), "href": "/help"},
+            ],
+        },
+        {
+            "label": _("Settings for all modules"),
+            "items": [
+                {"label": _("Language and appearance"), "href": "/groups/platform"},
+                {"label": _("Notifications"), "href": "/notifications"},
+            ],
+        },
     ]
-    rows += [
-        {"label": shell.label(item.title, item.group), "href": item.href}
-        for item in nav(registry, session, lang)
-    ][: MAX_NAV_ROWS - 1]
-    groups: list[dict[str, Any]] = [{"label": _("Settings"), "items": rows}]
-    more = [
-        {"label": _("My data"), "href": "/data"},
-        {"label": _("In my name"), "href": "/delegations"},
-        {"label": _("My connections"), "href": "/integrations"},
-        {"label": _("Activity"), "href": "/activity"},
-        {"label": _("Search"), "href": "/search"},
-    ]
-    # The account console of the sign-in service is linked from the page "Konto".
-    more.append({"label": _("Account"), "href": "/account"})
-    groups.append({"label": _("More"), "items": more})
+    rows = nav(registry, session, lang)
+    titles = {m.module: shell.label(pick(m.title, lang), m.module) for m in registry.modules}
+    modules = list(dict.fromkeys(item.module for item in rows))
+    room = MAX_NAV_GROUPS - len(groups)
+    cut = len(modules) if len(modules) <= room else room - 1
+    own, shared = modules[:cut], modules[cut:]
+    for module in own:
+        items = [
+            {"label": shell.label(item.title, item.group), "href": item.href}
+            for item in rows
+            if item.module == module
+        ]
+        groups.append({"label": titles[module], "items": items[:MAX_NAV_ROWS]})
+    if shared:
+        items = [
+            {
+                "label": shell.label(f"{titles[item.module]}: {item.title}", item.group),
+                "href": item.href,
+            }
+            for item in rows
+            if item.module in shared
+        ]
+        groups.append({"label": _("More module settings"), "items": items[:MAX_NAV_ROWS]})
     return {"current": request.url.path, "groups": groups}
 
 
@@ -266,6 +296,7 @@ def render(
         "pk_lang": lang,
         "pk_csrf": session.csrf if session else "",
         "_": _,
+        "ngettext": ngettext_for(lang),
         "t": lambda text: pick(text, lang),
         "data_class_title": data_class_title,
         "session": session,

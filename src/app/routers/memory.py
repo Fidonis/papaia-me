@@ -42,6 +42,7 @@ from app.core.modules import (
 )
 from app.core.registry import Group, Module, Registry
 from app.core.text import pick
+from app.i18n import ngettext_for
 from app.routers.pages import WRITE_STATUS, offer_undo
 from app.web import error_page, lang_of, not_found_page, render, require_session, translator
 
@@ -165,7 +166,11 @@ def _outcome(request: Request, session: Session, lang: str) -> dict[str, Any] | 
         return {"text": text, "undo": None, "receipt": None}
     if kind == "deleted_all":
         receipt = states.receipt(lang, str(flash.get("receipt", "")), flash.get("at"))
-        text = _("%(count)s entries deleted.") % {"count": flash.get("deleted", 0)}
+        deleted = flash.get("deleted", 0)
+        n = deleted if isinstance(deleted, int) else 0
+        text = ngettext_for(lang)("%(count)s entry deleted.", "%(count)s entries deleted.", n) % {
+            "count": deleted
+        }
         return {"text": text, "undo": None, "receipt": receipt}
     return None
 
@@ -285,7 +290,10 @@ def _delete_all_page(  # noqa: PLR0913
         "memory_delete_all.html",
         session,
         status_code,
-        title=_("Delete all %(count)s entries?") % {"count": count},
+        title=ngettext_for(lang)(
+            "Delete %(count)s entry?", "Delete all %(count)s entries?", int(count)
+        )
+        % {"count": count},
         count=count,
         etag=head.etag or "",
         idempotency_key=str(uuid.uuid4()),

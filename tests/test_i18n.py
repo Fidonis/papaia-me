@@ -16,6 +16,9 @@ SRC = Path(__file__).parents[1] / "src" / "app"
 # `_("…")`, also with adjacent literals that Python joins ("a " "b").
 _CALL = re.compile(r'\b_\(\s*((?:"(?:\\.|[^"\\])*"\s*)+)\)')
 _LITERAL = re.compile(r'"((?:\\.|[^"\\])*)"')
+# `ngettext("…", "…", n)` in Python and in the templates, and `ngettext_for(lang)("…", "…", n)`.
+_STRINGS = r'((?:"(?:\\.|[^"\\])*"\s*)+)'
+_PLURAL = re.compile(r"\bngettext(?:_for\([^)]*\))?\(\s*" + _STRINGS + r",\s*" + _STRINGS + ",")
 
 
 def source_messages() -> set[str]:
@@ -24,6 +27,10 @@ def source_messages() -> set[str]:
         for match in _CALL.finditer(path.read_text(encoding="utf-8")):
             text = "".join(_LITERAL.findall(match.group(1)))
             found.add(text.replace('\\"', '"'))
+        for match in _PLURAL.finditer(path.read_text(encoding="utf-8")):
+            for group in match.groups():
+                text = "".join(_LITERAL.findall(group))
+                found.add(text.replace('\\"', '"'))
     return found
 
 

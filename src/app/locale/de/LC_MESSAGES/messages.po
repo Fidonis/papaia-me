@@ -3,15 +3,20 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "%(n)s active entries."
 msgstr "%(n)s aktive Einträge."
 
-msgid "%(n)s modules connected, %(m)s only through data protection."
-msgstr "%(n)s Module angeschlossen, %(m)s nur über den Datenschutz."
+msgid "Settings from %(n)s module."
+msgid_plural "Settings from %(n)s modules."
+msgstr[0] "Einstellungen aus %(n)s Modul."
+msgstr[1] "Einstellungen aus %(n)s Modulen."
 
-msgid "%(n)s results for “%(q)s”"
-msgstr "%(n)s Treffer für „%(q)s“"
+msgid "%(n)s result for “%(q)s”"
+msgid_plural "%(n)s results for “%(q)s”"
+msgstr[0] "%(n)s Treffer für „%(q)s“"
+msgstr[1] "%(n)s Treffer für „%(q)s“"
 
 msgid "%(option)s down"
 msgstr "%(option)s nach unten"
@@ -259,8 +264,10 @@ msgstr "Ansehen"
 msgid "What the platform knows about me"
 msgstr "Was die Plattform über mich weiß"
 
-msgid "at most %(n)s days ahead"
-msgstr "höchstens %(n)s Tage im Voraus"
+msgid "at most %(n)s day ahead"
+msgid_plural "at most %(n)s days ahead"
+msgstr[0] "höchstens %(n)s Tag im Voraus"
+msgstr[1] "höchstens %(n)s Tage im Voraus"
 
 msgid "confidential"
 msgstr "vertraulich"
@@ -375,9 +382,6 @@ msgstr "Hier sehen und ändern Sie an einer Stelle, was die Module über Sie spe
 
 msgid "Modules"
 msgstr "Module"
-
-msgid "More"
-msgstr "Mehr"
 
 msgid "My tasks"
 msgstr "Meine Aufgaben"
@@ -870,8 +874,10 @@ msgstr "Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es 
 msgid "%(count)s %(category)s deleted. Reference: %(id)s"
 msgstr "%(count)s %(category)s gelöscht. Kennung: %(id)s"
 
-msgid "%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone."
-msgstr "%(count)s Einträge der Kategorie „%(category)s“ in %(module)s werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+msgid "%(count)s entry of “%(category)s” in %(module)s will be deleted for good. This cannot be undone."
+msgid_plural "%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone."
+msgstr[0] "%(count)s Eintrag der Kategorie „%(category)s“ in %(module)s wird endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+msgstr[1] "%(count)s Einträge der Kategorie „%(category)s“ in %(module)s werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
 
 msgid "%(module)s offers no request through this area. Send the prepared text to the data protection contact; this area sends nothing itself."
 msgstr "%(module)s nimmt keinen Antrag über Mein Bereich entgegen. Schicken Sie den vorbereiteten Text an die Ansprechstelle für Datenschutz; Mein Bereich versendet nichts selbst."
@@ -1042,8 +1048,10 @@ msgstr "Geändert."
 msgid "Deleted. Reference: %(id)s"
 msgstr "Gelöscht. Kennung: %(id)s"
 
-msgid "%(count)s entries deleted."
-msgstr "%(count)s Einträge gelöscht."
+msgid "%(count)s entry deleted."
+msgid_plural "%(count)s entries deleted."
+msgstr[0] "%(count)s Eintrag gelöscht."
+msgstr[1] "%(count)s Einträge gelöscht."
 
 msgid "The previous wording stays stored."
 msgstr "Der bisherige Wortlaut bleibt gespeichert."
@@ -1096,11 +1104,15 @@ msgstr "Endgültig löschen"
 msgid "Delete the whole memory"
 msgstr "Gesamtes Gedächtnis löschen"
 
-msgid "Delete all %(count)s entries?"
-msgstr "Alle %(count)s Einträge löschen?"
+msgid "Delete %(count)s entry?"
+msgid_plural "Delete all %(count)s entries?"
+msgstr[0] "%(count)s Eintrag löschen?"
+msgstr[1] "Alle %(count)s Einträge löschen?"
 
-msgid "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you."
-msgstr "Alle %(count)s Einträge Ihres Gedächtnisses werden endgültig gelöscht. Assistant kennt danach nichts mehr von dem, was sie sich für Sie gemerkt hat."
+msgid "%(count)s entry of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you."
+msgid_plural "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you."
+msgstr[0] "%(count)s Eintrag Ihres Gedächtnisses wird endgültig gelöscht. Assistant kennt danach nichts mehr von dem, was sie sich für Sie gemerkt hat."
+msgstr[1] "Alle %(count)s Einträge Ihres Gedächtnisses werden endgültig gelöscht. Assistant kennt danach nichts mehr von dem, was sie sich für Sie gemerkt hat."
 
 msgid "Type the number %(count)s to confirm."
 msgstr "Geben Sie zur Bestätigung die Zahl %(count)s ein."
@@ -1512,3 +1524,18 @@ msgstr "Mein Bereich hat noch keinen Zugriff auf den Einstellungsdienst."
 
 msgid "Ask %(contact)s to set up the access of My area to the settings service."
 msgstr "Bitten Sie %(contact)s, den Zugriff von Mein Bereich auf den Einstellungsdienst einzurichten."
+
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "Settings for all modules"
+msgstr "Einstellungen für alle Module"
+
+msgid "More module settings"
+msgstr "Weitere Einstellungen der Module"
+
+msgid "Only data from %(n)s more module."
+msgid_plural "Only data from %(n)s more modules."
+msgstr[0] "Nur Daten aus %(n)s weiteren Modul."
+msgstr[1] "Nur Daten aus %(n)s weiteren Modulen."

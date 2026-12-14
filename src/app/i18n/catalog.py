@@ -39,8 +39,24 @@ def translate(text: str, lang: str) -> str:
     return _translations(lang).gettext(text)
 
 
+def translate_plural(singular: str, plural: str, n: int, lang: str) -> str:
+    return _translations(lang).ngettext(singular, plural, n)
+
+
 def entries(lang: str) -> dict[str, str]:
+    """Every source text with its translation; a message with plural forms gives its
+    singular and its plural, each with the matching form."""
     po = LOCALE_DIR / lang / "LC_MESSAGES" / "messages.po"
     with po.open("rb") as f:
         catalog = read_po(f, locale=lang)
-    return {str(m.id): str(m.string) for m in catalog if m.id}
+    out: dict[str, str] = {}
+    for m in catalog:
+        if not m.id:
+            continue
+        if isinstance(m.id, tuple | list):
+            forms = list(m.string) if isinstance(m.string, tuple | list) else [m.string]
+            for source, text in zip(m.id, [*forms, *forms[-1:]], strict=False):
+                out[str(source)] = str(text or "")
+        else:
+            out[str(m.id)] = str(m.string)
+    return out

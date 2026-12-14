@@ -5,7 +5,7 @@
    "Abbrechen", which only leads back and deletes nothing (PLT-62-A4). #}
 <dialog class="pk-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text" open>
   <h2 id="confirm-title">{{ title }}</h2>
-  <p id="confirm-text">{{ _("%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone.") | format(count=count, category=category, module=module_title) }}</p>
+  <p id="confirm-text">{{ ngettext("%(count)s entry of “%(category)s” in %(module)s will be deleted for good. This cannot be undone.", "%(count)s entries of “%(category)s” in %(module)s will be deleted for good. This cannot be undone.", count | int) | format(count=count, category=category, module=module_title) }}</p>
   {% if ticket %}
   <div role="status"><p>{{ _("You signed in again. The deletion runs only when you confirm it.") }}</p></div>
   {% else %}

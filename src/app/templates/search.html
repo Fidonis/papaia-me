@@ -9,7 +9,7 @@
 </form>
 </div>
 {% if q %}
-<p role="status">{{ _("%(n)s results for “%(q)s”") | format(n=hits | length, q=q) }}</p>
+<p role="status">{{ ngettext("%(n)s result for “%(q)s”", "%(n)s results for “%(q)s”", hits | length) | format(n=hits | length, q=q) }}</p>
 {% if hits %}
 {% call pk.list(_("Search")) %}
 {% for h in hits %}

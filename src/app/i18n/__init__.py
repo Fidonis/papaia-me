@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from app.i18n.catalog import languages, translate
+from app.i18n.catalog import languages, translate, translate_plural
 
 LANGS = ("de", "en")
 
@@ -25,3 +25,12 @@ def gettext_for(lang: str) -> Callable[[str], str]:
         return translate(text, lang)
 
     return _
+
+
+def ngettext_for(lang: str) -> Callable[[str, str, int], str]:
+    """The singular or plural of a message for `n`, by the catalogue's `Plural-Forms`."""
+
+    def ngettext(singular: str, plural: str, n: int) -> str:
+        return translate_plural(singular, plural, n, lang)
+
+    return ngettext

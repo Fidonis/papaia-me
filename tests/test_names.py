@@ -73,9 +73,14 @@ def test_tile_card_navigation_and_data_page_use_the_catalog_name(anna: TestClien
     assert "Flow" in tiles(doc)
     notify = cards(doc)["Benachrichtigungen"]
     assert notify.select_one(".pk-card-foot").get_text(strip=True) == "Flow"  # type: ignore[union-attr]
-    nav = [a.get_text(" ", strip=True) for a in doc.select("nav.pk-nav a")]
-    assert "Flow: Benachrichtigungen" in nav
-    assert not [n for n in nav if n.startswith("Abläufe")]
+    # The navigation names the module once, as the heading of its settings.
+    groups = {
+        h.get_text(strip=True): [a.get_text(" ", strip=True) for a in ul.select("a")]
+        for h in doc.select("nav.pk-nav h2")
+        if (ul := doc.select_one(f'nav.pk-nav ul[aria-labelledby="{h["id"]}"]')) is not None
+    }
+    assert "Benachrichtigungen" in groups["Flow"]
+    assert "Abläufe" not in groups
     data = page(anna, "/data")
     titles = [h.get_text(strip=True) for h in data.select("main article.pk-card h3")]
     assert "Flow" in titles and "Abläufe" not in titles

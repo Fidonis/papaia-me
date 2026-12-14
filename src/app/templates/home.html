@@ -59,7 +59,7 @@
 {% endif %}
 {% endfor %}
 {% call pk.card(_("What the platform knows about me"), "tile-data", action={"label": _("View"), "href": "/data"}) %}
-<p>{{ _("%(n)s modules connected, %(m)s only through data protection.") | format(n=connected, m=others) }}</p>
+<p>{{ ngettext("Settings from %(n)s module.", "Settings from %(n)s modules.", connected) | format(n=connected) }}{% if others %} {{ ngettext("Only data from %(n)s more module.", "Only data from %(n)s more modules.", others) | format(n=others) }}{% endif %}</p>
 {% endcall %}
 {% endcall %}
 {% endmacro %}

@@ -9,7 +9,7 @@
   {% if notice %}
   {% with n = notice, focus = false %}{% include "_notice.html" %}{% endwith %}
   {% endif %}
-  <p id="confirm-text">{{ _("All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.") | format(count=count) }}</p>
+  <p id="confirm-text">{{ ngettext("%(count)s entry of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.", "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.", count | int) | format(count=count) }}</p>
   <div class="pk-dialog-actions">
     <form method="get" action="/memory">
       <button type="submit" class="pk-btn" data-pk-variant="secondary" autofocus>{{ cancel_label }}</button>

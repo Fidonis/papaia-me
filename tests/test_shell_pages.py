@@ -15,6 +15,7 @@ import re
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import papaia_kit
@@ -33,6 +34,7 @@ from papaia_kit.ui.runtime import RenderedNode, check_rendered
 from papaia_kit.ui.words import find_replaced
 
 from app.core.registry import RegistryCache
+from app.i18n import ngettext_for
 from app.i18n.catalog import entries
 from app.routers import (
     activity,
@@ -48,6 +50,7 @@ from app.routers import (
     reminders,
 )
 from app.shell import render_input
+from app.web import MAX_NAV_GROUPS, frame_nav
 from conftest import World, audit_rows, csrf, sign_in
 from standins.idp import PEOPLE
 
@@ -336,9 +339,31 @@ def test_navigation_follows_the_frame(client: TestClient, world: World, platform
     nav = doc.select_one("nav.pk-nav")
     rows = [(a.get_text(" ", strip=True), a["href"]) for a in nav.select("a")]
     assert rows[0] == ("Übersicht", "/")
-    assert ("Meine Daten", "/data") in rows
-    assert ("Suchen", "/search") in rows
-    assert ("Flow: Benachrichtigungen", "/m/flow/notifications") in rows
+    groups = {
+        h.get_text(strip=True): [
+            (a.get_text(" ", strip=True), a["href"])
+            for a in nav.select(f'ul[aria-labelledby="{h["id"]}"] a')
+        ]
+        for h in nav.select("h2")
+    }
+    # The area's own pages first, help included; then the settings for every module;
+    # then one group per module, named by the module (#83).
+    assert list(groups)[:2] == ["Mein Bereich", "Einstellungen für alle Module"]
+    assert groups["Mein Bereich"] == [
+        ("Meine Daten", "/data"),
+        ("In meinem Namen", "/delegations"),
+        ("Meine Anbindungen", "/integrations"),
+        ("Aktivität", "/activity"),
+        ("Suchen", "/search"),
+        ("Konto", "/account"),
+        ("Hilfe", "/help"),
+    ]
+    assert groups["Einstellungen für alle Module"] == [
+        ("Sprache und Erscheinungsbild", "/groups/platform"),
+        ("Benachrichtigungen", "/notifications"),
+    ]
+    assert ("Benachrichtigungen", "/m/flow/notifications") in groups["Flow"]
+    assert not [label for label, _href in rows if ": " in label]
     assert [a["href"] for a in nav.select('a[aria-current="page"]')] == ["/data"]
     account = [li.get_text(" ", strip=True) for li in doc.select("details.pk-account > ul > li")]
     assert [a.split(" ")[0] for a in account] == ["Sprache", "Mein", "Hilfe", "Abmelden"]
@@ -554,9 +579,9 @@ def test_me_01_a2_a_module_removed_and_rendered_again_leaves_me_and_the_rest_unc
     assert after["tiles"] == [t for t in before["tiles"] if t != "Flow"]
     assert after["switcher"] == [s for s in before["switcher"] if s != "Flow"]
     assert after["nav"] == [r for r in before["nav"] if not r[1].startswith("/m/flow/")]
-    # "Was die Plattform über mich weiß" counts the connected modules: one less now.
-    assert "3 Module angeschlossen" in before["cards"].pop("tile-data")
-    assert "2 Module angeschlossen" in after["cards"].pop("tile-data")
+    # "Was die Plattform über mich weiß" counts the modules with settings: one less now.
+    assert "Einstellungen aus 3 Modulen." in before["cards"].pop("tile-data")
+    assert "Einstellungen aus 2 Modulen." in after["cards"].pop("tile-data")
     assert after["cards"] == {
         k: v for k, v in before["cards"].items() if not k.startswith("tile-flow")
     }
@@ -916,3 +941,38 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
     for way in part["leitweg"]:
         for step in way["steps"]:
             assert step["path"] in paths
+
+
+def test_module_groups_beyond_the_frames_limit_share_the_last_group() -> None:
+    modules = [
+        SimpleNamespace(
+            module=f"m{i}",
+            title={"de": f"Modul {i}", "en": f"Module {i}"},
+            groups=[
+                SimpleNamespace(
+                    id="g", title={"de": "Gruppe", "en": "Group"}, collection=False, role=None
+                )
+            ],
+        )
+        for i in range(15)
+    ]
+    request = SimpleNamespace(url=SimpleNamespace(path="/"))
+    session = SimpleNamespace(hidden_modules=set())
+    nav = frame_nav(request, SimpleNamespace(modules=modules), session, "de")
+    groups = nav["groups"]
+    assert len(groups) == MAX_NAV_GROUPS
+    assert [g["label"] for g in groups[2:-1]] == [f"Modul {i}" for i in range(9)]
+    assert groups[-1]["label"] == "Weitere Einstellungen der Module"
+    assert [i["label"] for i in groups[-1]["items"]] == [f"Modul {i}: Gruppe" for i in range(9, 15)]
+
+
+@pytest.mark.parametrize(
+    ("n", "german"), [(1, "Einstellungen aus 1 Modul."), (2, "Einstellungen aus 2 Modulen.")]
+)
+def test_counts_have_their_plural_form(n: int, german: str) -> None:
+    text = ngettext_for("de")("Settings from %(n)s module.", "Settings from %(n)s modules.", n)
+    assert text % {"n": n} == german
+    english = ngettext_for("en")("Settings from %(n)s module.", "Settings from %(n)s modules.", n)
+    assert english % {"n": n} == (
+        "Settings from 1 module." if n == 1 else "Settings from 2 modules."
+    )

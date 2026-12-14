@@ -441,7 +441,7 @@ def test_w3_steps_of_the_area_with_the_keyboard(anna: TestClient, world: World) 
     """UXA-W3 in Mein Bereich as far as this release serves it: open the
     assistant's settings, change them, save, then export the memory."""
     kb = Keyboard(anna, "/")
-    kb.tab_to_named("Assistant: Ihr Assistant")
+    kb.tab_to_named("Ihr Assistant")
     kb.enter()
     assert kb.path() == "/m/assist/assistant"
     kb.tab_to_named("Name von Assistant")

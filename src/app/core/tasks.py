@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 from papaia_kit import tasks as pk_tasks
-from papaia_kit.catalog import Catalog
+from papaia_kit.catalog import Catalog, Surface
 from papaia_kit.errors import normalize_correlation_id
 from papaia_kit.exchange import ExchangeClient, ExchangeError
 
@@ -71,21 +71,52 @@ class MyTasks:
     hints: tuple[str, ...]
 
 
+def _surface(catalog: Catalog, source: str) -> Surface | None:
+    """The interface a source's tasks open in.
+
+    Flow, Data and Studio have a surface of their own name. An add-on that serves
+    tasks (papaia-kit#109) answers in its add-on name, `espocrm` for the CRM, and
+    its surface carries an id of its own (`crm`): the first surface, by order, of an
+    entry of that add-on.
+    """
+    named = catalog.surface(source)
+    if named is not None:
+        return named
+    for surface in sorted(catalog.surfaces, key=lambda s: (s.order, s.id)):
+        entry = catalog.entry(surface.entry_id)
+        if entry is not None and entry.provider == source:
+            return surface
+    return None
+
+
 def _href(catalog: Catalog, item: Mapping[str, Any]) -> str | None:
     """The task's address in its source: the source's public address plus `href`."""
-    surface = catalog.surface(str(item["source"]))
+    surface = _surface(catalog, str(item["source"]))
     href = str(item["href"])
     if surface is None or not href.startswith("/") or href.startswith("//"):
         return None
     return surface.public_url.rstrip("/") + href
 
 
+def _label(catalog: Catalog, source: str, lang: str) -> str:
+    """The source's name as the area shows it: the kit's for its built-in sources,
+    else the title of the add-on's surface, else the name itself."""
+    for builtin in pk_tasks.SOURCES:
+        if builtin.name == source:
+            return builtin.label
+    surface = _surface(catalog, source)
+    if surface is not None:
+        title = surface.title.get(lang) or surface.title.get("de")
+        if isinstance(title, str) and title:
+            return title
+    return source
+
+
 def shown(collected: pk_tasks.Collected, catalog: Catalog, lang: str) -> MyTasks:
-    labels = {s.name: s.label for s in pk_tasks.SOURCES}
     items = tuple(
         TaskItem(
             title=str(item["title"][lang]),
-            source=labels.get(str(item["source"]), str(item["source"])),
+            source=_label(catalog, str(item["source"]), lang),
             href=_href(catalog, item),
             due_at=item.get("due_at"),
         )

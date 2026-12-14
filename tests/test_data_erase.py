@@ -508,9 +508,9 @@ CRM: dict[str, tuple[dict[str, str], str]] = {
 }
 
 
-def _connect_crm(world: World, *, surface_url: bool = False) -> ErasureModule:
+def _connect_crm(world: World, *, opens_in: str | None = None) -> ErasureModule:
     """A third module next to the two of `_connect`, declaring `erasure: none` throughout;
-    with `surface_url` the catalog also names its own surface (https://crm.example.test/)."""
+    with `opens_in` the catalog also names its own surface (https://crm.example.test/)."""
     crm = ErasureModule(world.idp, "papaia-crm", copy.deepcopy(CRM), prefix="crm")
     world.net.add("crm-api", crm.app())
     for n, cid in enumerate(CRM, start=1):
@@ -529,8 +529,8 @@ def _connect_crm(world: World, *, surface_url: bool = False) -> ErasureModule:
     services = world.config_dir / "platform" / "services.json"
     doc = json.loads(services.read_text(encoding="utf-8"))
     doc["services"].append(me_entry("crm.me", "http://crm-api:8443/api/me", "papaia-crm"))
-    if surface_url:
-        doc["services"].append(surface("crm", "CRM", 40, []))
+    if opens_in is not None:
+        doc["services"].append(surface("crm", "CRM", 40, [], opens_in=opens_in))
     services.write_text(json.dumps(doc), "utf-8")
     return crm
 
@@ -571,7 +571,7 @@ def test_the_overview_shows_one_accessible_table_per_module(overview: BeautifulS
     lead = overview.select_one("main .pk-lead")
     assert lead is not None
     assert lead.get_text(strip=True).endswith(
-        "Von hier aus exportieren Sie sie und sehen, wie Sie sie berichtigen oder löschen lassen."
+        "Von hier aus exportieren Sie sie und sehen, was Sie damit tun können."
     )
     for module, title in (("papaia-probe", "Probe"), ("papaia-crm", "CRM")):
         card = _module_card(overview, module)
@@ -597,9 +597,9 @@ RECORDS = (
 )
 
 
-def _crm_client(world: World, *, surface_url: bool = False) -> tuple[TestClient, ErasureModule]:
+def _crm_client(world: World, *, opens_in: str | None = None) -> tuple[TestClient, ErasureModule]:
     """The area with the probe modules and the CRM, and the CRM's stand-in."""
-    crm = _connect_crm(world, surface_url=surface_url)
+    crm = _connect_crm(world, opens_in=opens_in)
     app = create_app(world.settings, transport=world.net)
     return TestClient(app, base_url=PUBLIC_URL, follow_redirects=False), crm
 
@@ -633,24 +633,50 @@ def test_business_records_offer_neither_correction_nor_deletion(overview: Beauti
     assert card.select("a[href]") == []
 
 
-@pytest.mark.concept("ME-11-A1", "MF-32")
-def test_business_records_link_into_the_module_when_the_catalog_names_it(
-    world: World, probes: dict[str, ErasureModule]
-) -> None:
-    client, _crm = _crm_client(world, surface_url=True)
+def _open_link(world: World, opens_in: str) -> tuple[Any, BeautifulSoup]:
+    client, _crm = _crm_client(world, opens_in=opens_in)
     with client as c:
         sign_in(c, world.idp, "anna")
         doc = BeautifulSoup(c.get("/data").text, "html.parser")
     card = _module_card(doc, "papaia-crm")
-    links = [(a.get_text(strip=True), a["href"]) for a in card.select("a[href]")]
-    assert links == [("In CRM öffnen", "https://crm.example.test/")]
-    assert card.select_one(".pk-card-head a.pk-btn").get("data-pk-variant") != "primary"
+    links = card.select("a[href]")
+    assert len(links) == 1
+    return links[0], doc
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_business_records_link_into_the_module_when_the_catalog_names_it(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    link, doc = _open_link(world, "same_tab")
+    assert (link.get_text(strip=True), link["href"]) == (
+        "In CRM öffnen",
+        "https://crm.example.test/",
+    )
+    # The kit's secondary button in the card's head, in the same tab.
+    assert link.parent.get("class") == ["pk-card-head"]
+    assert (link["class"], link["data-pk-variant"]) == (["pk-btn"], "secondary")
+    assert link.get("target") is None and link.get("rel") is None
     # A module with a deletion route keeps its way to correction and deletion.
     probe = _module_card(doc, "papaia-probe").select_one(".pk-card-head a.pk-btn")
     assert (probe.get_text(strip=True), probe["href"]) == (
         "Korrigieren oder löschen",
         "/data/papaia-probe",
     )
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_the_link_into_the_module_honours_a_new_tab(
+    world: World, probes: dict[str, ErasureModule]
+) -> None:
+    link, _doc = _open_link(world, "new_tab")
+    assert link["href"] == "https://crm.example.test/"
+    assert link["target"] == "_blank"
+    assert set(link["rel"]) >= {"noopener"}
+    # The kit's hint for screen readers, as on a tile that opens a new tab.
+    hint = link.select_one(".pk-sr-only")
+    assert hint is not None and hint.get_text(strip=True) == "(öffnet in neuem Tab)"
+    assert " ".join(link.get_text(" ", strip=True).split()) == "In CRM öffnen (öffnet in neuem Tab)"
 
 
 @pytest.mark.concept("ME-11-A1", "MF-32")

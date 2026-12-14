@@ -213,6 +213,7 @@ def _open_link(
     return {
         "label": _("Open in %(module)s") % {"module": shown(pick(module.title, lang))},
         "href": surface.public_url,
+        "new_tab": surface.opens_in == "new_tab",
     }
 
 

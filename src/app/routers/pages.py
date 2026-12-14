@@ -268,7 +268,7 @@ def welcome_step(
         ),
         "data": _(
             "Under “My data” you see what each module keeps about you, what for and how long. "
-            "From there you export, correct or delete it."
+            "From there you export it and see what you can do with it."
         ),
         "access": _(
             "A greyed tile or a connection without access means that you lack the role for it. "

@@ -4,7 +4,7 @@
 {% import "pk/components.html" as pk with context %}
 {% from "_guide.html" import explain with context %}
 {% from "_data_table.html" import table as data_table with context %}
-{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export it and see how to have it corrected or deleted.")) }}
+{{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export it and see what you can do with it.")) }}
 {{ explain(_("This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area.")) }}
 
 {% if notice %}
@@ -17,6 +17,16 @@
 {% endcall %}
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
+{% macro body(card, title) -%}
+{% if card.rows %}
+{% call pk.stack(gap="sm") %}
+{{ data_table(title, card) }}
+{% endcall %}
+{% else %}
+<p>{{ _("No data recorded.") }}</p>
+{% endif %}
+{%- endmacro %}
+
 {% call pk.section(_("Modules"), "data-modules") %}
 {#- One card per module with its table over the full width (`_data_table.html`). -#}
 {% call pk.stack() %}
@@ -25,25 +35,27 @@
 {% set title = t(s.module.title) | shown %}
 {% set id = "data-" ~ s.module.module %}
 {% if s.state == "ok" %}
-{#- Business records (`erasure: none` throughout) are edited in the module itself:
-    no correction or deletion here, only the way into the module when the catalog
-    names its surface. -#}
 {% if card.erases %}
-{% set action = {"label": _("Correct or delete"), "href": "/data/" ~ s.module.module} %}
+{% call pk.card(title, id, action={"label": _("Correct or delete"), "href": "/data/" ~ s.module.module}) %}{{ body(card, title) }}{% endcall %}
 {% elif card.open %}
-{% set action = {"label": card.open.label, "href": card.open.href} %}
+{#- Business records (`erasure: none` throughout) are edited in the module itself: no
+    correction or deletion here, only the way into the module. The kit's card action
+    cannot open a new tab, so this card is the kit's card markup with the link written
+    out, as the kit's tile does for `opens_in: new_tab`. -#}
+<article class="pk-card" aria-labelledby="{{ id }}">
+<div class="pk-card-head">
+<h3 id="{{ id }}">{{ title }}</h3>
+<a class="pk-btn" data-pk-variant="secondary" href="{{ card.open.href }}"
+{%- if card.open.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} data-me-open>
+{%- if card.open.new_tab %}{{ pk.icon("external-link") }}{% endif %}{{ card.open.label }}
+{%- if card.open.new_tab %}<span class="pk-sr-only"> {{ pk_ui.fixed(pk_lang, "patterns", "new_tab") }}</span>{% endif -%}
+</a>
+</div>
+<div class="pk-card-body">{{ body(card, title) }}</div>
+</article>
 {% else %}
-{% set action = none %}
+{% call pk.card(title, id) %}{{ body(card, title) }}{% endcall %}
 {% endif %}
-{% call pk.card(title, id, action=action) %}
-{% if card.rows %}
-{% call pk.stack(gap="sm") %}
-{{ data_table(title, card) }}
-{% endcall %}
-{% else %}
-<p>{{ _("No data recorded.") }}</p>
-{% endif %}
-{% endcall %}
 {% elif s.state == "unreachable" %}
 {% call pk.card(title, id, unavailable=true) %}
 <p>{{ _("The overview is therefore incomplete.") }}</p>

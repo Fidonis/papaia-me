@@ -251,6 +251,11 @@ def test_the_welcome_leads_through_its_steps_without_script(
         assert welcome.select_one("h2").get_text(strip=True) == title
         assert named in welcome.get_text()
         assert f"Schritt {step + 1} von 6" in welcome.get_text()
+        if named == "Meine Daten":
+            # The step promises no correction or deletion: business records offer neither.
+            text = " ".join(welcome.get_text(" ").split())
+            assert "exportieren Sie es und sehen, was Sie damit tun können." in text
+            assert "berichtigen" not in text and "löschen" not in text
         assert doc.select_one("[data-pk-welcome-target]") is None
     # Nothing was written until the last step.
     assert world.prefs.writes == []

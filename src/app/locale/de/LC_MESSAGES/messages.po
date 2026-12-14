@@ -455,8 +455,8 @@ msgstr "Sie haben in kurzer Zeit zu viele Anfragen gestellt."
 msgid "“%(object)s” will be ended for good."
 msgstr "„%(object)s“ wird endgültig beendet."
 
-msgid "What the modules of this installation keep about you, what for and how long. From here you export it and see how to have it corrected or deleted."
-msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren Sie sie und sehen, wie Sie sie berichtigen oder löschen lassen."
+msgid "What the modules of this installation keep about you, what for and how long. From here you export it and see what you can do with it."
+msgstr "Welche Daten die Module dieser Installation über Sie speichern, wozu und wie lange. Von hier aus exportieren Sie sie und sehen, was Sie damit tun können."
 
 msgid "Export all data"
 msgstr "Alle Daten exportieren"
@@ -1589,8 +1589,8 @@ msgstr "Versuchen Sie es später erneut. Bleibt es so, wenden Sie sich an %(cont
 msgid "Under “My connections” in the navigation you see which systems, such as an archive, the modules reach for you, and what you may do there."
 msgstr "Unter „Meine Anbindungen“ in der Navigation sehen Sie, welche Systeme, etwa ein Archiv, die Module für Sie erreichen und was Sie dort dürfen."
 
-msgid "Under “My data” you see what each module keeps about you, what for and how long. From there you export, correct or delete it."
-msgstr "Unter „Meine Daten“ sehen Sie, was jedes Modul über Sie speichert, wozu und wie lange. Von dort exportieren, berichtigen oder löschen Sie es."
+msgid "Under “My data” you see what each module keeps about you, what for and how long. From there you export it and see what you can do with it."
+msgstr "Unter „Meine Daten“ sehen Sie, was jedes Modul über Sie speichert, wozu und wie lange. Von dort exportieren Sie es und sehen, was Sie damit tun können."
 
 msgid "What is kept about you"
 msgstr "Was über Sie gespeichert ist"

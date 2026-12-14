@@ -479,6 +479,9 @@ msgstr "Datenart"
 msgid "Data in %(module)s"
 msgstr "Daten in %(module)s"
 
+msgid "%(action)s for:"
+msgstr "%(action)s für:"
+
 msgid "Correct data"
 msgstr "Korrigieren"
 
@@ -514,9 +517,6 @@ msgstr "Diese Daten kann Mein Bereich nicht anzeigen. Auskunft erhalten Sie übe
 
 msgid "Contact not set up, please ask the administration"
 msgstr "Keine Ansprechstelle hinterlegt; fragen Sie die Person, die diese Installation betreut"
-
-msgid "%(module)s, scrolls horizontally"
-msgstr "%(module)s, waagerecht rollbar"
 
 msgid "In my name"
 msgstr "In meinem Namen"

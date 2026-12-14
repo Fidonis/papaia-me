@@ -140,41 +140,70 @@ def notice(request: Request, session: Session, origin: str) -> str:
     return gettext_for(lang_of(request, session))(msgid) if isinstance(msgid, str) else ""
 
 
-def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
-    """The table of a module: per category its title, count and purpose.
+def _cell(text: str = "", action: str = "", href: str = "", danger: bool = False) -> dict[str, Any]:
+    """One cell of a module's table: a sentence and at most one action."""
+    return {"text": text, "action": action, "href": href, "danger": danger}
 
-    Retention and deletion are the same for every category of most modules; then each is
-    one line below the table, else a column of its own (`columns`). `erases` is false when
-    no category of the module is deleted, neither by the person nor on request.
+
+def _collapse(rows: list[dict[str, Any]], fields: list[tuple[str, str]]) -> dict[str, Any]:
+    """The table of a module ("Meine Daten" and the module's page, `_data_table.html`).
+
+    Kind of data, count and purpose are always columns. Every further field is a column
+    only when its sentence or action differs between the categories; else it is one line
+    below the table, with the action once, or once per category where it leads to a page
+    of its own.
     """
-    if summary.state != "ok":
-        return {"rows": [], "columns": [], "lines": [], "erases": True}
-    erasure = {
+    columns: list[dict[str, str]] = []
+    lines: list[dict[str, Any]] = []
+    for key, label in fields:
+        cells = [r[key] for r in rows]
+        if len({(c["text"], c["action"], c["danger"]) for c in cells}) > 1:
+            columns.append({"key": key, "label": label})
+        elif cells:
+            first = cells[0]
+            each = (
+                [(r["title"], c["href"]) for r, c in zip(rows, cells, strict=True)]
+                if first["action"] and len({c["href"] for c in cells}) > 1
+                else []
+            )
+            lines.append({**first, "key": key, "label": label, "each": each})
+    return {"rows": rows, "columns": columns, "lines": lines}
+
+
+def _deletion_texts(_: Callable[[str], str]) -> dict[str, str]:
+    return {
         "self": _("You can delete this data yourself."),
         "request": _("The data protection contact deletes this data on request."),
+        "none": _("Kept according to the retention rule; cannot be deleted on request."),
     }
-    kept = _("Kept according to the retention rule; cannot be deleted on request.")
+
+
+def _base_row(c: Category, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+    return {
+        "title": shown(pick(c.title, lang)),
+        "count": str(c.count),
+        "purpose": shown(pick(c.purpose, lang)) if c.purpose else _("not stated"),
+        "retention": _cell(shown(pick(c.retention, lang)) if c.retention else _("not stated")),
+    }
+
+
+def _erases(module: Module, modes: list[str]) -> bool:
+    """False when no category is deleted, neither by the person nor on request."""
+    return any(m != "none" for m in modes) if modes else module.data.erasure != "none"
+
+
+def _categories(summary: Summary, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+    """The table of a module on "Meine Daten": retention and deletion route as text."""
+    if summary.state != "ok":
+        return {"rows": [], "columns": [], "lines": [], "erases": True}
+    texts = _deletion_texts(_)
     modes = [erasure_of(summary.module, c) for c in summary.categories]
     rows = [
-        {
-            "title": shown(pick(c.title, lang)),
-            "count": str(c.count),
-            "purpose": shown(pick(c.purpose, lang)) if c.purpose else _("not stated"),
-            "retention": shown(pick(c.retention, lang)) if c.retention else _("not stated"),
-            "deletion": erasure.get(mode, kept),
-        }
+        {**_base_row(c, lang, _), "deletion": _cell(texts.get(mode, texts["none"]))}
         for c, mode in zip(summary.categories, modes, strict=True)
     ]
-    columns: list[dict[str, str]] = []
-    lines: list[dict[str, str]] = []
-    for key, label in (("retention", _("Retention")), ("deletion", _("Deletion"))):
-        values = {r[key] for r in rows}
-        if len(values) > 1:
-            columns.append({"key": key, "label": label})
-        elif values:
-            lines.append({"label": label, "text": values.pop()})
-    erases = any(m != "none" for m in modes) if modes else summary.module.data.erasure != "none"
-    return {"rows": rows, "columns": columns, "lines": lines, "erases": erases}
+    fields = [("retention", _("Retention")), ("deletion", _("Deletion"))]
+    return {**_collapse(rows, fields), "erases": _erases(summary.module, modes)}
 
 
 @router.get("/data")
@@ -389,6 +418,53 @@ def request_text(
     return f"{text} {name}".strip()
 
 
+def _module_table(
+    module: Module, rows: list[Row], lang: str, _: Callable[[str], str]
+) -> dict[str, Any]:
+    """The table of the module's page: retention, deletion and correction with their actions."""
+    texts = _deletion_texts(_)
+    out = []
+    for r in rows:
+        c = r.category
+        base = f"/data/{module.module}/{c.id}"
+        if r.page is not None:
+            page = "/memory" if r.page.role == "memory" else f"/m/{module.module}/{r.page.id}"
+            opened = _("Open “%(page)s”") % {"page": pick(r.page.title, lang)}
+            deletion = _cell(_("You delete these entries on their own page."), opened, page)
+            correction = _cell("", _("Correct"), page)
+        else:
+            if r.erasable:
+                deletion = _cell(texts["self"], _("Delete"), f"{base}/erase", danger=True)
+            elif r.mode == "self":
+                elsewhere = _("This module offers no deletion through this area.")
+                deletion = _cell(
+                    f"{texts['self']} {elsewhere}",
+                    _("Request deletion"),
+                    f"{base}/request?kind=erasure",
+                )
+            elif r.mode == "request":
+                deletion = _cell(
+                    texts["request"], _("Request deletion"), f"{base}/request?kind=erasure"
+                )
+            else:
+                deletion = _cell(texts["none"])
+            correction = _cell("", _("Request correction"), f"{base}/request?kind=rectification")
+        out.append(
+            {
+                **_base_row(c, lang, _),
+                "anchor": f"c-{c.id}",
+                "deletion": deletion,
+                "correction": correction,
+            }
+        )
+    fields = [
+        ("retention", _("How long")),
+        ("deletion", _("Deletion")),
+        ("correction", _("Correction")),
+    ]
+    return {**_collapse(out, fields), "erases": _erases(module, [r.mode for r in rows])}
+
+
 def _module_page(
     request: Request,
     session: Session,
@@ -425,14 +501,10 @@ def _module_page(
         status_code,
         module=summary.module,
         state=summary.state,
-        rows=rows,
+        table=_module_table(summary.module, rows, lang, _),
         notice=notice,
         receipt=receipt,
         contact=name,
-        # Only correction when no category is deleted, by the person or on request.
-        erases=any(r.mode != "none" for r in rows)
-        if rows
-        else summary.module.data.erasure != "none",
         crumbs=[
             {"label": _("My data"), "href": "/data"},
             {"label": pick(summary.module.title, lang)},

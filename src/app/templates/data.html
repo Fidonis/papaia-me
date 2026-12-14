@@ -3,6 +3,7 @@
 {% block content %}
 {% import "pk/components.html" as pk with context %}
 {% from "_guide.html" import explain with context %}
+{% from "_data_table.html" import table as data_table with context %}
 {{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export it and see how to have it corrected or deleted.")) }}
 {{ explain(_("This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area.")) }}
 
@@ -17,10 +18,7 @@
 <p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
 
 {% call pk.section(_("Modules"), "data-modules") %}
-{#- One card per module with one table over the full width: kind of data, count and
-    purpose per category. Retention and deletion are one line each below the table when
-    they are the same for every category, else columns of their own. On a narrow screen
-    the table scrolls inside its own box (the kit's table pattern), never the page. -#}
+{#- One card per module with its table over the full width (`_data_table.html`). -#}
 {% call pk.stack() %}
 {% for card in cards %}
 {% set s = card.summary %}
@@ -31,36 +29,7 @@
 {% call pk.card(title, id, action={"label": label, "href": "/data/" ~ s.module.module}) %}
 {% if card.rows %}
 {% call pk.stack(gap="sm") %}
-<div class="pk-table-scroll" tabindex="0" aria-label="{{ _("Data in %(module)s") | format(module=title) }}">
-<table class="pk-table" data-me-categories>
-  <caption class="pk-sr-only">{{ _("Data in %(module)s") | format(module=title) }}</caption>
-  <thead>
-    <tr>
-      <th scope="col">{{ _("Kind of data") }}</th>
-      <th scope="col" class="pk-num">{{ _("Count") }}</th>
-      <th scope="col">{{ _("What for") }}</th>
-      {% for column in card.columns %}
-      <th scope="col">{{ column.label }}</th>
-      {% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for row in card.rows %}
-    <tr>
-      <th scope="row">{{ row.title }}</th>
-      <td class="pk-num">{{ row.count }}</td>
-      <td>{{ row.purpose }}</td>
-      {% for column in card.columns %}
-      <td>{{ row[column.key] }}</td>
-      {% endfor %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-</div>
-{% for line in card.lines %}
-<p data-me-line>{{ line.label }}: {{ line.text }}</p>
-{% endfor %}
+{{ data_table(title, card) }}
 {% endcall %}
 {% else %}
 <p>{{ _("No data recorded.") }}</p>

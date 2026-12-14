@@ -1,0 +1,55 @@
+{#-
+  The table of one module on "Meine Daten" and on the module's own page: kind of data,
+  count and purpose per category; every further field (retention, deletion, correction)
+  is a column only when it differs between the categories, else one line below the
+  table (data.py, `_collapse`). On a narrow screen the table scrolls inside its own
+  box (the kit's table pattern), never the page.
+-#}
+{% macro cell(c) -%}
+{{ c.text }}
+{%- if c.action %} <a{% if c.danger %} class="pk-btn" data-pk-variant="danger"{% endif %} href="{{ c.href }}">{{ c.action }}</a>{% endif %}
+{%- endmacro %}
+
+{% macro line(l) -%}
+<p data-me-line="{{ l.key }}">
+{%- if l.text %}{{ l.label }}: {{ l.text }}{% endif %}
+{%- if l.action and l.each %}{% if l.text %} {% endif %}{{ _("%(action)s for:") | format(action=l.action) }}
+{%- for title, href in l.each %} <a href="{{ href }}">{{ title }}</a>{{ "," if not loop.last }}{% endfor %}
+{%- elif l.action %}{% if l.text %} {% endif %}<a{% if l.danger %} class="pk-btn" data-pk-variant="danger"{% endif %} href="{{ l.href }}">{{ l.action }}</a>
+{%- endif -%}
+</p>
+{%- endmacro %}
+
+{% macro table(module_title, table) -%}
+{% set label = _("Data in %(module)s") | format(module=module_title) %}
+<div class="pk-table-scroll" tabindex="0" aria-label="{{ label }}">
+<table class="pk-table" data-me-categories>
+  <caption class="pk-sr-only">{{ label }}</caption>
+  <thead>
+    <tr>
+      <th scope="col">{{ _("Kind of data") }}</th>
+      <th scope="col" class="pk-num">{{ _("Count") }}</th>
+      <th scope="col">{{ _("What for") }}</th>
+      {% for column in table.columns %}
+      <th scope="col">{{ column.label }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in table.rows %}
+    <tr{% if row.get("anchor") %} id="{{ row.anchor }}"{% endif %}>
+      <th scope="row">{{ row.title }}</th>
+      <td class="pk-num">{{ row.count }}</td>
+      <td>{{ row.purpose }}</td>
+      {% for column in table.columns %}
+      <td>{{ cell(row[column.key]) }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% for l in table.lines %}
+{{ line(l) }}
+{% endfor %}
+{%- endmacro %}

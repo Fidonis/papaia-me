@@ -108,15 +108,37 @@ def anna(world: World, probes: dict[str, ErasureModule]) -> Any:
         yield c
 
 
+FIELDS = ("Anzahl", "Wozu", "Wie lange", "Löschen", "Berichtigung")
+LINE_FIELDS = {"retention": "Wie lange", "deletion": "Löschen", "correction": "Berichtigung"}
+
+
 def rows(page: str) -> dict[str, list[str]]:
+    """Per category of the module's page: count, purpose, retention, deletion, correction.
+
+    A field the page states once below the table for every category is folded back into
+    each row, so the position of a field does not depend on which columns are shown.
+    """
     doc = BeautifulSoup(page, "html.parser")
+    table = doc.select_one("main table.pk-table")
+    assert table is not None
+    heads = [th.get_text(strip=True) for th in table.select("thead th")][1:]
+    lines = {}
+    for p in doc.select("main p[data-me-line]"):
+        field = LINE_FIELDS[str(p["data-me-line"])]
+        lines[field] = " ".join(p.get_text(" ", strip=True).split()).removeprefix(f"{field}: ")
     out: dict[str, list[str]] = {}
-    for tr in doc.select("table tbody tr"):
+    for tr in table.select("tbody tr"):
         th = tr.select_one("th")
         assert th is not None
-        out[th.get_text(strip=True)] = [
-            " ".join(td.get_text(" ", strip=True).split()) for td in tr.select("td")
-        ]
+        cells = dict(
+            zip(
+                heads,
+                (" ".join(td.get_text(" ", strip=True).split()) for td in tr.select("td")),
+                strict=True,
+            )
+        )
+        cells |= lines
+        out[th.get_text(strip=True)] = [cells[f] for f in FIELDS]
     return out
 
 
@@ -638,10 +660,33 @@ def test_the_page_of_a_module_without_deletion_offers_correction_only(
     assert lead.get_text(strip=True) == (
         "Was CRM über Sie speichert, wozu und wie lange, und wie Sie es berichtigen lassen."
     )
-    shown = rows(r.text)
-    assert len(shown) == len(CRM)
-    for cells in shown.values():
-        assert cells[3] == "Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar."
-    actions = [a.get_text(" ", strip=True) for a in doc.select("main table a")]
-    assert actions == ["Berichtigung beantragen"] * len(CRM)
+    # Every field but kind, count and purpose is the same for all six: one line each.
+    heads = [th.get_text(strip=True) for th in doc.select("main table thead th")]
+    assert heads == ["Datenart", "Anzahl", "Wozu"]
+    assert doc.select("main table a") == []
+    lines = [" ".join(p.get_text().split()) for p in doc.select("main p[data-me-line]")]
+    titles = ", ".join(title["de"] for title, _mode in CRM.values())
+    assert lines == [
+        "Wie lange: Bis Sie löschen.",
+        "Löschen: Wird nach der Aufbewahrungsregel aufbewahrt; nicht auf Antrag löschbar.",
+        f"Berichtigung beantragen für: {titles}",
+    ]
+    links = [a["href"] for a in doc.select("main p[data-me-line] a")]
+    assert links == [f"/data/papaia-crm/{cid}/request?kind=rectification" for cid in CRM]
     assert not [a for a in doc.select("main a[href]") if "erase" in a["href"]]
+
+
+@pytest.mark.concept("ME-11-A1", "MF-32")
+def test_the_module_page_keeps_columns_only_for_what_differs(anna: TestClient) -> None:
+    doc = BeautifulSoup(anna.get("/data/papaia-probe").text, "html.parser")
+    heads = [th.get_text(strip=True) for th in doc.select("main table thead th")]
+    # Same retention for all four; deletion and correction differ (memory has its own page).
+    assert heads == ["Datenart", "Anzahl", "Wozu", "Löschen", "Berichtigung"]
+    lines = [
+        " ".join(p.get_text(" ", strip=True).split()) for p in doc.select("main p[data-me-line]")
+    ]
+    assert lines == ["Wie lange: Bis Sie löschen."]
+    notes = doc.select_one("main tr#c-notes")
+    assert notes is not None
+    button = notes.select_one('a.pk-btn[data-pk-variant="danger"]')
+    assert button is not None and button["href"] == "/data/papaia-probe/notes/erase"

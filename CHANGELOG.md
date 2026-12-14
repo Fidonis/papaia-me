@@ -27,7 +27,8 @@ semantic versioning.
   the one next step) in place of one card each (#88).
 - **"Meine Daten" as tables.** One table per module over the full width
   (Datenart, Anzahl, Wozu); retention and deletion route are one line below
-  the table when they are the same for every category, else columns. A module
+  the table when they are the same for every category, else columns; the
+  module's own page does the same, correction included. A module
   declaring `erasure: none` throughout says its records are kept by the
   retention rule and cannot be deleted on request, and offers correction
   only ("Korrigieren"), on "Meine Daten" and on its own page; the lead no

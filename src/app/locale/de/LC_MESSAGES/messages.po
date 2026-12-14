@@ -1600,3 +1600,28 @@ msgstr "Ihr Name und Ihre E-Mail-Adresse, wie der Anmeldedienst sie kennt."
 
 msgid "Your settings in %(module)s."
 msgstr "Ihre Einstellungen in %(module)s."
+
+
+msgid "Changed"
+msgstr "Geändert"
+
+msgid "Deleted"
+msgstr "Gelöscht"
+
+msgid "Sent"
+msgstr "Gesendet"
+
+msgid "done"
+msgstr "ausgeführt"
+
+msgid "refused"
+msgstr "abgelehnt"
+
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+msgid "Changes you made through other modules, for example in the chat, cannot be fetched right now; this list may be incomplete. Try again later."
+msgstr "Änderungen, die Sie über andere Module vorgenommen haben, etwa im Chat, lassen sich gerade nicht abrufen; diese Liste kann deshalb unvollständig sein. Versuchen Sie es später erneut."
+
+msgid "Here appear the settings and entries you change, in My area and in the other modules, also through the chat or Assistant, and what was sent or deleted in your name. Pure reading does not appear."
+msgstr "Hier erscheinen die Einstellungen und Einträge, die Sie ändern, in Mein Bereich und in den anderen Modulen, auch über den Chat oder Assistant, und was in Ihrem Namen gesendet oder gelöscht wurde. Reines Lesen erscheint nicht."

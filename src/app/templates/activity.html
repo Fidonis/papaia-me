@@ -59,16 +59,13 @@
   </table>
 </div>
 {% else %}
-<div class="pk-empty" data-pk-state="empty" role="status">
-  {{ pk_icon("clock", size="lg") }}
-  <p>{{ _("There is no activity in this period.") }}</p>
-</div>
+{{ pk.empty(_("There is no activity in this period.") ~ " " ~ _("Here appear the settings and entries you change, in My area and in the other modules, also through the chat or Assistant, and what was sent or deleted in your name. Pure reading does not appear."), symbol="clock") }}
+{% endif %}
+{% if operations_state == "unreachable" %}
+{{ pk.alert(_("Changes you made through other modules, for example in the chat, cannot be fetched right now; this list may be incomplete. Try again later."), tone="warning") }}
 {% endif %}
 {% for title in unreachable %}
-<div class="pk-alert" role="status" data-pk-tone="warning">
-  {{ pk_icon("warning") }}
-  <p class="pk-message-text">{{ _("%(module)s is currently unreachable; its activity is not shown.") | format(module=title) }}</p>
-</div>
+{{ pk.alert(_("%(module)s is currently unreachable; its activity is not shown.") | format(module=title), tone="warning") }}
 {% endfor %}
 {% if without %}
 <p>{{ _("No activity is available for %(modules)s.") | format(modules=without) }}</p>
@@ -76,23 +73,17 @@
 
 <h2>{{ _("Audit log queries about you") }}</h2>
 {% if audit_state == "ok" %}
-  {% if reads %}
-  <ul class="pk-list" aria-label="{{ _("Audit log queries about you") }}">
-    {% for sentence in reads %}
-    <li class="pk-list-row"><div class="pk-list-body"><p class="pk-list-primary">{{ sentence }}</p></div></li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <div class="pk-empty" data-pk-state="empty">
-    {{ pk_icon("eye", size="lg") }}
-    <p>{{ _("Nobody viewed your events in the audit log with a person filter in this period.") }}</p>
-  </div>
-  {% endif %}
+{% if reads %}
+{% call pk.list(_("Audit log queries about you")) %}
+{% for sentence in reads %}
+{{ pk.list_row(sentence) }}
+{% endfor %}
+{% endcall %}
+{% else %}
+{{ pk.empty(_("Nobody viewed your events in the audit log with a person filter in this period."), symbol="eye") }}
+{% endif %}
 {% elif audit_state == "unreachable" %}
-<div class="pk-alert" role="status" data-pk-tone="warning">
-  {{ pk_icon("warning") }}
-  <p class="pk-message-text">{{ _("The audit log queries are currently unreachable; this list may be incomplete.") }}</p>
-</div>
+{{ pk.alert(_("The audit log queries are currently unreachable; this list may be incomplete."), tone="warning") }}
 {% else %}
 <p>{{ _("Audit log queries cannot be shown in this installation.") }}</p>
 {% endif %}

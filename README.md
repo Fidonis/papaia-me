@@ -210,7 +210,16 @@ explains them.
    `GET /v1/me/reads` with a token for the audience `papaia-audit` and the
    area's client certificate: time, the role (never the auditor's name) and
    the period read, in the wording of governance GV-31. An answer with any
-   other key or role is not shown. Settings: `ME_AUDIT_URL` (https only, for
+   other key or role is not shown. The person's own operations with effect
+   write, send or delete through any module (also through the chat, Assistant
+   or an add-on) come from `GET /v1/me/operations` of the same service with the
+   same token and client (first page, at most 100): titled from the catalog
+   entry and its operation, merged newest first, and left out where a module
+   entry has the same `correlation_id`. Reads never appear. The answer is
+   checked against the kit's `person_operations_page` (papaia-kit#105, a local
+   copy until a kit release carries it); an answer outside it or an unreachable
+   service leaves the module entries and shows a note. A filter by module
+   leaves these operations out. Settings: `ME_AUDIT_URL` (https only, for
    example `https://papaia-audit:8443`; without it the page says that audit
    reads cannot be shown here) and `ME_AUDIT_CLIENT_DIR` (the folder with
    `client.crt`, `client.key` and `ca.crt` as `papaia-ctl audit cert papaia-me`

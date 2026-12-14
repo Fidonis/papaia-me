@@ -45,7 +45,7 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Eintrag löschen `/memory/{entry_id}/delete` | Bestätigung, die den Eintrag mit seinen ersten 120 Zeichen nennt, bevor er gelöscht wird | ME-05-A1 |
 | Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
-| Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
+| Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte), ihre eigenen ändernden, sendenden und löschenden Vorgänge aus dem zentralen Audit (Zeitpunkt, Katalogeintrag, Funktion, Wirkung, Ergebnis, Kennung, gegebenenfalls Objektart und Datenklasse; keine Werte, keine Objektkennungen) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
 <!-- ende abgleich -->
 
 Ein Modul, das nicht antwortet, erscheint als „derzeit nicht erreichbar“; die Auskunft gilt
@@ -126,6 +126,12 @@ Zeitraum, nie den Namen der prüfenden Person. Mein Bereich fragt dafür beim Ö
 das zentrale Audit (`GET /v1/me/reads`) mit einem Ausweis nur für das Audit und mit seinem
 eigenen Client-Zertifikat; es führt keine eigene Liste und speichert nichts davon. Das
 zentrale Audit antwortet nur mit den Abfragen über die angemeldete Person (PLT-64-A2).
+
+Auf demselben Weg fragt Mein Bereich beim Öffnen der Seite die eigenen Vorgänge der Person
+ab (`GET /v1/me/operations`): was sie über ein Modul geändert, gesendet oder gelöscht hat,
+auch über den Chat, Assistant oder ein Add-on, ohne Werte und ohne Kennungen von Objekten.
+Lesende Zugriffe gehören nicht dazu. Das zentrale Audit antwortet nur mit den Vorgängen der
+angemeldeten Person; Mein Bereich zeigt sie an und speichert nichts davon.
 
 ## 4 Was technisch gesperrt ist
 

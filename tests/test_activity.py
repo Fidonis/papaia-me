@@ -25,6 +25,7 @@ from cryptography.x509.oid import NameOID
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
+from papaia_kit import contract_dir
 from papaia_kit.ui.formats import format_moment
 from value_checks import assert_values_absent_in_text
 
@@ -95,13 +96,18 @@ def client_files(folder: Path) -> Path:
 
 
 class AuditStandIn:
-    """`papaia-audit` as far as `GET /v1/me/reads` goes: the person from the token only."""
+    """`papaia-audit` as far as `GET /v1/me/reads` and `GET /v1/me/operations` go: the
+    person from the token only."""
 
     def __init__(self, idp: IdP) -> None:
         self.idp = idp
         self.reads: dict[str, list[dict[str, Any]]] = {}
         self.raw: dict[str, Any] | None = None
         self.calls: list[dict[str, str]] = []
+        self.operations: dict[str, list[dict[str, Any]]] = {}
+        self.raw_operations: Any = None
+        self.operation_calls: list[dict[str, str]] = []
+        self.operations_down = False
 
     def app(self) -> FastAPI:
         app = FastAPI()
@@ -120,7 +126,48 @@ class AuditStandIn:
                 return JSONResponse(self.raw)
             return JSONResponse({"reads": self.reads.get(str(claims["sub"]), [])})
 
+        @app.get("/v1/me/operations")
+        async def me_operations(request: Request) -> Response:
+            auth = request.headers.get("authorization", "")
+            self.operation_calls.append({"query": request.url.query, "auth": auth[:7]})
+            try:
+                claims = self.idp.decode(auth.removeprefix("Bearer "), "papaia-audit")
+            except jwt.PyJWTError:
+                return JSONResponse({"class": "unauthorized"}, 401)
+            if claims.get("azp") != CLIENT_ID:
+                return JSONResponse({"class": "forbidden_or_not_found"}, 404)
+            if set(request.query_params) - {"limit", "page_token"}:
+                return JSONResponse({"class": "bad_request"}, 400)
+            if self.operations_down:
+                return JSONResponse({"class": "upstream_unavailable"}, 503)
+            if self.raw_operations is not None:
+                return JSONResponse(self.raw_operations)
+            ops = self.operations.get(str(claims["sub"]), [])
+            return JSONResponse({"operations": ops, "next_page_token": None})
+
         return app
+
+
+def operation(at: dt.datetime, cid: str, **extra: Any) -> dict[str, Any]:
+    """One entry of `/v1/me/operations` (papaia-kit#105, `person_operation`)."""
+    return {
+        "time": stamp(at),
+        "catalog_id": "paperless.documents",
+        "operation": "add_note",
+        "effect": "write",
+        "result": "allowed",
+        "correlation_id": cid,
+        **extra,
+    }
+
+
+@pytest.fixture
+def example_catalog(world: World) -> None:
+    """The kit's example catalog: the archive `paperless.documents` with its operations."""
+    source = contract_dir() / "examples" / "platform-services.example.json"
+    platform = world.config_dir / "platform"
+    platform.mkdir(parents=True, exist_ok=True)
+    (platform / "services.json").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def read_row(at: dt.datetime, start: str, end: str, **extra: Any) -> dict[str, Any]:
@@ -529,3 +576,166 @@ def test_the_audit_settings_are_read_from_the_environment(tmp_path: Path) -> Non
     # The folder is named, never guessed: its key also signs the audit hand-over.
     with pytest.raises(SystemExit, match="ME_AUDIT_CLIENT_DIR"):
         Settings.from_env({**env, "ME_AUDIT_CLIENT_DIR": ""})
+
+
+# -- the person's operations from the audit service (papaia-kit#105) -----------------------
+
+
+@pytest.mark.concept("MF-18")
+def test_operations_from_the_audit_service_join_the_list_newest_first(
+    example_catalog: None,
+    area: TestClient,
+    world: World,
+    audit: AuditStandIn,
+    flow_activity: Activity,
+) -> None:
+    newest, middle, oldest = ago(minutes=2), ago(hours=3), ago(days=2)
+    flow_activity.entries[ANNA] = [
+        entry(middle, "replace", "op-1", group="notifications", correlation_id="c-module"),
+    ]
+    audit.operations[ANNA] = [
+        operation(newest, "c-note", object_type="document", data_class="confidential"),
+        operation(oldest, "c-upload", operation="upload_document", result="denied"),
+    ]
+    sign_in(area, world.idp, "anna")
+    rows = table_rows(page(area))
+    assert [r[4] for r in rows] == ["c-note", "c-module", "c-upload"]
+    # Titles of the catalog entry and its operation, with effect and result; no link.
+    assert rows[0][1] == "Dokumente" and rows[0][2] == "Notiz anfügen: Geändert (ausgeführt)"
+    assert rows[2][2] == "Dokument ablegen: Geändert (abgelehnt)"
+    assert rows[0][3] == "Sie"
+    assert " ".join(shown(newest)) in rows[0][0]
+    doc = page(area)
+    assert doc.select("main table a") == []
+    # One page of at most 100, with the token for papaia-audit; never a person.
+    assert audit.operation_calls
+    assert all(c["query"] == "limit=100" and c["auth"] == "Bearer " for c in audit.operation_calls)
+
+
+@pytest.mark.concept("MF-18")
+def test_an_operation_of_a_module_entry_is_shown_once(
+    example_catalog: None,
+    area: TestClient,
+    world: World,
+    audit: AuditStandIn,
+    flow_activity: Activity,
+) -> None:
+    at = ago(hours=1)
+    flow_activity.entries[ANNA] = [
+        entry(at, "replace", "op-1", group="notifications", correlation_id="c-same")
+    ]
+    audit.operations[ANNA] = [operation(at, "c-same")]
+    sign_in(area, world.idp, "anna")
+    rows = table_rows(page(area))
+    assert [r[4] for r in rows] == ["c-same"]
+    # The module's entry is kept.
+    assert rows[0][1] == "Flow" and rows[0][2].startswith("Benachrichtigungen")
+
+
+def test_operations_outside_the_period_are_left_out(
+    example_catalog: None, area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    audit.operations[ANNA] = [operation(ago(days=40), "c-old")]
+    sign_in(area, world.idp, "anna")
+    assert table_rows(page(area)) == []
+    assert [r[4] for r in table_rows(page(area, "/activity?days=90"))] == ["c-old"]
+
+
+def test_a_module_filter_leaves_the_operations_out(
+    example_catalog: None, area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    audit.operations[ANNA] = [operation(ago(hours=1), "c-note")]
+    sign_in(area, world.idp, "anna")
+    assert [r[4] for r in table_rows(page(area))] == ["c-note"]
+    assert table_rows(page(area, "/activity?module=flow")) == []
+
+
+def test_without_the_catalog_entry_an_operation_shows_its_ids(
+    area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    audit.operations[ANNA] = [operation(ago(hours=1), "c-note", result="error")]
+    sign_in(area, world.idp, "anna")
+    [row] = table_rows(page(area))
+    assert row[1] == "paperless.documents"
+    assert row[2] == "add_note: Geändert (fehlgeschlagen)"
+
+
+def test_another_persons_operations_are_not_shown(
+    example_catalog: None, area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    audit.operations[ANNA] = [operation(ago(hours=1), "c-anna")]
+    sign_in(area, world.idp, "ben")
+    assert "c-anna" not in page(area).get_text()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"operations": [operation(ago(hours=1), "c-x", source="work")], "next_page_token": None},
+        {
+            "operations": [operation(ago(hours=1), "c-x", object_id="Vertrag Müller")],
+            "next_page_token": None,
+        },
+        {"operations": [operation(ago(hours=1), "c-x", effect="read")], "next_page_token": None},
+        {"operations": [operation(ago(hours=1), "c-x", result="maybe")], "next_page_token": None},
+        {
+            "operations": [{**operation(ago(hours=1), "c-x"), "time": "2026-12-01T09:00:00Z"}],
+            "next_page_token": None,
+        },
+        {"operations": [operation(ago(hours=1), "c-x")]},
+        {"operations": [operation(ago(hours=1), "c-x")] * 101, "next_page_token": None},
+        ["not", "an", "object"],
+    ],
+    ids=["source", "object-id", "read", "result", "no-millis", "no-token", "too-many", "list"],
+)
+@pytest.mark.usefixtures("example_catalog")
+def test_an_operations_answer_outside_the_contract_is_not_shown(
+    area: TestClient,
+    world: World,
+    audit: AuditStandIn,
+    flow_activity: Activity,
+    answer: Any,
+) -> None:
+    flow_activity.entries[ANNA] = [entry(ago(hours=2), "replace", "op-1", group="notifications")]
+    audit.raw_operations = answer
+    sign_in(area, world.idp, "anna")
+    doc = page(area)
+    text = main_text(doc)
+    assert "c-x" not in text and "Vertrag Müller" not in text
+    # The module entries stay; a note says the operations are missing.
+    assert [r[4] for r in table_rows(doc)] == ["op-1"]
+    assert "lassen sich gerade nicht abrufen" in text
+
+
+def test_an_unreachable_audit_service_leaves_the_module_entries_with_a_note(
+    area: TestClient, world: World, audit: AuditStandIn, flow_activity: Activity
+) -> None:
+    flow_activity.entries[ANNA] = [entry(ago(hours=2), "replace", "op-1", group="notifications")]
+    audit.operations_down = True
+    sign_in(area, world.idp, "anna")
+    doc = page(area)
+    assert [r[4] for r in table_rows(doc)] == ["op-1"]
+    assert (
+        "Änderungen, die Sie über andere Module vorgenommen haben, etwa im Chat, lassen sich "
+        "gerade nicht abrufen" in main_text(doc)
+    )
+
+
+def test_the_empty_list_says_what_will_appear(area: TestClient, world: World) -> None:
+    sign_in(area, world.idp, "anna")
+    text = main_text(page(area))
+    assert "In diesem Zeitraum gibt es keine Aktivität." in text
+    assert "Reines Lesen erscheint nicht." in text
+    assert "lassen sich gerade nicht abrufen" not in text
+
+
+def test_the_operations_are_logged_without_values(
+    area: TestClient, world: World, audit: AuditStandIn, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    audit.operations[ANNA] = [operation(ago(hours=1), "c-note", object_type="document")]
+    sign_in(area, world.idp, "anna")
+    page(area)
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert "op=me_operations result=ok" in logged
+    assert_values_absent_in_text(logged, ("c-note", "add_note"), what="log")

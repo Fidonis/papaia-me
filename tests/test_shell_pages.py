@@ -424,7 +424,7 @@ ARCHIVE = surface(
     "archive",
     "Archiv",
     35,
-    ["paperless-member"],
+    ["paperless-user"],
     summary={"de": "Dokumente ablegen und finden.", "en": "File and find documents."},
 )
 
@@ -442,7 +442,7 @@ def test_an_add_on_surface_is_a_tile_for_a_person_with_its_role(
     client: TestClient, world: World, platform: Path
 ) -> None:
     write_catalog(world.config_dir, extra=(ARCHIVE,))
-    PEOPLE["anna"].roles = (*ANNA_ROLES, "paperless-member")
+    PEOPLE["anna"].roles = (*ANNA_ROLES, "paperless-user")
     sign_in(client, world.idp, "anna")
     tiles = overview_tiles(client)
     # Open tiles by `order`: the archive (35) stands between Chat (10) and Flow (40).

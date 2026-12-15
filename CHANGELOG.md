@@ -72,6 +72,10 @@ semantic versioning.
   offers "Mein Bereich" and each catalog entry the operations come from, and
   modules without activity read "CRM und Dokumente melden keine
   Aktivitäten."
+- **Welcome without a contact point.** When the catalog names no contact
+  point, the steps on tiles and on missing access say "Fragen Sie Ihre IT
+  nach Zugang." instead of promising that a tile names it; the settings step
+  names both "Ansehen" and "Ändern".
 
 ## [0.2.1] - 2026-12-12
 

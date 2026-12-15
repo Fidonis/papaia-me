@@ -9,6 +9,7 @@ blocks stay as they were. The browser checks (reference images, `pk-conform
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from collections.abc import Iterator
@@ -263,6 +264,31 @@ def test_the_welcome_leads_through_its_steps_without_script(
     assert r.status_code == 303 and r.headers["location"] == "/"
     assert SEEN.match(world.prefs.records[ANNA]["welcome_seen"]["me"])
     assert page(anna, "/").select_one("section.pk-welcome") is None
+
+
+def test_without_a_contact_point_the_welcome_says_to_ask_the_it(
+    catalog: Path, world: World, client: TestClient
+) -> None:
+    """A greyed tile names nobody without a contact point: the steps do not promise it."""
+    doc = json.loads(catalog.read_text(encoding="utf-8"))
+    doc["branding"].pop("contact", None)
+    catalog.write_text(json.dumps(doc), encoding="utf-8")
+    sign_in(client, world.idp, "anna")
+    first = page(client, "/?welcome=1").select_one("section.pk-welcome")
+    assert first is not None
+    text = " ".join(first.get_text(" ").split())
+    assert "Fragen Sie Ihre IT nach Zugang." in text
+    assert "nennt, wer Ihnen Zugang gibt" not in text
+    last = page(client, "/?welcome=6").select_one("section.pk-welcome")
+    assert last is not None
+    text = " ".join(last.get_text(" ").split())
+    assert "Fragen Sie Ihre IT nach Zugang" in text and "Die Seite nennt" not in text
+
+
+def test_the_settings_step_names_both_buttons(catalog: Path, anna: TestClient) -> None:
+    welcome = page(anna, "/?welcome=3").select_one("section.pk-welcome")
+    assert welcome is not None
+    assert "‚Ansehen‘ oder ‚Ändern‘ öffnet die Seite dazu." in welcome.get_text()
 
 
 def test_skip_writes_welcome_seen_through_prefs_and_ends_the_welcome(

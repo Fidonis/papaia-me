@@ -53,6 +53,7 @@ from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
 from app.web import (
+    contact_of,
     error_page,
     keep_from,
     lang_of,
@@ -243,7 +244,9 @@ def welcome_step(
 
     `?welcome=<n>` (from "Weiter" and from the help page) names the step; without
     it the welcome starts while `prefs` has no entry `me` in `welcome_seen`. When
-    `prefs` does not answer, nothing is shown: a skip could not be recorded.
+    `prefs` does not answer, nothing is shown: a skip could not be recorded. Without a
+    contact point in the catalog a greyed tile names nobody, so the steps that speak of
+    it say to ask the IT instead.
     """
     values = request.query_params.getlist(WELCOME_PARAM)
     steps = [str(n) for n in range(1, len(WELCOME_STEPS) + 1)]
@@ -254,14 +257,18 @@ def welcome_step(
         step = 1
     if step is None:
         return None
+    contact = contact_of(request)[0] is not None
     texts = {
-        "modules": _("Open a module from its tile. A greyed tile names who gives you access."),
+        "modules": _("Open a module from its tile. A greyed tile names who gives you access.")
+        if contact
+        else _(
+            "Open a module from its tile. A greyed tile means that you have no access yet. "
+            "Ask your IT for access."
+        ),
         "tasks": _(
             "What waits for you in the modules, with its due date. Each task opens in its module."
         ),
-        "settings": _(
-            "Each card sums up a group of your settings. “Change” opens the page where you set it."
-        ),
+        "settings": _("Here you find your settings. “View” or “Change” opens the page for it."),
         "connections": _(
             "Under “My connections” in the navigation you see which systems, such as an "
             "archive, the modules reach for you, and what you may do there."
@@ -273,6 +280,11 @@ def welcome_step(
         "access": _(
             "A greyed tile or a connection without access means that you lack the role for it. "
             "The page names whom to ask, and “Help” explains the words."
+        )
+        if contact
+        else _(
+            "A greyed tile or a connection without access means that you lack the role for it. "
+            "Ask your IT for access; “Help” explains the words."
         ),
     }
     titles = {

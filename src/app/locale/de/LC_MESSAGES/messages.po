@@ -1348,9 +1348,6 @@ msgstr "Zeitpunkt prüfen"
 msgid "Correct or delete"
 msgstr "Korrigieren oder löschen"
 
-msgid "Each card sums up a group of your settings. “Change” opens the page where you set it."
-msgstr "Jede Karte fasst eine Gruppe Ihrer Einstellungen zusammen. „Ändern“ öffnet die Seite, auf der Sie sie einstellen."
-
 msgid "Help topics"
 msgstr "Hilfethemen"
 
@@ -1741,3 +1738,12 @@ msgstr "Anbindung ändern"
 
 msgid " and "
 msgstr " und "
+
+msgid "Open a module from its tile. A greyed tile means that you have no access yet. Ask your IT for access."
+msgstr "Öffnen Sie ein Modul über seine Kachel. Eine ausgegraute Kachel heißt: Sie haben noch keinen Zugang. Fragen Sie Ihre IT nach Zugang."
+
+msgid "Here you find your settings. “View” or “Change” opens the page for it."
+msgstr "Hier finden Sie Ihre Einstellungen. ‚Ansehen‘ oder ‚Ändern‘ öffnet die Seite dazu."
+
+msgid "A greyed tile or a connection without access means that you lack the role for it. Ask your IT for access; “Help” explains the words."
+msgstr "Eine graue Kachel oder eine Anbindung ohne Zugang heißt: Ihnen fehlt die Rolle dafür. Fragen Sie Ihre IT nach Zugang; „Hilfe“ erklärt die Begriffe."

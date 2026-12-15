@@ -137,6 +137,9 @@ async def my_tasks(
     if catalog is None:
         return MyTasks((), 0, 0, ())
     subject = await keeper.area_token(session)
+    # A module the person has no role for has no tasks for them: it is not asked,
+    # so it shows no "not reachable" line either (papaia-kit task_sources_for).
+    sources = pk_tasks.task_sources_for(catalog, session.roles)
     exchange: ExchangeClient = keeper.exchange_client
     transport = LoopGetTransport(http, asyncio.get_running_loop())
     try:
@@ -146,6 +149,7 @@ async def my_tasks(
             catalog=catalog,
             exchange=exchange,
             http=transport,
+            sources=sources,
             correlation_id=normalize_correlation_id(None),
         )
     except ExchangeError as exc:

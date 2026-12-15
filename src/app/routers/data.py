@@ -484,7 +484,10 @@ def _module_table(
             deletion = _cell(_("You delete these entries on their own page."), opened, page)
             correction = _cell("", _("Correct"), page)
         else:
-            if r.erasable:
+            if r.erasable and c.count == 0:
+                # Nothing kept: no red button for an empty category.
+                deletion = _cell(texts["self"])
+            elif r.erasable:
                 deletion = _cell(texts["self"], _("Delete"), f"{base}/erase", danger=True)
             elif r.mode == "self":
                 elsewhere = _("This module offers no deletion through this area.")

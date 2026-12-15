@@ -190,6 +190,19 @@ def test_the_module_page_shows_the_form_of_deletion_per_category(anna: TestClien
     assert "/data/papaia-probe/memory/erase" not in links
 
 
+def test_an_empty_category_offers_no_delete_button(
+    probes: dict[str, ErasureModule], anna: TestClient
+) -> None:
+    """Nothing kept: the way of deletion is named, the red button is not shown."""
+    probes["papaia-probe"].counts[(ANNA, "notes")] = 0
+    r = anna.get("/data/papaia-probe")
+    shown = rows(r.text)
+    assert shown["Notizen"][0] == "0"
+    assert "Sie können diese Daten selbst löschen." in shown["Notizen"][3]
+    doc = BeautifulSoup(r.text, "html.parser")
+    assert doc.select_one('main a[href="/data/papaia-probe/notes/erase"]') is None
+
+
 @pytest.mark.concept("ME-11-A1")
 def test_the_overview_leads_to_the_page_of_each_module(anna: TestClient) -> None:
     doc = BeautifulSoup(anna.get("/data").text, "html.parser")

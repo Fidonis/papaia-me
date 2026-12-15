@@ -80,6 +80,9 @@ semantic versioning.
   erhalten ein ZIP-Archiv mit einer Datei je Modul."; the export page is
   headed like its button, "Alle Daten exportieren", and its breadcrumb leads
   back to "Meine Daten".
+- **No delete button for nothing.** A category the person deletes herself
+  shows the red "Löschen" only while it holds something; at count 0 the
+  way of deletion is still named.
 
 ## [0.2.1] - 2026-12-12
 

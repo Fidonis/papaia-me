@@ -14,7 +14,10 @@ appearance from (`follow`, as the kit's `current_preferences` does); another
 etag means another module changed them, and `prefs` is read again before the
 page renders, so its first byte is in the new language and appearance. A
 matching etag costs no call; a failed read keeps the session's values and is
-not tried again for RETRY_AFTER seconds.
+not tried again for RETRY_AFTER seconds. When the cookie names an older record
+than `prefs` holds (a change without the frame's menu, such as the welcome or
+the notifications, gives the record a new etag too), the answer carries the
+current `pk_ui`, so no module reads `prefs` again on every page.
 
 A refused exchange for `papaia-prefs` (the provider does not release the
 audience to the area, for example while the pairing waits for approval) is
@@ -256,18 +259,26 @@ def reload_needed(session: Session, cookie_header: str | None) -> bool:
     return cookie is not None and cookie.etag != session.prefs_etag
 
 
-async def follow(client: PrefsClient, session: Session, cookie_header: str | None) -> None:
+async def follow(
+    client: PrefsClient, session: Session, cookie_header: str | None
+) -> Platform | None:
     """Take a change made in another module over before the page renders.
 
     Reads `prefs` only when `reload_needed`; a failure leaves the session's values
     and holds further reads back for RETRY_AFTER seconds, so neither a stopped
-    `prefs` nor a missing pairing slows every page down."""
+    `prefs` nor a missing pairing slows every page down.
+
+    Returns the record just read when `pk_ui` names an older one; the answer then
+    sets the cookie to it, else every further page would read `prefs` again."""
     if not reload_needed(session, cookie_header) or time.monotonic() < session.prefs_retry_at:
-        return
+        return None
     answer = await client.read(session, new_correlation_id())
     if answer.platform is None:
         log.info("prefs not followed: %s", answer.status)
         session.prefs_retry_at = time.monotonic() + RETRY_AFTER
-        return
+        return None
     session.prefs_retry_at = 0.0
     answer.platform.apply(session)
+    cookie = parse_ui_cookie(cookie_header)
+    stale = cookie is not None and cookie.etag != answer.platform.etag
+    return answer.platform if stale else None

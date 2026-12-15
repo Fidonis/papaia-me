@@ -212,9 +212,6 @@ class Settings:
         prefs = urlsplit(prefs_url)
         if prefs.scheme not in ("http", "https") or not prefs.hostname or prefs.path:
             raise SystemExit("setting ME_PREFS_URL must be http(s)://<host>[:<port>]")
-        cookie_domain = opt("ME_COOKIE_DOMAIN")
-        if cookie_domain is not None and not _DOMAIN.fullmatch(cookie_domain):
-            raise SystemExit("setting ME_COOKIE_DOMAIN must be a lower-case host name")
         time_zone = opt("ME_DEFAULT_TIME_ZONE", "PREFS_DEFAULT_TIME_ZONE") or "Europe/Berlin"
         if time_zone not in zoneinfo.available_timezones():
             raise SystemExit("setting ME_DEFAULT_TIME_ZONE is not an IANA time zone")
@@ -263,8 +260,25 @@ class Settings:
             connect_ca_file=Path(conn_ca) if conn_ca else None,
             connect_cert_file=Path(conn_cert) if conn_cert else None,
             connect_key_file=Path(conn_key) if conn_key else None,
-            cookie_domain=cookie_domain,
+            cookie_domain=_cookie_domain(opt("ME_COOKIE_DOMAIN"), public_url),
         )
+
+
+def _cookie_domain(value: str | None, public_url: str) -> str | None:
+    """The domain of the frame cookies: a host name that covers the area's own host.
+
+    A browser drops a cookie whose Domain does not cover the host that sets it: `pk_ui`
+    and `pk_sidebar` would never be stored, and nothing would say why."""
+    if value is None:
+        return None
+    if not _DOMAIN.fullmatch(value):
+        raise SystemExit("setting ME_COOKIE_DOMAIN must be a lower-case host name")
+    host = (urlsplit(public_url).hostname or "").lower()
+    if host != value and not host.endswith(f".{value}"):
+        raise SystemExit(
+            "setting ME_COOKIE_DOMAIN must be the host of ME_PUBLIC_URL or a domain above it"
+        )
+    return value
 
 
 def catalog_address(path: Path) -> str | None:

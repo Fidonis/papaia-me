@@ -100,10 +100,12 @@ explains them.
    lower-case host name such as `papaia.example.org`; the core passes its
    platform domain) `pk_ui` and the frame's `pk_sidebar` are set for that
    domain, so every module below it reads them; empty, both are cookies of the
-   area's own host. Before every page the area compares the etag in `pk_ui`
+   area's own host. A domain that does not cover the host of `ME_PUBLIC_URL`
+   stops the start, because a browser would drop both cookies. Before every page the area compares the etag in `pk_ui`
    with the record its session took language and appearance from and reads
    `prefs` again only when they differ, so a change made in another module is
-   in the first byte of the next page; a failed read keeps the session's values
+   in the first byte of the next page; a `pk_ui` with an older etag than the
+   record is renewed with that page. A failed read keeps the session's values
    and is not tried again for 30 seconds. When the provider refuses the token
    exchange for `papaia-prefs` (for example while the pairing waits for
    approval), the area says that it has no access yet and names the contact

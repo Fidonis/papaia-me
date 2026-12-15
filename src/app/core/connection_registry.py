@@ -46,7 +46,7 @@ from papaia_kit.errors import (
 )
 
 from app.audit import AuditLog
-from app.auth.oidc import OIDCError
+from app.auth.oidc import ModuleTokenError, OIDCError
 from app.auth.session import Session
 from app.auth.tokens import TokenKeeper
 from app.config import Settings, connect_tls
@@ -93,6 +93,12 @@ class RegistryError(Exception):
     def __init__(self, envelope: ErrorEnvelope) -> None:
         super().__init__(f"{envelope.error_class.value} ({envelope.code})")
         self.envelope = envelope
+
+
+class RegistryNotReleased(RegistryError):  # noqa: N818 - a state of the installation
+    """The provider refuses the exchange for `papaia-connect` (`forbidden_or_not_found`):
+    the pairing `papaia-me -> papaia-connect` is not approved yet. Not a fault that
+    passes; the pages say so calmly instead of showing an error."""
 
 
 @dataclass(frozen=True)
@@ -415,6 +421,11 @@ class RegistryClient:
             raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, cid)
         try:
             return await self.keeper.module_token(session, AUDIENCE)
+        except ModuleTokenError as exc:
+            if exc.error_class == ErrorClass.FORBIDDEN_OR_NOT_FOUND:
+                code = load_catalog().class_codes[ErrorClass.FORBIDDEN_OR_NOT_FOUND]
+                raise RegistryNotReleased(build_envelope(code, correlation_id=cid)) from None
+            raise _error(ErrorClass.FORBIDDEN_OR_NOT_FOUND, cid) from None
         except OIDCError:
             raise _error(ErrorClass.FORBIDDEN_OR_NOT_FOUND, cid) from None
 

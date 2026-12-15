@@ -222,7 +222,43 @@ def test_without_an_account_the_page_says_so(
     r = anna.get(PAGE)
     assert r.status_code == 200
     assert soup(r.text).select("main [data-me-account]") == []
-    assert "Sie haben keine Zugangskonten." in main_text(r.text)
+    assert "Noch keine Zugangskonten. Ein Modul legt eines an" in main_text(r.text)
+
+
+NOT_RELEASED = (
+    "Zugangskonten sind in dieser Installation noch nicht freigeschaltet. "
+    "Die Verwaltung schaltet sie frei."
+)
+
+
+def test_a_refused_exchange_reads_not_released_not_an_error(
+    world: World, registry: StandInRegistry, anna: TestClient
+) -> None:
+    """No pairing papaia-me -> papaia-connect approved yet: a calm state, no reference."""
+    world.idp.refused_audiences.add("papaia-connect")
+    r = anna.get(PAGE)
+    assert r.status_code == 200
+    main = soup(r.text).select_one("main")
+    assert main is not None
+    assert main.select(".pk-error") == []
+    assert "Kennung" not in main.get_text()
+    state = main.select_one("[data-me-registry-state=not_released]")
+    assert state is not None and NOT_RELEASED in state.get_text(" ", strip=True)
+    assert "Noch keine Zugangskonten" not in main.get_text()
+    assert registry_requests(world) == []
+
+
+def test_in_my_name_names_a_refused_exchange_without_a_link(
+    world: World, registry: StandInRegistry, anna: TestClient
+) -> None:
+    world.idp.refused_audiences.add("papaia-connect")
+    r = anna.get("/delegations")
+    assert r.status_code == 200
+    section = soup(r.text).select_one("main [data-me-registry]")
+    assert section is not None
+    assert section.select(".pk-error") == []
+    assert NOT_RELEASED in section.get_text(" ", strip=True)
+    assert section.select_one(f'a[href="{PAGE}"]') is None
 
 
 def test_an_unreachable_registry_shows_the_kit_error_text(

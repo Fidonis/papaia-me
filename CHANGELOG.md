@@ -56,6 +56,12 @@ semantic versioning.
   yet) reads "Noch nicht freigegeben" with the contact point as next step,
   not "gerade nicht erreichbar"; a connection that does not answer keeps
   "nicht erreichbar" (#88).
+- **Linked accounts before their approval.** While the provider refuses the
+  exchange for `papaia-connect` (no pairing `papaia-me -> papaia-connect`
+  yet), "Zugangskonten" and its section on "In meinem Namen" say that linked
+  accounts are not approved yet and that the administration approves them,
+  without an error box or reference; "In meinem Namen" then leaves out the
+  link to the page. Without accounts the page says how one is created.
 
 ## [0.2.1] - 2026-12-12
 

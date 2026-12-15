@@ -66,9 +66,13 @@
   <section data-me-registry aria-labelledby="registry-heading">
     <div class="pk-section-head">
       <h3 id="registry-heading">{{ _("Linked accounts") }}</h3>
+      {% if registry.href %}
       <a class="pk-btn" data-pk-variant="secondary" href="{{ registry.href }}">{{ _("Manage linked accounts") }}</a>
+      {% endif %}
     </div>
-    {% if registry.notice %}
+    {% if not registry.released %}
+    <p data-me-registry-state="not_released">{{ _("Linked accounts are not approved in this installation yet. The administration approves them.") }}</p>
+    {% elif registry.notice %}
     {% with n = registry.notice %}{% include "_notice.html" %}{% endwith %}
     {% elif registry.rows %}
     <ul class="pk-list" aria-labelledby="registry-heading">

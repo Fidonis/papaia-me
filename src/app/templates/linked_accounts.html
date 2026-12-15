@@ -19,10 +19,15 @@
 <div role="status"></div>
 {% endif %}
 
-{% if not notice and not accounts %}
+{% if not released %}
+<div class="pk-alert" role="status" data-pk-tone="info" data-me-registry-state="not_released">
+  {{ pk_icon("clock") }}
+  <p class="pk-message-text">{{ _("Linked accounts are not approved in this installation yet. The administration approves them.") }}</p>
+</div>
+{% elif not notice and not accounts %}
 <div class="pk-empty" data-pk-state="empty">
   {{ pk_icon("inbox", size="lg") }}
-  <p>{{ _("You have no linked accounts.") }}</p>
+  <p>{{ _("No linked accounts yet. A module creates one when you first connect it to an outside system.") }}</p>
 </div>
 {% endif %}
 

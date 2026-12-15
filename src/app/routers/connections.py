@@ -30,6 +30,7 @@ from app.core.connection_registry import (
     Overview,
     RegistryClient,
     RegistryError,
+    RegistryNotReleased,
     RegistryOff,
     valid_id,
 )
@@ -139,10 +140,14 @@ async def _page(
     lang = lang_of(request, session)
     accounts: list[linked_accounts.AccountView] = []
     uses: list[linked_accounts.UseRow] = []
+    released = True
     try:
         overview = await client.overview(session)
     except RegistryOff:
         return not_found_page(request)
+    except RegistryNotReleased:
+        # Not approved yet: a calm state with the way on, not an error with a reference.
+        released = False
     except RegistryError as exc:
         # The read failed: the kit's text, and after a failed end that one first.
         notice = notice or failure(exc, lang)
@@ -161,6 +166,7 @@ async def _page(
         uses=uses,
         notice=notice,
         receipt=receipt,
+        released=released,
         crumbs=[
             {"label": _("My connections"), "href": "/integrations"},
             {"label": _("Linked accounts")},

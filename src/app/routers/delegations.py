@@ -24,7 +24,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
-from app.core.connection_registry import RegistryError, RegistryOff
+from app.core.connection_registry import RegistryError, RegistryNotReleased, RegistryOff
 from app.core.delegations import (
     DELEGATION_ID,
     PURPOSES,
@@ -168,7 +168,9 @@ async def delegations_page(request: Request) -> Response:
 
 async def _registry_rows(request: Request, session: Session, lang: str) -> dict[str, Any] | None:
     """The modules that may use the person's linked accounts at the connection registry
-    (ME-13), linking to their page; None without catalog entry or pairing (MF-16)."""
+    (ME-13), linking to their page; None without catalog entry or pairing (MF-16).
+    While the provider does not release the registry to the area, a calm state
+    without the link."""
     client = linked_registry(request)
     if client is None:
         return None
@@ -177,10 +179,13 @@ async def _registry_rows(request: Request, session: Session, lang: str) -> dict[
         overview = await client.overview(session)
     except RegistryOff:
         return None
+    except RegistryNotReleased:
+        # Not approved yet: the page behind the link could only say the same, so no link.
+        return {"rows": [], "notice": None, "href": None, "released": False}
     except RegistryError as exc:
-        return {"rows": [], "notice": failure(exc, lang), "href": LINKED_ACCOUNTS}
+        return {"rows": [], "notice": failure(exc, lang), "href": LINKED_ACCOUNTS, "released": True}
     rows = acting(overview, _catalog(request), lang, _)
-    return {"rows": rows, "notice": None, "href": LINKED_ACCOUNTS}
+    return {"rows": rows, "notice": None, "href": LINKED_ACCOUNTS, "released": True}
 
 
 async def _target(

@@ -1399,9 +1399,6 @@ msgstr "Module nutzen diese Zugangskonten in Ihrem Namen. Sie können die Erlaub
 msgid "Permission ended."
 msgstr "Erlaubnis beendet."
 
-msgid "You have no linked accounts."
-msgstr "Sie haben keine Zugangskonten."
-
 msgid "Target"
 msgstr "Ziel"
 
@@ -1655,3 +1652,9 @@ msgstr "Freigabe von Mein Bereich für %(connection)s"
 
 msgid "Please approve that My area may ask %(connection)s for my rights."
 msgstr "Bitte geben Sie frei, dass Mein Bereich %(connection)s nach meinen Rechten fragen darf."
+
+msgid "Linked accounts are not approved in this installation yet. The administration approves them."
+msgstr "Zugangskonten sind in dieser Installation noch nicht freigeschaltet. Die Verwaltung schaltet sie frei."
+
+msgid "No linked accounts yet. A module creates one when you first connect it to an outside system."
+msgstr "Noch keine Zugangskonten. Ein Modul legt eines an, wenn Sie es zum ersten Mal mit einem fremden System verbinden."

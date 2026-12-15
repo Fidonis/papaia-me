@@ -6,6 +6,34 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+The personal area of papAIa core 1.14.0: tiles for every surface of the
+catalog, guidance on every page, the person's own operations in "Aktivität",
+the tasks of add-ons in "Meine Aufgaben", connections and data as compact
+lists, and one look, language and sidebar with the manager and the workplace.
+
+**Before the upgrade**
+
+- **Core version.** 0.3.0 is for papAIa core 1.14.0, whose release pins it.
+  With an earlier core the area starts, but papaia-audit does not answer the
+  person's own operations ("Aktivität" then shows the module entries and a
+  note), the area is not joined to the network of an add-on whose tasks it
+  reads, and `ME_COOKIE_DOMAIN` is not set.
+- **Cookie domain.** `ME_COOKIE_DOMAIN` is new; the core sets it to the
+  domain its setup derives (`PAPAIA_COOKIE_DOMAIN`). Where it is set by hand,
+  it must be the host of `ME_PUBLIC_URL` or a domain above it, else the area
+  does not start and names the variable. Empty, language, appearance and
+  sidebar stay with the area's own host as before.
+- **Tasks of add-ons.** An add-on that serves the task routes becomes a
+  source of "Meine Aufgaben" once the pairing `papaia-me -> <its audience>`
+  (effect `r`) is confirmed. Until then the list says that this source cannot
+  be reached.
+- **Together with the other modules.** Kit 0.4.0 is a visual release:
+  papaia-manager 1.12.0, papaia-work 0.4.0 and this release go together.
+- No migration runs in `prefs-db`; a restart signs every person out, as with
+  every upgrade.
+
 ### Added
 
 - **Tiles from the catalog.** Every `ui` surface of the catalog is a tile on

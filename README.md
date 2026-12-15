@@ -101,12 +101,13 @@ explains them.
    platform domain) `pk_ui` and the frame's `pk_sidebar` are set for that
    domain, so every module below it reads them; empty, both are cookies of the
    area's own host. A domain that does not cover the host of `ME_PUBLIC_URL`
-   stops the start, because a browser would drop both cookies. Before every page the area compares the etag in `pk_ui`
-   with the record its session took language and appearance from and reads
-   `prefs` again only when they differ, so a change made in another module is
-   in the first byte of the next page; a `pk_ui` with an older etag than the
-   record is renewed with that page. A failed read keeps the session's values
-   and is not tried again for 30 seconds. When the provider refuses the token
+   stops the start, because a browser would drop both cookies. Before every
+   page the area compares the etag in `pk_ui` with the record its session took
+   language and appearance from and reads `prefs` again only when they differ,
+   so a change made in another module is in the first byte of the next page; a
+   `pk_ui` with an older etag than the record is renewed with that page. A
+   failed read keeps the session's values and is not tried again for 30
+   seconds. When the provider refuses the token
    exchange for `papaia-prefs` (for example while the pairing waits for
    approval), the area says that it has no access yet and names the contact
    point (403) instead of "try again later", and audits the attempt as
@@ -226,8 +227,8 @@ explains them.
    same token and client (first page, at most 100): titled from the catalog
    entry and its operation, merged newest first, and left out where a module
    entry has the same `correlation_id`. Reads never appear. The answer is
-   checked against the kit's `person_operations_page` (papaia-kit#105, a local
-   copy until a kit release carries it); an answer outside it or an unreachable
+   checked with the kit's `validate_person_page` (schema
+   `person_operations_page`); an answer outside it or an unreachable
    service leaves the module entries and shows a note. A filter by module
    leaves these operations out. Settings: `ME_AUDIT_URL` (https only, for
    example `https://papaia-audit:8443`; without it the page says that audit

@@ -86,6 +86,13 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   hat, oder den Wiederherstellungspunkt vor dem Upgrade einspielen.
 - **Upgrade von Mein Bereich allein** (auch auf eine Fehlerbehebungsversion) startet
   `me-web` neu. Folge: Alle Personen sind abgemeldet. Keine Einstellung geht verloren.
+- **Upgrade auf 0.3.0.** Neu ist `ME_COOKIE_DOMAIN`: die Domain, für die Mein Bereich
+  Sprache, Erscheinungsbild und den Zustand der Seitenleiste mit den anderen Modulen
+  teilt. Der Kern setzt den Wert ab Version 1.14.0 selbst. Passt er nicht zur Adresse von
+  Mein Bereich (`ME_PUBLIC_URL`), startet `me-web` nicht und nennt die Variable; leer
+  gilt die Einstellung nur für die eigene Adresse. Aufgaben eines Add-ons erscheinen,
+  sobald die Kopplung `papaia-me -> <Audience des Add-ons>` mit der Wirkung `r`
+  bestätigt ist.
 
 ## Sicherung
 

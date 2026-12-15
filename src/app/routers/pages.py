@@ -180,6 +180,7 @@ async def home(request: Request) -> Response:
         keeper=client_of(request).keeper,
         http=request.app.state.tasks_http,
         lang=lang,
+        require_https=request.app.state.settings.security_profile == "kritis",
     )
     return render(
         request,

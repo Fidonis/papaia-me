@@ -132,6 +132,7 @@ async def my_tasks(
     keeper: TokenKeeper,
     http: httpx.AsyncClient,
     lang: str,
+    require_https: bool = False,
 ) -> MyTasks:
     """The person's tasks from every installed source, or none without a catalog."""
     if catalog is None:
@@ -150,6 +151,8 @@ async def my_tasks(
             exchange=exchange,
             http=transport,
             sources=sources,
+            # Under kritis no exchanged token goes to a source in clear text.
+            require_https=require_https,
             correlation_id=normalize_correlation_id(None),
         )
     except ExchangeError as exc:

@@ -32,13 +32,12 @@ from app.config import Settings
 from app.routers.groups import not_saved_page, set_ui_cookie, write_one
 from app.shell import LANGUAGE_SETTINGS, SIDEBARS
 from app.web import (
-    SIDEBAR_COOKIE,
     NeedsLogin,
     current_session,
     error_page,
     render,
     safe_next,
-    set_frame_cookie,
+    set_sidebar_cookie,
     translator,
 )
 
@@ -46,7 +45,6 @@ KIT_VERSION = papaia_kit.__version__
 
 router = APIRouter()
 
-SIDEBAR_MAX_AGE = 365 * 24 * 3600
 APPEARANCES = ("light", "dark")
 MAX_LOGO_BYTES = 512 * 1024
 # Folders of the kit's dist directory a page may load, and the file types in each.
@@ -171,9 +169,7 @@ async def sidebar(request: Request) -> Response:
         operation="sidebar", effect="write", result="allowed", sub=chosen[0].sub, role="server"
     )
     response = RedirectResponse(_back(request), 303)
-    set_frame_cookie(
-        request, response, SIDEBAR_COOKIE, chosen[1], httponly=True, max_age=SIDEBAR_MAX_AGE
-    )
+    set_sidebar_cookie(request, response, chosen[1])
     return response
 
 

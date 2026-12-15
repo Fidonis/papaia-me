@@ -70,7 +70,7 @@ RUN useradd --system --no-log-init --uid 10001 --no-create-home --shell /usr/sbi
 
 WORKDIR /srv
 COPY docker/me/requirements.txt /srv/requirements.txt
-COPY vendor/papaia-kit/0.3.1 /srv/vendor/papaia-kit/0.3.1
+COPY vendor/papaia-kit/0.4.0 /srv/vendor/papaia-kit/0.4.0
 # pip writes no byte code; compileall writes it with a hash of the source in
 # the header instead of the install time, so two builds give the same bytes.
 # unchecked-hash: the image file system is read-only at run time, so a source
@@ -81,6 +81,8 @@ RUN pip install --require-hashes --no-deps --no-compile -r /srv/requirements.txt
     && rm -rf /srv/vendor
 COPY src/app /srv/app
 COPY src/prefs /srv/prefs
+# The release the frame's version line shows (src/app/version.py).
+COPY pyproject.toml /srv/pyproject.toml
 # The variables this image reads (MF-50 No. 4, ME-26-A1); the core compares its
 # compose file and .env.example with this file of the pinned image.
 COPY src/app/env-contract.json /app/env-contract.json
@@ -88,7 +90,7 @@ COPY src/app/env-contract.json /app/env-contract.json
 # symbols with their licenses (PLT-40-A3).
 COPY LICENSE THIRD_PARTY_LICENSES.md /usr/share/licenses/papaia-me/
 
-LABEL de.fidonis.platform-kit="0.3.1"
+LABEL de.fidonis.platform-kit="0.4.0"
 
 USER 10001
 # No host port: me-web (8000) is reached through the edge proxy only, prefs

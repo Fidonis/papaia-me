@@ -27,6 +27,8 @@ from papaia_kit.data_classes import UnknownDataClassError
 from papaia_kit.data_classes import parse as parse_data_class
 from papaia_kit.errors import load_catalog
 from papaia_kit.ui import extend_environment
+from papaia_kit.ui.prefs import COOKIE_NAME as UI_COOKIE
+from papaia_kit.ui.prefs import SIDEBAR_COOKIE, sidebar_set_cookie
 
 from app import shell
 from app.auth.session import COOKIE, Session
@@ -43,7 +45,6 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 KIT_CSS = f"/_kit/{KIT_VERSION}/css/papaia-kit.css"
 # The kit's symbols, served by routers/kit.py from the vendored kit.
 KIT_SPRITE = f"/_kit/{KIT_VERSION}/icons/sprite.svg"
-SIDEBAR_COOKIE = "pk_sidebar"
 MAX_NAV_ROWS = 30
 MAX_NAV_GROUPS = 12
 # The way back to the calling module (MF-05): `?from=<module>:<target>:<key>`.
@@ -109,10 +110,15 @@ class NavGroup:
     title: str
     # The page of the group: its own for a group with a role that has one (MF-14).
     href: str = ""
+    symbol: str = "settings"
 
 
 # Collections with a role that has a page of its own (MF-14, MF-15).
 OWN_PAGES = {"memory": "/memory", "reminders": "/reminders"}
+# The kit's symbols of the module rows (shell.md section 15): the open sidebar shows row
+# symbols only when every row has one. A group without an entry here is a form of settings.
+GROUP_SYMBOLS = {"memory": "sticky-note", "reminders": "clock"}
+GROUP_SYMBOL = "settings"
 
 
 def safe_next(raw: str | None) -> str:
@@ -194,7 +200,8 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         for g in m.groups:
             href = OWN_PAGES.get(g.role or "", "") if g.collection else ""
             href = href or f"/m/{m.module}/{g.id}"
-            out.append(NavGroup(m.module, g.id, pick(g.title, lang), href))
+            symbol = GROUP_SYMBOLS.get(g.role or "", GROUP_SYMBOL)
+            out.append(NavGroup(m.module, g.id, pick(g.title, lang), href, symbol))
     return out
 
 
@@ -211,21 +218,25 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
         {
             "label": _("My area"),
             "items": [
-                {"label": _("My data"), "href": "/data"},
-                {"label": _("In my name"), "href": "/delegations"},
-                {"label": _("My connections"), "href": "/integrations"},
-                {"label": _("Activity"), "href": "/activity"},
-                {"label": _("Search"), "href": "/search"},
+                {"label": _("My data"), "href": "/data", "symbol": "database"},
+                {"label": _("In my name"), "href": "/delegations", "symbol": "key"},
+                {"label": _("My connections"), "href": "/integrations", "symbol": "plug"},
+                {"label": _("Activity"), "href": "/activity", "symbol": "history"},
+                {"label": _("Search"), "href": "/search", "symbol": "search"},
                 # The account console of the sign-in service is linked from "Konto".
-                {"label": _("Account"), "href": "/account"},
-                {"label": _("Help"), "href": "/help"},
+                {"label": _("Account"), "href": "/account", "symbol": "user"},
+                {"label": _("Help"), "href": "/help", "symbol": "help"},
             ],
         },
         {
             "label": _("Settings for all modules"),
             "items": [
-                {"label": _("Language and appearance"), "href": "/groups/platform"},
-                {"label": _("Notifications"), "href": "/notifications"},
+                {
+                    "label": _("Language and appearance"),
+                    "href": "/groups/platform",
+                    "symbol": "language",
+                },
+                {"label": _("Notifications"), "href": "/notifications", "symbol": "bell"},
             ],
         },
     ]
@@ -248,6 +259,7 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
                     item.group,
                 ),
                 "href": item.href,
+                "symbol": item.symbol,
             }
             for item in rows
             if item.module == module
@@ -258,6 +270,7 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
             {
                 "label": shell.label(f"{titles[item.module]}: {item.title}", item.group),
                 "href": item.href,
+                "symbol": item.symbol,
             }
             for item in rows
             if item.module in shared
@@ -366,36 +379,42 @@ def render(
     return HTMLResponse(html, status_code=status_code)
 
 
-def set_frame_cookie(
-    request: Request,
-    response: Response,
-    name: str,
-    value: str,
-    *,
-    httponly: bool,
-    max_age: int | None = None,
-) -> None:
-    """A cookie of the kit's frame (`pk_ui`, `pk_sidebar`), shared by the modules.
-
-    With `ME_COOKIE_DOMAIN` it is set for the platform domain, so every module
-    below it reads the same value; a host-only cookie of the same name left from
-    before is removed in the same answer, so it cannot hide the new one.
-    Without the setting it stays a cookie of the area's own host."""
-    settings: Settings = request.app.state.settings
-    domain = settings.cookie_domain
-    if domain is not None:
+def _drop_host_cookie(response: Response, name: str, settings: Settings, httponly: bool) -> None:
+    """Remove a host-only frame cookie left from before the platform domain was set, so it
+    cannot hide the new one: the browser would send both."""
+    if settings.cookie_domain is not None:
         response.delete_cookie(
             name, path="/", secure=settings.secure_cookies, httponly=httponly, samesite="lax"
         )
+
+
+def set_ui_frame_cookie(request: Request, response: Response, value: str) -> None:
+    """`pk_ui` of the kit's frame, a session cookie scripts may read.
+
+    With `ME_COOKIE_DOMAIN` it is set for the platform domain, so every module
+    below it reads the same value. Without the setting it stays a cookie of the
+    area's own host."""
+    settings: Settings = request.app.state.settings
+    _drop_host_cookie(response, UI_COOKIE, settings, httponly=False)
     response.set_cookie(
-        name,
+        UI_COOKIE,
         value,
-        max_age=max_age,
         path="/",
-        domain=domain,
+        domain=settings.cookie_domain,
         secure=settings.secure_cookies,
-        httponly=httponly,
+        httponly=False,
         samesite="lax",
+    )
+
+
+def set_sidebar_cookie(request: Request, response: Response, value: str) -> None:
+    """`pk_sidebar` as the kit writes it (shell.md section 7), for the domain of `pk_ui`:
+    every module opens the sidebar the way the person left it."""
+    settings: Settings = request.app.state.settings
+    _drop_host_cookie(response, SIDEBAR_COOKIE, settings, httponly=True)
+    response.headers.append(
+        "set-cookie",
+        sidebar_set_cookie(value, domain=settings.cookie_domain, secure=settings.secure_cookies),
     )
 
 

@@ -45,20 +45,20 @@ def test_kit_lock_folder_and_uv_lock_agree() -> None:
     assert pyproject["tool"]["uv"]["sources"]["papaia-kit"] == {"path": files[0]["path"]}
 
 
-# Release build record of kit 0.3.1, the release with the side panel's launcher
-# below the view (MIT): the build of the tagged commit with `make release`, checked
-# with `make release-verify TAG=v0.3.1`. A build of the same version from another
+# Release build record of kit 0.4.0, the release with the shell in the look of the
+# manager (MIT): the build of the tagged commit with `make release`, checked
+# with `make release-verify TAG=v0.4.0`. A build of the same version from another
 # commit differs only in commit, source_date_epoch and checksums.
 KIT_RELEASE = {
-    "version": "0.3.1",
-    "commit": "b2fbce57f766bf0b65737d66efe33b65fc0d5741",
-    "source_date_epoch": 1796974643,
+    "version": "0.4.0",
+    "commit": "0327a36243ff414018b6253446c5c4c343dc2729",
+    "source_date_epoch": 1797373050,
     "files": {
-        "vendor/papaia-kit/0.3.1/papaia_kit-0.3.1-py3-none-any.whl": (
-            "cc0828b8eb051c145101d11d0213b649677dd354e636e848313366ef5ef86c6c"
+        "vendor/papaia-kit/0.4.0/papaia_kit-0.4.0-py3-none-any.whl": (
+            "b303b52b9d0cb2f4fc4def2f4f2800a23052d6a0c710dff00981b714a5d6fc68"
         ),
-        "vendor/papaia-kit/0.3.1/papaia-kit-0.3.1.tgz": (
-            "b6a8620efe6676be6d2a8f8a1a763626a09f874dac805152ca4faaecddd53e36"
+        "vendor/papaia-kit/0.4.0/papaia-kit-0.4.0.tgz": (
+            "eceed8a1d3919cfda61929d2b40dc59a9dadcd73140c16efece7db110f8602e7"
         ),
     },
 }
@@ -81,7 +81,7 @@ _KIT_LINE = re.compile(
 _KIT_PATH = re.compile(rf"papaia[-_]kit[-_/=]+({_INTERNAL})(?![0-9])")
 
 
-def test_vendored_kit_is_the_release_0_3_1() -> None:
+def test_vendored_kit_is_the_release_0_4_0() -> None:
     lock = tomllib.loads((ROOT / "kit.lock").read_text(encoding="utf-8"))
     assert lock["version"] == KIT_RELEASE["version"]
     assert lock["commit"] == KIT_RELEASE["commit"]
@@ -90,9 +90,9 @@ def test_vendored_kit_is_the_release_0_3_1() -> None:
     for path, digest in KIT_RELEASE["files"].items():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     folders = sorted(p.name for p in (ROOT / "vendor" / "papaia-kit").iterdir())
-    assert folders == ["0.3.1"], "only the vendored version stays in vendor/"
-    assert papaia_kit.__version__ == "0.3.1"
-    assert metadata.version("papaia-kit") == "0.3.1"
+    assert folders == ["0.4.0"], "only the vendored version stays in vendor/"
+    assert papaia_kit.__version__ == "0.4.0"
+    assert metadata.version("papaia-kit") == "0.4.0"
 
 
 def test_no_file_names_the_superseded_kit_build() -> None:
@@ -120,8 +120,8 @@ def test_vendored_kit_is_mit_licensed() -> None:
     rows = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8").splitlines()
     wheel = [r for r in rows if r.startswith("| papaia-kit |")]
     npm = [r for r in rows if r.startswith("| @papaia/kit ")]
-    assert len(wheel) == 1 and wheel[0].startswith("| papaia-kit | 0.3.1 | MIT |")
-    assert len(npm) == 1 and npm[0].startswith("| @papaia/kit (npm package, 0.3.1) | MIT |")
+    assert len(wheel) == 1 and wheel[0].startswith("| papaia-kit | 0.4.0 | MIT |")
+    assert len(npm) == 1 and npm[0].startswith("| @papaia/kit (npm package, 0.4.0) | MIT |")
 
 
 def test_no_file_names_an_internal_kit_version() -> None:
@@ -160,6 +160,7 @@ def test_internal_kit_version_patterns() -> None:
         "COPY vendor/papaia-kit/0.1.0 /srv",
         "- Kit 0.2.0 vendored",
         "- Kit 0.3.1 vendored",
+        "- Kit 0.4.0 vendored",
         "papaia-kit==0.1.1",
         "kit 0.2.x and 0.1.x",
         'compose.replace("papaia-me:0.1.0", "papaia-me:0.1.1")',

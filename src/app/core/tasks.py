@@ -98,12 +98,13 @@ def _href(catalog: Catalog, item: Mapping[str, Any]) -> str | None:
     return surface.public_url.rstrip("/") + href
 
 
-def _label(catalog: Catalog, source: str, lang: str) -> str:
-    """The source's name as the area shows it: the kit's for its built-in sources,
-    else the title of the add-on's surface, else the name itself."""
-    for builtin in pk_tasks.SOURCES:
-        if builtin.name == source:
-            return builtin.label
+def _label(collected: pk_tasks.Collected, catalog: Catalog, source: str, lang: str) -> str:
+    """The source's name as the area shows it: the kit's, so an item and the hint of a
+    source that did not answer name it alike; for a source the collection does not list,
+    the title of the add-on's surface, else the name itself."""
+    for known in (*collected.sources, *pk_tasks.SOURCES):
+        if known.name == source:
+            return known.title(lang)
     surface = _surface(catalog, source)
     if surface is not None:
         title = surface.title.get(lang) or surface.title.get("de")
@@ -116,7 +117,7 @@ def shown(collected: pk_tasks.Collected, catalog: Catalog, lang: str) -> MyTasks
     items = tuple(
         TaskItem(
             title=str(item["title"][lang]),
-            source=_label(catalog, str(item["source"]), lang),
+            source=_label(collected, catalog, str(item["source"]), lang),
             href=_href(catalog, item),
             due_at=item.get("due_at"),
         )

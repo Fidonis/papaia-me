@@ -59,7 +59,6 @@ FIELDS = ("locale", "appearance", "time_zone")
 MAX_ANSWER = 16 * 1024
 # The etag as the frame's cookie `pk_ui` carries it (kit theme-sync).
 ETAG = re.compile(r"[A-Za-z0-9._~+/=-]{1,128}")
-UI_COOKIE = "pk_ui"
 # The area's key in `welcome_seen` (its client is `papaia-me`).
 WELCOME_KEY = "me"
 WELCOME_KEYS_MAX = 32

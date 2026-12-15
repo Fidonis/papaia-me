@@ -37,7 +37,6 @@ from app.core.prefs import (
     ETAG,
     FIELDS,
     NO_ACCESS_CODE,
-    UI_COOKIE,
     Answer,
     Platform,
     PrefsClient,
@@ -55,7 +54,7 @@ from app.web import (
     not_found_page,
     render,
     require_session,
-    set_frame_cookie,
+    set_ui_frame_cookie,
     translator,
 )
 
@@ -109,7 +108,7 @@ def set_ui_cookie(request: Request, response: Response, platform: Platform) -> N
     the etag of the record, nothing else of the person."""
     if not _COOKIE_SAFE.fullmatch(platform.etag):
         return
-    set_frame_cookie(request, response, UI_COOKIE, platform.cookie, httponly=False)
+    set_ui_frame_cookie(request, response, platform.cookie)
 
 
 def record(

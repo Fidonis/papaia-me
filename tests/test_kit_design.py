@@ -1,4 +1,4 @@
-"""Kit 0.3.1 in Mein Bereich: version stamp, kit macros and the design gate.
+"""Kit 0.4.0 in Mein Bereich: version stamp, kit macros and the design gate.
 
 PLT-83 (A5: meta `papaia-kit` on every page), PLT-24-A2 (stamp equal to the
 bill of materials), oberfl 3.6 and 3.7. The browser run of `pk-conform
@@ -24,6 +24,7 @@ import pytest
 import yaml
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+from papaia_kit import contract_dir
 from test_shell_pages import ANNA_ROLES, tasks_app, write_catalog
 
 from app import web
@@ -31,7 +32,7 @@ from conftest import World, sign_in
 from standins.idp import PEOPLE
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 STYLESHEET = f"/_kit/{VERSION}/css/papaia-kit.css"
 
 # One address per page of ui/pages.yaml that the stand-ins can serve to Anna.
@@ -165,6 +166,13 @@ def known_file() -> list[check_design.KnownEntry]:
 def page_paths() -> set[str]:
     doc = yaml.safe_load((ROOT / "ui" / "pages.yaml").read_text(encoding="utf-8"))
     return {p["path"] for p in doc["pages"] if "path" in p}
+
+
+def test_the_gate_knows_every_design_check_of_the_vendored_kit() -> None:
+    """A finding of a check the gate does not know could not be listed as known (#80)."""
+    rows = (contract_dir() / "design-review.md").read_text(encoding="utf-8").splitlines()
+    table = {m[1] for row in rows if (m := re.match(r"\| `([a-z-]+)` \|", row))}
+    assert table and set(check_design.CHECKS) == table
 
 
 def test_design_known_list_is_well_formed() -> None:

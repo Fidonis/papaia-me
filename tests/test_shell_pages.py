@@ -50,6 +50,7 @@ from app.routers import (
     reminders,
 )
 from app.shell import render_input
+from app.version import read_version
 from app.web import MAX_NAV_GROUPS, frame_nav
 from conftest import World, audit_rows, csrf, sign_in
 from standins.idp import PEOPLE
@@ -326,11 +327,34 @@ def test_switcher_lists_exactly_the_visible_modules(
     current = doc.select_one('details.pk-switcher a[aria-current="page"]')
     assert current is not None and current["href"] == "https://me.example.test/"
     brand = doc.select_one(".pk-brand a")
-    assert brand["href"] == "https://me.example.test/"
+    # The start page of the area itself (kit 0.4.0, shell.md section 4).
+    assert brand["href"] == "/"
     assert brand["aria-label"] == "Musterfirma Testinstallation, Übersicht"
     # WCAG 2.5.3 (label in name): the accessible name starts with the visible text.
     assert brand["aria-label"].startswith(brand.get_text(" ", strip=True) + ", ")
     assert doc.select_one("img.pk-brand-logo")["src"].startswith("/_kit/brand/logo?v=")
+
+
+def test_the_frame_names_the_product_and_both_releases(
+    client: TestClient, world: World, platform: Path
+) -> None:
+    """Kit 0.4.0, shell.md sections 13 and 14: the version line ends with the area's own
+    release; an installation with a name of its own shows that name alone."""
+    sign_in(client, world.idp, "anna")
+    doc = page(client, "/")
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    assert doc.select_one("p.pk-version").get_text(strip=True).endswith(f"Me {version}")
+    assert doc.select_one(".pk-brand-product") is None
+
+
+def test_the_release_comes_from_the_project_file_alone(tmp_path: Path) -> None:
+    own, other = tmp_path / "own.toml", tmp_path / "other.toml"
+    own.write_text('[project]\nname = "papaia-me"\nversion = "9.8.7"\n', encoding="utf-8")
+    other.write_text('[project]\nname = "another"\nversion = "1.0.0"\n', encoding="utf-8")
+    broken = tmp_path / "broken.toml"
+    broken.write_text("[project", encoding="utf-8")
+    assert read_version((tmp_path / "missing.toml", broken, other, own)) == "9.8.7"
+    assert read_version((other,)) is None
 
 
 def test_navigation_follows_the_frame(client: TestClient, world: World, platform: Path) -> None:
@@ -366,6 +390,10 @@ def test_navigation_follows_the_frame(client: TestClient, world: World, platform
     assert ("Flow-Benachrichtigungen", "/m/flow/notifications") in groups["Flow"]
     assert ("Vertretung", "/m/flow/deputies") in groups["Flow"]
     assert not [label for label, _href in rows if ": " in label]
+    # Every row has a symbol of the kit's sprite: one without would hide them all in the
+    # open sidebar (shell.md section 15).
+    assert len(nav.select("svg[data-pk-nav-symbol]")) == len(rows)
+    assert not nav.select(".pk-nav-mark")
     assert [a["href"] for a in nav.select('a[aria-current="page"]')] == ["/data"]
     account = [li.get_text(" ", strip=True) for li in doc.select("details.pk-account > ul > li")]
     assert [a.split(" ")[0] for a in account] == ["Sprache", "Mein", "Hilfe", "Abmelden"]

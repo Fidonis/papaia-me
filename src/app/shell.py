@@ -32,6 +32,8 @@ from papaia_kit.ui import ShellInput, ShellInputError, parse_shell_input, render
 from papaia_kit.ui.glossary import load_glossary
 from papaia_kit.ui.shell import INPUT_FORMAT, MAX_INPUT_BYTES, shell_texts
 
+from app.version import own_version
+
 log = logging.getLogger(__name__)
 
 SURFACE_ID = "me"
@@ -46,9 +48,12 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 def own_module() -> dict[str, Any]:
-    """The area as the frame names it; the display name is the glossary's (E-14)."""
+    """The area as the frame names it: the display name is the glossary's (E-14), the
+    version its own release, which the catalog does not carry (shell.md section 13)."""
     titles = load_glossary().fixed.modules[SURFACE_ID]
-    return {"id": SURFACE_ID, "title": {"de": titles["de"], "en": titles["en"]}, "icon": ICON}
+    module = {"id": SURFACE_ID, "title": {"de": titles["de"], "en": titles["en"]}, "icon": ICON}
+    version = own_version()
+    return {**module, "version": version} if version else module
 
 
 def label(text: object, fallback: str) -> str:

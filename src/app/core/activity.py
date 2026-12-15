@@ -23,7 +23,6 @@ source, the operation and the result only (concept 3.6).
 from __future__ import annotations
 
 import asyncio
-import copy
 import datetime as dt
 import json
 import logging
@@ -35,7 +34,8 @@ from typing import Any
 import httpx
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from papaia_kit import schemas_dir
-from papaia_kit.audit import audit_schema
+from papaia_kit.audit import AuditEventError
+from papaia_kit.audit.person import PERSON_PAGE_MAX, PERSON_ROUTE, validate_person_page
 from papaia_kit.correlation import CORRELATION_HEADER, new_correlation_id
 
 from app.auth.oidc import OIDCError
@@ -60,79 +60,9 @@ TIMESTAMP = re.compile(
 )
 PERIODS = (7, 30, 90)
 DEFAULT_PERIOD = 30
-OPERATIONS_PATH = "/v1/me/operations"
+OPERATIONS_PATH = PERSON_ROUTE
 # The route answers at most 100 operations per page; only the first is read.
-OPERATIONS_LIMIT = 100
-OPERATION_KEYS = frozenset(
-    {"time", "catalog_id", "operation", "effect", "result", "correlation_id"}
-)
-
-# The answer of `GET /v1/me/operations` as papaia-kit#105 defines it (audit.v1
-# 1.5.0, `person_operation` and `person_operations_page`), resolved against the
-# `$defs` of the audit.v1 schema of the installed kit. Kit 0.3.1 carries neither definition
-# nor a helper: replace this local copy and `parse_operations` with
-# `papaia_kit.audit.person.validate_person_page` once a kit release has it.
-_PERSON_OPERATION = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": sorted(OPERATION_KEYS),
-    "properties": {
-        "time": {"$ref": "#/$defs/body/properties/time"},
-        "catalog_id": {
-            "allOf": [
-                {"$ref": "#/$defs/body/properties/catalog_id"},
-                {"type": "string"},
-            ]
-        },
-        "operation": {
-            "allOf": [
-                {"$ref": "#/$defs/body/properties/operation"},
-                {"type": "string"},
-            ]
-        },
-        "effect": {"enum": ["write", "send", "delete"]},
-        "result": {"$ref": "#/$defs/body/properties/result"},
-        "correlation_id": {"$ref": "#/$defs/correlation_id"},
-        "object_type": {"$ref": "#/$defs/object_ref/properties/type"},
-        "data_class": {
-            "allOf": [
-                {"$ref": "#/$defs/body/properties/data_class"},
-                {"type": "string"},
-            ]
-        },
-    },
-}
-_PERSON_OPERATIONS_PAGE = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["operations", "next_page_token"],
-    "properties": {
-        "operations": {"type": "array", "maxItems": OPERATIONS_LIMIT, "items": _PERSON_OPERATION},
-        "next_page_token": {
-            "anyOf": [
-                {
-                    "allOf": [
-                        {"$ref": "#/$defs/token_free"},
-                        {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 256,
-                            "pattern": "^[A-Za-z0-9._-]+$(?!\\n)",
-                        },
-                    ]
-                },
-                {"type": "null"},
-            ]
-        },
-    },
-}
-
-
-@cache
-def _operations_validator() -> Draft202012Validator:
-    """The page definition beside the `$defs` of the kit's audit.v1 schema."""
-    defs = copy.deepcopy(audit_schema()["$defs"])
-    return Draft202012Validator({"$defs": defs, **_PERSON_OPERATIONS_PAGE})
+OPERATIONS_LIMIT = PERSON_PAGE_MAX
 
 
 @cache
@@ -255,7 +185,9 @@ def parse_operations(body: Any) -> list[Operation] | None:
     """The operations of a `/v1/me/operations` answer, or None when anything is outside
     the kit's `person_operations_page`: an unknown key (an object id, a detail, the
     source), another effect, a time without milliseconds, more than 100 entries."""
-    if not _operations_validator().is_valid(body):
+    try:
+        validate_person_page(body)
+    except AuditEventError:
         return None
     out: list[Operation] = []
     for raw in body["operations"]:

@@ -20,12 +20,12 @@ semantic versioning.
   `GET /v1/me/operations` of papaia-audit join the module entries, titled
   from the catalog, without double entries (papaia-kit#103). The latest 100
   are read; a note says so when the period holds older ones.
-- **Tasks of add-ons in "Meine Aufgaben".** An item of an add-on that serves
-  the task routes (the CRM: source `espocrm`) shows the title of the add-on's
-  surface as its source and links into that surface, found in the catalog by
-  the add-on's name. The add-on's tasks are collected once Mein Bereich runs
-  a papaia-kit release with task sources from the catalog
-  (Fidonis/papaia-kit#109).
+- **Tasks of add-ons in "Meine Aufgaben".** The tasks of every installed
+  add-on that serves the task routes are collected next to those of Flow,
+  Data and Studio (Fidonis/papaia-kit#109). An item shows the name of its
+  source as the catalog gives it, the same as the line for a source that does
+  not answer, and links into the add-on's surface. The area needs a confirmed
+  pairing with the audience of such an add-on.
 - **`ME_COOKIE_DOMAIN`.** The platform domain the frame cookies `pk_ui` and
   `pk_sidebar` are set for (a lower-case host name such as
   `papaia.example.org`); empty, they stay cookies of the area's own host. A
@@ -34,6 +34,17 @@ semantic versioning.
 
 ### Changed
 
+- **Kit 0.4.0.** The area binds papaia-kit 0.4.0 in place of 0.3.1 (wheel and
+  npm package under `vendor/papaia-kit/0.4.0/`, digests in `kit.lock`). The
+  frame takes the look of the manager: the brand names the product ("papAIa
+  Me") where the installation keeps the platform's name and links to the
+  start page of the area, every navigation row has a symbol, and the sidebar
+  ends with the releases of the platform and of the area. `pk_sidebar` is set
+  with the kit's own function for `ME_COOKIE_DOMAIN`. Running text takes the
+  full width of the page. The check of the person's own operations is the
+  kit's (`validate_person_page`) instead of a copy here. The kit marks the
+  release as visual: papaia-manager, papaia-work and the area move to it
+  together.
 - **My connections as a list.** "Meine Anbindungen" shows one list row per
   connection (name and kind, state as word and symbol, "Was darf ich hier?",
   the one next step) in place of one card each (#88).
@@ -57,6 +68,13 @@ semantic versioning.
 
 ### Fixed
 
+- **Tasks of modules a person does not see.** "Meine Aufgaben" asks only the
+  sources whose module the person's roles show, so no line says that Flow or
+  the CRM is not reachable to someone without a role there. Under the
+  security profile `kritis` a task source without https is not called.
+- **Design gate.** It knows the kit's check `appearance-label` and no longer
+  `measure`, which the kit dropped; a test compares the list with the kit's
+  (#80).
 - **Roles of the access token.** The module switcher and the tiles read the
   person's roles from the access token as well, because Keycloak writes
   `realm_access` there alone; a role given or taken shows from the next

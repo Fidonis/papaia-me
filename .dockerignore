@@ -1,4 +1,5 @@
-# The image needs only docker/me/requirements.txt, vendor/ (the kit wheel) and src/app.
+# The image needs only docker/me/requirements.txt, vendor/ (the kit wheel), src/ and
+# pyproject.toml (the version the frame shows).
 # The kit's npm package serves only the design check.
 vendor/papaia-kit/*/*.tgz
 .git

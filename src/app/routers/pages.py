@@ -323,7 +323,7 @@ def welcome_step(
 # Surfaces of the catalog that are no tile: Mein Bereich is the page itself, and the
 # manager is a tool of the administration, not a place of the person's work. Every
 # other `ui` surface of the catalog, an add-on's included, is a tile. The catalog of
-# kit 0.3.1 has no field that marks a surface as a tile (`placement`,
+# kit 0.4.0 has no field that marks a surface as a tile (`placement`,
 # papaia-kit#78); once it has, that field replaces this set.
 NO_TILE = frozenset({shell.SURFACE_ID, "manager"})
 # Tiles the person can open first, then the stopped ones, then those without access.

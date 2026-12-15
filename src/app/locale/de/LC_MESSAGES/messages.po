@@ -676,9 +676,6 @@ msgstr "Letzte %(n)s Tage"
 msgid "Filter by module"
 msgstr "Modul"
 
-msgid "No activity is available for %(modules)s."
-msgstr "Für %(modules)s ist keine Aktivität verfügbar."
-
 msgid "Nobody viewed your events in the audit log with a person filter in this period."
 msgstr "In diesem Zeitraum hat niemand gezielt die Aufzeichnungen über Sie angesehen."
 
@@ -1620,12 +1617,6 @@ msgstr "Gelöscht"
 msgid "Sent"
 msgstr "Gesendet"
 
-msgid "done"
-msgstr "ausgeführt"
-
-msgid "refused"
-msgstr "abgelehnt"
-
 msgid "failed"
 msgstr "fehlgeschlagen"
 
@@ -1658,3 +1649,95 @@ msgstr "Zugangskonten sind in dieser Installation noch nicht freigeschaltet. Die
 
 msgid "No linked accounts yet. A module creates one when you first connect it to an outside system."
 msgstr "Noch keine Zugangskonten. Ein Modul legt eines an, wenn Sie es zum ersten Mal mit einem fremden System verbinden."
+
+msgid "%(modules)s reports no activity."
+msgid_plural "%(modules)s report no activity."
+msgstr[0] "%(modules)s meldet keine Aktivitäten."
+msgstr[1] "%(modules)s melden keine Aktivitäten."
+
+msgid "not saved (no permission)"
+msgstr "nicht gespeichert (keine Berechtigung)"
+
+msgid "not carried out (no permission)"
+msgstr "nicht ausgeführt (keine Berechtigung)"
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Sidebar expanded or collapsed"
+msgstr "Seitenleiste ein- oder ausgeklappt"
+
+msgid "Expand or collapse the sidebar"
+msgstr "Seitenleiste ein- oder ausklappen"
+
+msgid "Appearance changed"
+msgstr "Erscheinungsbild geändert"
+
+msgid "Change the appearance"
+msgstr "Erscheinungsbild ändern"
+
+msgid "Language changed"
+msgstr "Sprache geändert"
+
+msgid "Change the language"
+msgstr "Sprache ändern"
+
+msgid "Language and appearance saved"
+msgstr "Sprache und Erscheinungsbild gespeichert"
+
+msgid "Save language and appearance"
+msgstr "Sprache und Erscheinungsbild speichern"
+
+msgid "Welcome finished"
+msgstr "Begrüßung abgeschlossen"
+
+msgid "Finish the welcome"
+msgstr "Begrüßung abschließen"
+
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+msgid "Notifications saved"
+msgstr "Benachrichtigungen gespeichert"
+
+msgid "Save notifications"
+msgstr "Benachrichtigungen speichern"
+
+msgid "Test message sent"
+msgstr "Testnachricht gesendet"
+
+msgid "Send a test message"
+msgstr "Testnachricht senden"
+
+msgid "Form from another website taken"
+msgstr "Formular einer fremden Website angenommen"
+
+msgid "Form from another website"
+msgstr "Formular einer fremden Website"
+
+msgid "Permission for a linked account ended"
+msgstr "Erlaubnis für ein Zugangskonto beendet"
+
+msgid "End the permission for a linked account"
+msgstr "Erlaubnis für ein Zugangskonto beenden"
+
+msgid "Connection approved"
+msgstr "Anbindung freigeschaltet"
+
+msgid "Approve a connection"
+msgstr "Anbindung freischalten"
+
+msgid "Functions of a connection approved"
+msgstr "Funktionen einer Anbindung freigeschaltet"
+
+msgid "Approve the functions of a connection"
+msgstr "Funktionen einer Anbindung freischalten"
+
+msgid "Connection changed"
+msgstr "Anbindung geändert"
+
+msgid "Change a connection"
+msgstr "Anbindung ändern"
+
+msgid " and "
+msgstr " und "

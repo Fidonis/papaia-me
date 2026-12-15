@@ -438,7 +438,7 @@ def test_the_period_and_module_filters_narrow_the_list(
 def test_modules_without_activity_are_named(area: TestClient, world: World) -> None:
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))
-    assert "Für Assistant, Dokumente, Dateien ist keine Aktivität verfügbar." in text
+    assert "Assistant, Dokumente und Dateien melden keine Aktivitäten." in text
     assert "In diesem Zeitraum gibt es keine Aktivität." in text
 
 
@@ -600,9 +600,10 @@ def test_operations_from_the_audit_service_join_the_list_newest_first(
     sign_in(area, world.idp, "anna")
     rows = table_rows(page(area))
     assert [r[4] for r in rows] == ["c-note", "c-module", "c-upload"]
-    # Titles of the catalog entry and its operation, with effect and result; no link.
-    assert rows[0][1] == "Dokumente" and rows[0][2] == "Notiz anfügen: Geändert (ausgeführt)"
-    assert rows[2][2] == "Dokument ablegen: Geändert (abgelehnt)"
+    # Titles of the catalog entry and its operation, with the effect, or the result
+    # when it is not carried out; no link.
+    assert rows[0][1] == "Dokumente" and rows[0][2] == "Notiz anfügen: Geändert"
+    assert rows[2][2] == "Dokument ablegen: nicht gespeichert (keine Berechtigung)"
     assert rows[0][3] == "Sie"
     assert " ".join(shown(newest)) in rows[0][0]
     doc = page(area)
@@ -657,7 +658,66 @@ def test_without_the_catalog_entry_an_operation_shows_its_ids(
     sign_in(area, world.idp, "anna")
     [row] = table_rows(page(area))
     assert row[1] == "paperless.documents"
-    assert row[2] == "add_note: Geändert (fehlgeschlagen)"
+    assert row[2] == "add_note: fehlgeschlagen"
+
+
+@pytest.mark.concept("MF-18")
+def test_own_operations_read_in_plain_words_without_double_rows(
+    area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    """Mein Bereich and the settings store name no titles in the catalog: the area's own
+    words, never `me.session`, `prefs` or an operation id; the store's `write_own` of a
+    change the area names itself is left out, one that stands alone is kept."""
+    at = ago(hours=1)
+    own = {"catalog_id": "prefs", "operation": "appearance"}
+    audit.operations[ANNA] = [
+        operation(at, "c-look", **own),
+        operation(at, "c-look", catalog_id="prefs", operation="write_own"),
+        operation(ago(hours=2), "c-alone", catalog_id="prefs", operation="write_own"),
+        operation(
+            ago(hours=3), "c-refused", catalog_id="prefs", operation="write_own", result="denied"
+        ),
+        operation(
+            ago(hours=4), "c-out", catalog_id="me.session", operation="logout", effect="delete"
+        ),
+        operation(ago(hours=5), "c-bar", catalog_id="me.session", operation="sidebar"),
+        operation(ago(hours=6), "c-fail", result="error", **own),
+        operation(ago(hours=7), "c-mcp", catalog_id="work", operation="approve_mcp_server"),
+    ]
+    sign_in(area, world.idp, "anna")
+    rows = table_rows(page(area))
+    assert [(r[1], r[2], r[4]) for r in rows] == [
+        ("Mein Bereich", "Erscheinungsbild geändert", "c-look"),
+        ("Mein Bereich", "Einstellungen gespeichert", "c-alone"),
+        (
+            "Mein Bereich",
+            "Einstellungen speichern: nicht gespeichert (keine Berechtigung)",
+            "c-refused",
+        ),
+        ("Mein Bereich", "Abgemeldet", "c-out"),
+        ("Mein Bereich", "Seitenleiste ein- oder ausgeklappt", "c-bar"),
+        ("Mein Bereich", "Erscheinungsbild ändern: fehlgeschlagen", "c-fail"),
+        ("work", "Anbindung freigeschaltet", "c-mcp"),
+    ]
+
+
+@pytest.mark.concept("MF-18")
+def test_the_filter_offers_my_area_and_shows_its_operations(
+    example_catalog: None, area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    audit.operations[ANNA] = [
+        operation(ago(hours=1), "c-note"),
+        operation(ago(hours=2), "c-look", catalog_id="prefs", operation="appearance"),
+    ]
+    sign_in(area, world.idp, "anna")
+    doc = page(area)
+    options = {o["value"]: o.get_text(strip=True) for o in doc.select("#activity-module option")}
+    assert options["me"] == "Mein Bereich"
+    assert options["paperless.documents"] == "Dokumente"
+    assert [r[4] for r in table_rows(page(area, "/activity?module=me"))] == ["c-look"]
+    assert [r[4] for r in table_rows(page(area, "/activity?module=paperless.documents"))] == [
+        "c-note"
+    ]
 
 
 def test_another_persons_operations_are_not_shown(

@@ -62,6 +62,16 @@ semantic versioning.
   accounts are not approved yet and that the administration approves them,
   without an error box or reference; "In meinem Namen" then leaves out the
   link to the page. Without accounts the page says how one is created.
+- **Plain words in "Aktivität".** Operations of Mein Bereich and of the
+  settings store read "Mein Bereich" and name the change ("Erscheinungsbild
+  geändert", "Abgemeldet"); the workplace's connection approvals read
+  "Anbindung freigeschaltet"; the catalog's titles still come first, ids
+  last. The store's row of a change Mein Bereich names itself is no longer
+  shown twice. A result other than done reads "nicht gespeichert (keine
+  Berechtigung)" or "fehlgeschlagen"; the reference is set smaller. The filter
+  offers "Mein Bereich" and each catalog entry the operations come from, and
+  modules without activity read "CRM und Dokumente melden keine
+  Aktivitäten."
 
 ## [0.2.1] - 2026-12-12
 

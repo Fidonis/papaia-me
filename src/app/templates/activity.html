@@ -52,7 +52,7 @@
         <td>{{ r.where }}</td>
         <td>{{ r.what }}</td>
         <td>{{ r.who }}</td>
-        <td><code>{{ r.reference }}</code></td>
+        <td><span class="pk-list-meta"><code>{{ r.reference }}</code></span></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -68,7 +68,7 @@
 {{ pk.alert(_("%(module)s is currently unreachable; its activity is not shown.") | format(module=title), tone="warning") }}
 {% endfor %}
 {% if without %}
-<p>{{ _("No activity is available for %(modules)s.") | format(modules=without) }}</p>
+<p>{{ without }}</p>
 {% endif %}
 
 <h2>{{ _("Audit log queries about you") }}</h2>

@@ -1614,6 +1614,11 @@ msgstr "Änderungen, die Sie über andere Module vorgenommen haben, etwa im Chat
 msgid "Here appear the settings and entries you change, in My area and in the other modules, also through the chat or Assistant, and what was sent or deleted in your name. Pure reading does not appear."
 msgstr "Hier erscheinen die Einstellungen und Einträge, die Sie ändern, in Mein Bereich und in den anderen Modulen, auch über den Chat oder Assistant, und was in Ihrem Namen gesendet oder gelöscht wurde. Reines Lesen erscheint nicht."
 
+msgid "Only your latest operation is shown here; there are older ones in this period."
+msgid_plural "Only your latest %(n)s operations are shown here; there are older ones in this period."
+msgstr[0] "Hier steht nur Ihre letzte Änderung; in diesem Zeitraum gibt es ältere."
+msgstr[1] "Hier stehen nur Ihre letzten %(n)s Änderungen; in diesem Zeitraum gibt es ältere."
+
 msgid "Not approved yet"
 msgstr "Noch nicht freigegeben"
 

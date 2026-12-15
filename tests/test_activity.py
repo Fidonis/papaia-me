@@ -781,6 +781,23 @@ def test_an_unreachable_audit_service_leaves_the_module_entries_with_a_note(
     )
 
 
+def test_a_cut_list_of_operations_says_so(
+    example_catalog: None, area: TestClient, world: World, audit: AuditStandIn
+) -> None:
+    """Only the first page is read; a period that holds more must not look complete."""
+    note = "Hier stehen nur Ihre letzten 2 Änderungen; in diesem Zeitraum gibt es ältere."
+    recent = [operation(ago(hours=1), "c-1"), operation(ago(days=2), "c-2")]
+    audit.raw_operations = {"operations": recent, "next_page_token": "older"}
+    sign_in(area, world.idp, "anna")
+    assert note in main_text(page(area))
+    # The page read reaches behind the period: nothing of the period is missing.
+    old = [operation(ago(hours=1), "c-1"), operation(ago(days=40), "c-2")]
+    audit.raw_operations = {"operations": old, "next_page_token": "older"}
+    assert "letzten 2 Änderungen" not in main_text(page(area))
+    audit.raw_operations = {"operations": recent, "next_page_token": None}
+    assert "letzten 2 Änderungen" not in main_text(page(area))
+
+
 def test_the_empty_list_says_what_will_appear(area: TestClient, world: World) -> None:
     sign_in(area, world.idp, "anna")
     text = main_text(page(area))

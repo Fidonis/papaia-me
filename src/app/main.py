@@ -162,13 +162,15 @@ def _follow_prefs(app: FastAPI) -> None:
     """Before a page of a signed-in person: language and appearance as `prefs` holds them.
 
     A change made in another module shows on the first byte of the area's next
-    page (`app.core.prefs.follow`); a page is never held up or broken by `prefs`."""
+    page (`app.core.prefs.follow`); a page is never held up or broken by `prefs`.
+    A `pk_ui` that names an older record than `prefs` holds is renewed with the page."""
 
     @app.middleware("http")
     async def follow_prefs(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         client = getattr(request.app.state, "platform_prefs", None)
+        current = None
         if (
             client is not None
             and request.method in ("GET", "HEAD")
@@ -178,8 +180,11 @@ def _follow_prefs(app: FastAPI) -> None:
             if session is not None:
                 # On SessionEnded the page itself ends the session the way it always does.
                 with contextlib.suppress(SessionEnded):
-                    await follow(client, session, request.headers.get("cookie"))
-        return await call_next(request)
+                    current = await follow(client, session, request.headers.get("cookie"))
+        response = await call_next(request)
+        if current is not None:
+            groups.set_ui_cookie(request, response, current)
+        return response
 
 
 def _security_headers(app: FastAPI, csp: str) -> None:

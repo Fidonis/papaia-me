@@ -267,6 +267,7 @@ async def activity(request: Request) -> Response:
         session,
         rows=[r for _t, r in rows],
         operations_state=operations.state,
+        operations_cut=_cut(operations, since),
         without=ngettext(
             "%(modules)s reports no activity.", "%(modules)s report no activity.", len(without)
         )
@@ -281,6 +282,15 @@ async def activity(request: Request) -> Response:
         days=days,
         periods=PERIODS,
     )
+
+
+def _cut(operations: AuditOperations, since: dt.datetime) -> int | None:
+    """How many operations were read when the period holds older ones that are not shown
+    (only the first page, newest first, is read), else None."""
+    if not operations.more or not operations.operations:
+        return None
+    oldest = min(o.time for o in operations.operations)
+    return len(operations.operations) if oldest >= since else None
 
 
 def _sources(chosen: str, asked: list[Module]) -> frozenset[str] | None:

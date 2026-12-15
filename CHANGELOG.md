@@ -18,13 +18,19 @@ semantic versioning.
   later" (#84).
 - **Operations in "Aktivität".** The person's own operations from
   `GET /v1/me/operations` of papaia-audit join the module entries, titled
-  from the catalog, without double entries (papaia-kit#103).
+  from the catalog, without double entries (papaia-kit#103). The latest 100
+  are read; a note says so when the period holds older ones.
 - **Tasks of add-ons in "Meine Aufgaben".** An item of an add-on that serves
   the task routes (the CRM: source `espocrm`) shows the title of the add-on's
   surface as its source and links into that surface, found in the catalog by
   the add-on's name. The add-on's tasks are collected once Mein Bereich runs
   a papaia-kit release with task sources from the catalog
   (Fidonis/papaia-kit#109).
+- **`ME_COOKIE_DOMAIN`.** The platform domain the frame cookies `pk_ui` and
+  `pk_sidebar` are set for (a lower-case host name such as
+  `papaia.example.org`); empty, they stay cookies of the area's own host. A
+  domain that does not cover the host of `ME_PUBLIC_URL` stops the start,
+  because a browser would drop both cookies (#82).
 
 ### Changed
 
@@ -51,6 +57,18 @@ semantic versioning.
 
 ### Fixed
 
+- **Roles of the access token.** The module switcher and the tiles read the
+  person's roles from the access token as well, because Keycloak writes
+  `realm_access` there alone; a role given or taken shows from the next
+  token refresh on (#81).
+- **Language and appearance from another module.** Before every page the
+  area compares the etag in `pk_ui` with its session and reads `prefs` again
+  when they differ; a `pk_ui` older than the record is renewed with the page
+  (#82).
+- **Missing pairing to the settings service.** While the provider refuses
+  the exchange for `papaia-prefs`, pages and saves say that Mein Bereich has
+  no access yet and name the contact point (403) instead of "try again
+  later"; the attempt is audited as `denied` with `exchange_refused`.
 - **Refused exchange on "Meine Anbindungen".** A token exchange the provider
   refuses (`forbidden_or_not_found`, no pairing `papaia-me -> <audience>`
   yet) reads "Noch nicht freigegeben" with the contact point as next step,

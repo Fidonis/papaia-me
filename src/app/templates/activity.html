@@ -64,6 +64,9 @@
 {% if operations_state == "unreachable" %}
 {{ pk.alert(_("Changes you made through other modules, for example in the chat, cannot be fetched right now; this list may be incomplete. Try again later."), tone="warning") }}
 {% endif %}
+{% if operations_cut %}
+{{ pk.alert(ngettext("Only your latest operation is shown here; there are older ones in this period.", "Only your latest %(n)s operations are shown here; there are older ones in this period.", operations_cut) | format(n=operations_cut), tone="info") }}
+{% endif %}
 {% for title in unreachable %}
 {{ pk.alert(_("%(module)s is currently unreachable; its activity is not shown.") | format(module=title), tone="warning") }}
 {% endfor %}

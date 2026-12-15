@@ -213,7 +213,22 @@ def _card(g: GroupView, module: Module, lang: str, _: Callable[[str], str]) -> d
         action = _("Set up")
     else:
         action = _("Change")
-    return {"view": g, "href": href, "action": action, "sentence": sentence(g, lang, _)}
+    return {
+        "view": g,
+        "href": href,
+        "action": action,
+        "sentence": sentence(g, lang, _) if g.state == "ok" else _card_note(g, lang, _),
+    }
+
+
+def _card_note(g: GroupView, lang: str, _: Callable[[str], str]) -> str:
+    """Why a card shows no values, as its group's page says it: "read-only" only where
+    the values are there but cannot be changed here."""
+    if g.state in ("unreachable", "invalid"):
+        return states.partial(lang, pick(g.module.title, lang))
+    if g.state == "missing":
+        return _("The module sent no values for this group.")
+    return _("The settings are shown read-only.")
 
 
 def _due(raw: object) -> dt.datetime | None:

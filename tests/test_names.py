@@ -222,3 +222,16 @@ def test_services_without_single_view_read_service_dash_data_and_a_sentence(
             "Diese Daten kann Mein Bereich nicht anzeigen."
         )
         assert text(row).count(":") == 0
+
+
+def test_a_card_without_values_says_why_not_that_it_is_read_only(
+    anna: TestClient, world: World
+) -> None:
+    """A group the module sent no values for is not "shown read-only": the card says so,
+    as the group's page does."""
+    world.flow.extra_groups = {"notifications": None}
+    card = cards(page(anna, "/"))["Benachrichtigungen"]
+    assert "Das Modul hat für diese Gruppe keine Werte gesendet." in text(card)
+    assert "nur angezeigt" not in text(card)
+    action = card.select_one("a")
+    assert action is not None and action.get_text(strip=True) == "Ansehen"

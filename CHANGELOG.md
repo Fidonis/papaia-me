@@ -87,6 +87,10 @@ semantic versioning.
   „Dokumentenarchiv“"); "Meine Daten" points to further services "weiter
   unten" only when their list is there; a module's settings row named like a
   row above it carries the module's name ("Flow-Benachrichtigungen").
+- **Cards without values.** A settings card on the overview says
+  "nur angezeigt" only when its values are there but cannot be changed here;
+  a group the module sent no values for, or a module that does not answer,
+  says that, as the group's page does.
 
 ## [0.2.1] - 2026-12-12
 

@@ -44,7 +44,7 @@
 {% if tile.state == "ok" %}
 {% for g in tile.groups %}
 {% call pk.card(t(g.view.group.title) | shown, "tile-" ~ tile.module.module ~ "-" ~ g.view.group.id, action={"label": g.action, "href": g.href}, foot=module_title) %}
-<p>{% if g.view.state == "ok" %}{{ g.sentence }}{% else %}{{ _("The settings are shown read-only.") }}{% endif %}</p>
+<p>{{ g.sentence }}</p>
 {% endcall %}
 {% endfor %}
 {% else %}

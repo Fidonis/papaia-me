@@ -91,6 +91,18 @@ def test_a_cookie_domain_that_is_no_host_name_stops_the_start(value: str) -> Non
         Settings.from_env({**REQUIRED, "ME_COOKIE_DOMAIN": value})
 
 
+@pytest.mark.parametrize("value", ["other.example.test", "apaia.example.test", "x.me.test"])
+def test_a_cookie_domain_that_does_not_cover_the_area_stops_the_start(value: str) -> None:
+    """A browser drops a cookie for a domain outside the host that sets it."""
+    with pytest.raises(SystemExit, match="ME_PUBLIC_URL or a domain above it"):
+        Settings.from_env({**REQUIRED, "ME_COOKIE_DOMAIN": value})
+
+
+def test_the_area_s_own_host_is_a_valid_cookie_domain() -> None:
+    settings = Settings.from_env({**REQUIRED, "ME_COOKIE_DOMAIN": f"me.{DOMAIN}"})
+    assert settings.cookie_domain == f"me.{DOMAIN}"
+
+
 def test_settings_built_directly_treat_an_empty_domain_as_none(world: World) -> None:
     assert make_settings(world.config_dir, cookie_domain=" ").cookie_domain is None
     with pytest.raises(ValueError, match="ME_COOKIE_DOMAIN"):
@@ -170,6 +182,26 @@ def test_a_matching_etag_costs_no_call(client: TestClient, world: World) -> None
     for _ in range(3):
         html_of(client)
     assert reads(world) == before
+
+
+def test_a_cookie_older_than_the_record_is_renewed_with_the_page(
+    client: TestClient, world: World
+) -> None:
+    """The welcome and the notifications change the record without the frame's menu: the
+    old etag in `pk_ui` must not make every further page read `prefs` again."""
+    sign_in(client, world.idp, "anna")
+    world.prefs.set(ANNA, appearance="dark")
+    html_of(client)
+    client.cookies.set("pk_ui", "dark.browser.an-older-etag")
+    r = client.get(QUIET_PAGE)
+    etag = world.prefs.etags[ANNA]
+    (cookie,) = ui_cookies(r.headers.get_list("set-cookie"), "pk_ui")
+    assert cookie.startswith(f"pk_ui=dark.browser.{etag};")
+    client.cookies.set("pk_ui", f"dark.browser.{etag}")
+    before = reads(world)
+    r = client.get(QUIET_PAGE)
+    assert reads(world) == before
+    assert not ui_cookies(r.headers.get_list("set-cookie"), "pk_ui")
 
 
 def test_without_a_cookie_the_values_of_the_session_stand(client: TestClient, world: World) -> None:

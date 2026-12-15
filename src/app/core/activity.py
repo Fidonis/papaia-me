@@ -204,6 +204,8 @@ class Operation:
 class AuditOperations:
     state: str  # ok | off | unreachable
     operations: list[Operation] = field(default_factory=list)
+    # The service holds older operations than the page read here.
+    more: bool = False
 
 
 def parse_activity(module: Module, body: Any) -> list[Entry] | None:
@@ -373,4 +375,4 @@ class AuditReader:
             self._log(session, "invalid", op)
             return AuditOperations("unreachable")
         self._log(session, "ok", op)
-        return AuditOperations("ok", operations)
+        return AuditOperations("ok", operations, more=body["next_page_token"] is not None)

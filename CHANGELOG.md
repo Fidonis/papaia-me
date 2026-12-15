@@ -18,7 +18,8 @@ semantic versioning.
   later" (#84).
 - **Operations in "Aktivität".** The person's own operations from
   `GET /v1/me/operations` of papaia-audit join the module entries, titled
-  from the catalog, without double entries (papaia-kit#103).
+  from the catalog, without double entries (papaia-kit#103). The latest 100
+  are read; a note says so when the period holds older ones.
 - **Tasks of add-ons in "Meine Aufgaben".** An item of an add-on that serves
   the task routes (the CRM: source `espocrm`) shows the title of the add-on's
   surface as its source and links into that surface, found in the catalog by

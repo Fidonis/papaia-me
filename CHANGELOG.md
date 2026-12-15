@@ -76,6 +76,10 @@ semantic versioning.
   point, the steps on tiles and on missing access say "Fragen Sie Ihre IT
   nach Zugang." instead of promising that a tile names it; the settings step
   names both "Ansehen" and "Ändern".
+- **Export wording.** "Meine Daten" and the export page both say "Sie
+  erhalten ein ZIP-Archiv mit einer Datei je Modul."; the export page is
+  headed like its button, "Alle Daten exportieren", and its breadcrumb leads
+  back to "Meine Daten".
 
 ## [0.2.1] - 2026-12-12
 

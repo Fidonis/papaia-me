@@ -81,9 +81,7 @@ class SensitiveAction:
 ACTIONS: dict[str, SensitiveAction] = {
     a.id: a
     for a in (
-        SensitiveAction(
-            "export_all", _("Export everything"), "/data/export", "/data", "data_export"
-        ),
+        SensitiveAction("export_all", _("Export all data"), "/data/export", "/data", "data_export"),
         SensitiveAction(
             "export_memory", _("Export the memory"), "/memory/export", "/data", "memory_export"
         ),

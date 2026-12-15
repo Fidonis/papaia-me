@@ -153,7 +153,7 @@ def test_an_export_needs_a_session(client: TestClient) -> None:
 @pytest.mark.parametrize(
     "case",
     [
-        ("/data/export", "/data/export.zip", "Alles exportieren"),
+        ("/data/export", "/data/export.zip", "Alle Daten exportieren"),
         ("/memory/export", "/memory/export.json", "Gedächtnis exportieren"),
     ],
 )

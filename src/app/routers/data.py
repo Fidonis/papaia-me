@@ -100,10 +100,13 @@ async def _confirmed(request: Request, session: Session) -> str | Response:
 def _confirm_page(request: Request, session: Session, action_id: str, ticket: str) -> Response:
     action = fresh.ACTIONS[action_id]
     waiting = bool(ticket) and fresh.waiting(session, action.id, ticket)
+    _ = gettext_for(lang_of(request, session))
     return render(
         request,
         "confirm_export.html",
         session,
+        # Both exports start on "Meine Daten": the way back leads there.
+        crumbs=[{"label": _("My data"), "href": "/data"}, {"label": _(action.label)}],
         action_label=action.label,
         run={"export_all": "/data/export.zip", "export_memory": "/memory/export.json"}[action.id],
         cancel=action.origin,

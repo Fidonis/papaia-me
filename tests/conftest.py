@@ -175,7 +175,7 @@ def csrf(client: TestClient, path: str = "/") -> str:
 
 
 def export_zip(client: TestClient) -> Any:
-    """'Alles exportieren' as the confirmation form sends it."""
+    """'Alle Daten exportieren' as the confirmation form sends it."""
     return client.post("/data/export.zip", data={"csrf_token": csrf(client, "/data/export")})
 
 

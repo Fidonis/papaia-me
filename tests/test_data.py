@@ -246,6 +246,25 @@ def test_export_is_a_streamed_zip_with_one_json_per_module(anna: TestClient, wor
 
 
 @pytest.mark.concept("3.5")
+@pytest.mark.parametrize(
+    ("path", "heading"),
+    [("/data/export", "Alle Daten exportieren"), ("/memory/export", "Gedächtnis exportieren")],
+)
+def test_the_export_page_matches_its_button_and_leads_back_to_my_data(
+    anna: TestClient, path: str, heading: str
+) -> None:
+    doc = BeautifulSoup(anna.get(path).text, "html.parser")
+    h1 = doc.select_one("h1")
+    assert h1 is not None and h1.get_text(strip=True) == heading
+    crumbs = [li.get_text(strip=True) for li in doc.select("nav.pk-breadcrumb li")]
+    assert crumbs == ["Meine Daten", heading]
+    assert doc.select_one('nav.pk-breadcrumb a[href="/data"]') is not None
+    if path == "/data/export":
+        text = " ".join(doc.select_one("main").get_text(" ").split())
+        assert "Sie erhalten ein ZIP-Archiv mit einer Datei je Modul." in text
+        assert "als JSON" not in text
+
+
 def test_nothing_of_the_export_is_stored(anna: TestClient, world: World) -> None:
     export_zip(anna)
     assert list(world.config_dir.rglob("*")) == [

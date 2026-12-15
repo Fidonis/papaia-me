@@ -177,9 +177,6 @@ msgstr "Abgemeldet"
 msgid "Some modules could not be read and are left out:"
 msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
 
-msgid "The archive is built for this download and not kept. It contains one file per module and a list of what is missing."
-msgstr "Das Archiv wird für diesen Download erstellt und nicht aufbewahrt. Es enthält eine Datei je Modul und eine Liste dessen, was fehlt."
-
 msgid "The date lies too far ahead."
 msgstr "Das Datum liegt zu weit in der Zukunft."
 
@@ -326,9 +323,6 @@ msgstr "Nach Namen suchen (mindestens 2 Zeichen)"
 msgid "Choose a person"
 msgstr "Person auswählen"
 
-msgid "Export everything"
-msgstr "Alles exportieren"
-
 msgid "Export the memory"
 msgstr "Gedächtnis exportieren"
 
@@ -349,9 +343,6 @@ msgstr "Dieser Vorgang wurde bereits ausgeführt oder ist abgelaufen. Es wurde n
 
 msgid "The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored."
 msgstr "Die Datei enthält alle Einträge, die Assistant in seinem Gedächtnis über Sie führt, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
-
-msgid "The archive holds everything the connected modules keep about you, as JSON. It is only built for this download, never stored."
-msgstr "Die Datei enthält alles, was die angeschlossenen Module über Sie gespeichert haben, als JSON. Sie wird nur für diesen Download erzeugt, nicht gespeichert."
 
 msgid "You signed in again. The export starts only when you confirm it."
 msgstr "Sie haben sich erneut angemeldet. Der Export startet erst, wenn Sie ihn bestätigen."
@@ -1747,3 +1738,6 @@ msgstr "Hier finden Sie Ihre Einstellungen. ‚Ansehen‘ oder ‚Ändern‘ öf
 
 msgid "A greyed tile or a connection without access means that you lack the role for it. Ask your IT for access; “Help” explains the words."
 msgstr "Eine graue Kachel oder eine Anbindung ohne Zugang heißt: Ihnen fehlt die Rolle dafür. Fragen Sie Ihre IT nach Zugang; „Hilfe“ erklärt die Begriffe."
+
+msgid "You get a ZIP archive with one file per module. It is built for this download only and not kept."
+msgstr "Sie erhalten ein ZIP-Archiv mit einer Datei je Modul. Es wird nur für diesen Download erstellt und nicht aufbewahrt."

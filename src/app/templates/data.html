@@ -15,7 +15,7 @@
 {{ pk.button(_("Export all data"), variant="primary", href="/data/export", symbol="download") }}
 {{ pk.button(_("Export the memory"), href="/memory/export", symbol="download") }}
 {% endcall %}
-<p>{{ _("The archive is built for this download and not kept. It contains one file per module and a list of what is missing.") }}</p>
+<p>{{ _("You get a ZIP archive with one file per module. It is built for this download only and not kept.") }}</p>
 
 {#- The action of a module, in the opened part of its card: a link inside `summary`
     is not allowed. A surface that opens in a new tab gets the kit's symbol and hint, as

@@ -8,6 +8,7 @@ stand-ins; the browser checks of the kit (K5) are listed in the pull request.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -641,6 +642,39 @@ def test_my_tasks_come_from_the_kit_collector_with_one_count(
     assert all(c["bearer"] and c["correlation_id"] for c in task_calls)
     audiences = [e["audience"] for e in world.idp.exchanges]
     assert "flow" in audiences and "papaia-data" in audiences
+
+
+def test_a_module_without_the_persons_role_is_not_asked_for_tasks(
+    client: TestClient, world: World, platform: Path, task_calls: list[dict[str, str]]
+) -> None:
+    """Data's surface needs `data-member`, which Anna does not hold: no exchange for its
+    audience, no call and no "not reachable" line; Flow's tasks are there as always."""
+    doc = json.loads(platform.read_text(encoding="utf-8"))
+    doc["services"] = [
+        rehashed({**s, "provider": "papaia-data"}) if s["id"] == "data.tasks" else s
+        for s in doc["services"]
+    ]
+    platform.write_text(json.dumps(doc), encoding="utf-8")
+    sign_in(client, world.idp, "anna")
+    block = page(client, "/").select_one('section[aria-labelledby="tasks"]')
+    assert block.select_one("[data-me-count]").get_text(strip=True) == "2"
+    assert block.select_one('[role="status"]') is None
+    assert task_calls
+    assert "papaia-data" not in [e["audience"] for e in world.idp.exchanges]
+
+
+def test_under_kritis_a_source_without_https_is_not_asked(
+    client: TestClient, world: World, platform: Path, task_calls: list[dict[str, str]]
+) -> None:
+    """The exchanged token of the person never travels in clear text under `kritis`."""
+    sign_in(client, world.idp, "anna")
+    state = client.app.state  # type: ignore[attr-defined]
+    state.settings = dataclasses.replace(state.settings, security_profile="kritis")
+    block = page(client, "/").select_one('section[aria-labelledby="tasks"]')
+    assert block.select_one("[data-me-count]").get_text(strip=True) == "0"
+    hint = block.select_one('[role="status"]').get_text(" ", strip=True)
+    assert "Aufgaben aus Flow sind gerade nicht abrufbar." in hint
+    assert task_calls == []
 
 
 def test_without_task_sources_the_block_says_so(client: TestClient, world: World) -> None:

@@ -623,7 +623,7 @@ msgid "No rights information available"
 msgstr "Keine Rechteauskunft verfügbar"
 
 msgid "You have no access to %(connection)s. You get access through %(contact)s."
-msgstr "Sie haben keinen Zugang zu %(connection)s. Zugang erhalten Sie über %(contact)s."
+msgstr "Sie haben keinen Zugang zu „%(connection)s“. Zugang erhalten Sie über %(contact)s."
 
 msgid "No connections are set up."
 msgstr "Es sind keine Anbindungen eingerichtet."
@@ -1621,7 +1621,7 @@ msgid "Shown after the approval"
 msgstr "Sichtbar nach der Freigabe"
 
 msgid "My area may not ask %(connection)s for your rights yet. Ask %(contact)s for the approval."
-msgstr "Mein Bereich darf %(connection)s noch nicht nach Ihren Rechten fragen. Bitten Sie %(contact)s um die Freigabe."
+msgstr "Mein Bereich darf „%(connection)s“ noch nicht nach Ihren Rechten fragen. Bitten Sie %(contact)s um die Freigabe."
 
 msgid "Ask for the approval"
 msgstr "Um Freigabe bitten"
@@ -1741,3 +1741,9 @@ msgstr "Eine graue Kachel oder eine Anbindung ohne Zugang heißt: Ihnen fehlt di
 
 msgid "You get a ZIP archive with one file per module. It is built for this download only and not kept."
 msgstr "Sie erhalten ein ZIP-Archiv mit einer Datei je Modul. Es wird nur für diesen Download erstellt und nicht aufbewahrt."
+
+msgid "This overview covers the modules connected to this area. Nothing shown here is stored by this area."
+msgstr "Diese Übersicht umfasst die Module, die an Mein Bereich angeschlossen sind. Mein Bereich speichert nichts davon."
+
+msgid "%(group)s of %(module)s"
+msgstr "%(module)s-%(group)s"

@@ -189,7 +189,7 @@ def test_no_access_shows_the_card_without_any_names_of_the_system(
     sign_in(client, world.idp, "ben")
     archive = cards(client)["Archiv"]
     assert "Kein Zugang" in text(archive)
-    assert f"Sie haben keinen Zugang zu Archiv. Zugang erhalten Sie über {CONTACT}." in text(
+    assert f"Sie haben keinen Zugang zu „Archiv“. Zugang erhalten Sie über {CONTACT}." in text(
         archive
     )
     page = client.get("/integrations").text
@@ -360,7 +360,7 @@ def test_a_refused_exchange_reads_not_approved_yet_with_the_contact(
     assert badge is not None and badge.get_text(strip=True) == "Noch nicht freigegeben"
     assert "Sichtbar nach der Freigabe" in text(archive)
     assert (
-        f"Mein Bereich darf Archiv noch nicht nach Ihren Rechten fragen. "
+        f"Mein Bereich darf „Archiv“ noch nicht nach Ihren Rechten fragen. "
         f"Bitten Sie {CONTACT} um die Freigabe." in text(archive)
     )
     for outage in ("nicht erreichbar", "Keine Rechteauskunft verfügbar", "später erneut"):

@@ -83,6 +83,10 @@ semantic versioning.
 - **No delete button for nothing.** A category the person deletes herself
   shows the red "Löschen" only while it holds something; at count 0 the
   way of deletion is still named.
+- **Wording.** A connection is named in quotes ("keinen Zugang zu
+  „Dokumentenarchiv“"); "Meine Daten" points to further services "weiter
+  unten" only when their list is there; a module's settings row named like a
+  row above it carries the module's name ("Flow-Benachrichtigungen").
 
 ## [0.2.1] - 2026-12-12
 

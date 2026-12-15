@@ -235,9 +235,20 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     room = MAX_NAV_GROUPS - len(groups)
     cut = len(modules) if len(modules) <= room else room - 1
     own, shared = modules[:cut], modules[cut:]
+    # A module's group named like a row above ("Benachrichtigungen") carries the module's
+    # name, so the two rows can be told apart ("Flow-Benachrichtigungen").
+    fixed = {item["label"].casefold() for g in groups for item in g["items"]}
     for module in own:
         items = [
-            {"label": shell.label(item.title, item.group), "href": item.href}
+            {
+                "label": shell.label(
+                    _("%(group)s of %(module)s") % {"group": item.title, "module": titles[module]}
+                    if item.title.casefold() in fixed
+                    else item.title,
+                    item.group,
+                ),
+                "href": item.href,
+            }
             for item in rows
             if item.module == module
         ]

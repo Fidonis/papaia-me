@@ -5,7 +5,12 @@
 {% from "_guide.html" import explain with context %}
 {% from "_data_table.html" import table as data_table with context %}
 {{ pk.lead(_("What the modules of this installation keep about you, what for and how long. From here you export it and see what you can do with it.")) }}
+{#- "Further down" only when there is a list further down. -#}
+{% if not_connected %}
 {{ explain(_("This overview covers the modules connected to this area; other services are listed below. Nothing shown here is stored by this area.")) }}
+{% else %}
+{{ explain(_("This overview covers the modules connected to this area. Nothing shown here is stored by this area.")) }}
+{% endif %}
 
 {% if notice %}
 {{ pk.alert(notice, tone="info") }}

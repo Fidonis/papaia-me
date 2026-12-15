@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from bs4 import BeautifulSoup, Tag
 from fastapi import FastAPI
 from fastapi.responses import Response
@@ -263,6 +264,25 @@ def test_the_export_page_matches_its_button_and_leads_back_to_my_data(
         text = " ".join(doc.select_one("main").get_text(" ").split())
         assert "Sie erhalten ein ZIP-Archiv mit einer Datei je Modul." in text
         assert "als JSON" not in text
+
+
+def test_the_hint_to_further_services_stands_above_their_list(anna: TestClient) -> None:
+    assert "weitere Dienste stehen weiter unten" in anna.get("/data").text
+
+
+def test_without_a_list_of_further_services_there_is_no_hint_to_it(world: World) -> None:
+    """ "weitere Dienste stehen weiter unten" only when the list is there."""
+    path = world.config_dir / "personal-settings" / "registry.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["not_connected"] = []
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with TestClient(
+        create_app(world.settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
+    ) as c:
+        sign_in(c, world.idp, "anna")
+        text = c.get("/data").text
+    assert "weiter unten" not in text
+    assert "Es liegt keine Liste weiterer Dienste vor" in text
 
 
 def test_nothing_of_the_export_is_stored(anna: TestClient, world: World) -> None:

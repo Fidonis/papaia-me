@@ -79,7 +79,7 @@ def test_tile_card_navigation_and_data_page_use_the_catalog_name(anna: TestClien
         for h in doc.select("nav.pk-nav h2")
         if (ul := doc.select_one(f'nav.pk-nav ul[aria-labelledby="{h["id"]}"]')) is not None
     }
-    assert "Benachrichtigungen" in groups["Flow"]
+    assert "Flow-Benachrichtigungen" in groups["Flow"]
     assert "Abläufe" not in groups
     data = page(anna, "/data")
     titles = [h.get_text(strip=True) for h in data.select("main article.pk-card h3")]

@@ -362,7 +362,9 @@ def test_navigation_follows_the_frame(client: TestClient, world: World, platform
         ("Sprache und Erscheinungsbild", "/groups/platform"),
         ("Benachrichtigungen", "/notifications"),
     ]
-    assert ("Benachrichtigungen", "/m/flow/notifications") in groups["Flow"]
+    # Named like the row above it, Flow's group carries the module's name.
+    assert ("Flow-Benachrichtigungen", "/m/flow/notifications") in groups["Flow"]
+    assert ("Vertretung", "/m/flow/deputies") in groups["Flow"]
     assert not [label for label, _href in rows if ": " in label]
     assert [a["href"] for a in nav.select('a[aria-current="page"]')] == ["/data"]
     account = [li.get_text(" ", strip=True) for li in doc.select("details.pk-account > ul > li")]

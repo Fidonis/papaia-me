@@ -6,7 +6,7 @@ semantic versioning.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-16
+## [0.3.0] - 2026-12-17
 
 The personal area of papAIa core 1.14.0: tiles for every surface of the
 catalog, guidance on every page, the person's own operations in "Aktivität",

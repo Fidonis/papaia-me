@@ -96,6 +96,9 @@ lists, and one look, language and sidebar with the manager and the workplace.
 
 ### Fixed
 
+- **Fixed shadow packages in the image.** The image takes login and passwd
+  1:4.13.1+dfsg1-0+deb12u1 (CVE-2026-150246, HIGH) in its package upgrade
+  step; the pinned base still ships 1:4.13+dfsg1-1+deb12u2.
 - **Tasks of modules a person does not see.** "Meine Aufgaben" asks only the
   sources whose module the person's roles show, so no line says that Flow or
   the CRM is not reachable to someone without a role there. Under the

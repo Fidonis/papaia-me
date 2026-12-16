@@ -1,10 +1,12 @@
 """The CI job postgres runs the PostgreSQL variants of the prefs store tests
 and the backup check on every push (ME-45-A3, ME-46-A1, PLT-38-A1, PLT-38-A3).
 
-The PostgreSQL tests skip without PREFS_TEST_POSTGRES; the job gives them a
-database service container with the image of `prefs-db` in docker/me/compose.yaml
+The PostgreSQL tests skip without PREFS_TEST_POSTGRES; the job starts a
+database container for them with the image of `prefs-db` in docker/me/compose.yaml
 (pinned by digest) and fails when a single test of the run is skipped
-(`make test-postgres`). `make backup-check PORT=0` dumps and loads the
+(`make test-postgres`). The container starts in a step, after the check of the
+runner's sign-in to Docker Hub: the runner would pull a service of the job before
+the first step. `make backup-check PORT=0` dumps and loads the
 database with the declared commands on a port Docker chooses, so parallel
 runners on one host do not collide.
 """
@@ -45,6 +47,14 @@ def _runs(job: dict[str, Any]) -> str:
     return "\n".join(str(step.get("run", "")) for step in job["steps"])
 
 
+def _start(job: dict[str, Any]) -> str:
+    """The step that starts the database, its continued lines joined."""
+    runs = [str(step.get("run", "")) for step in job["steps"]]
+    starts = [run for run in runs if "docker run" in run]
+    assert len(starts) == 1
+    return re.sub(r"\s*\\\n\s*", " ", starts[0])
+
+
 def test_job_runs_on_every_push() -> None:
     # PyYAML reads the key `on` as True.
     trigger = _workflow()[True]
@@ -53,20 +63,23 @@ def test_job_runs_on_every_push() -> None:
     assert "if" not in _job(), "the job must not be limited to some events"
 
 
-def test_service_is_the_declared_database_image_pinned_by_digest() -> None:
-    services = _job()["services"]
-    assert list(services) == ["prefs-db"]
-    image = services["prefs-db"]["image"]
+def test_database_is_the_declared_image_pinned_by_digest() -> None:
+    job = _job()
+    assert "services" not in job, "the runner pulls a service before the first step"
+    image = job["env"]["POSTGRES_IMAGE"]
     assert PINNED.fullmatch(image), image
     assert image == _compose_image(), "CI and docker/me/compose.yaml must test the same database"
+    assert '"${POSTGRES_IMAGE}"' in _start(job)
 
 
-def test_service_is_published_on_loopback_only() -> None:
-    service = _job()["services"]["prefs-db"]
-    assert service["ports"] == ["127.0.0.1::5432"]
-    assert "--health-cmd" in service["options"]
-    assert service["env"]["POSTGRES_DB"] == "prefs"
-    assert service["env"]["POSTGRES_USER"] == "prefs"
+def test_database_is_published_on_loopback_only() -> None:
+    start = _start(_job())
+    assert re.findall(r"(?:--publish|-p)[ =](\S+)", start) == ["127.0.0.1::5432"]
+    assert "--env POSTGRES_DB=prefs" in start
+    assert "--env POSTGRES_USER=prefs" in start
+    # Over TCP: the server that sets up the data directory answers on the socket only.
+    assert '--health-cmd "pg_isready -h 127.0.0.1 ' in start
+    assert "exit 1" in start, "a database that does not get healthy must fail the step"
 
 
 def test_job_uses_no_repository_secret() -> None:
@@ -78,13 +91,15 @@ def test_job_uses_no_repository_secret() -> None:
         assert "token" not in step.get("with", {})
 
 
-def test_tests_get_the_service_address_and_must_not_skip() -> None:
+def test_tests_get_the_database_address_and_must_not_skip() -> None:
     job = _job()
-    step = next(s for s in job["steps"] if "make test-postgres" in str(s.get("run", "")))
-    env = step["env"]
-    assert env["PREFS_TEST_POSTGRES"] == "127.0.0.1:${{ job.services.prefs-db.ports['5432'] }}"
-    password = job["services"]["prefs-db"]["env"]["POSTGRES_PASSWORD"]
-    assert env["PREFS_TEST_POSTGRES_PASSWORD"] == password
+    runs = [str(step.get("run", "")) for step in job["steps"]]
+    start = next(i for i, run in enumerate(runs) if "docker run" in run)
+    tests = next(i for i, run in enumerate(runs) if "make test-postgres" in run)
+    assert start < tests
+    address = 'echo "PREFS_TEST_POSTGRES=$(docker port prefs-db 5432/tcp)" >> "${GITHUB_ENV}"'
+    assert address in runs[start]
+    assert '--env POSTGRES_PASSWORD="${PREFS_TEST_POSTGRES_PASSWORD}"' in _start(job)
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     target = makefile.split("\ntest-postgres:", 1)[1].split("\n\n", 1)[0]
     for name in (
@@ -104,6 +119,6 @@ def test_backup_check_runs_on_a_port_docker_chooses() -> None:
 
 
 def test_database_password_is_a_job_local_value() -> None:
-    """The service lives only for the job on loopback; its password guards nothing else."""
-    password = _job()["services"]["prefs-db"]["env"]["POSTGRES_PASSWORD"]
+    """The database lives only for the job on loopback; its password guards nothing else."""
+    password = _job()["env"]["PREFS_TEST_POSTGRES_PASSWORD"]
     assert re.fullmatch(r"[a-z-]{8,40}", password), "a readable, job-local value, not a secret"

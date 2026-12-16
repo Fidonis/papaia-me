@@ -58,6 +58,9 @@ jobs:
         run: |
           uv run --locked python scripts/check_release.py --tag "${TAG}"
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+      # The base image, the scanner, QEMU and BuildKit all come from Docker Hub.
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       # Same gate as CI before anything is pushed: a HIGH or CRITICAL finding
       # with a fix stops the release; the ones without a fix are listed
       # (docs/release.md, "Image scan"). It runs before setup-buildx, which

@@ -47,6 +47,9 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      # shellcheck, when the runner has none, and hadolint run from images of Docker Hub.
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make lint
         run: make lint
 
@@ -71,27 +74,18 @@ jobs:
   # The PostgreSQL variants of the prefs store tests (migrations, upgrade,
   # persistence; ME-45) skip without a database. Here they get the image of
   # `prefs-db` from docker/me/compose.yaml (tests/test_ci_postgres.py keeps the
-  # two equal) and a single skip fails the job. The backup check dumps and loads
-  # the database with the declared commands (ME-46) on a port Docker chooses.
-  # The password exists only for this job's loopback database.
+  # two equal) and a single skip fails the job. The database starts in a step and
+  # not as a service of the job: the runner pulls a service before the first
+  # step, so before the check of its sign-in to Docker Hub. The backup check
+  # dumps and loads the database with the declared commands (ME-46) on a port
+  # Docker chooses. The password exists only for this job's loopback database.
   postgres:
     name: PostgreSQL store tests and backup check
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      prefs-db:
-        image: docker.io/library/postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
-        env:
-          POSTGRES_DB: prefs
-          POSTGRES_USER: prefs
-          POSTGRES_PASSWORD: prefs-ci-job-only
-        ports:
-          - "127.0.0.1::5432"
-        options: >-
-          --health-cmd "pg_isready -U prefs -d prefs"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
+    env:
+      POSTGRES_IMAGE: docker.io/library/postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
+      PREFS_TEST_POSTGRES_PASSWORD: prefs-ci-job-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,10 +97,27 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
+      # Docker chooses the port; the step ends when the database answers, or fails
+      # with its log. The health check asks over TCP: the server that sets up the
+      # data directory answers on the socket only.
+      - name: Start the database
+        run: |
+          docker run --detach --name prefs-db --publish 127.0.0.1::5432 \
+            --env POSTGRES_DB=prefs --env POSTGRES_USER=prefs \
+            --env POSTGRES_PASSWORD="${PREFS_TEST_POSTGRES_PASSWORD}" \
+            --health-cmd "pg_isready -h 127.0.0.1 -U prefs -d prefs" \
+            --health-interval 2s --health-timeout 3s --health-retries 30 \
+            "${POSTGRES_IMAGE}"
+          for _ in $(seq 1 45); do
+            health="$(docker inspect --format '{{ .State.Health.Status }}' prefs-db)"
+            [[ "${health}" == starting ]] || break
+            sleep 2
+          done
+          [[ "${health}" == healthy ]] || { docker logs prefs-db >&2; exit 1; }
+          echo "PREFS_TEST_POSTGRES=$(docker port prefs-db 5432/tcp)" >> "${GITHUB_ENV}"
       - name: PostgreSQL tests (no skip)
-        env:
-          PREFS_TEST_POSTGRES: 127.0.0.1:${{ job.services.prefs-db.ports['5432'] }}
-          PREFS_TEST_POSTGRES_PASSWORD: prefs-ci-job-only
         run: make test-postgres
       - name: Backup and restore of prefs-db
         run: make backup-check PROJECT=ci-prefs-${{ github.run_id }}-${{ github.run_attempt }} PORT=0
@@ -132,6 +143,8 @@ jobs:
         run: uv sync --locked
       - name: Gate self test (seeded reports)
         run: make scan-gate-selftest
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make image
         run: make image
       # Byte code of the installed packages carries a source hash, not the

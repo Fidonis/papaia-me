@@ -44,8 +44,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # the fix is 1:4.13.1+dfsg1-0+deb12u1, not in any digest of the tag yet.
 # This step upgrades exactly these eighteen packages from the Debian archive and
 # goes away with the next base re-pin that includes them. It removes the
-# package lists, logs and caches apt and dpkg write, so two builds of one
-# commit still give the same image (docs/release.md, "Reproducible build").
+# package lists, logs and caches apt, dpkg and update-alternatives write, so
+# two builds of one commit still give the same image (docs/release.md, "Reproducible build").
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
        libpam-modules=1.5.2-6+deb12u3 \
@@ -68,7 +68,7 @@ RUN apt-get update \
        passwd=1:4.13.1+dfsg1-0+deb12u1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/log/apt /var/log/dpkg.log \
-       /var/cache/debconf/*-old /var/lib/dpkg/*-old /var/cache/ldconfig/aux-cache
+       /var/log/alternatives.log /var/cache/debconf/*-old /var/lib/dpkg/*-old /var/cache/ldconfig/aux-cache
 
 RUN useradd --system --no-log-init --uid 10001 --no-create-home --shell /usr/sbin/nologin me
 

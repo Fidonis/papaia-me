@@ -143,6 +143,9 @@ def test_the_upgrade_step_installs_nothing_else_and_cleans_up() -> None:
     named = re.findall(r"\s([a-z0-9][a-z0-9.+-]*)=", step)
     assert sorted(named) == sorted(UPGRADED)
     assert "rm -rf /var/lib/apt/lists/*" in step
+    # Each has the time of the build in it, so two builds would differ.
+    for log in ("/var/log/apt", "/var/log/dpkg.log", "/var/log/alternatives.log"):
+        assert log in step.split("rm -rf", 1)[1], log
 
 
 def test_the_upgrade_step_names_the_cve_and_goes_with_the_next_re_pin() -> None:

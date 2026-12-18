@@ -27,6 +27,7 @@ from app.core.activity import AuditReader
 from app.core.channel_test import ASSIST_MODULE, ChannelTester
 from app.core.connection_registry import RegistryClient
 from app.core.connections import ConnectionReader
+from app.core.documents import DocumentsClient
 from app.core.modules import ModuleClient, ModuleHttp
 from app.core.notifications import PrefsClient
 from app.core.prefs import PrefsClient as PlatformPrefsClient
@@ -38,6 +39,7 @@ from app.routers import (
     connections,
     data,
     delegations,
+    documents,
     groups,
     kit,
     memory,
@@ -311,6 +313,11 @@ def _lifespan(
             app.state.connection_registry = RegistryClient(
                 settings, keeper, audit, _catalog_of(app), transport
             )
+            # "Meine Dokumente" (#99): the catalog entry that declares the personal
+            # operations, the person's token of its audience, its own CA only.
+            app.state.documents = DocumentsClient(
+                settings, module_http.client, keeper, audit, _catalog_of(app)
+            )
             audit_http = await _audit_http(settings, stack, transport)
             app.state.audit_reads = AuditReader(settings, audit_http, keeper)
             # The core service `prefs` (MF-12, MF-40): the person's token of its audience.
@@ -425,6 +432,7 @@ def create_app(
         connections,
         data,
         memory,
+        documents,
         reminders,
         delegations,
         kit,

@@ -21,6 +21,7 @@
     <form method="post" action="{{ keep(action) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="_confirmed" value="yes">
+      {% for name, value in (hidden if hidden is defined else {}).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
       <button type="submit" class="pk-btn" data-pk-variant="{{ 'danger' if final == 'muster_5' else 'primary' }}">{{ labels.submit }}</button>
     </form>
   </div>

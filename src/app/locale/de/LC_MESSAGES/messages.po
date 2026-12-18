@@ -1752,3 +1752,105 @@ msgstr "Diese Übersicht umfasst die Module, die an Mein Bereich angeschlossen s
 
 msgid "%(group)s of %(module)s"
 msgstr "%(module)s-%(group)s"
+
+msgid "%(connection)s does not release these documents to My area."
+msgstr "%(connection)s gibt diese Dokumente nicht an Mein Bereich heraus."
+
+msgid "%(connection)s refused the request."
+msgstr "%(connection)s hat die Anfrage abgelehnt."
+
+msgid "A text file (TXT or Markdown, UTF-8) of at most %(kb)s KB. PDF and DOCX files cannot be added yet."
+msgstr "Eine Textdatei (TXT oder Markdown, UTF-8) mit höchstens %(kb)s KB. PDF- und DOCX-Dateien lassen sich noch nicht hinzufügen."
+
+msgid "Add a document"
+msgstr "Dokument hinzufügen"
+
+msgid "Added on %(date)s"
+msgstr "Hinzugefügt am %(date)s"
+
+msgid "Added."
+msgstr "Hinzugefügt."
+
+msgid "Ask your IT to check the data class of the connection."
+msgstr "Bitten Sie Ihre IT, die Datenklasse der Anbindung zu prüfen."
+
+msgid "Back to the first documents"
+msgstr "Zurück zu den ersten Dokumenten"
+
+msgid "Delete document?"
+msgstr "Dokument löschen?"
+
+msgid "Delete documents you no longer need, or ask your IT."
+msgstr "Löschen Sie Dokumente, die Sie nicht mehr brauchen, oder fragen Sie Ihre IT."
+
+msgid "Documents you add here are searched for you, in your name, for example in the chat. %(connection)s keeps them in your personal collection."
+msgstr "Dokumente, die Sie hier hinzufügen, werden in Ihrem Namen für Sie durchsucht, zum Beispiel im Chat. %(connection)s bewahrt sie in Ihrer persönlichen Sammlung auf."
+
+msgid "Export my documents"
+msgstr "Meine Dokumente exportieren"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "File: %(name)s"
+msgstr "Datei: %(name)s"
+
+msgid "My area may not yet use %(connection)s for you."
+msgstr "Mein Bereich darf %(connection)s für Sie noch nicht nutzen."
+
+msgid "My documents"
+msgstr "Meine Dokumente"
+
+msgid "Nothing was changed."
+msgstr "Es wurde nichts geändert."
+
+msgid "Nothing was exported."
+msgstr "Es wurde nichts exportiert."
+
+msgid "Only text files (TXT or Markdown) can be added here for now."
+msgstr "Nur Textdateien (TXT oder Markdown) lassen sich hier bisher hinzufügen."
+
+msgid "Only you. A search in the chat or by Assistant finds them only when it runs in your name with your sign-in. Nobody else can open them through the platform, the administration included."
+msgstr "Nur Sie. Eine Suche im Chat oder durch Assistant findet sie nur, wenn sie in Ihrem Namen mit Ihrer Anmeldung läuft. Niemand sonst kann sie über die Plattform öffnen, auch die Verwaltung nicht."
+
+msgid "Please choose a file."
+msgstr "Bitte wählen Sie eine Datei."
+
+msgid "Size: %(size)s"
+msgstr "Größe: %(size)s"
+
+msgid "The export is larger than this area may deliver at once."
+msgstr "Der Export ist größer, als Mein Bereich auf einmal ausliefern darf."
+
+msgid "The file contains characters that do not belong in a text."
+msgstr "Die Datei enthält Zeichen, die nicht in einen Text gehören."
+
+msgid "The file holds every document of your personal collection with its full text, as JSON. It is only built for this download, never stored."
+msgstr "Die Datei enthält jedes Dokument Ihrer persönlichen Sammlung mit dem vollen Text, als JSON. Sie wird nur für diesen Download erstellt und nie gespeichert."
+
+msgid "The file is empty."
+msgstr "Die Datei ist leer."
+
+msgid "The file is larger than %(kb)s KB."
+msgstr "Die Datei ist größer als %(kb)s KB."
+
+msgid "The file is not a text in UTF-8."
+msgstr "Die Datei ist kein Text in UTF-8."
+
+msgid "Title (optional)"
+msgstr "Titel (freiwillig)"
+
+msgid "Who can see them?"
+msgstr "Wer kann sie sehen?"
+
+msgid "You have not added any document yet."
+msgstr "Sie haben noch kein Dokument hinzugefügt."
+
+msgid "Your IT has to approve this once."
+msgstr "Ihre IT muss das einmal freigeben."
+
+msgid "Your documents"
+msgstr "Ihre Dokumente"
+
+msgid "“%(document)s” will be deleted for good. Searches in your name no longer find it."
+msgstr "„%(document)s“ wird endgültig gelöscht. Suchen in Ihrem Namen finden es nicht mehr."

@@ -123,6 +123,28 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: /documents
+    target: documents
+    title_key: me.documents
+    primary_action_key: me.documents_add
+    nav_group: me.more
+    kinds: [liste, formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /documents/delete
+    title_key: me.documents_delete
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /documents/export
+    title_key: me.documents_export
+    primary_action_key: me.data_export_create
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: /reminders
     target: reminders
     title_key: me.reminders

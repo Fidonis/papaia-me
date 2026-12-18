@@ -30,6 +30,7 @@ from app.routers import (
     connections,
     data,
     delegations,
+    documents,
     groups,
     kit,
     memory,
@@ -197,6 +198,7 @@ def test_every_writing_route_is_classified() -> None:
             (notifications.router, ""),
             (delegations.router, ""),
             (connections.router, ""),
+            (documents.router, ""),
             (memory.router, ""),
             (reminders.router, ""),
             (welcome.router, ""),
@@ -222,7 +224,9 @@ def test_every_writing_route_is_classified() -> None:
         a.operation: a.confirm
         for a in listed.actions
         if a.cls != "umkehrbar"
-        and not a.path.startswith(("/data/", "/memory/", "/reminders/", "/integrations/"))
+        and not a.path.startswith(
+            ("/data/", "/memory/", "/reminders/", "/integrations/", "/documents/")
+        )
     }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
     # The memory page asks before deleting one entry and before deleting all (MF-14).
@@ -237,6 +241,12 @@ def test_every_writing_route_is_classified() -> None:
         for a in listed.actions
         if a.cls != "umkehrbar" and a.path.startswith("/integrations/")
     } == connections.CONFIRM
+    # "Meine Dokumente" asks before deleting a document (#99).
+    assert {
+        a.operation: a.confirm
+        for a in listed.actions
+        if a.cls != "umkehrbar" and a.path.startswith("/documents/")
+    } == documents.CONFIRM
     # The reminders page asks before calling a reminder off (MF-15, d&a 2.7).
     assert {
         a.operation: a.confirm

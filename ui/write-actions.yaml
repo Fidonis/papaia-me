@@ -135,6 +135,22 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: documents_add
+    method: POST
+    path: /documents
+    operation: add_personal_document
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: documents_delete
+    method: POST
+    path: /documents/delete
+    operation: delete_personal_document
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
   - id: reminder_create
     method: POST
     path: /reminders/new
@@ -209,6 +225,12 @@ exempt:
   - method: POST
     path: /memory/export.json
     reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /documents/export.json
+    reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
+  - method: POST
+    path: /documents/undo
+    reason: Takes back the last added document within its window (MF-21) by deleting it again.
   - method: POST
     path: /_kit/sidebar
     reason: View setting of the frame; changed back with the same switch.

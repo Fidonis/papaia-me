@@ -93,6 +93,12 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   gilt die Einstellung nur für die eigene Adresse. Aufgaben eines Add-ons erscheinen,
   sobald die Kopplung `papaia-me -> <Audience des Add-ons>` mit der Wirkung `r`
   bestätigt ist.
+- **Upgrade auf 0.4.0.** Neu ist die Seite „Meine Dokumente“. Sie erscheint, sobald der
+  Katalog beim Suchserver (Kernprofil `rag`, Eintrag `qdrant.collections`) die Vorgänge
+  `add_personal_document`, `list_personal_documents`, `export_personal_documents` und
+  `delete_personal_document` ausweist und die Kopplung `papaia-me -> mcp-qdrant` mit den
+  Wirkungen `r`, `w` und `d` bestätigt ist. Ohne die Kopplung zeigt die Seite „noch nicht
+  freigegeben“; ohne den Katalogeintrag gibt es sie nicht.
 
 ## Sicherung
 

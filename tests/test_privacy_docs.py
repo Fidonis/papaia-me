@@ -28,7 +28,7 @@ import yaml
 
 from app.audit import AuditLog
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
-from app.routers import activity, auth, data, groups, memory, notifications, pages
+from app.routers import activity, auth, data, documents, groups, memory, notifications, pages
 from prefs import main as prefs_main
 from prefs import model as prefs_model
 
@@ -171,6 +171,7 @@ def _area_paths() -> set[str]:
             activity.router,
             auth.router,
             data.router,
+            documents.router,
             groups.router,
             memory.router,
             pages.router,
@@ -289,6 +290,7 @@ RIGHTS_MODULES = frozenset(
         "Studio",
         "Data",
         "Verbindungsregister",
+        "Suchserver",
         "Chat",
         "Modellzugang",
         "Anmeldedienst",

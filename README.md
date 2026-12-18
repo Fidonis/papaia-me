@@ -474,6 +474,39 @@ the person's token for that module and keeps nothing (MF-14):
   never the text. The navigation, the overview and "Meine Daten" lead here;
   the generic group page of the collection forwards to this page.
 
+### Page "Meine Dokumente" (`/documents`)
+
+The person's own documents in her personal collection at the search server.
+The page and its row under "Mein Bereich" exist only while the catalog has an
+entry of kind `mcp` for persons that declares the operations
+`add_personal_document`, `list_personal_documents`,
+`export_personal_documents` and `delete_personal_document` (core profile
+`rag`, entry `qdrant.collections`); otherwise `/documents` is "Nicht
+gefunden" and nothing is called. Every call uses the person's token exchanged
+for the entry's audience and sends the class of its operation from the catalog
+as `X-Papaia-Route-Class`; no call names a person or a collection, and the
+tools that take a subject (`export_personal_data`, `erase_personal_data`) are
+never called. A refused exchange (pairing `papaia-me -> <audience>` not yet
+approved) reads "noch nicht freigegeben", not "nicht erreichbar".
+
+- The list shows per document its title, file name, size and day added, with
+  the data class of the collection and who can see the documents.
+- "Dokument hinzufügen" takes one text file (`.txt`, `.md`, UTF-8) of at most
+  1,000,000 bytes and an optional title. The size is checked from
+  `Content-Length` before the form is read and stays below the form parser's
+  in-memory bound, so the file never reaches a disk of `me-web`. Other formats
+  (PDF, DOCX) need a converter of the platform and are refused for now. The
+  form's own id is the document id: sending the same form twice replaces the
+  document. "Rückgängig" deletes it again within the kit's window.
+- "Löschen" opens a dialog that names the document by its title (pattern 5).
+- "Alle exportieren" needs a sign-in of at most 300 seconds and delivers one
+  JSON file (`papaia-me.personal-documents/1`) with every text, read one
+  document per call and bounded by `ME_EXPORT_MAX_BYTES`; nothing is kept.
+- Adding and deleting write one `papaia.audit/1` row each
+  (`add_personal_document`, `delete_personal_document`, target: the catalog
+  entry) with the correlation id the server receives too; never a title, a
+  file name or a text.
+
 ### Page "Erinnerungen" (`/reminders`)
 
 The reminders are the collection with role `reminders` of a module of contract

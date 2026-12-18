@@ -2,7 +2,9 @@
 {% block title %}{{ _(action_label) }}{% endblock %}
 {% block content %}
 {% from "pk/components.html" import icon as pk_icon %}
-{% if memory %}
+{% if documents is defined and documents %}
+<p>{{ _("The file holds every document of your personal collection with its full text, as JSON. It is only built for this download, never stored.") }}</p>
+{% elif memory %}
 <p>{{ _("The file holds every entry the assistant keeps in its memory about you, as JSON. It is only built for this download, never stored.") }}</p>
 {% else %}
 <p>{{ _("You get a ZIP archive with one file per module. It is built for this download only and not kept.") }}</p>

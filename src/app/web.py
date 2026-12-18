@@ -214,11 +214,20 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     takes at most MAX_NAV_GROUPS groups: modules beyond the last one share it, each
     row with the module's name in front."""
     _ = gettext_for(lang)
+    # "Meine Dokumente" only while the catalog declares the personal operations (#99).
+    app = getattr(request, "app", None)
+    client = getattr(app.state, "documents", None) if app is not None else None
+    own_documents = (
+        [{"label": _("My documents"), "href": "/documents", "symbol": "file-text"}]
+        if client is not None and client.source() is not None
+        else []
+    )
     groups: list[dict[str, Any]] = [
         {
             "label": _("My area"),
             "items": [
                 {"label": _("My data"), "href": "/data", "symbol": "database"},
+                *own_documents,
                 {"label": _("In my name"), "href": "/delegations", "symbol": "key"},
                 {"label": _("My connections"), "href": "/integrations", "symbol": "plug"},
                 {"label": _("Activity"), "href": "/activity", "symbol": "history"},

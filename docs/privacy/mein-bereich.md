@@ -45,6 +45,9 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Eintrag löschen `/memory/{entry_id}/delete` | Bestätigung, die den Eintrag mit seinen ersten 120 Zeichen nennt, bevor er gelöscht wird | ME-05-A1 |
 | Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
+| Meine Dokumente `/documents` | die eigenen Dokumente der Person in ihrer persönlichen Sammlung beim Suchserver: Titel, Dateiname, Größe und Tag des Hinzufügens, die Datenklasse der Sammlung und wer die Dokumente sehen kann; Textdatei (TXT oder Markdown) hinzufügen, Hinzufügen rückgängig machen; die Seite gibt es nur, wenn der Katalog die persönlichen Vorgänge des Suchservers ausweist | ME-32-A1, ME-30-A1 |
+| Dokument löschen `/documents/delete` | Bestätigung, die das Dokument mit seinem Titel nennt, bevor es gelöscht wird | ME-32-A2 |
+| Export der Dokumente `/documents/export` | die eigenen Dokumente mit ihrem vollen Text als JSON-Datei; nichts davon wird gespeichert | ME-10-A2, ME-33-A1 |
 | Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte), ihre eigenen ändernden, sendenden und löschenden Vorgänge aus dem zentralen Audit (Zeitpunkt, Katalogeintrag, Funktion, Wirkung, Ergebnis, Kennung, gegebenenfalls Objektart und Datenklasse; keine Werte, keine Objektkennungen) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
 <!-- ende abgleich -->
 
@@ -58,6 +61,7 @@ dann ausdrücklich als unvollständig (ME-09-A3).
 |---|---|---|
 | die angemeldete Person | nur die eigenen Werte, Datensätze und Exporte; eine fremde Kennung ergibt „nicht gefunden“ | ME-32-A1, ME-32-A2, ME-32-A3 |
 | Verwaltung (Rolle Administration) | in Mein Bereich nur die eigenen Daten; es gibt kein Bedienelement und keine Adresse, um eine andere Person zu wählen | ME-34-A1 |
+| Suchserver (Katalogeintrag mit den persönlichen Vorgängen) | die Dokumente, die die Person auf der Seite „Meine Dokumente“ hinzufügt, in ihrer persönlichen Sammlung; er leitet die Sammlung allein aus dem Ausweis der Person ab, Mein Bereich nennt weder Person noch Sammlung | ME-30-A1, ME-32-A2 |
 | andere Module und Dienste | keine Daten aus Mein Bereich; jeder Ausweis gilt für genau ein Modul, ein für ein Modul getauschter Ausweis wird von einem anderen abgelehnt | ME-30-A1, ME-30-A3 |
 | Dienste für Benachrichtigungen | aus `prefs` nur die Benachrichtigungsfelder und die Zeitzone einer Person, lesend, mit eigener Rolle (siehe [Verarbeitung](#5-verarbeitung)) | PLT-84-A1, PLT-84-A3 |
 | Rolle Audit-Prüfung | die Zeilen im Audit-Log nach [Abschnitt 3](#3-was-protokolliert-wird) im zentralen Audit, nach den Regeln des Kerns | PLT-64-A1, PLT-64-A2 |
@@ -94,6 +98,9 @@ jeder Schreibvorgang und jede Ablehnung.
 | `sidebar` | die Person klappt die Seitenleiste ein oder aus (ohne Wert) | ME-35-A2 |
 | `data_export` | Gesamtexport ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
 | `memory_export` | Export des Gedächtnisses ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `documents_export` | Export der eigenen Dokumente ausgeführt, oder frische Anmeldung verlangt | ME-33-A1 |
+| `add_personal_document` | die Person fügt auf der Seite „Meine Dokumente“ ein Dokument hinzu (erlaubt, abgelehnt oder Fehler; Ziel: Katalogeintrag des Suchservers; ohne Titel, Dateiname und Text) | ME-35-A1 |
+| `delete_personal_document` | die Person löscht ein eigenes Dokument oder macht das Hinzufügen rückgängig (erlaubt, abgelehnt oder Fehler; ohne Titel und Text) | ME-35-A1 |
 | `me.write` | Mein Bereich speichert für die Person in `prefs` (Seite „Benachrichtigungen“): erlaubt, abgelehnt oder Fehler, mit der Vorgangskennung des Aufrufs, ohne Werte | PLT-84-A1 |
 | `end_mandate` | die Person beendet die Vollmacht eines Moduls für eines ihrer Zugangskonten im Verbindungsregister (Objekt: Vollmacht mit der Kennung des Kontos; ohne Bezeichnung des Kontos, ohne Zugangsdaten); nur bei Erfolg | ME-13-A2 |
 | `data_erase` | die Löschung einer Kategorie verlangt eine frische Anmeldung, bevor etwas gesendet wird | ME-11-A2 |
@@ -146,7 +153,8 @@ angemeldeten Person; Mein Bereich zeigt sie an und speichert nichts davon.
 | Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
 | Löschen ohne frische Anmeldung | das Löschen einer Kategorie über `/data/{module_name}/{category_id}/erase` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die Bestätigung mit der Anzahl der Einträge; das Modul prüft selbst noch einmal; Gedächtnis und Erinnerungen werden nur auf ihren eigenen Seiten gelöscht | ME-11-A2, ME-33-A2 |
 | Gedächtnis ohne frische Anmeldung löschen | das Löschen aller Einträge über `/memory/delete-all` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die eingetippte Anzahl der Einträge; das Modul prüft selbst noch einmal; ein einzelner Eintrag wird nach Bestätigung ohne frische Anmeldung gelöscht | ME-05-A2, ME-33-A2 |
-| Exporte ohne frische Anmeldung | Gesamtexport `/data/export` und Export des Gedächtnisses `/memory/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
+| Exporte ohne frische Anmeldung | Gesamtexport `/data/export`, Export des Gedächtnisses `/memory/export` und Export der Dokumente `/documents/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
+| Dokumente anderer Personen | Mein Bereich ruft beim Suchserver nur die Vorgänge für die eigene Sammlung auf, mit dem Ausweis der Person und ohne Angabe einer Person oder Sammlung; die Vorgänge für Auskunft und Löschung über eine andere Person ruft Mein Bereich nie auf; die Kennung eines fremden Dokuments ergibt „nicht gefunden“ | ME-30-A1, ME-32-A2 |
 | Ausweis für mehrere Module | ein Tausch mit zwei Zielgruppen wird abgelehnt; ein Ausweis gilt für genau ein Modul | ME-30-A2, ME-30-A3 |
 | Fremde Seiten | schreibende Aufrufe von einer anderen Seite werden abgelehnt | ME-35-A2 |
 <!-- ende abgleich -->
@@ -170,10 +178,19 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
   `prefs` eine reine Textmail an die bestätigte Adresse aus ihrem eigenen Ausweis über den
   Mail-Ausgang der Plattform; die Adresse wird nicht gespeichert. Die Testnachricht im
   Chatfenster legt Assistant an; Mein Bereich sendet selbst nichts.
+- **Eigene Dokumente (Seite „Meine Dokumente“):** Mein Bereich liest die hochgeladene
+  Textdatei nur im Arbeitsspeicher und reicht ihren Text an den Suchserver weiter, der im
+  Katalog die persönlichen Vorgänge ausweist. Der Suchserver zerlegt den Text, lässt ihn über
+  den Modellzugang der Plattform in Suchvektoren umrechnen (Einbettung, mit der Datenklasse
+  der Sammlung) und speichert Text, Titel, Dateiname, Größe und Zeitpunkt in der persönlichen
+  Sammlung der Person, bis die Person das Dokument löscht. Zweck: Suche in den eigenen
+  Dokumenten für die Person selbst, etwa im Chat. Mein Bereich speichert nichts davon.
 - **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Einträge zu angeforderten
   Testnachrichten höchstens 10 Minuten. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
-- **Empfänger:** intern die Module der Plattform; extern niemand.
+- **Empfänger:** intern die Module der Plattform, für eigene Dokumente der Suchserver und der
+  Modellzugang der Plattform; extern niemand, solange der Betreiber den Modellzugang für die
+  Datenklasse der Sammlung nicht an einen externen Anbieter leitet.
 - **Felder im Audit-Log von `me-web`:** Zeitpunkt, Vorgangskennung, schreibender Dienst,
   laufende Nummer, Art der Zeile, Ergebnis, auslösende Seite, Kennung der Person (`sub`), Art
   der Kennung, Client von Mein Bereich, Ziel (Katalogeintrag), Vorgang, Wirkung und, wo es
@@ -219,12 +236,12 @@ Datenkategorie zeigt Mein Bereich auf der Seite „Meine Daten“ (ME-11-A1, ME-
 <!-- abgleich: rechte -->
 | Recht | Weg in Mein Bereich oder Antragsweg | Kriterium |
 |---|---|---|
-| Art. 15 Auskunft | Seite „Meine Daten“; Gesamtexport | ME-09-A1, ME-10-A1 |
+| Art. 15 Auskunft | Seite „Meine Daten“; Gesamtexport; eigene Dokumente auf der Seite „Meine Dokumente“ und in ihrem Export | ME-09-A1, ME-10-A1 |
 | Art. 16 Berichtigung | Einstellungen auf der Seite der Gruppe ändern; Vorlieben über `prefs`; sonst je Kategorie „Berichtigung beantragen“ in „Meine Daten“ | ME-02-A1, PLT-84-A1, ME-11-A3 |
-| Art. 17 Löschung | je Kategorie selbst löschen, wo das Modul es anbietet (frische Anmeldung, Quittung des Moduls); sonst Antrag, beim Modul eingetragen oder angeleitet, mit vorbereitetem Text an den hinterlegten Kontakt; Vorlieben werden mit dem Konto gelöscht | ME-11-A2, ME-11-A3 |
+| Art. 17 Löschung | eigene Dokumente einzeln auf der Seite „Meine Dokumente“; je Kategorie selbst löschen, wo das Modul es anbietet (frische Anmeldung, Quittung des Moduls); sonst Antrag, beim Modul eingetragen oder angeleitet, mit vorbereitetem Text an den hinterlegten Kontakt; Vorlieben werden mit dem Konto gelöscht | ME-11-A2, ME-11-A3 |
 | Art. 18 Einschränkung der Verarbeitung | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
 | Art. 19 Mitteilung an Empfänger | Pflicht des Verantwortlichen; Empfänger sind nur die Module der Plattform (siehe [Verarbeitung](#5-verarbeitung)) | ME-37-A1 |
-| Art. 20 Datenübertragbarkeit | Gesamtexport als ZIP mit JSON-Dateien und Formatbeschreibung je Modul | ME-10-A1, ME-10-A5 |
+| Art. 20 Datenübertragbarkeit | Gesamtexport als ZIP mit JSON-Dateien und Formatbeschreibung je Modul; eigene Dokumente als JSON-Datei über „Meine Dokumente“ | ME-10-A1, ME-10-A5 |
 | Art. 21 Widerspruch | Antrag beim Verantwortlichen über den in „Meine Daten“ hinterlegten Kontakt | ME-11-A3 |
 <!-- ende abgleich -->
 
@@ -247,6 +264,7 @@ heißt: der Weg, den das Modul für die Kategorie erklärt.
 | Flow | Vertretungen und Übergaben | in Me: „Meine Daten“, Gesamtexport | in Me: Seite „Vertretungen“ | in Me: Seite „Vertretungen“, Eintrag beenden | in Me: Gesamtexport |
 | Flow | Gestartete Abläufe, Freigaben, Zugriffsnachweise | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
 | Studio | jede Kategorie der Zusammenfassung | in Me: „Meine Daten“, Gesamtexport | in Me: Einstellungsseite, wo das Feld änderbar ist; sonst Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
+| Suchserver | Eigene Dokumente | in Me: Seite „Meine Dokumente“, Export der Dokumente | in Me: Seite „Meine Dokumente“, Dokument löschen und neu hinzufügen | in Me: Seite „Meine Dokumente“, je Dokument | in Me: Export der Dokumente |
 | Data | Vorhaben und Fragetexte | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“; verwendete Definitionen bleiben | in Me: Gesamtexport |
 | Verbindungsregister | Anbindungen und Zugangskonten | in Me: „Meine Daten“, Seite „Meine Anbindungen“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
 | Chat | Gespräche und hochgeladene Dateien | Antrag: Datenschutzkontakt (Abschnitt „Ohne Einzelanzeige“) | Antrag: Datenschutzkontakt | Antrag: Datenschutzkontakt; Löschung mit dem Konto | Antrag: Datenschutzkontakt |
@@ -268,6 +286,10 @@ technisch lesbar (Restwege nach governance GV-27).
   des Anmeldedienstes kann Kennwörter zurücksetzen. Organisatorische Maßnahmen dafür
   (Zahl der Personen, Audit-Log der Zugriffe, Regel in der Betriebsvereinbarung) legt der
   Betreiber fest (ME-34-A4).
+- Restwege bei eigenen Dokumenten: Personen mit dem Dienstschlüssel der Vektordatenbank des
+  Suchservers, mit Zugriff auf ihre Sicherungen oder auf die Aufzeichnungen des Modellzugangs
+  können die Texte lesen; über die Werkzeuge der Plattform kann sie niemand außer der Person
+  öffnen, auch die Verwaltung nicht (ME-32-A1).
 - Ob die Plattform zur Überwachung geeignet ist im Sinne des § 87 Abs. 1 Nr. 6 BetrVG,
   beurteilen Arbeitgeber und Betriebsrat
   (<https://www.gesetze-im-internet.de/betrvg/__87.html>); diese Unterlage liefert dafür die

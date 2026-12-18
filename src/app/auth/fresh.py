@@ -1,8 +1,9 @@
 """Fresh sign-in for sensitive operations (ME-33 in the wording of Ä-24, MF-20).
 
-Every export with content from data class 'personal' on (the full export and the
-partial export of the memory), deleting the whole memory (MF-14) and every
-deletion of a category (MF-32) needs a sign-in at most FRESH_SECONDS old. An
+Every export with content from data class 'personal' on (the full export, the
+partial export of the memory and the export of one's own documents), deleting the
+whole memory (MF-14) and every deletion of a category (MF-32) needs a sign-in at
+most FRESH_SECONDS old. An
 operation on one object (a category of a module) names it as its target: the
 ticket then holds for that object only, and the confirmation and start pages are
 the ones of that object. The area
@@ -84,6 +85,13 @@ ACTIONS: dict[str, SensitiveAction] = {
         SensitiveAction("export_all", _("Export all data"), "/data/export", "/data", "data_export"),
         SensitiveAction(
             "export_memory", _("Export the memory"), "/memory/export", "/data", "memory_export"
+        ),
+        SensitiveAction(
+            "export_documents",
+            _("Export my documents"),
+            "/documents/export",
+            "/documents",
+            "documents_export",
         ),
         SensitiveAction(
             "delete_memory",

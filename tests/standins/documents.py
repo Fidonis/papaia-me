@@ -10,6 +10,7 @@ the token itself is never kept.
 
 from __future__ import annotations
 
+import base64
 import json
 from dataclasses import dataclass, field
 from typing import Any
@@ -49,6 +50,12 @@ class StandInDocuments:
     collections: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     # Refuse every tool call with this error class (e.g. `class_exceeded`).
     refuse: str | None = None
+    # Answer a `file` with this tool error code (e.g. `no_text`), as the real server.
+    file_error: str | None = None
+    # The text the stand-in "extracts" from every file it takes.
+    extracted: str = "Text aus der Datei: Wartungsplan der Presse."
+    # Bytes of the files received, in order.
+    files: list[bytes] = field(default_factory=list)
     calls: list[Call] = field(default_factory=list)
 
     def _error(self, rid: object, cls: str, cid: str) -> JSONResponse:
@@ -93,10 +100,14 @@ class StandInDocuments:
         own = self.collections.setdefault(sub, {})
         if tool == "add_personal_document":
             did = args.get("document_id") or f"d-{len(own) + 1}"
+            text = args.get("text")
+            if "file" in args:
+                self.files.append(base64.b64decode(args["file"]["content_base64"]))
+                text = self.extracted
             own[did] = {
                 "title": args.get("title"),
                 "metadata": args.get("metadata"),
-                "text": args["text"],
+                "text": text,
                 "added_at": f"2026-12-18T10:{len(own):02d}:00Z",
             }
             return {"document_id": did, "chunks": 1, "data_class": self.data_class}
@@ -160,6 +171,17 @@ class StandInDocuments:
                 return self._error(rid, "invalid_input", cid)
             if self.refuse is not None:
                 return self._error(rid, self.refuse, cid)
+            if self.file_error is not None and "file" in arguments:
+                # The search server refuses a file with a tool error whose text
+                # starts with its code; nothing is stored.
+                text = f"{self.file_error}: the file was refused"
+                return JSONResponse(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": rid,
+                        "result": {"content": [{"type": "text", "text": text}], "isError": True},
+                    }
+                )
             payload = self._run(str(tool), str(claims["sub"]), dict(arguments))
             if payload is None:
                 return self._error(rid, "invalid_input", cid)

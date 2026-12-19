@@ -1762,6 +1762,27 @@ msgstr "%(connection)s hat die Anfrage abgelehnt."
 msgid "A text file (TXT or Markdown, UTF-8) of at most %(kb)s KB. PDF and DOCX files cannot be added yet."
 msgstr "Eine Textdatei (TXT oder Markdown, UTF-8) mit höchstens %(kb)s KB. PDF- und DOCX-Dateien lassen sich noch nicht hinzufügen."
 
+msgid "A file (%(formats)s) of at most %(kb)s KB. %(connection)s reads the text from it; text files must be in UTF-8."
+msgstr "Eine Datei (%(formats)s) mit höchstens %(kb)s KB. %(connection)s liest den Text daraus; Textdateien müssen in UTF-8 sein."
+
+msgid "Only these files can be added: %(formats)s."
+msgstr "Nur diese Dateien lassen sich hinzufügen: %(formats)s."
+
+msgid "The content of the file does not match its type."
+msgstr "Der Inhalt der Datei passt nicht zu ihrem Typ."
+
+msgid "No text could be found in the file. A scanned document needs text recognition first."
+msgstr "In der Datei wurde kein Text gefunden. Ein eingescanntes Dokument braucht zuerst eine Texterkennung."
+
+msgid "The file could not be read. It may be damaged or protected by a password."
+msgstr "Die Datei ließ sich nicht lesen. Sie ist vielleicht beschädigt oder mit einem Kennwort geschützt."
+
+msgid "The file is too large for the search server."
+msgstr "Die Datei ist für den Suchserver zu groß."
+
+msgid "The search server cannot read files at the moment. Text files still work."
+msgstr "Der Suchserver kann gerade keine Dateien lesen. Textdateien lassen sich weiterhin hinzufügen."
+
 msgid "Add a document"
 msgstr "Dokument hinzufügen"
 

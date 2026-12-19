@@ -29,7 +29,11 @@
     <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
     <div class="pk-field">
       <label class="pk-label" for="document-file">{{ _("File") }}</label>
+      {% if files %}
+      <p id="document-file-hint">{{ _("A file (%(formats)s) of at most %(kb)s KB. %(connection)s reads the text from it; text files must be in UTF-8.") | format(formats=formats, kb=max_kb, connection=name) }}</p>
+      {% else %}
       <p id="document-file-hint">{{ _("A text file (TXT or Markdown, UTF-8) of at most %(kb)s KB. PDF and DOCX files cannot be added yet.") | format(kb=max_kb) }}</p>
+      {% endif %}
       <input id="document-file" name="file" type="file" accept="{{ accept }}" aria-describedby="document-file-hint{% if error %} document-file-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
       {% if error %}
       <p class="pk-field-error" id="document-file-error" role="alert">{{ error }}</p>

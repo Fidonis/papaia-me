@@ -491,12 +491,20 @@ approved) reads "noch nicht freigegeben", not "nicht erreichbar".
 
 - The list shows per document its title, file name, size and day added, with
   the data class of the collection and who can see the documents.
-- "Dokument hinzufügen" takes one text file (`.txt`, `.md`, UTF-8) of at most
-  1,000,000 bytes and an optional title. The size is checked from
-  `Content-Length` before the form is read and stays below the form parser's
-  in-memory bound, so the file never reaches a disk of `me-web`. Other formats
-  (PDF, DOCX) need a converter of the platform and are refused for now. The
-  form's own id is the document id: sending the same form twice replaces the
+- "Dokument hinzufügen" takes one file of at most 1,000,000 bytes and an
+  optional title. The size is checked from `Content-Length` before the form is
+  read and stays below the form parser's in-memory bound, so the file never
+  reaches a disk of `me-web`. A text file (`.txt`, `.md`, UTF-8) is read by Me
+  and sent as `text`. PDF, DOCX and ODT files are taken only when the catalog
+  declares a `file` property for `add_personal_document` (feature detection;
+  only the media types it lists): Me checks the type by suffix and magic bytes
+  (`%PDF-`; a ZIP with `word/document.xml`; a ZIP whose `mimetype` names ODT)
+  and sends the file unchanged as `file: {name, content_base64, media_type}`;
+  the search server extracts the text. Without the declaration these formats
+  are refused as before. Refusals of the server (`no_text`,
+  `unsupported_file`, `file_too_large`, `extraction_unavailable`,
+  `extraction_failed`) are explained on the page and are the row's
+  `error_code`. The form's own id is the document id: sending the same form twice replaces the
   document. "Rückgängig" deletes it again within the kit's window.
 - "Löschen" opens a dialog that names the document by its title (pattern 5).
 - "Alle exportieren" needs a sign-in of at most 300 seconds and delivers one

@@ -98,7 +98,10 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   `add_personal_document`, `list_personal_documents`, `export_personal_documents` und
   `delete_personal_document` ausweist und die Kopplung `papaia-me -> mcp-qdrant` mit den
   Wirkungen `r`, `w` und `d` bestätigt ist. Ohne die Kopplung zeigt die Seite „noch nicht
-  freigegeben“; ohne den Katalogeintrag gibt es sie nicht.
+  freigegeben“; ohne den Katalogeintrag gibt es sie nicht. PDF-, DOCX- und ODT-Dateien nimmt
+  die Seite an, sobald die Deklaration von `add_personal_document` im Katalog die Eigenschaft
+  `file` trägt (Suchserver ab 0.7.0 mit `RBAC_EXTRACT_URL` auf den Textauslesedienst des
+  Profils `rag`); sonst nur TXT und Markdown. Mein Bereich braucht dafür keine Einstellung.
 
 ## Sicherung
 

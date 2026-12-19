@@ -28,6 +28,18 @@ HTTP_OK = 200
 HTTP_FORBIDDEN = 403
 NOTIFICATION_OK = frozenset({200, 202, 204})
 FORBIDDEN = "forbidden_or_not_found"
+# Codes a tool states at the start of its error text that the area tells the
+# person apart (the search server's refusals of a file); any other error text
+# is the class `error`.
+TOOL_ERROR_CODES = frozenset(
+    {
+        "no_text",
+        "unsupported_file",
+        "file_too_large",
+        "extraction_unavailable",
+        "extraction_failed",
+    }
+)
 
 
 class Unanswered(Exception):  # noqa: N818 - a state of the server, not our failure
@@ -65,8 +77,10 @@ def payload_of(message: dict[str, Any]) -> tuple[object, str | None]:
         cls = data.get("class") if isinstance(data, dict) else None
         return None, cls if isinstance(cls, str) else "error"
     result = message.get("result")
-    if not isinstance(result, dict) or result.get("isError") is True:
+    if not isinstance(result, dict):
         return None, "error"
+    if result.get("isError") is True:
+        return None, _error_code(result)
     structured = result.get("structuredContent")
     if isinstance(structured, dict):
         return structured, None
@@ -77,6 +91,18 @@ def payload_of(message: dict[str, Any]) -> tuple[object, str | None]:
         except (json.JSONDecodeError, RecursionError):
             return None, "error"
     return None, "error"
+
+
+def _error_code(result: dict[str, Any]) -> str:
+    """The code of a tool error from `TOOL_ERROR_CODES`, else `error`; never its text."""
+    content = result.get("content")
+    if isinstance(content, list) and content and isinstance(content[0], dict):
+        text = content[0].get("text")
+        if isinstance(text, str):
+            code = text.split(":", 1)[0].strip()
+            if code in TOOL_ERROR_CODES:
+                return code
+    return "error"
 
 
 async def _post(

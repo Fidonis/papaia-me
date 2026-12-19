@@ -45,7 +45,7 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Eintrag löschen `/memory/{entry_id}/delete` | Bestätigung, die den Eintrag mit seinen ersten 120 Zeichen nennt, bevor er gelöscht wird | ME-05-A1 |
 | Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
-| Meine Dokumente `/documents` | die eigenen Dokumente der Person in ihrer persönlichen Sammlung beim Suchserver: Titel, Dateiname, Größe und Tag des Hinzufügens, die Datenklasse der Sammlung und wer die Dokumente sehen kann; Textdatei (TXT oder Markdown) hinzufügen, Hinzufügen rückgängig machen; die Seite gibt es nur, wenn der Katalog die persönlichen Vorgänge des Suchservers ausweist | ME-32-A1, ME-30-A1 |
+| Meine Dokumente `/documents` | die eigenen Dokumente der Person in ihrer persönlichen Sammlung beim Suchserver: Titel, Dateiname, Größe und Tag des Hinzufügens, die Datenklasse der Sammlung und wer die Dokumente sehen kann; Datei hinzufügen (TXT oder Markdown; PDF, DOCX und ODT, wenn der Suchserver Dateien annimmt), Hinzufügen rückgängig machen; die Seite gibt es nur, wenn der Katalog die persönlichen Vorgänge des Suchservers ausweist | ME-32-A1, ME-30-A1 |
 | Dokument löschen `/documents/delete` | Bestätigung, die das Dokument mit seinem Titel nennt, bevor es gelöscht wird | ME-32-A2 |
 | Export der Dokumente `/documents/export` | die eigenen Dokumente mit ihrem vollen Text als JSON-Datei; nichts davon wird gespeichert | ME-10-A2, ME-33-A1 |
 | Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte), ihre eigenen ändernden, sendenden und löschenden Vorgänge aus dem zentralen Audit (Zeitpunkt, Katalogeintrag, Funktion, Wirkung, Ergebnis, Kennung, gegebenenfalls Objektart und Datenklasse; keine Werte, keine Objektkennungen) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
@@ -179,8 +179,12 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
   Mail-Ausgang der Plattform; die Adresse wird nicht gespeichert. Die Testnachricht im
   Chatfenster legt Assistant an; Mein Bereich sendet selbst nichts.
 - **Eigene Dokumente (Seite „Meine Dokumente“):** Mein Bereich liest die hochgeladene
-  Textdatei nur im Arbeitsspeicher und reicht ihren Text an den Suchserver weiter, der im
-  Katalog die persönlichen Vorgänge ausweist. Der Suchserver zerlegt den Text, lässt ihn über
+  Datei nur im Arbeitsspeicher und reicht sie an den Suchserver weiter, der im Katalog die
+  persönlichen Vorgänge ausweist: eine Textdatei als Text, eine PDF-, DOCX- oder ODT-Datei
+  unverändert, wenn der Suchserver laut Katalog Dateien annimmt. Den Text einer solchen Datei
+  liest der Suchserver selbst aus, über den Textauslesedienst der Plattform; die Datei wird
+  dabei nur im Arbeitsspeicher verarbeitet und nicht gespeichert, weder in Mein Bereich noch
+  beim Suchserver. Der Suchserver zerlegt den Text, lässt ihn über
   den Modellzugang der Plattform in Suchvektoren umrechnen (Einbettung, mit der Datenklasse
   der Sammlung) und speichert Text, Titel, Dateiname, Größe und Zeitpunkt in der persönlichen
   Sammlung der Person, bis die Person das Dokument löscht. Zweck: Suche in den eigenen
@@ -188,9 +192,9 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
 - **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Einträge zu angeforderten
   Testnachrichten höchstens 10 Minuten. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).
-- **Empfänger:** intern die Module der Plattform, für eigene Dokumente der Suchserver und der
-  Modellzugang der Plattform; extern niemand, solange der Betreiber den Modellzugang für die
-  Datenklasse der Sammlung nicht an einen externen Anbieter leitet.
+- **Empfänger:** intern die Module der Plattform, für eigene Dokumente der Suchserver, sein
+  Textauslesedienst und der Modellzugang der Plattform; extern niemand, solange der Betreiber
+  den Modellzugang für die Datenklasse der Sammlung nicht an einen externen Anbieter leitet.
 - **Felder im Audit-Log von `me-web`:** Zeitpunkt, Vorgangskennung, schreibender Dienst,
   laufende Nummer, Art der Zeile, Ergebnis, auslösende Seite, Kennung der Person (`sub`), Art
   der Kennung, Client von Mein Bereich, Ziel (Katalogeintrag), Vorgang, Wirkung und, wo es

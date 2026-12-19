@@ -8,6 +8,11 @@ kind `mcp` that accepts persons (`OPERATIONS`); without such an entry the
 page and its row in the navigation do not exist and nothing is called, not
 even the exchange.
 
+When the declaration of `add_personal_document` has a `file` property, the
+search server takes PDF, DOCX and ODT files itself and extracts their text
+(`Source.file_types`, the declared media types Me offers); otherwise only
+text files, read by Me, are offered.
+
 Every call uses the person's token exchanged for exactly the entry's
 audience, never a service identity. The tools `export_personal_data` and
 `erase_personal_data`, which name a subject and need global management
@@ -47,6 +52,11 @@ from app.core.mcp import FORBIDDEN, Unanswered, call_tool
 access_log = logging.getLogger("app.access")
 
 ADD = "add_personal_document"
+PDF = "application/pdf"
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+ODT = "application/vnd.oasis.opendocument.text"
+# Files Me hands to the search server as they are, when it declares them.
+FILE_TYPES = (PDF, DOCX, ODT)
 LIST = "list_personal_documents"
 EXPORT = "export_personal_documents"
 DELETE = "delete_personal_document"
@@ -59,8 +69,9 @@ PAGE_SIZE = 50
 LOOKUP_PAGES = 20
 # Documents per call of the export: one, so each answer stays within its bound.
 EXPORT_PAGE = 1
-# Adding embeds the text on the server, which takes longer than a read.
-ADD_TIMEOUT = 120.0
+# Adding embeds the text on the server (and extracts a file first), which
+# takes longer than a read.
+ADD_TIMEOUT = 180.0
 EXPORT_TIMEOUT = 30.0
 MAX_DOCUMENTS = 1000
 MAX_TITLE = 500
@@ -85,6 +96,8 @@ class Source:
     running: bool
     # Class of each operation as the catalog declares it (`data_class_max`).
     classes: Mapping[str, str]
+    # Media types of `FILE_TYPES` the server takes as a file (empty: text only).
+    file_types: frozenset[str] = frozenset()
 
     @property
     def data_class(self) -> str:
@@ -131,6 +144,28 @@ def _text(value: object, limit: int) -> str:
     return " ".join(_CONTROL.sub(" ", value).split())[:limit]
 
 
+def file_types_of(operation: object) -> frozenset[str]:
+    """The media types of `FILE_TYPES` the declared `add_personal_document` takes as a file.
+
+    A declaration without a `file` property takes none; one without a list of
+    media types takes all of `FILE_TYPES`.
+    """
+    if not isinstance(operation, Mapping):
+        return frozenset()
+    schema = operation.get("input_schema")
+    properties = schema.get("properties") if isinstance(schema, Mapping) else None
+    file = properties.get("file") if isinstance(properties, Mapping) else None
+    if not isinstance(file, Mapping):
+        return frozenset()
+    inner = file.get("properties")
+    media = inner.get("media_type") if isinstance(inner, Mapping) else None
+    declared = media.get("enum") if isinstance(media, Mapping) else None
+    # The catalog reader hands lists on as tuples.
+    if not isinstance(declared, (list, tuple)):
+        return frozenset(FILE_TYPES)
+    return frozenset(t for t in FILE_TYPES if t in declared)
+
+
 def source_of(catalog: Catalog | None) -> Source | None:
     """The first entry (by id) of kind `mcp` for persons that declares every operation."""
     if catalog is None:
@@ -142,11 +177,12 @@ def source_of(catalog: Catalog | None) -> Source | None:
             continue
         if not isinstance(address, str) or not isinstance(audience, str):
             continue
-        classes = {
-            op.get("name"): op.get("data_class_max")
+        declared = {
+            op.get("name"): op
             for op in data.get("operations") or ()
             if isinstance(op, Mapping) and op.get("via") == "tools"
         }
+        classes = {name: op.get("data_class_max") for name, op in declared.items()}
         if not all(isinstance(classes.get(name), str) for name in OPERATIONS):
             continue
         return Source(
@@ -156,6 +192,7 @@ def source_of(catalog: Catalog | None) -> Source | None:
             audience=audience,
             running=entry.state is None or entry.state.value == "running",
             classes={name: str(classes[name]) for name in OPERATIONS},
+            file_types=file_types_of(declared.get(ADD)),
         )
     return None
 
@@ -372,12 +409,15 @@ class DocumentsClient:
         source: Source,
         *,
         document_id: str,
-        text: str,
         title: str,
         metadata: Mapping[str, Any],
+        text: str | None = None,
+        file: Mapping[str, str] | None = None,
     ) -> Answer:
+        """Add a text, or a file the server extracts (only one of the two)."""
+        content: dict[str, Any] = {"text": text} if file is None else {"file": dict(file)}
         arguments = {
-            "text": text,
+            **content,
             "document_id": document_id,
             "title": title or None,
             "metadata": dict(metadata),

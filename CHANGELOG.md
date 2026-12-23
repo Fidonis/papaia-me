@@ -6,6 +6,39 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+The personal area for papAIa core 1.15.0: the page "Meine Dokumente", on which
+a person adds, lists, exports and deletes the documents of her own collection
+at the search server.
+
+**Before the upgrade**
+
+- **Core version.** The page appears only while the catalog declares the
+  personal operations of the search server (`add_personal_document`,
+  `list_personal_documents`, `export_personal_documents`,
+  `delete_personal_document`, core profile `rag`). Without them it does not
+  exist, nothing is called and the rest of the area is as before.
+- **Pairing.** The pairing `papaia-me -> mcp-qdrant` with the effects `r`, `w`
+  and `d` has to be confirmed; until then the page says that it is not released
+  yet.
+- **PDF, DOCX and ODT.** These need qdrant-mcp-rbac 0.7.0 or later with
+  `RBAC_EXTRACT_URL` set and a declaration of `add_personal_document` with the
+  property `file`; otherwise the page takes TXT and Markdown only.
+- papaia-kit stays at 0.4.0 and no setting is new. No migration runs in
+  `prefs-db`; a restart signs every person out, as with every upgrade.
+
+### Added
+
+- **"Meine Dokumente".** A person adds a text file (TXT or Markdown, at most
+  1,000 KB), sees her documents with their data class, deletes one after a
+  confirmation and exports all of them after a fresh sign-in. Every call carries
+  her own token; no call names a person or a collection, and the area keeps
+  nothing of a file (#99).
+- **PDF, DOCX and ODT.** Where the search server takes files, the area checks
+  type and size and hands the file over unchanged; the server extracts its text
+  (#101).
+
 ## [0.3.0] - 2026-12-17
 
 The personal area of papAIa core 1.14.0: tiles for every surface of the

@@ -318,6 +318,7 @@ class DocumentsClient:
             return Answer("unreachable", cid)
         except OIDCError:
             return Answer("unreachable", cid)
+        limit = wait or self.s.module_timeout
         try:
             payload, refused = await asyncio.wait_for(
                 call_tool(
@@ -329,8 +330,9 @@ class DocumentsClient:
                     correlation_id=cid,
                     max_bytes=max_bytes or self.s.max_response_bytes,
                     extra_headers={ROUTE_CLASS_HEADER: source.classes[tool]},
+                    wait=limit,
                 ),
-                wait or self.s.module_timeout,
+                limit,
             )
         except (Unanswered, TimeoutError, httpx.HTTPError):
             return Answer("unreachable", cid)

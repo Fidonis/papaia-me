@@ -123,6 +123,9 @@ def _no_store(response: Response) -> Response:
 
 
 def _too_large(request: Request) -> bool:
+    if request.headers.get("transfer-encoding") is not None:
+        # The server reads a chunked body to its end, whatever length it also claims.
+        return True
     raw = request.headers.get("content-length")
     if raw is None or not raw.isdigit():
         # Browsers send the length of a form; a body without it is not read.
@@ -346,11 +349,31 @@ def _matches(data: bytes, mime: str) -> bool:
             names = archive.namelist()
             if mime == documents.DOCX:
                 return "[Content_Types].xml" in names and "word/document.xml" in names
-            if "mimetype" not in names or archive.getinfo("mimetype").file_size > 64:  # noqa: PLR2004
-                return False
-            return archive.read("mimetype").strip() == documents.ODT.encode()
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, EOFError, KeyError):
+            return _odt_mimetype(archive) == documents.ODT.encode()
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        OSError,
+        EOFError,
+        KeyError,
+        ValueError,
+        RuntimeError,  # an encrypted entry
+    ):
         return False
+
+
+def _odt_mimetype(archive: zipfile.ZipFile) -> bytes:
+    """The content of the `mimetype` entry, empty when it is not stored as ODF demands.
+
+    A packed entry is never unpacked: some methods unpack without bound, whatever
+    size the archive claims for the entry.
+    """
+    if "mimetype" not in archive.namelist():
+        return b""
+    entry = archive.getinfo("mimetype")
+    if entry.compress_type != zipfile.ZIP_STORED or entry.compress_size > 64:  # noqa: PLR2004
+        return b""
+    return archive.read(entry).strip()
 
 
 def _upload_error(code: str, _: Callable[[str], str], formats: str = "") -> str:

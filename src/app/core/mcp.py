@@ -111,9 +111,17 @@ async def _post(
     headers: Mapping[str, str],
     message: dict[str, Any],
     max_bytes: int,
+    *,
+    wait: float | None,
 ) -> tuple[int, str, bytes, str | None]:
     content = json.dumps(message).encode()
-    async with http.stream("POST", url, headers=dict(headers), content=content) as response:
+    async with http.stream(
+        "POST",
+        url,
+        headers=dict(headers),
+        content=content,
+        timeout=httpx.USE_CLIENT_DEFAULT if wait is None else wait,
+    ) as response:
         chunks: list[bytes] = []
         size = 0
         async for chunk in response.aiter_bytes():
@@ -139,8 +147,13 @@ async def call_tool(  # noqa: PLR0913
     correlation_id: str,
     max_bytes: int,
     extra_headers: Mapping[str, str] | None = None,
+    wait: float | None = None,
 ) -> tuple[object, str | None]:
-    """Call `tool` with `arguments` for the person of `token`; (result, refused class)."""
+    """Call `tool` with `arguments` for the person of `token`; (result, refused class).
+
+    `wait` is how long each request waits for its answer; without it the client's own
+    timeout applies, which is too short for a tool that works for longer than that.
+    """
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
@@ -159,6 +172,7 @@ async def call_tool(  # noqa: PLR0913
         headers,
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": init},
         max_bytes,
+        wait=wait,
     )
     if status == HTTP_FORBIDDEN:
         return None, FORBIDDEN
@@ -170,7 +184,12 @@ async def call_tool(  # noqa: PLR0913
         headers["Mcp-Session-Id"] = session_id
         headers["MCP-Protocol-Version"] = PROTOCOL_VERSION
     status, _ctype, _body, _sid = await _post(
-        http, url, headers, {"jsonrpc": "2.0", "method": "notifications/initialized"}, max_bytes
+        http,
+        url,
+        headers,
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        max_bytes,
+        wait=wait,
     )
     if status not in NOTIFICATION_OK:
         raise Unanswered(f"initialized HTTP {status}")
@@ -180,7 +199,7 @@ async def call_tool(  # noqa: PLR0913
         "method": "tools/call",
         "params": {"name": tool, "arguments": dict(arguments), "_meta": mcp_meta(correlation_id)},
     }
-    status, ctype, body, _sid = await _post(http, url, headers, call, max_bytes)
+    status, ctype, body, _sid = await _post(http, url, headers, call, max_bytes, wait=wait)
     if status == HTTP_FORBIDDEN:
         return None, FORBIDDEN
     if status != HTTP_OK:

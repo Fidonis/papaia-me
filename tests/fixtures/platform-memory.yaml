@@ -128,8 +128,12 @@ personal_settings:
       kind: collection
       title: {de: "Meine Beiträge", en: "My contributions"}
       description:
-        de: "Was Sie über das Unternehmen oder ein Team gesagt haben. Niemand sieht es, bis mehrere Personen dasselbe sagen. Dann wird es ohne Namen weitergegeben und hier gelöscht."
-        en: "What you said about the company or a team. Nobody sees it until several people say the same. Then it is passed on without names and deleted here."
+        de: >-
+          Was Sie über das Unternehmen oder ein Team gesagt haben. Niemand sieht es, bis mehrere Personen
+          dasselbe sagen. Dann wird es ohne Namen weitergegeben und hier gelöscht.
+        en: >-
+          What you said about the company or a team. Nobody sees it until several people say the same. Then it
+          is passed on without names and deleted here.
       data_class: personal
       item:
         fields:

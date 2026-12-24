@@ -8,6 +8,24 @@ msgstr ""
 msgid "%(n)s active entries."
 msgstr "%(n)s aktive Einträge."
 
+msgid "Deleted on %(day)s"
+msgstr "Wird gelöscht am %(day)s"
+
+msgid "In this installation such a fact can count at once, without anybody checking it first."
+msgstr "In dieser Installation kann eine solche Tatsache sofort zählen, ohne dass es vorher jemand prüft."
+
+msgid "Knowledge of the company and your teams"
+msgstr "Wissen der Firma und Ihrer Teams"
+
+msgid "Mentioned by several people"
+msgstr "Von mehreren Personen genannt"
+
+msgid "Off: nothing more is taken from your conversations, and what still waits is deleted at once."
+msgstr "Aus: Aus Ihren Gesprächen wird nichts mehr entnommen, und was noch wartet, wird sofort gelöscht."
+
+msgid "Only you see this list. An entry disappears when enough others have said the same, or on the day named."
+msgstr "Nur Sie sehen diese Liste. Ein Eintrag verschwindet, sobald genug andere dasselbe gesagt haben, oder am genannten Tag."
+
 msgid "Settings from %(n)s module."
 msgid_plural "Settings from %(n)s modules."
 msgstr[0] "Einstellungen aus %(n)s Modul."
@@ -156,6 +174,9 @@ msgstr "Einrichten"
 msgid "Set. Open to see the values."
 msgstr "Eingestellt. Öffnen, um die Werte zu sehen."
 
+msgid "Somebody who looks after the memory decides whether it counts."
+msgstr "Wer das Gedächtnis pflegt, entscheidet, ob es zählt."
+
 msgid "Source module"
 msgstr "Modul"
 
@@ -176,6 +197,9 @@ msgstr "Abgemeldet"
 
 msgid "Some modules could not be read and are left out:"
 msgstr "Einige Module konnten nicht gelesen werden und fehlen:"
+
+msgid "Taken back. Nobody else saw it."
+msgstr "Zurückgenommen. Niemand sonst hat es gesehen."
 
 msgid "The date lies too far ahead."
 msgstr "Das Datum liegt zu weit in der Zukunft."
@@ -252,16 +276,28 @@ msgstr "Dieser Wert ist nicht gültig."
 msgid "To"
 msgstr "Bis"
 
+msgid "Use my conversations for this"
+msgstr "Meine Gespräche dafür nutzen"
+
 msgid "View"
 msgstr "Ansehen"
 
 msgid "What the platform knows about me"
 msgstr "Was die Plattform über mich weiß"
 
+msgid "What waits from you"
+msgstr "Was von Ihnen noch wartet"
+
+msgid "When several people mention the same thing about the company or a team, it can become common knowledge. Until then nobody sees it. After that it is passed on without names."
+msgstr "Erwähnen mehrere Personen dasselbe über die Firma oder ein Team, kann daraus gemeinsames Wissen werden. Bis dahin sieht es niemand. Danach wird es ohne Namen weitergegeben."
+
 msgid "at most %(n)s day ahead"
 msgid_plural "at most %(n)s days ahead"
 msgstr[0] "höchstens %(n)s Tag im Voraus"
 msgstr[1] "höchstens %(n)s Tage im Voraus"
+
+msgid "came about by itself, ends on %(date)s"
+msgstr "von selbst entstanden, endet am %(date)s"
 
 msgid "confidential"
 msgstr "vertraulich"

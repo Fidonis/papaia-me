@@ -592,6 +592,7 @@ def test_the_settings_say_where_the_memory_counts(
         "enabled": True,
         "learning": "silent",
         "modules_off": ["work"],
+        "contribute": True,
     }
     assert bodies(service) == [wanted] and service.settings[ANNA] == wanted
     after = anna.get(page)
@@ -605,7 +606,7 @@ def test_a_save_sends_exactly_the_switches_the_service_takes(
     anna: TestClient, service: PlatformMemory
 ) -> None:
     assert submit(anna, "/memory/settings", learning="off").status_code == 303
-    assert set(bodies(service)[-1]) == {"enabled", "learning", "modules_off"}
+    assert set(bodies(service)[-1]) == {"enabled", "learning", "modules_off", "contribute"}
 
 
 def test_the_settings_say_what_an_erasure_takes_and_leaves(
@@ -642,12 +643,93 @@ def test_settings_changed_elsewhere_show_the_current_state(
         "enabled": False,
         "learning": "off",
         "modules_off": [],
+        "contribute": True,
     }
     r = anna.post(page, data={**data, "learning": "silent"})
     assert r.status_code == 409
     now = form_of(r, page)
     assert now["learning"] == "off" and "enabled" not in now
     assert service.settings[ANNA]["learning"] == "off"
+
+
+SAID = "Rechnungen gehen über DATEV."
+
+
+@pytest.fixture
+def gathers(service: PlatformMemory) -> PlatformMemory:
+    service.gather = {"company": "review", "team": "off"}
+    service.contributions = {
+        ANNA: [Own(SAID, expires="2027-01-20")],
+        BEN: [Own("Ben sagt etwas anderes.", expires="2027-01-21")],
+    }
+    return service
+
+
+def test_she_sees_what_waits_from_her_and_takes_it_back(
+    anna: TestClient, gathers: PlatformMemory
+) -> None:
+    page = "/memory/settings"
+    text = words(main_of(anna.get(page)))
+    assert SAID in text and "Ben sagt" not in text
+    assert "20.01.2027" in text or "20. Januar 2027" in text
+    [item] = gathers.contributions[ANNA]
+    action = f"/memory/contributions/{item.id}/delete"
+    assert anna.post(action, data=form_of(anna.get(page), action)).status_code == 303
+    after = words(main_of(anna.get(page)))
+    assert SAID not in after and "Zurückgenommen." in after
+    assert gathers.contributions[ANNA] == [] and len(gathers.contributions[BEN]) == 1
+
+
+def test_she_steps_out_and_what_waited_goes_with_it(
+    anna: TestClient, gathers: PlatformMemory
+) -> None:
+    page = "/memory/settings"
+    data = {k: v for k, v in form_of(anna.get(page), page).items() if k != "contribute"}
+    assert anna.post(page, data=data).status_code == 303
+    assert gathers.settings[ANNA]["contribute"] is False
+    assert SAID not in words(main_of(anna.get(page)))
+    assert "contribute" not in form_of(anna.get(page), page)
+
+
+@pytest.mark.parametrize(
+    ("mode", "says"),
+    [("review", "entscheidet, ob es zählt"), ("auto", "ohne dass es vorher jemand prüft")],
+)
+def test_the_page_says_whether_somebody_checks_it_first(
+    anna: TestClient, gathers: PlatformMemory, mode: str, says: str
+) -> None:
+    gathers.gather = {"company": mode, "team": "off"}
+    assert says in words(main_of(anna.get("/memory/settings")).select_one("[data-gather]"))
+
+
+@pytest.mark.parametrize("off", ["gather", "learning", "personal"])
+def test_where_nothing_is_gathered_the_page_does_not_ask_and_changes_no_answer(
+    anna: TestClient, gathers: PlatformMemory, off: str
+) -> None:
+    gathers.settings[ANNA] = {
+        "enabled": True,
+        "learning": "ask",
+        "modules_off": [],
+        "contribute": False,
+    }
+    if off == "gather":
+        gathers.gather = {"company": "off", "team": "off"}
+    else:
+        setattr(gathers, off, False)
+    page = "/memory/settings"
+    assert main_of(anna.get(page)).select("[data-gather], [data-contributions]") == []
+    assert submit(anna, page, learning="silent").status_code == 303
+    assert gathers.settings[ANNA]["contribute"] is False
+
+
+def test_nobody_takes_back_what_another_person_said(
+    anna: TestClient, gathers: PlatformMemory
+) -> None:
+    [mine], [other] = gathers.contributions[ANNA], gathers.contributions[BEN]
+    data = form_of(anna.get("/memory/settings"), f"/memory/contributions/{mine.id}/delete")
+    r = anna.post(f"/memory/contributions/{other.id}/delete", data={**data, "_etag": other.etag})
+    assert r.status_code == 404
+    assert gathers.contributions[BEN] == [other]
 
 
 def test_a_way_of_learning_that_does_not_exist_is_refused_here(

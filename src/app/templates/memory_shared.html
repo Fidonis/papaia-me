@@ -33,7 +33,7 @@
   <ul class="pk-list" aria-labelledby="s-{{ s.id }}">
     {% for r in s.rows %}
     <li class="pk-list-row" data-shared-entry="{{ r.entry.id }}">
-      {{ entry(r.entry.text, [r.kind, r.data_class if r.entry.data_class == "confidential" else "", r.at], r.entry.binding) }}
+      {{ entry(r.entry.text, [r.kind, r.data_class if r.entry.data_class == "confidential" else "", r.at, r.gathered], r.entry.binding) }}
     </li>
     {% endfor %}
   </ul>

@@ -74,7 +74,7 @@ ENTRY_FIELDS = frozenset({"csrf_token", "text", "kind", "scope", "_etag", "_idem
 CONFIRM_FIELDS = DECIDE_FIELDS | {"_confirmed"}
 DELETE_ALL_FIELDS = CONFIRM_FIELDS | {"count", "confirm_count"}
 SWITCHES = ("enabled", *(f"on_{v}" for v in pm.VIEWS))
-SETTINGS_FIELDS = DECIDE_FIELDS | {"learning", *SWITCHES}
+SETTINGS_FIELDS = DECIDE_FIELDS | {"learning", "contribute", "contribute_asked", *SWITCHES}
 UNDO_FIELDS = frozenset({"csrf_token", "undo_token"})
 COUNT = re.compile(r"^[0-9]{1,9}$")
 # Final operations of these pages and their dialog (MF-10, ui/write-actions.yaml).
@@ -747,10 +747,12 @@ async def proposal_reject(request: Request, item_id: str) -> Response:
 
 def _switches(learning: pm.Learning) -> dict[str, Any]:
     """The settings as the form shows them: where the memory counts, not where it is off."""
+    contribute = {} if learning.contribute is None else {"contribute": learning.contribute}
     on = {f"on_{v}": v not in learning.modules_off for v in pm.VIEWS}
     return {
         "enabled": learning.enabled,
         "learning": learning.mode,
+        **contribute,
         **on,
     }
 
@@ -765,6 +767,9 @@ async def _settings_page(
     error: str = "",
 ) -> Response:
     overview, installed = await asyncio.gather(ctx.service.overview(), ctx.service.installation())
+    mine: tuple[pm.Contribution, ...] = ()
+    if installed.gathers:
+        mine = (await ctx.service.contributions()).value or ()
     if overview.status == "forbidden":
         ctx.hide()
         return not_found_page(ctx.request)
@@ -803,6 +808,12 @@ async def _settings_page(
         ],
         personal_off=installed.personal is False,
         learning_off=installed.learning is False,
+        gathers=installed.gathers and learning is not None and learning.contribute is not None,
+        at_once="auto" in (installed.gather_company, installed.gather_team),
+        contributions=[
+            {"item": c, "until": memory.day(c.expires, ctx.lang), "key": str(uuid.uuid4())}
+            for c in mine
+        ],
         erase_href=f"/data/{ctx.service.module.module}/memory/erase",
     )
 
@@ -819,6 +830,9 @@ async def settings_page(request: Request) -> Response:
 
 def _typed_switches(values: Mapping[str, str]) -> dict[str, Any]:
     out: dict[str, Any] = {name: values.get(name) == "on" for name in SWITCHES}
+    # Sent only when the page asked: a box that was not there is no "no".
+    if values.get("contribute_asked"):
+        out["contribute"] = values.get("contribute") == "on"
     return {**out, "learning": values.get("learning", "")}
 
 
@@ -838,7 +852,10 @@ async def settings_save(request: Request) -> Response:
         error = _("Please choose one of the options.")
         return await _settings_page(ctx, status_code=422, typed=typed, key=key, error=error)
     before = await ctx.service.overview()
+    held = before.value.learning.contribute if before.value is not None else None
+    contribute = typed.get("contribute", held)
     sent = {
+        **({} if contribute is None else {"contribute": contribute}),
         "enabled": typed["enabled"],
         "learning": typed["learning"],
         "modules_off": [v for v in pm.VIEWS if not typed[f"on_{v}"]],
@@ -863,6 +880,25 @@ async def settings_save(request: Request) -> Response:
     return await _settings_page(
         ctx, status_code=refused.status, notice=notice, typed=typed, key=key
     )
+
+
+@router.post("/memory/contributions/{item_id}/delete")
+async def contribution_delete(request: Request, item_id: str) -> Response:
+    """One click: what she said about the company or a team no longer waits for others."""
+    ctx = open_memory(request)
+    if ctx is None:
+        return not_found_page(request)
+    decided = await _decide(ctx, item_id)
+    if isinstance(decided, Response):
+        return decided
+    etag, key = decided
+    result = await ctx.service.delete(pm.CONTRIBUTIONS, item_id, etag, key)
+    if result.status == "step_up":
+        return step_up(ctx, SETTINGS)
+    if result.status == "ok":
+        return done(ctx, SETTINGS, ctx._("Taken back. Nobody else saw it."))
+    refused = refusal(ctx, result)
+    return await _settings_page(ctx, status_code=refused.status, notice=plain_notice(ctx, refused))
 
 
 # -- take back --------------------------------------------------------------------------

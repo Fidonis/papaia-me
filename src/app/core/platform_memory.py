@@ -30,6 +30,9 @@ from app.core.text import TITLE_MAX
 CONTRACT = 2
 # The settings group and the two lists of the person (contract version 2 routes).
 LEARNING, ENTRIES, PROPOSALS = "learning", "memory", "proposals"
+# What she said about the company or a team, while it waits for others to say the same.
+CONTRIBUTIONS = "contributions"
+GATHER = ("off", "review", "auto")
 COMPANY = "company"
 VIEWS = ("chat", "work")
 KINDS = ("fact", "rule")
@@ -122,6 +125,9 @@ class Learning:
     enabled: bool
     mode: str
     modules_off: tuple[str, ...]
+    # Whether what she says about the company and her teams adds to what they know; None
+    # where the service has no such switch.
+    contribute: bool | None = None
 
     @property
     def values(self) -> dict[str, Any]:
@@ -129,6 +135,7 @@ class Learning:
             "enabled": self.enabled,
             "learning": self.mode,
             "modules_off": list(self.modules_off),
+            **({} if self.contribute is None else {"contribute": self.contribute}),
         }
 
     def on(self, view: str) -> bool:
@@ -153,6 +160,8 @@ class SharedEntry:
     binding: bool
     data_class: str
     at: dt.datetime
+    # Came about by itself; the day it ends unless an editor saves it.
+    gathered_until: dt.date | None = None
 
 
 @dataclass(frozen=True)
@@ -166,7 +175,8 @@ class Version:
 @dataclass(frozen=True)
 class Suggestion:
     id: str
-    # member: an idea of a member; change: a change that waits for a second person.
+    # member: an idea of a member; change: a change that waits for a second person;
+    # gathered: what several members said, without who they were.
     source: str
     mine: bool
     text: str
@@ -204,6 +214,23 @@ class Installation:
 
     personal: bool | None = None
     learning: bool | None = None
+    # How knowledge of the company and of teams comes about by itself.
+    gather_company: str = "off"
+    gather_team: str = "off"
+
+    @property
+    def gathers(self) -> bool:
+        return bool(self.learning and self.personal) and (
+            self.gather_company != "off" or self.gather_team != "off"
+        )
+
+
+@dataclass(frozen=True)
+class Contribution:
+    id: str
+    etag: str
+    text: str
+    expires: dt.date
 
 
 @dataclass(frozen=True)
@@ -375,7 +402,24 @@ def _learning(raw: object) -> Learning:
         enabled=_flag(values.get("enabled"), "enabled"),
         mode=_one_of(values.get("learning"), MODES, "learning"),
         modules_off=tuple(_one_of(m, VIEWS, "modules_off") for m in off),
+        contribute=_known(values.get("contribute"), "contribute"),
     )
+
+
+def _contributions(body: Mapping[str, Any]) -> tuple[Contribution, ...]:
+    rows = []
+    for raw in _rows(body.get("items"), "items"):
+        row = _mapping(raw, "item")
+        fields = _mapping(row.get("fields"), "fields")
+        rows.append(
+            Contribution(
+                id=_match(row.get("id"), _ID, "id"),
+                etag=_match(row.get("etag"), ETAG, "etag"),
+                text=_text(fields.get("text"), "text"),
+                expires=_day(fields.get("expires"), "expires"),
+            )
+        )
+    return tuple(rows)
 
 
 def _overview(body: Mapping[str, Any]) -> Overview:
@@ -403,6 +447,7 @@ def _shared(raw: object) -> SharedEntry:
         binding=_flag(row.get("binding"), "binding"),
         data_class=_one_of(row.get("data_class"), CLASSES, "data_class"),
         at=_time(row.get("changed_at"), "changed_at"),
+        gathered_until=_day(row.get("expires"), "expires") if row.get("gathered") else None,
     )
 
 
@@ -416,7 +461,7 @@ def _suggestion(raw: object) -> Suggestion:
     entry, scope = row.get("entry_id"), row.get("scope")
     return Suggestion(
         id=_match(row.get("id"), _ID, "id"),
-        source=_one_of(row.get("source"), ("member", "change"), "source"),
+        source=_one_of(row.get("source"), ("member", "change", "gathered"), "source"),
         mine=_flag(row.get("mine"), "mine"),
         text=_text(row.get("text"), "text"),
         kind=_one_of(row.get("kind"), KINDS, "kind"),
@@ -448,6 +493,7 @@ def _team(raw: object) -> Team:
 def _mine(body: Mapping[str, Any]) -> Mine:
     company = _mapping(body.get("company"), "company")
     installed = _mapping(body.get("installation", {}), "installation")
+    gather = _mapping(installed.get("gather", {}), "gather")
     return Mine(
         company_on=_flag(company.get("on"), "on"),
         company=_entries(company.get("entries")),
@@ -457,6 +503,8 @@ def _mine(body: Mapping[str, Any]) -> Mine:
         installation=Installation(
             personal=_known(installed.get("personal"), "personal"),
             learning=_known(installed.get("learning"), "learning"),
+            gather_company=_one_of(gather.get("company", "off"), GATHER, "gather"),
+            gather_team=_one_of(gather.get("team", "off"), GATHER, "gather"),
         ),
     )
 
@@ -564,6 +612,10 @@ class MemoryService:
         params |= {"q": q} if q else {}
         path = f"{self.base}/{group}/items?{urlencode(params)}"
         return _shaped(await self._get("items", path), _items)
+
+    async def contributions(self) -> Read[tuple[Contribution, ...]]:
+        path = f"{self.base}/{CONTRIBUTIONS}/items?limit={LOOKUP_SIZE}"
+        return _shaped(await self._get("items", path), _contributions)
 
     async def find(self, group: str, item_id: str) -> Read[Item]:
         """The person's item with this id. The service has no route for one item, so the

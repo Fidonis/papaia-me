@@ -2,7 +2,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
-{% from "_memory.html" import parts, message, off_here, stamp with context %}
+{% from "_memory.html" import parts, message, off_here, stamp, meta, one_click, about with context %}
 {{ pk.lead(_("You decide whether your memory counts, where, and how it grows.")) }}
 {{ parts(tabs) }}
 {{ message(notice, outcome) }}
@@ -29,11 +29,37 @@
     <p>{{ _("If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message forgets one entry at most.") }}</p>
     {{ pk.field("radio_group", "learning", _("How should your memory learn from conversations?"), value=values.learning, options=modes, error=error or None) }}
   </section>
+  {% if gathers %}
+  <section aria-labelledby="gather-heading" data-gather>
+    <h2 id="gather-heading">{{ _("Knowledge of the company and your teams") }}</h2>
+    <p>{{ _("When several people mention the same thing about the company or a team, it can become common knowledge. Until then nobody sees it. After that it is passed on without names.") }}
+    {% if at_once %}{{ _("In this installation such a fact can count at once, without anybody checking it first.") }}{% else %}{{ _("Somebody who looks after the memory decides whether it counts.") }}{% endif %}</p>
+    <input type="hidden" name="contribute_asked" value="1">
+    {{ pk.field("checkbox", "contribute", _("Use my conversations for this"), value="on", checked=values.contribute, hint=_("Off: nothing more is taken from your conversations, and what still waits is deleted at once.")) }}
+  </section>
+  {% endif %}
   <div class="pk-form-actions">
     <button type="submit" class="pk-btn" data-pk-variant="primary">{{ _("Save") }}</button>
   </div>
   </div>
 </form>
+{% if gathers and contributions %}
+<section aria-labelledby="contributions-heading">
+  <h2 id="contributions-heading">{{ _("What waits from you") }}</h2>
+  <p>{{ _("Only you see this list. An entry disappears when enough others have said the same, or on the day named.") }}</p>
+  <ul class="pk-list" aria-labelledby="contributions-heading" data-contributions>
+    {% for c in contributions %}
+    <li class="pk-list-row">
+      <div class="pk-list-body pk-stack" data-pk-gap="sm">
+        <p data-entry-text>{{ c.item.text }}</p>
+        {{ meta([_("Deleted on %(day)s") | format(day=c.until)]) }}
+        <div class="pk-cluster">{{ one_click("/memory/contributions/" ~ c.item.id ~ "/delete", c.key, c.item.etag, _("Take back"), about(c.item.text), variant="ghost") }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <section aria-labelledby="data-heading">
   <h2 id="data-heading">{{ _("Your data") }}</h2>
   <p>{{ _("Take a copy of your memory with you or delete all of it: entries, earlier versions, suggestions, and your open ideas for team and company. Your settings on this page stay. You sign in again first.") }}</p>

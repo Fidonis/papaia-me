@@ -366,7 +366,7 @@ async def create(request: Request) -> Response:
         return _entry_form(ctx, NEW, typed, mode="new", key=again, refused=refused)
     item = pm.item_of(result)
     undo = {"do": "delete", "id": item.id, "etag": item.etag} if item is not None else None
-    return done(ctx, MINE, _("Saved. The models read it from the next message on."), undo=undo)
+    return done(ctx, MINE, states.pattern(ctx.lang, "saved"), undo=undo)
 
 
 async def _edit_page(ctx: Ctx, item_id: str, group: str, page: str, mode: str) -> Response:
@@ -741,9 +741,7 @@ async def proposal_reject(request: Request, item_id: str) -> Response:
     if result.status == "ok":
         undo = {"do": "create", "values": before.value.fields} if before.value else None
         label = ctx._("Keep it after all")
-        return done(
-            ctx, PROPOSALS, ctx._("Rejected. No model reads it."), undo=undo, undo_label=label
-        )
+        return done(ctx, PROPOSALS, ctx._("Rejected."), undo=undo, undo_label=label)
     refused = refusal(ctx, result)
     notice = plain_notice(ctx, refused)
     return await _proposals_page(ctx, status_code=refused.status, notice=notice)

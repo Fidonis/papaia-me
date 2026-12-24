@@ -27,6 +27,12 @@ def is_own(module: Module) -> bool:
     return module.module == MODULE and module.endpoint.audience == AUDIENCE
 
 
+def page_of(group_id: str) -> str:
+    """The part of the page that shows a group of the declaration."""
+    parts = {"learning": "/memory/settings", "proposals": "/memory/proposals"}
+    return parts.get(group_id, "/memory")
+
+
 def addon_page(registry: Registry, hidden: set[str]) -> str:
     """Where the memory of an add-on is shown: `/memory`, or a part of that page while
     the platform keeps a memory itself."""

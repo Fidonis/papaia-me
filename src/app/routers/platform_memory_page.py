@@ -457,8 +457,9 @@ def plain_notice(ctx: Ctx, refused: Refusal) -> states.Notice | None:
         what = next(iter(refused.errors.values()), _("The request failed."))
         return states.Notice("warning", what, _("Nothing was changed."))
     n = refused.notice
-    decide_again = refused.status == HTTPStatus.CONFLICT
-    if n.consequence == _("Your text is still here."):
-        todo = _("Look at the current version and decide again.") if decide_again else n.todo
-        return states.Notice(n.kind, n.what, _("Nothing was changed."), todo, n.correlation_id)
-    return n
+    kept = n.consequence == _("Your text is still here.")
+    consequence = _("Nothing was changed.") if kept else n.consequence
+    # Changed meanwhile, or no answer in time: the list below shows how it stands.
+    look = refused.status in (HTTPStatus.CONFLICT, HTTPStatus.SERVICE_UNAVAILABLE)
+    todo = _("Look at the current version and decide again.") if look else n.todo
+    return states.Notice(n.kind, n.what, consequence, todo, n.correlation_id)

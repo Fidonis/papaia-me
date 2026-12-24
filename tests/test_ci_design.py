@@ -38,6 +38,8 @@ def test_design_job_runs_the_vendored_kit() -> None:
         text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
         assert "git clone" not in text
         assert "papaia-kit.git" not in text
+    check = (ROOT / "scripts" / "design-check.sh").read_text(encoding="utf-8")
+    assert "scripts/design/memory-walk.mjs" in check
     tools = (ROOT / "scripts" / "design-tools.sh").read_text(encoding="utf-8")
     assert "kit.lock" in tools
     assert "npm ci" in tools

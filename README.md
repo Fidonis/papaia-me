@@ -816,7 +816,10 @@ overview, "Meine Daten" (`/data`), the search, the help, the settings pages
 dialogs to delete a memory entry, call off a reminder and revoke a delegation,
 in both themes at 1440, 390
 and 320 px. The design server gives Anna memory entries, reminders, two
-connections and a delegation at Flow and at the assistant (synthetic). `make design` installs the kit's tool into `.pk/`
+connections and a delegation at Flow and at the assistant (synthetic). After it
+`scripts/design/memory-walk.mjs` goes through the memory pages with the keyboard
+at 320 px, once without script, and checks the focus after each answer.
+`make design` installs the kit's tool into `.pk/`
 (`scripts/design-tools.sh`: the kit's npm package vendored next to the wheel,
 checked against its SHA-256 in `kit.lock`, with `playwright-core` and
 `axe-core` in the versions the kit pins, locked in

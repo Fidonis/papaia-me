@@ -2204,8 +2204,8 @@ msgstr "Ablehnen"
 msgid "Reject the suggestion?"
 msgstr "Vorschlag ablehnen?"
 
-msgid "Rejected. No model reads it."
-msgstr "Abgelehnt. Kein Modell liest es."
+msgid "Rejected."
+msgstr "Abgelehnt."
 
 msgid "Rejected. Nothing changes."
 msgstr "Abgelehnt. Es ändert sich nichts."
@@ -2224,9 +2224,6 @@ msgstr "Speichern Sie ihn als neuen Eintrag, wenn Sie ihn noch möchten."
 
 msgid "Saved. It counts from the next message on."
 msgstr "Gespeichert. Das zählt ab der nächsten Nachricht."
-
-msgid "Saved. The models read it from the next message on."
-msgstr "Gespeichert. Die Modelle lesen es ab der nächsten Nachricht mit."
 
 msgid "Search my entries"
 msgstr "Meine Einträge durchsuchen"

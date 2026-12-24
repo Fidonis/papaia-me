@@ -50,6 +50,7 @@ DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "learning": "ask",
     "modules_off": [],
+    "contribute": True,
 }
 AT = "2026-12-20T09:14:03Z"
 
@@ -109,6 +110,7 @@ class SharedEntry:
     approved_by: str | None = None
     withdrawn: bool = False
     at: str = AT
+    expires: str | None = None  # of an entry that came about by itself
     id: str = field(default_factory=new_id)
     version: int = 1
 
@@ -126,6 +128,8 @@ class SharedEntry:
             "binding": self.binding,
             "data_class": self.data_class,
             "changed_at": self.at,
+            "gathered": self.expires is not None,
+            "expires": self.expires,
         }
 
 
@@ -148,7 +152,7 @@ class Suggested:
         return {
             "id": self.id,
             "source": self.source,
-            "from": self.sub,
+            "from": self.sub or None,
             "mine": self.sub == me,
             "text": self.text,
             "kind": self.kind,
@@ -192,6 +196,9 @@ class PlatformMemory:
     personal: bool = True
     learning: bool = True
     four_eyes: bool = False
+    # How knowledge comes about by itself, and what waits of each person.
+    gather: dict[str, str] = field(default_factory=lambda: {"company": "off", "team": "off"})
+    contributions: dict[str, list[Own]] = field(default_factory=dict)
     # Characters all teams of a person may take in one request.
     team_room: int = 6000
     max_entries: int = 100
@@ -425,11 +432,34 @@ class PlatformMemory:
             self._match(etag, self._tag(self.settings.get(sub, DEFAULTS)))
             self.settings[sub] = {**body, "modules_off": sorted(body["modules_off"])}
             values = self.settings[sub]
+            if not (body["contribute"] and body["enabled"]) or body["learning"] == "off":
+                self.contributions.pop(sub, None)
             return 200, {
                 "etag": self._tag(values),
                 "values": values,
                 "operation_id": note("settings"),
             }
+        if match("GET", f"{BASE}/contributions/items"):
+            items = [
+                {
+                    "id": e.id,
+                    "etag": e.etag,
+                    "state": "active",
+                    "fields": {"text": e.text, "expires": e.expires},
+                    "operations": ["delete"],
+                }
+                for e in self.contributions.get(sub, [])
+            ]
+            return 200, {"etag": '"n-1"', "items": items, "next_page_token": None}
+        if found := match("POST", f"{BASE}/contributions/items/([0-9a-f-]{{36}})/delete"):
+            mine = self.contributions.get(sub, [])
+            old = next((e for e in mine if e.id == found[0]), None)
+            if old is None:
+                raise Refused(404, "unknown_item")
+            self._match(etag, old.etag)
+            mine.remove(old)
+            done = note("contribution_delete", old.id)
+            return 200, {"operation_id": done, "receipt_id": done, "deleted": 1}
         if found := match("GET", f"{BASE}/(memory|proposals)/items"):
             limit, offset = int(query.get("limit", "20")), int(query.get("page_token", "0"))
             if not 1 <= limit <= 100 or len(query.get("q", "")) > 64:
@@ -516,7 +546,11 @@ class PlatformMemory:
 
         if match("GET", f"{SHARED}/mine"):
             return 200, {
-                "installation": {"personal": self.personal, "learning": self.learning},
+                "installation": {
+                    "personal": self.personal,
+                    "learning": self.learning,
+                    "gather": self.gather,
+                },
                 "company": {
                     "on": self.company,
                     "entries": [e.shown() for e in self.current(None)] if self.company else [],

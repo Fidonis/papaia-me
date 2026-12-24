@@ -332,6 +332,9 @@ exempt:
     path: "/memory/mine/{item_id}/keep"
     reason: The person confirms an entry already in her list, so that it stays; she can change or delete it there.
   - method: POST
+    path: "/memory/contributions/{item_id}/delete"
+    reason: Takes back a sentence nobody else has seen and no model reads; stepping out is as easy as taking part.
+  - method: POST
     path: "/memory/proposals/{item_id}/confirm"
     reason: The person agrees to one named sentence; it moves to her list, where she can change or delete it.
   - method: POST

@@ -90,6 +90,10 @@ def _entry_row(ctx: Ctx, e: pm.SharedEntry) -> dict[str, Any]:
         "kind": kind_label(e.kind, False, ctx._),
         "data_class": class_label(e.data_class, ctx._),
         "at": ctx._("changed on %(date)s") % {"date": day(ctx, e.at)},
+        "gathered": ctx._("came about by itself, ends on %(date)s")
+        % {"date": memory.day(e.gathered_until, ctx.lang)}
+        if e.gathered_until is not None
+        else "",
     }
 
 
@@ -420,7 +424,9 @@ def _usage(ctx: Ctx, scope: pm.Scope) -> str:
 def _waiting_row(ctx: Ctx, scope: pm.Scope, s: pm.Suggestion) -> dict[str, Any]:
     _ = ctx._
     before = next((e for e in scope.entries if e.id == s.entry_id), None)
-    if s.source == "member":
+    if s.source == "gathered":
+        what = _("Mentioned by several people")
+    elif s.source == "member":
         what = _("Your suggestion") if s.mine else _("Suggestion of a member")
     elif s.withdraws:
         what = _("To be withdrawn")
@@ -436,7 +442,7 @@ def _waiting_row(ctx: Ctx, scope: pm.Scope, s: pm.Suggestion) -> dict[str, Any]:
         "at": day(ctx, s.at),
         "before": before.text if before is not None and not s.withdraws else "",
         # Nobody approves her own change; an idea of her own she may take herself.
-        "decide": s.source == "member" or not s.mine,
+        "decide": s.source != "change" or not s.mine,
         "stale": s.stale,
         "take_back": s.source == "change" and s.mine,
     }
@@ -812,7 +818,7 @@ async def decide_page(request: Request, team: str, item_id: str) -> Response:
     if waiting is None:
         return not_found_page(request)
     page = f"{team_page(team)}/suggestions/{item_id}"
-    if waiting.source == "member":
+    if waiting.source != "change":
         draft = draft_of(ctx, page)
         typed = _typed(draft) if draft else _shown_values(waiting)
         key = draft.get("_idempotency", "") if draft else ""

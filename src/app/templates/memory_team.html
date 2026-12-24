@@ -52,7 +52,7 @@
     {% set at = base ~ "/entries/" ~ r.entry.id %}
     {% set name = about(r.entry.text) %}
     <li class="pk-list-row" data-shared-entry="{{ r.entry.id }}">
-      {% call entry(r.entry.text, [r.kind, r.data_class, r.at], r.entry.binding) %}
+      {% call entry(r.entry.text, [r.kind, r.data_class, r.at, r.gathered], r.entry.binding) %}
           {{ go(at, _("Change"), name, symbol="pencil") }}
           {{ go(at ~ "/history", _("History"), name, symbol="history") }}
           {{ go(at ~ "/withdraw", _("Withdraw"), name, symbol="archive") }}

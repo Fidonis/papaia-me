@@ -560,3 +560,24 @@ def test_every_shared_page_has_the_baseline_structure(
         assert texts(r, "h2") is not None
         for jargon in ("Token", "Scope", "ETag", "API", "memory."):
             assert jargon not in words(main_of(r)), (path, jargon)
+
+
+def test_what_several_people_said_is_shown_without_them_and_taken_over(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    waiting = Suggested(SALES.id, "", "Angebote stehen in Pipedrive.", "fact", source="gathered")
+    service.suggestions.append(waiting)
+    page = f"/memory/teams/{SALES.id}"
+    text = words(main_of(anna.get(page)))
+    assert "Von mehreren Personen genannt" in text and waiting.text in text
+    assert anna.get(f"{page}/suggestions/{waiting.id}").status_code == 200
+
+
+def test_an_entry_that_came_by_itself_says_so_and_when_it_ends(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    service.versions.append(
+        SharedEntry(SALES.id, "Angebote stehen in Pipedrive.", "fact", expires="2027-03-24")
+    )
+    for page in (f"/memory/teams/{SALES.id}", "/memory/shared"):
+        assert "von selbst entstanden, endet am" in words(main_of(anna.get(page)))

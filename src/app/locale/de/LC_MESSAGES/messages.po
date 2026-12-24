@@ -15,7 +15,7 @@ msgid "In this installation such a fact can count at once, without anybody check
 msgstr "In dieser Installation kann eine solche Tatsache sofort zählen, ohne dass es vorher jemand prüft."
 
 msgid "Knowledge of the company and your teams"
-msgstr "Wissen der Firma und Ihrer Teams"
+msgstr "Wissen des Unternehmens und Ihrer Teams"
 
 msgid "Mentioned by several people"
 msgstr "Von mehreren Personen genannt"
@@ -289,7 +289,7 @@ msgid "What waits from you"
 msgstr "Was von Ihnen noch wartet"
 
 msgid "When several people mention the same thing about the company or a team, it can become common knowledge. Until then nobody sees it. After that it is passed on without names."
-msgstr "Erwähnen mehrere Personen dasselbe über die Firma oder ein Team, kann daraus gemeinsames Wissen werden. Bis dahin sieht es niemand. Danach wird es ohne Namen weitergegeben."
+msgstr "Erwähnen mehrere Personen dasselbe über das Unternehmen oder ein Team, kann daraus gemeinsames Wissen werden. Bis dahin sieht es niemand. Danach wird es ohne Namen weitergegeben."
 
 msgid "at most %(n)s day ahead"
 msgid_plural "at most %(n)s days ahead"

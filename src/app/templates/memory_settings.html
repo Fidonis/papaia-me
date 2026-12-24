@@ -46,6 +46,7 @@
 {% if gathers and contributions %}
 <section aria-labelledby="contributions-heading">
   <h2 id="contributions-heading">{{ _("What waits from you") }}</h2>
+  <div class="pk-stack">
   <p>{{ _("Only you see this list. An entry disappears when enough others have said the same, or on the day named.") }}</p>
   <ul class="pk-list" aria-labelledby="contributions-heading" data-contributions>
     {% for c in contributions %}
@@ -58,6 +59,7 @@
     </li>
     {% endfor %}
   </ul>
+  </div>
 </section>
 {% endif %}
 <section aria-labelledby="data-heading">

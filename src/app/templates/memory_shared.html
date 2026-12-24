@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import parts, message, entry, go, about with context %}
+{{ pk.lead(_("What counts for everyone. Others keep these entries; you can suggest something.")) }}
+{{ parts(tabs) }}
+{{ message(notice, outcome) }}
+{% if loaded %}
+<div class="pk-stack" data-pk-gap="lg">
+{% if suggestions %}
+<section aria-labelledby="open-heading">
+  <h2 id="open-heading">{{ _("My open suggestions") }}</h2>
+  <div>
+  <ul class="pk-list" aria-labelledby="open-heading" data-suggestions>
+    {% for r in suggestions %}
+    <li class="pk-list-row" data-suggestion="{{ r.s.id }}">
+      {% call entry(r.s.text, [r.kind, r.to, _("sent on %(date)s") | format(date=r.at)]) %}
+        {{ go("/memory/shared/suggestions/" ~ r.s.id ~ "/withdraw", _("Take back"), about(r.s.text), symbol="undo-2") }}
+      {% endcall %}
+    </li>
+    {% endfor %}
+  </ul>
+  </div>
+</section>
+{% endif %}
+{% for s in sections %}
+<section aria-labelledby="s-{{ s.id }}" data-scope="{{ s.id }}">
+  <h2 id="s-{{ s.id }}">{{ s.name }}</h2>
+  <div class="pk-stack">
+  <p>{% if s.above %}{{ _("Part of %(above)s.") | format(above=s.above) }} {% endif %}{{ s.text }}</p>
+  {% if s.rows %}
+  <ul class="pk-list" aria-labelledby="s-{{ s.id }}">
+    {% for r in s.rows %}
+    <li class="pk-list-row" data-shared-entry="{{ r.entry.id }}">
+      {{ entry(r.entry.text, [r.kind, r.data_class if r.entry.data_class == "confidential" else "", r.at], r.entry.binding) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p data-none>{{ _("No entries yet.") }}</p>
+  {% endif %}
+  <div class="pk-cluster">
+    {% if s.can_edit %}{{ go("/memory/teams/" ~ s.id, _("Edit"), s.name, symbol="pencil", small=false) }}{% endif %}
+    {{ go("/memory/shared/suggest?" ~ ({"team": s.id} | urlencode), _("Suggest an entry"), s.name, variant="ghost" if s.can_edit else "secondary", symbol="message-square-plus", small=false) }}
+  </div>
+  </div>
+</section>
+{% endfor %}
+{% if not sections and not also_editable %}
+{{ pk.empty(_("There are no shared entries for you yet."), symbol="messages-square") }}
+{% endif %}
+{% if also_editable %}
+<section aria-labelledby="also-heading">
+  <h2 id="also-heading">{{ _("Further teams you keep") }}</h2>
+  <div>
+  {% call pk.list(_("Further teams you keep")) %}
+  {% for t in also_editable %}
+  {{ pk.list_row(t.name | shown, href="/memory/teams/" ~ t.id, symbol="pencil", meta=(above[t.id] | shown) if above[t.id] else None) }}
+  {% endfor %}
+  {% endcall %}
+  </div>
+</section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

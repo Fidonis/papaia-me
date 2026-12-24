@@ -1875,3 +1875,679 @@ msgstr "Ihre Dokumente"
 
 msgid "“%(document)s” will be deleted for good. Searches in your name no longer find it."
 msgstr "„%(document)s“ wird endgültig gelöscht. Suchen in Ihrem Namen finden es nicht mehr."
+
+# The memory of the platform (pages below /memory).
+
+msgid "%(count)s entry"
+msgid_plural "%(count)s entries"
+msgstr[0] "%(count)s Eintrag"
+msgstr[1] "%(count)s Einträge"
+
+msgid "%(count)s entry of yours."
+msgid_plural "%(count)s entries of yours."
+msgstr[0] "%(count)s eigener Eintrag."
+msgstr[1] "%(count)s eigene Einträge."
+
+msgid "%(count)s suggestion waits for your decision."
+msgid_plural "%(count)s suggestions wait for your decision."
+msgstr[0] "%(count)s Vorschlag wartet auf Ihre Entscheidung."
+msgstr[1] "%(count)s Vorschläge warten auf Ihre Entscheidung."
+
+msgid "%(count)s entry of yours will be deleted for good. Open suggestions and your settings stay."
+msgid_plural "All %(count)s entries of yours will be deleted for good. Open suggestions and your settings stay."
+msgstr[0] "%(count)s Eintrag von Ihnen wird endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
+msgstr[1] "Alle %(count)s Einträge von Ihnen werden endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
+
+msgid "%(entries)s of %(max_entries)s entries, %(characters)s of %(max_characters)s characters"
+msgstr "%(entries)s von %(max_entries)s Einträgen, %(characters)s von %(max_characters)s Zeichen"
+
+msgid "%(module)s did not answer in time."
+msgstr "%(module)s hat nicht rechtzeitig geantwortet."
+
+msgid "A model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out."
+msgstr "Ein Modell dieser Installation liest Ihre eigenen Nachrichten, nie die Antworten und keine Dateien, und sucht darin nach Bleibendem über Sie. Gesundheit, Glaube, Politik, Gewerkschaft, Herkunft, Sexualität, Straftaten und Kennwörter bleiben außen vor."
+
+msgid "A second person has to approve this. Until then nothing changes for %(team)s."
+msgstr "Eine zweite Person muss zustimmen. Bis dahin ändert sich für %(team)s nichts."
+
+msgid "An earlier version of this form has already arrived."
+msgstr "Eine frühere Fassung dieses Formulars ist schon angekommen."
+
+msgid "Another person has to approve this change."
+msgstr "Dieser Änderung muss eine andere Person zustimmen."
+
+msgid "Another person who keeps this team suggests this. You decide."
+msgstr "Das schlägt eine andere Person aus der Pflege dieses Teams vor. Sie entscheiden."
+
+msgid "Applies to everyone in the company."
+msgstr "Gilt für alle im Unternehmen."
+
+msgid "Applies to the members of this team and of the groups below it."
+msgstr "Gilt für alle in diesem Team und in den Gruppen darunter."
+
+msgid "Approve"
+msgstr "Freigeben"
+
+msgid "Approve the change"
+msgstr "Änderung freigeben"
+
+msgid "Approved. It counts from the next message on."
+msgstr "Freigegeben. Das zählt ab der nächsten Nachricht."
+
+msgid "Ask me: suggestions wait until I decide."
+msgstr "Mich fragen: Vorschläge warten, bis ich entscheide."
+
+msgid "Binding"
+msgstr "Verbindlich"
+
+msgid "Binding: stands at the very top and counts more than personal wishes"
+msgstr "Verbindlich: steht ganz oben und zählt mehr als persönliche Wünsche"
+
+msgid "Change and keep the suggestion"
+msgstr "Vorschlag ändern und behalten"
+
+msgid "Change entry"
+msgstr "Eintrag ändern"
+
+msgid "Change first"
+msgstr "Erst ändern"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Check and approve"
+msgstr "Prüfen und freigeben"
+
+msgid "Check and take over"
+msgstr "Prüfen und übernehmen"
+
+msgid "Check the suggestion"
+msgstr "Vorschlag prüfen"
+
+msgid "Company"
+msgstr "Unternehmen"
+
+msgid "Compare it with the current version. If you save again, yours replaces it."
+msgstr "Vergleichen Sie mit dem aktuellen Stand. Speichern Sie noch einmal, ersetzt Ihr Text ihn."
+
+msgid "Confidential"
+msgstr "Vertraulich"
+
+msgid "Confidential: only for models released for it"
+msgstr "Vertraulich: nur für Modelle, die dafür freigegeben sind"
+
+msgid "Count my conversations for nameless patterns"
+msgstr "Meine Gespräche für Muster ohne Namen mitzählen"
+
+msgid "Counts at once: models read it in every conversation of everyone in %(team)s and in the groups below it."
+msgstr "Zählt sofort: Die Modelle lesen es in jedem Gespräch aller in %(team)s und in den Gruppen darunter mit."
+
+msgid "Current version"
+msgstr "Aktueller Stand"
+
+msgid "Decide now"
+msgstr "Jetzt entscheiden"
+
+msgid "Delete all entries"
+msgstr "Alle Einträge löschen"
+
+msgid "Delete all my entries"
+msgstr "Alle meine Einträge löschen"
+
+msgid "Deletes everything on this list for good. For your security you sign in again first."
+msgstr "Löscht alles in dieser Liste endgültig. Zu Ihrer Sicherheit melden Sie sich vorher neu an."
+
+msgid "Did you mean something else? Then put it in other words."
+msgstr "War es anders gemeint? Dann sagen Sie es mit anderen Worten."
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Entered by you on %(date)s"
+msgstr "Von Ihnen eingetragen am %(date)s"
+
+msgid "Entries for others are checked before they count. Please try again in a few minutes."
+msgstr "Einträge für andere werden geprüft, bevor sie zählen. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+
+msgid "Every change needs a second person: it counts once another person who keeps this team approved it."
+msgstr "Jede Änderung braucht eine zweite Person: Sie zählt, sobald jemand anderes aus der Pflege dieses Teams zugestimmt hat."
+
+msgid "Every version of this entry of the team %(team)s, the newest first."
+msgstr "Alle Fassungen dieses Eintrags im Team %(team)s, die neueste zuerst."
+
+msgid "Everywhere"
+msgstr "Überall"
+
+msgid "Fact"
+msgstr "Tatsache"
+
+msgid "Fact: something about the company or the team"
+msgstr "Tatsache: etwas über das Unternehmen oder das Team"
+
+msgid "Fact: something about you and your work"
+msgstr "Tatsache: etwas über Sie und Ihre Arbeit"
+
+msgid "For"
+msgstr "Für"
+
+msgid "For rules only. Use it sparingly, so that it keeps its weight."
+msgstr "Nur für Regeln. Sparsam eingesetzt behält es sein Gewicht."
+
+msgid "Found for “%(q)s”"
+msgstr "Gefunden für „%(q)s“"
+
+msgid "From you"
+msgstr "Von Ihnen"
+
+msgid "From you, only here"
+msgstr "Von Ihnen, nur hier"
+
+msgid "Further teams you keep"
+msgstr "Weitere Teams, die Sie pflegen"
+
+msgid "Hand in for approval"
+msgstr "Zur Freigabe geben"
+
+msgid "Handed in. It counts once a second person approved it."
+msgstr "Eingereicht. Das zählt, sobald eine zweite Person zugestimmt hat."
+
+msgid "Health stays private: the memory never keeps anything about illness, treatment or how you feel, not even on request."
+msgstr "Gesundheit bleibt Privatsache: Angaben zu Krankheit, Behandlung oder Befinden merkt sich das Gedächtnis nie, auch nicht auf Wunsch."
+
+msgid "History"
+msgstr "Verlauf"
+
+msgid "How should your memory learn from conversations?"
+msgstr "Wie soll Ihr Gedächtnis aus Gesprächen lernen?"
+
+msgid "If many people keep explaining the same thing, it can become a suggestion for the company, without names and without quotes."
+msgstr "Wenn viele immer wieder dasselbe erklären, kann daraus ein Vorschlag für das Unternehmen werden, ohne Namen und ohne Zitate."
+
+msgid "If you need it, ask %(contact)s."
+msgstr "Wenn Sie es brauchen, wenden Sie sich an %(contact)s."
+
+msgid "If you ask in a conversation for something to be remembered or forgotten, it counts at once, unless learning is off."
+msgstr "Bitten Sie im Gespräch selbst darum, etwas zu merken oder zu vergessen, zählt das sofort, außer das Lernen ist aus."
+
+msgid "Internal"
+msgstr "Intern"
+
+msgid "Internal: for models that may read internal matters"
+msgstr "Intern: für Modelle, die Internes lesen dürfen"
+
+msgid "Keep"
+msgstr "Behalten"
+
+msgid "Keep it after all"
+msgstr "Doch behalten"
+
+msgid "Keep it without asking: it counts at once and ends after 30 days unless I confirm it."
+msgstr "Ohne Rückfrage merken: Es zählt sofort und endet nach 30 Tagen, wenn ich es nicht bestätige."
+
+msgid "Kept on %(date)s because you asked for it"
+msgstr "Auf Ihre Bitte gemerkt am %(date)s"
+
+msgid "Kept. The entry stays until you delete it."
+msgstr "Gemerkt. Der Eintrag bleibt, bis Sie ihn löschen."
+
+msgid "Kept. The models read it from the next message on."
+msgstr "Gemerkt. Die Modelle lesen es ab der nächsten Nachricht mit."
+
+msgid "Kind"
+msgstr "Art"
+
+msgid "Learn nothing: only what I enter myself counts."
+msgstr "Nichts lernen: Es zählt nur, was ich selbst eintrage."
+
+msgid "Learned from a conversation on %(date)s"
+msgstr "Aus einem Gespräch gelernt am %(date)s"
+
+msgid "Learning"
+msgstr "Lernen"
+
+msgid "Learning is switched off. No suggestions are made."
+msgstr "Das Lernen ist ausgeschaltet. Es entstehen keine Vorschläge."
+
+msgid "Left out for lack of room"
+msgstr "Aus Platzgründen weggelassen"
+
+msgid "Look at the current version and decide again."
+msgstr "Sehen Sie sich den aktuellen Stand an und entscheiden Sie neu."
+
+msgid "Look at the list first. If your text is missing there, save again."
+msgstr "Sehen Sie zuerst in der Liste nach. Fehlt Ihr Text dort, speichern Sie noch einmal."
+
+msgid "Models read this entry in every conversation, as background, not as an order."
+msgstr "Die Modelle lesen diesen Eintrag in jedem Gespräch mit, als Hintergrund, nicht als Auftrag."
+
+msgid "Memory of %(module)s"
+msgstr "Gedächtnis von %(module)s"
+
+msgid "More entries"
+msgstr "Weitere Einträge"
+
+msgid "My entries"
+msgstr "Meine Einträge"
+
+msgid "My open suggestions"
+msgstr "Meine offenen Vorschläge"
+
+msgid "New wording"
+msgstr "Neuer Wortlaut"
+
+msgid "No entries yet."
+msgstr "Noch keine Einträge."
+
+msgid "No entries yet. What should the models know about this team?"
+msgstr "Noch keine Einträge. Was sollen die Modelle über dieses Team wissen?"
+
+msgid "No entry contains this text."
+msgstr "Kein Eintrag enthält diesen Text."
+
+msgid "No suggestions. What is learned counts at once and stands under “My entries”."
+msgstr "Keine Vorschläge. Gelerntes zählt sofort und steht unter „Meine Einträge“."
+
+msgid "No suggestions. When you mention something lasting about yourself in a conversation, it appears here."
+msgstr "Keine Vorschläge. Wenn Sie in einem Gespräch etwas Bleibendes über sich sagen, erscheint es hier."
+
+msgid "Nothing here yet. Tell the models what they should know about you, for example that you like short answers."
+msgstr "Noch nichts da. Sagen Sie den Modellen, was sie über Sie wissen sollen, zum Beispiel, dass Sie kurze Antworten mögen."
+
+msgid "Nothing yet. Here the model knows nothing about you or your company."
+msgstr "Noch nichts. Hier weiß das Modell nichts über Sie oder Ihr Unternehmen."
+
+msgid "Noticed in your conversations. Nothing of this counts before you agree."
+msgstr "In Ihren Gesprächen aufgefallen. Nichts davon zählt, bevor Sie zustimmen."
+
+msgid "Off: no model reads your entries and nothing is learned. The entries stay until you delete them."
+msgstr "Aus: Kein Modell liest Ihre Einträge, und es wird nichts gelernt. Die Einträge bleiben, bis Sie sie löschen."
+
+msgid "One statement per entry, at most %(max)s characters. For example: Short answers with an example, please."
+msgstr "Eine Aussage je Eintrag, höchstens %(max)s Zeichen. Zum Beispiel: Antworten bitte kurz und mit einem Beispiel."
+
+msgid "One statement per entry, at most %(max)s characters. For example: We write offers in German and name the delivery date."
+msgstr "Eine Aussage je Eintrag, höchstens %(max)s Zeichen. Zum Beispiel: Angebote schreiben wir auf Deutsch und nennen den Liefertermin."
+
+msgid "Only a rule can be binding, not a fact."
+msgstr "Verbindlich kann nur eine Regel sein, keine Tatsache."
+
+msgid "Only at the workplace"
+msgstr "Nur am Arbeitsplatz"
+
+msgid "Only in the chat"
+msgstr "Nur im Chat"
+
+msgid "Only you see your entries. The models read them so that answers fit you."
+msgstr "Ihre Einträge sehen nur Sie. Die Modelle lesen sie mit, damit Antworten zu Ihnen passen."
+
+msgid "Part of %(above)s."
+msgstr "Gehört zu %(above)s."
+
+msgid "Parts of the memory"
+msgstr "Bereiche des Gedächtnisses"
+
+msgid "Please choose one of the options."
+msgstr "Bitte wählen Sie eine der Möglichkeiten."
+
+msgid "Please enter a sentence."
+msgstr "Bitte geben Sie einen Satz ein."
+
+msgid "Public"
+msgstr "Öffentlich"
+
+msgid "Public: for every model"
+msgstr "Öffentlich: für jedes Modell"
+
+msgid "Reject"
+msgstr "Ablehnen"
+
+msgid "Reject the suggestion?"
+msgstr "Vorschlag ablehnen?"
+
+msgid "Rejected. No model reads it."
+msgstr "Abgelehnt. Kein Modell liest es."
+
+msgid "Rejected. Nothing changes."
+msgstr "Abgelehnt. Es ändert sich nichts."
+
+msgid "Rule"
+msgstr "Regel"
+
+msgid "Rule: what answers should follow"
+msgstr "Regel: woran sich Antworten halten sollen"
+
+msgid "Save for the team"
+msgstr "Für das Team speichern"
+
+msgid "Save it as a new entry if you still want it."
+msgstr "Speichern Sie ihn als neuen Eintrag, wenn Sie ihn noch möchten."
+
+msgid "Saved. It counts from the next message on."
+msgstr "Gespeichert. Das zählt ab der nächsten Nachricht."
+
+msgid "Saved. The models read it from the next message on."
+msgstr "Gespeichert. Die Modelle lesen es ab der nächsten Nachricht mit."
+
+msgid "Search my entries"
+msgstr "Meine Einträge durchsuchen"
+
+msgid "Send it once more in a moment. Nothing is saved twice."
+msgstr "Senden Sie es gleich noch einmal ab. Es wird nichts doppelt gespeichert."
+
+msgid "Send suggestion"
+msgstr "Vorschlag senden"
+
+msgid "Shorten or delete an entry you no longer need, then the new one fits."
+msgstr "Kürzen oder löschen Sie einen Eintrag, den Sie nicht mehr brauchen, dann passt der neue."
+
+msgid "Shorten or withdraw another entry, then it fits."
+msgstr "Kürzen Sie einen anderen Eintrag oder ziehen Sie ihn zurück, dann passt dieser."
+
+msgid "Suggest an entry"
+msgstr "Eintrag vorschlagen"
+
+msgid "Suggestion of a member"
+msgstr "Vorschlag aus dem Team"
+
+msgid "Suggestions"
+msgstr "Vorschläge"
+
+msgid "Take a copy of your memory with you or delete all of it: entries, suggestions and earlier versions. You sign in again first."
+msgstr "Nehmen Sie eine Kopie Ihres Gedächtnisses mit, oder löschen Sie es ganz: Einträge, Vorschläge und frühere Fassungen. Vorher melden Sie sich neu an."
+
+msgid "Take back"
+msgstr "Zurücknehmen"
+
+msgid "Take back one of yours or wait until some have been decided."
+msgstr "Nehmen Sie einen eigenen zurück, oder warten Sie, bis über einige entschieden ist."
+
+msgid "Take back the suggestion?"
+msgstr "Vorschlag zurücknehmen?"
+
+msgid "Taken back."
+msgstr "Zurückgenommen."
+
+msgid "Team %(name)s"
+msgstr "Team %(name)s"
+
+msgid "Team and company"
+msgstr "Team und Unternehmen"
+
+msgid "Thank you. Your suggestion is on its way."
+msgstr "Danke. Ihr Vorschlag ist unterwegs."
+
+msgid "The entry no longer counts for %(team)s from then on."
+msgstr "Der Eintrag zählt für %(team)s dann nicht mehr."
+
+msgid "The memory does not keep anything on this topic."
+msgstr "Zu diesem Thema merkt sich das Gedächtnis nichts."
+
+msgid "The memory never keeps anything about trade unions or works councils. That protects you."
+msgstr "Angaben zu Gewerkschaft, Betriebsrat oder Personalrat merkt sich das Gedächtnis nie. Das schützt Sie."
+
+msgid "The memory never keeps ethnic origin or residence status. Languages and places of work are fine."
+msgstr "Herkunft und Aufenthaltsstatus merkt sich das Gedächtnis nie. Sprachen und Arbeitsorte sind in Ordnung."
+
+msgid "The memory never keeps faith, world view or political views. They are nobody else's business."
+msgstr "Glaube, Weltanschauung und politische Haltung merkt sich das Gedächtnis nie. Das geht nur Sie etwas an."
+
+msgid "The memory never keeps offences, investigations, warnings or debts. That protects you."
+msgstr "Straftaten, Ermittlungen, Abmahnungen und Schulden merkt sich das Gedächtnis nie. Das schützt Sie."
+
+msgid "The memory never keeps sexuality or gender identity. They are nobody else's business."
+msgstr "Sexualität und Geschlechtsidentität merkt sich das Gedächtnis nie. Das geht nur Sie etwas an."
+
+msgid "The model reads these lines with every message, in exactly this order. Where two contradict each other, the upper one counts."
+msgstr "Diese Zeilen liest das Modell bei jeder Nachricht mit, in genau dieser Reihenfolge. Widersprechen sich zwei, zählt die obere."
+
+msgid "The room for team entries is used up. The model does not read these lines."
+msgstr "Der Platz für Einträge der Teams ist aufgebraucht. Diese Zeilen liest das Modell nicht mit."
+
+msgid "The sentence claims a right or an exception, or sends data somewhere. An entry cannot grant that; your administration can."
+msgstr "Der Satz beansprucht ein Recht oder eine Ausnahme, oder er schickt Daten irgendwohin. Das kann ein Eintrag nicht erlauben, nur Ihre Verwaltung."
+
+msgid "The sentence says something about another person. Your memory only keeps what is about you."
+msgstr "Der Satz sagt etwas über eine andere Person. Ihr Gedächtnis hält nur fest, was Sie selbst betrifft."
+
+msgid "The sentence says something about one person. Entries for everyone describe how you work together, not individual people."
+msgstr "Der Satz sagt etwas über eine einzelne Person. Einträge für alle beschreiben die Zusammenarbeit, nicht einzelne Menschen."
+
+msgid "The text cannot be checked right now."
+msgstr "Der Text kann gerade nicht geprüft werden."
+
+msgid "The text contains characters that cannot be seen. Please type it instead of pasting it."
+msgstr "Der Text enthält Zeichen, die man nicht sieht. Bitte tippen Sie ihn, statt ihn einzufügen."
+
+msgid "The text is too long. An entry holds at most %(max)s characters."
+msgstr "Der Text ist zu lang. Ein Eintrag fasst höchstens %(max)s Zeichen."
+
+msgid "There are no shared entries for you yet."
+msgstr "Für Sie gibt es noch keine gemeinsamen Einträge."
+
+msgid "There is no room left for this entry."
+msgstr "Für diesen Eintrag ist kein Platz mehr."
+
+msgid "These entries only count in %(module)s."
+msgstr "Diese Einträge zählen nur in %(module)s."
+
+msgid "This entry was deleted in the meantime."
+msgstr "Dieser Eintrag wurde inzwischen gelöscht."
+
+msgid "This entry was withdrawn in the meantime."
+msgstr "Dieser Eintrag wurde inzwischen zurückgezogen."
+
+msgid "This is switched off in this installation."
+msgstr "Das ist in dieser Installation ausgeschaltet."
+
+msgid "This looks like a password, a key, or an account or ID number. The models read every entry, so such details do not belong here."
+msgstr "Das sieht nach einem Kennwort, einem Schlüssel oder einer Konto- oder Ausweisnummer aus. Die Modelle lesen jeden Eintrag mit, deshalb gehört so etwas nicht hierher."
+
+msgid "This no longer exists."
+msgstr "Das gibt es nicht mehr."
+
+msgid "This was changed elsewhere in the meantime."
+msgstr "Das wurde inzwischen an anderer Stelle geändert."
+
+msgid "To be withdrawn"
+msgstr "Soll entfallen"
+
+msgid "To the settings"
+msgstr "Zu den Einstellungen"
+
+msgid "Too many suggestions are waiting at the moment."
+msgstr "Im Moment warten zu viele Vorschläge."
+
+msgid "Until now"
+msgstr "Bisher"
+
+msgid "Use"
+msgstr "Verwendung"
+
+msgid "Use my memory"
+msgstr "Mein Gedächtnis verwenden"
+
+msgid "Version %(number)s"
+msgstr "Fassung %(number)s"
+
+msgid "Versions"
+msgstr "Fassungen"
+
+msgid "Waiting for a decision"
+msgstr "Wartet auf eine Entscheidung"
+
+msgid "Waiting for you"
+msgstr "Wartet auf Sie"
+
+msgid "Waits for a second person."
+msgstr "Wartet auf eine zweite Person."
+
+msgid "We cannot tell whether your input arrived."
+msgstr "Ob Ihre Eingabe angekommen ist, wissen wir nicht."
+
+msgid "What counts for everyone. Others keep these entries; you can suggest something."
+msgstr "Was für alle zählt. Andere pflegen diese Einträge; Sie können etwas vorschlagen."
+
+msgid "What happens"
+msgstr "Was geschieht"
+
+msgid "What should the models know about you?"
+msgstr "Was sollen die Modelle über Sie wissen?"
+
+msgid "What should the models know?"
+msgstr "Was sollen die Modelle wissen?"
+
+msgid "At a glance"
+msgstr "Überblick"
+
+msgid "For the company"
+msgstr "Für das Unternehmen"
+
+msgid "For the team %(name)s"
+msgstr "Für das Team %(name)s"
+
+msgid "What the model knows about you"
+msgstr "Das weiß das Modell über Sie"
+
+msgid "What the model knows about you: %(view)s"
+msgstr "Das weiß das Modell über Sie: %(view)s"
+
+msgid "What the models know about you, where it comes from and how you change it."
+msgstr "Was die Modelle über Sie wissen, woher es kommt und wie Sie es ändern."
+
+msgid "What the models know about you."
+msgstr "Was die Modelle über Sie wissen."
+
+msgid "What was learned without asking ends 30 days later unless you keep it."
+msgstr "Was ohne Rückfrage gelernt wurde, endet nach 30 Tagen, wenn Sie es nicht behalten."
+
+msgid "What you entered or confirmed. Only you see these entries."
+msgstr "Was Sie eingetragen oder bestätigt haben. Diese Einträge sehen nur Sie."
+
+msgid "Where a suggestion contradicts an older entry of yours, it takes its place when you keep it."
+msgstr "Widerspricht ein Vorschlag einem älteren Eintrag von Ihnen, tritt er an dessen Stelle, sobald Sie ihn behalten."
+
+msgid "Where are you talking to the model?"
+msgstr "Wo sprechen Sie mit dem Modell?"
+
+msgid "Where does it count?"
+msgstr "Wo zählt es?"
+
+msgid "Where does my memory count?"
+msgstr "Wo zählt mein Gedächtnis?"
+
+msgid "Where it is off, your entries are not read and nothing is learned."
+msgstr "Wo es aus ist, werden Ihre Einträge nicht gelesen, und es wird nichts gelernt."
+
+msgid "Who may read it?"
+msgstr "Wer darf es lesen?"
+
+msgid "Whoever keeps these entries reads your suggestion and decides. Until then it does not count."
+msgstr "Wer diese Einträge pflegt, liest Ihren Vorschlag und entscheidet. Bis dahin zählt er nicht."
+
+msgid "Whoever suggested a change does not decide on it."
+msgstr "Wer eine Änderung vorschlägt, entscheidet nicht selbst darüber."
+
+msgid "Wish"
+msgstr "Wunsch"
+
+msgid "Wish: what answers should be like"
+msgstr "Wunsch: wie Antworten sein sollen"
+
+msgid "Withdraw"
+msgstr "Zurückziehen"
+
+msgid "Withdraw the entry?"
+msgstr "Eintrag zurückziehen?"
+
+msgid "Withdrawn"
+msgstr "Zurückgezogen"
+
+msgid "Withdrawn. No model reads it any more."
+msgstr "Zurückgezogen. Kein Modell liest ihn mehr."
+
+msgid "Workplace"
+msgstr "Arbeitsplatz"
+
+msgid "You decide whether your memory counts, where, and how it grows."
+msgstr "Sie bestimmen, ob Ihr Gedächtnis zählt, wo, und wie es wächst."
+
+msgid "You keep what the models know about this team."
+msgstr "Sie pflegen, was die Modelle über dieses Team wissen."
+
+msgid "Your data"
+msgstr "Ihre Daten"
+
+msgid "Your memory is full. It holds 100 entries or 6,000 characters."
+msgstr "Ihr Gedächtnis ist voll. Es fasst 100 Einträge oder 6.000 Zeichen."
+
+msgid "Your memory is switched off. No suggestions are made."
+msgstr "Ihr Gedächtnis ist ausgeschaltet. Es entstehen keine Vorschläge."
+
+msgid "Your own entries only go to models released for personal data. Confidential entries of the company and your teams are not in this list; only models released for them read those."
+msgstr "Ihre eigenen Einträge gehen nur an Modelle, die für personenbezogene Daten freigegeben sind. Vertrauliche Einträge des Unternehmens und Ihrer Teams stehen nicht in dieser Liste; die lesen nur dafür freigegebene Modelle."
+
+msgid "Your own memory is switched off here. Only what the company and your teams provide counts."
+msgstr "Ihr eigenes Gedächtnis ist hier ausgeschaltet. Es zählt nur, was Unternehmen und Teams vorgeben."
+
+msgid "Your suggestion"
+msgstr "Ihr Vorschlag"
+
+msgid "Your text is still here."
+msgstr "Ihr Text steht noch da."
+
+msgid "Your version"
+msgstr "Ihre Fassung"
+
+msgid "approved by another person"
+msgstr "freigegeben von einer anderen Person"
+
+msgid "approved by you"
+msgstr "freigegeben von Ihnen"
+
+msgid "binding"
+msgstr "verbindlich"
+
+msgid "by another person"
+msgstr "von einer anderen Person"
+
+msgid "by you"
+msgstr "von Ihnen"
+
+msgid "changed on %(date)s"
+msgstr "geändert am %(date)s"
+
+msgid "counts now"
+msgstr "zählt jetzt"
+
+msgid "everywhere"
+msgstr "überall"
+
+msgid "for the company"
+msgstr "für das Unternehmen"
+
+msgid "for the team %(name)s"
+msgstr "für das Team %(name)s"
+
+msgid "only at the workplace"
+msgstr "nur am Arbeitsplatz"
+
+msgid "only in the chat"
+msgstr "nur im Chat"
+
+msgid "sent on %(date)s"
+msgstr "gesendet am %(date)s"
+
+msgid "“%(entry)s” is no longer put forward. You can suggest it again at any time."
+msgstr "„%(entry)s“ steht dann nicht mehr zur Entscheidung. Sie können es jederzeit neu vorschlagen."
+
+msgid "“%(entry)s” is removed from the list. Nothing changes for %(team)s."
+msgstr "„%(entry)s“ verschwindet aus der Liste. Für %(team)s ändert sich nichts."
+
+msgid "“%(entry)s” no longer counts for %(team)s once a second person approved it."
+msgstr "„%(entry)s“ zählt für %(team)s nicht mehr, sobald eine zweite Person zugestimmt hat."
+
+msgid "“%(entry)s” no longer counts for %(team)s. The history keeps it."
+msgstr "„%(entry)s“ zählt für %(team)s dann nicht mehr. Im Verlauf bleibt es erhalten."
+
+msgid "“%(entry)s” will be deleted for good. No model reads it from then on."
+msgstr "„%(entry)s“ wird endgültig gelöscht. Danach liest es kein Modell mehr."

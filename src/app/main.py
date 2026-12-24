@@ -45,6 +45,8 @@ from app.routers import (
     memory,
     notifications,
     pages,
+    platform_memory,
+    platform_memory_shared,
     reminders,
     welcome,
 )
@@ -425,12 +427,16 @@ def create_app(
     _health(app)
 
     # `groups` before `pages`: `/groups/platform` is not a module.
-    # `data` before `memory`: `/memory/export` is the export of 'Meine Daten'.
+    # `data` before `memory`: `/memory/export` is the export of 'Meine Daten'. The pages of
+    # the platform's memory come before the memory of an add-on, whose entries are
+    # `/memory/{entry_id}`; without the core service they do not exist.
     routers = (
         activity,
         auth,
         connections,
         data,
+        platform_memory_shared,
+        platform_memory,
         memory,
         documents,
         reminders,

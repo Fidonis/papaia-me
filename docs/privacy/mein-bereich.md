@@ -45,6 +45,13 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Eintrag löschen `/memory/{entry_id}/delete` | Bestätigung, die den Eintrag mit seinen ersten 120 Zeichen nennt, bevor er gelöscht wird | ME-05-A1 |
 | Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
+| Gedächtnis der Plattform `/memory` | nur wenn der Kern den Dienst `papaia-memory` anbietet: jede Zeile, die ein Modell über die Person liest, in der Reihenfolge des Modells, mit Quelle (Unternehmen, Team, die Person selbst) und dem Zeichen „verbindlich“, getrennt für Chat und Arbeitsplatz, dazu, was aus Platzgründen wegfällt; das Gedächtnis von Assistant steht dann unter `/memory/assistant` | ME-03-A1, ME-03-A3, ME-03-A4 |
+| Meine Einträge `/memory/mine` | die eigenen Einträge mit Art, Geltung, Herkunft und Tag; Suche, neuer Eintrag, Ändern, Löschen nach Bestätigung | ME-03-A2, ME-04-A1, ME-05-A1 |
+| Alle eigenen Einträge löschen `/memory/mine/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl, die die Person eintippt; danach die Quittung des Dienstes | ME-05-A2, ME-05-A3 |
+| Vorschläge `/memory/proposals` | was aus den eigenen Nachrichten der Person gelernt wurde und erst nach ihrer Zustimmung zählt: behalten, erst ändern oder ablehnen | ME-04-A1, ME-05-A1 |
+| Team und Unternehmen `/memory/shared` | die gemeinsamen Einträge des Unternehmens und der eigenen Teams, die eigenen offenen Vorschläge dafür; keine Namen anderer Personen | ME-03-A4, ME-35-A3 |
+| Pflege eines Teams `/memory/teams/{team}` | nur für benannte Pflegende eines Teams: dessen Einträge, Verlauf und offene Vorschläge; wer etwas vorgeschlagen oder geschrieben hat, erscheint nur als „Sie“ oder „eine andere Person“; kein Weg zu persönlichen Einträgen | ME-32-A1, ME-35-A3 |
+| Einstellungen des Gedächtnisses `/memory/settings` | ob, wo und wie das eigene Gedächtnis zählt und lernt; Wege zu Export und Löschung | ME-02-A1 |
 | Meine Dokumente `/documents` | die eigenen Dokumente der Person in ihrer persönlichen Sammlung beim Suchserver: Titel, Dateiname, Größe und Tag des Hinzufügens, die Datenklasse der Sammlung und wer die Dokumente sehen kann; Datei hinzufügen (TXT oder Markdown; PDF, DOCX und ODT, wenn der Suchserver Dateien annimmt), Hinzufügen rückgängig machen; die Seite gibt es nur, wenn der Katalog die persönlichen Vorgänge des Suchservers ausweist | ME-32-A1, ME-30-A1 |
 | Dokument löschen `/documents/delete` | Bestätigung, die das Dokument mit seinem Titel nennt, bevor es gelöscht wird | ME-32-A2 |
 | Export der Dokumente `/documents/export` | die eigenen Dokumente mit ihrem vollen Text als JSON-Datei; nichts davon wird gespeichert | ME-10-A2, ME-33-A1 |
@@ -118,6 +125,12 @@ Jede Berichtigung oder Löschung eines Gedächtniseintrags ergibt eine Zeile mit
 `me.update`, `me.delete` oder `me.delete_all` und der Kennung des Aufrufs, die auch das Modul
 erhält; der Wortlaut des Eintrags steht nie darin (ME-04-A3, ME-05-A1, ME-35-A1).
 
+Im Gedächtnis der Plattform kommen `me.create`, `me.confirm` (die Person stimmt einem Vorschlag
+zu) und `me.write` (ihre Einstellungen) dazu, für gemeinsame Einträge `me.suggest`,
+`me.suggest_withdraw`, `me.shared_create`, `me.shared_update`, `me.shared_withdraw`,
+`me.shared_accept` und `me.shared_reject`. Auch hier steht nie ein Wortlaut, ein Suchwort oder
+die Kennung eines Eintrags in der Zeile (ME-35-A1).
+
 Jede Löschung und jeder Antrag in einem Modul ergibt wie jeder andere Schreibvorgang eine Zeile
 mit dem Vorgang `me.erase`, `me.erasure_request` oder `me.rectification_request`, der Kennung des
 Aufrufs, die auch das Modul erhält, und bei einer Löschung der Anzahl gelöschter Einträge; die
@@ -152,7 +165,7 @@ angemeldeten Person; Mein Bereich zeigt sie an und speichert nichts davon.
 | Schreiben für andere | `prefs` kennt zum Schreiben nur `/api/v1/preferences/me`; ein Schreibversuch für eine andere Person wird technisch gesperrt und protokolliert | PLT-84-A4 |
 | Sprache und Erscheinungsbild | Dienste für Benachrichtigungen können `locale`, `appearance` und `welcome_seen` nicht lesen; technisch gesperrt | PLT-84-A3 |
 | Löschen ohne frische Anmeldung | das Löschen einer Kategorie über `/data/{module_name}/{category_id}/erase` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die Bestätigung mit der Anzahl der Einträge; das Modul prüft selbst noch einmal; Gedächtnis und Erinnerungen werden nur auf ihren eigenen Seiten gelöscht | ME-11-A2, ME-33-A2 |
-| Gedächtnis ohne frische Anmeldung löschen | das Löschen aller Einträge über `/memory/delete-all` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die eingetippte Anzahl der Einträge; das Modul prüft selbst noch einmal; ein einzelner Eintrag wird nach Bestätigung ohne frische Anmeldung gelöscht | ME-05-A2, ME-33-A2 |
+| Gedächtnis ohne frische Anmeldung löschen | das Löschen aller Einträge über `/memory/delete-all` und über `/memory/mine/delete-all` verlangt eine Anmeldung, die höchstens 300 Sekunden alt ist, und die eingetippte Anzahl der Einträge; das Modul prüft selbst noch einmal; ein einzelner Eintrag wird nach Bestätigung ohne frische Anmeldung gelöscht | ME-05-A2, ME-33-A2 |
 | Exporte ohne frische Anmeldung | Gesamtexport `/data/export`, Export des Gedächtnisses `/memory/export` und Export der Dokumente `/documents/export` verlangen eine Anmeldung, die höchstens 300 Sekunden alt ist, und eine Bestätigung; das Modul prüft selbst noch einmal | ME-33-A1, ME-33-A2, ME-33-A3 |
 | Dokumente anderer Personen | Mein Bereich ruft beim Suchserver nur die Vorgänge für die eigene Sammlung auf, mit dem Ausweis der Person und ohne Angabe einer Person oder Sammlung; die Vorgänge für Auskunft und Löschung über eine andere Person ruft Mein Bereich nie auf; die Kennung eines fremden Dokuments ergibt „nicht gefunden“ | ME-30-A1, ME-32-A2 |
 | Ausweis für mehrere Module | ein Tausch mit zwei Zielgruppen wird abgelehnt; ein Ausweis gilt für genau ein Modul | ME-30-A2, ME-30-A3 |
@@ -261,6 +274,7 @@ heißt: der Weg, den das Modul für die Kategorie erklärt.
 | Modul | Datenkategorie | Auskunft | Berichtigung | Löschung | Übertragbarkeit |
 |---|---|---|---|---|---|
 | Assistant | Gedächtnis | in Me: „Meine Daten“, Gesamtexport, Export des Gedächtnisses | in Me: Seite „Gedächtnis“ | in Me: Seite „Gedächtnis“, einzeln oder alle | in Me: Gesamtexport, Export des Gedächtnisses |
+| Gedächtnis | Gedächtnis | in Me: Seite „Gedächtnis“, „Meine Daten“, Gesamtexport, Export des Gedächtnisses | in Me: Seite „Gedächtnis“ | in Me: Seite „Gedächtnis“, einzeln oder alle; „Meine Daten“, die ganze Kategorie | in Me: Gesamtexport, Export des Gedächtnisses |
 | Assistant | Erinnerungen | in Me: „Meine Daten“, Gesamtexport | in Me: Seite „Erinnerungen“ | in Me: Seite „Erinnerungen“ | in Me: Gesamtexport |
 | Assistant | Einstellungen | in Me: „Meine Daten“, Gesamtexport | in Me: Einstellungsseite des Moduls | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |
 | Assistant | Aufzeichnung der Aktionen | in Me: „Meine Daten“, Gesamtexport | Antrag: Datenschutzkontakt | Antrag: Weg laut Spalte „Löschen“ in „Meine Daten“ | in Me: Gesamtexport |

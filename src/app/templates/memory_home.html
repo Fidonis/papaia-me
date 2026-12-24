@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Memory") }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import parts, message, entry with context %}
+{#- One line as the model gets it, with its place in the order. -#}
+{% macro line_row(l, number=None) %}
+<li class="pk-list-row" data-line data-level="{{ l.level }}">
+  {% if number %}<span class="pk-count" aria-hidden="true">{{ number }}</span>{% endif %}
+  {{ entry(l.text, [l.source, l.kind], l.binding) }}
+</li>
+{% endmacro %}
+{{ pk.lead(_("What the models know about you, where it comes from and how you change it.")) }}
+{{ parts(tabs) }}
+{{ message(notice, outcome) }}
+{% if waiting %}
+<div class="pk-alert" data-pk-tone="info" data-waiting>
+  {{ pk.icon("sparkles") }}
+  <p class="pk-message-text">{{ ngettext("%(count)s suggestion waits for your decision.", "%(count)s suggestions wait for your decision.", waiting) | format(count=waiting) }} <a href="/memory/proposals">{{ _("Decide now") }}</a></p>
+</div>
+{% endif %}
+{% if loaded %}
+<section aria-labelledby="known-heading">
+  <h2 id="known-heading">{{ _("What the model knows about you") }}</h2>
+  <div class="pk-stack">
+  <p>{{ _("The model reads these lines with every message, in exactly this order. Where two contradict each other, the upper one counts.") }}</p>
+  <nav class="pk-stack" data-pk-gap="sm" aria-labelledby="views-label" data-memory-views>
+    <p id="views-label">{{ _("Where are you talking to the model?") }}</p>
+    <div class="pk-cluster">
+    {% for v in views %}
+    <a class="pk-btn" data-pk-variant="{{ "secondary" if v.current else "ghost" }}" href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{% if v.current %}{{ pk.icon("check") }}{% endif %}{{ v.label }}</a>
+    {% endfor %}
+    </div>
+  </nav>
+  {% if own_off %}
+  <div class="pk-alert" data-pk-tone="info" data-own-off>
+    {{ pk.icon("info") }}
+    <p class="pk-message-text">{{ _("Your own memory is switched off here. Only what the company and your teams provide counts.") }} <a href="/memory/settings">{{ _("To the settings") }}</a></p>
+  </div>
+  {% endif %}
+  {% if lines %}
+  <ol class="pk-list" role="list" aria-label="{{ _("What the model knows about you: %(view)s") | format(view=view) }}" data-known>
+    {% for l in lines %}{{ line_row(l, loop.index) }}{% endfor %}
+  </ol>
+  {% else %}
+  {{ pk.empty(_("Nothing yet. Here the model knows nothing about you or your company."), symbol="sticky-note") }}
+  {% endif %}
+  {% if left_out %}
+  <h3 id="left-out-heading">{{ _("Left out for lack of room") }}</h3>
+  <p>{{ _("The room for team entries is used up. The model does not read these lines.") }}</p>
+  <ul class="pk-list" aria-labelledby="left-out-heading" data-left-out>
+    {% for l in left_out %}{{ line_row(l) }}{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="pk-section-description">{{ _("Your own entries only go to models released for personal data. Confidential entries of the company and your teams are not in this list; only models released for them read those.") }}</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

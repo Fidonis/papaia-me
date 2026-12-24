@@ -40,7 +40,7 @@ from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
-from app.core import states
+from app.core import memory_place, states
 from app.core.export import memory_export, stream_export
 from app.core.modules import (
     REQUEST_KINDS,
@@ -368,6 +368,8 @@ class Row:
     # Every category of the module is `none`: business records the person edits in
     # the module itself; no correction or deletion is requested here.
     records: bool = False
+    # The person corrects the category on a page of the area and erases it here.
+    correct_here: bool = False
 
     @property
     def erasable(self) -> bool:
@@ -385,12 +387,19 @@ class Row:
         """A request of `kind` (registered or guided) fits this category."""
         if self.records or self.page is not None or kind not in REQUEST_KINDS:
             return False
+        if self.correct_here:
+            # The person changes these entries herself; there is nothing to request.
+            return False
         if kind == "erasure":
             return self.mode == "request" or (self.mode == "self" and not self.erasable)
         return True
 
 
 def _own_page(module: Module, category_id: str) -> Group | None:
+    if memory_place.is_own(module):
+        # The whole memory of the platform (entries, suggestions, earlier versions) is
+        # erased here; its page deletes entries only.
+        return None
     role = OWN_PAGE.get(category_id)
     return next((g for g in module.groups if role is not None and g.role == role), None)
 
@@ -401,7 +410,14 @@ def _rows(summary: Summary) -> list[Row]:
     modes = [erasure_of(module, c) for c in summary.categories]
     records = not _erases(module, modes)
     return [
-        Row(c, mode, declared.get(c.id), _own_page(module, c.id), records)
+        Row(
+            c,
+            mode,
+            declared.get(c.id),
+            _own_page(module, c.id),
+            records,
+            memory_place.is_own(module),
+        )
         for c, mode in zip(summary.categories, modes, strict=True)
     ]
 
@@ -467,7 +483,7 @@ def request_text(
 
 
 def _module_table(
-    module: Module, rows: list[Row], lang: str, _: Callable[[str], str]
+    module: Module, rows: list[Row], addon_memory: str, lang: str, _: Callable[[str], str]
 ) -> dict[str, Any]:
     """The table of the module's page: retention, deletion and correction with their actions."""
     texts = _deletion_texts(_)
@@ -479,7 +495,7 @@ def _module_table(
         c = r.category
         base = f"/data/{module.module}/{c.id}"
         if r.page is not None:
-            page = "/memory" if r.page.role == "memory" else f"/m/{module.module}/{r.page.id}"
+            page = addon_memory if r.page.role == "memory" else f"/m/{module.module}/{r.page.id}"
             opened = _("Open “%(page)s”") % {"page": pick(r.page.title, lang)}
             deletion = _cell(_("You delete these entries on their own page."), opened, page)
             correction = _cell("", _("Correct"), page)
@@ -502,7 +518,11 @@ def _module_table(
                 )
             else:
                 deletion = _cell(texts["none"])
-            correction = _cell("", _("Request correction"), f"{base}/request?kind=rectification")
+            correction = (
+                _cell("", _("Correct"), "/memory/mine")
+                if r.correct_here
+                else _cell("", _("Request correction"), f"{base}/request?kind=rectification")
+            )
         out.append(
             {
                 **_base_row(c, lang, _),
@@ -555,7 +575,13 @@ def _module_page(
         status_code,
         module=summary.module,
         state=summary.state,
-        table=_module_table(summary.module, rows, lang, _),
+        table=_module_table(
+            summary.module,
+            rows,
+            memory_place.addon_page(request.app.state.registry.get(), session.hidden_modules),
+            lang,
+            _,
+        ),
         notice=notice,
         receipt=receipt,
         contact=name,

@@ -478,7 +478,9 @@ def test_design_serve_shows_memory_reminders_connections_and_delegations_with_da
         app, world = design_serve.build(tmp_path, 65462)
         c = _signed_in(app, world, 65462)
         try:
-            memory = BeautifulSoup(c.get("/memory").text, "html.parser")
+            known = BeautifulSoup(c.get("/memory").text, "html.parser")
+            assert len(known.select("main [data-line]")) >= 3  # noqa: PLR2004
+            memory = BeautifulSoup(c.get("/memory/assistant").text, "html.parser")
             assert len(memory.select("main [data-entry]")) >= 3  # noqa: PLR2004
             reminders = BeautifulSoup(c.get("/reminders").text, "html.parser")
             assert len(reminders.select("main [data-reminder]")) >= 3  # noqa: PLR2004

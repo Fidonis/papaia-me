@@ -30,6 +30,10 @@ import uvicorn
 import yaml
 from fastapi import FastAPI
 from papaia_kit.catalog import content_hash
+from platform_memory_world import HOST as MEMORY_HOST
+from platform_memory_world import catalog_entry as memory_entry
+from platform_memory_world import declaration as memory_declaration
+from platform_memory_world import service as memory_service
 from test_connection_registry import ACCOUNTS, MANDATES, USES, registry_entry, tls_settings
 from test_connection_registry import HOST as REGISTRY_HOST
 from test_connections import DOCS_WRITE, PAPERLESS, QDRANT, TEAM_READ
@@ -113,6 +117,8 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
         }
     ]
     world.net.add(ASSIST_HOST, assistant.app())
+    # The memory of the platform beside the assistant's own.
+    world.net.add(MEMORY_HOST, memory_service(world).app())
     write_registry(world.config_dir)
     for host, audience, scopes in (
         ("paperless-mcp", "mcp-paperless", DOCS_WRITE),
@@ -136,6 +142,7 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
     add_entries(
         services,
         me_entry("assist.me", ASSIST_ADDRESS, MODULE),
+        memory_entry(),
         PAPERLESS,
         QDRANT,
         registry_entry(),
@@ -183,7 +190,7 @@ def write_registry(config_dir: Path) -> None:
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     doc["modules"] = [
         assistant_declaration() if m["module"] == "assist" else m for m in doc["modules"]
-    ]
+    ] + [memory_declaration()]
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 

@@ -28,7 +28,18 @@ import yaml
 
 from app.audit import AuditLog
 from app.auth.fresh import ACTIONS, FRESH_SECONDS
-from app.routers import activity, auth, data, documents, groups, memory, notifications, pages
+from app.routers import (
+    activity,
+    auth,
+    data,
+    documents,
+    groups,
+    memory,
+    notifications,
+    pages,
+    platform_memory,
+    platform_memory_shared,
+)
 from prefs import main as prefs_main
 from prefs import model as prefs_model
 
@@ -175,6 +186,8 @@ def _area_paths() -> set[str]:
             groups.router,
             memory.router,
             pages.router,
+            platform_memory.router,
+            platform_memory_shared.router,
             notifications.router,
         )
         for route in router.routes
@@ -285,6 +298,7 @@ def test_rights_table_covers_articles_15_to_21() -> None:
 # Modules and core services the table of rights must cover (ME-37-A1, ME-09-A1/A2).
 RIGHTS_MODULES = frozenset(
     {
+        "Gedächtnis",
         "Assistant",
         "Flow",
         "Studio",

@@ -1804,8 +1804,8 @@ msgstr "Dokument löschen?"
 msgid "Delete documents you no longer need, or ask your IT."
 msgstr "Löschen Sie Dokumente, die Sie nicht mehr brauchen, oder fragen Sie Ihre IT."
 
-msgid "Documents you add here are searched for you, in your name, for example in the chat. %(connection)s keeps them in your personal collection."
-msgstr "Dokumente, die Sie hier hinzufügen, werden in Ihrem Namen für Sie durchsucht, zum Beispiel im Chat. %(connection)s bewahrt sie in Ihrer persönlichen Sammlung auf."
+msgid "Documents you add here are searched for you, in your name. %(connection)s keeps them in your personal collection."
+msgstr "Dokumente, die Sie hier hinzufügen, werden in Ihrem Namen für Sie durchsucht. %(connection)s bewahrt sie in Ihrer persönlichen Sammlung auf."
 
 msgid "Export my documents"
 msgstr "Meine Dokumente exportieren"
@@ -1831,8 +1831,8 @@ msgstr "Es wurde nichts exportiert."
 msgid "Only text files (TXT or Markdown) can be added here for now."
 msgstr "Nur Textdateien (TXT oder Markdown) lassen sich hier bisher hinzufügen."
 
-msgid "Only you. A search in the chat or by Assistant finds them only when it runs in your name with your sign-in. Nobody else can open them through the platform, the administration included."
-msgstr "Nur Sie. Eine Suche im Chat oder durch Assistant findet sie nur, wenn sie in Ihrem Namen mit Ihrer Anmeldung läuft. Niemand sonst kann sie über die Plattform öffnen, auch die Verwaltung nicht."
+msgid "Only you. A search in the chat or by Assistant finds them only when it runs in your name with your sign-in and its models are released for this data class. Nobody else can open them through the platform, the administration included."
+msgstr "Nur Sie. Eine Suche im Chat oder durch Assistant findet sie nur, wenn sie in Ihrem Namen mit Ihrer Anmeldung läuft und ihre Modelle für diese Datenklasse freigegeben sind. Niemand sonst kann sie über die Plattform öffnen, auch die Verwaltung nicht."
 
 msgid "Please choose a file."
 msgstr "Bitte wählen Sie eine Datei."
@@ -1875,3 +1875,27 @@ msgstr "Ihre Dokumente"
 
 msgid "“%(document)s” will be deleted for good. Searches in your name no longer find it."
 msgstr "„%(document)s“ wird endgültig gelöscht. Suchen in Ihrem Namen finden es nicht mehr."
+
+msgid "Search your documents"
+msgstr "In Ihren Dokumenten suchen"
+
+msgid "What are you looking for?"
+msgstr "Was suchen Sie?"
+
+msgid "Ask in your own words. The search compares meanings, not only the exact words."
+msgstr "Fragen Sie in Ihren eigenen Worten. Die Suche vergleicht Bedeutungen, nicht nur den genauen Wortlaut."
+
+msgid "Please enter what you are looking for."
+msgstr "Bitte geben Sie ein, was Sie suchen."
+
+msgid "The passages closest to “%(q)s”, the best first. They do not have to contain an answer."
+msgstr "Die Stellen, die „%(q)s“ am nächsten kommen, die beste zuerst. Sie müssen keine Antwort enthalten."
+
+msgid "Passages found"
+msgstr "Gefundene Stellen"
+
+msgid "Nothing found in your documents."
+msgstr "In Ihren Dokumenten wurde nichts gefunden."
+
+msgid "End the search"
+msgstr "Suche beenden"

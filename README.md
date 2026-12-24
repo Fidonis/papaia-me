@@ -491,6 +491,14 @@ approved) reads "noch nicht freigegeben", not "nicht erreichbar".
 
 - The list shows per document its title, file name, size and day added, with
   the data class of the collection and who can see the documents.
+- "In Ihren Dokumenten suchen" (`POST /documents/search`) exists only while the
+  entry also declares `search_personal_documents`; the rest of the page does not
+  depend on it. The search server compares meanings, so it answers with the
+  nearest passages (at most 10) even when none fits; the page says so, groups
+  them by document and shortens each to 600 characters. The fence around stored
+  text is taken off and the text is shown escaped. The query is at most 500
+  characters, comes in the body of the request, and appears in no address, log
+  or audit row.
 - "Dokument hinzufügen" takes one file of at most 1,000,000 bytes and an
   optional title. The size is checked from `Content-Length` before the form is
   read and stays below the form parser's in-memory bound, so the file never

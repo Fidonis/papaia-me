@@ -46,6 +46,7 @@ entnimmt die Person allein dem Ausweis (ME-30-A1).
 | Gedächtnis löschen `/memory/delete-all` | nach frischer Anmeldung die Bestätigung mit der Anzahl der Einträge, die die Person eintippt; danach die Quittung mit Zeit und Kennung des Moduls | ME-05-A2, ME-05-A3 |
 | Export des Gedächtnisses `/memory/export` | die Gedächtniseinträge der Person als JSON-Datei | ME-10-A2 |
 | Meine Dokumente `/documents` | die eigenen Dokumente der Person in ihrer persönlichen Sammlung beim Suchserver: Titel, Dateiname, Größe und Tag des Hinzufügens, die Datenklasse der Sammlung und wer die Dokumente sehen kann; Datei hinzufügen (TXT oder Markdown; PDF, DOCX und ODT, wenn der Suchserver Dateien annimmt), Hinzufügen rückgängig machen; die Seite gibt es nur, wenn der Katalog die persönlichen Vorgänge des Suchservers ausweist | ME-32-A1, ME-30-A1 |
+| Suche in den Dokumenten `/documents/search` | die Suchanfrage der Person und die Stellen ihrer eigenen Dokumente, die ihr am nächsten kommen, mit dem Titel des Dokuments; Mein Bereich speichert und protokolliert weder Anfrage noch Stellen; es gibt sie nur, wenn der Katalog den Vorgang `search_personal_documents` ausweist | ME-30-A1 |
 | Dokument löschen `/documents/delete` | Bestätigung, die das Dokument mit seinem Titel nennt, bevor es gelöscht wird | ME-32-A2 |
 | Export der Dokumente `/documents/export` | die eigenen Dokumente mit ihrem vollen Text als JSON-Datei; nichts davon wird gespeichert | ME-10-A2, ME-33-A1 |
 | Aktivität `/activity` | die eigenen Schreibvorgänge der Person aus den Modulen (Zeitpunkt, Modul, Art, Kennung; keine Werte), ihre eigenen ändernden, sendenden und löschenden Vorgänge aus dem zentralen Audit (Zeitpunkt, Katalogeintrag, Funktion, Wirkung, Ergebnis, Kennung, gegebenenfalls Objektart und Datenklasse; keine Werte, keine Objektkennungen) und jede Abfrage im Audit-Log mit Personenfilter über sie (Zeitpunkt, Rolle, abgefragter Zeitraum; nie der Name der prüfenden Person) | ME-35-A2, PLT-64-A2 |
@@ -188,7 +189,9 @@ Tabellen je Datenkategorie erzeugt der Kern aus den Angaben der Module (Datei
   den Modellzugang der Plattform in Suchvektoren umrechnen (Einbettung, mit der Datenklasse
   der Sammlung) und speichert Text, Titel, Dateiname, Größe und Zeitpunkt in der persönlichen
   Sammlung der Person, bis die Person das Dokument löscht. Zweck: Suche in den eigenen
-  Dokumenten für die Person selbst, etwa im Chat. Mein Bereich speichert nichts davon.
+  Dokumenten für die Person selbst, auf derselben Seite oder in einem Chat, dessen Modelle für
+  die Datenklasse freigegeben sind. Eine Suchanfrage auf der Seite geht an den Suchserver, der
+  sie über den Modellzugang der Plattform ebenso einbettet. Mein Bereich speichert nichts davon.
 - **Frist:** Vorlieben in `prefs` bis zur Löschung des Kontos. Einträge zu angeforderten
   Testnachrichten höchstens 10 Minuten. Zeilen im Audit-Log nach der Frist
   des zentralen Audits (siehe [Abschnitt 3](#3-was-protokolliert-wird)).

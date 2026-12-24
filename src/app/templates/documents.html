@@ -5,12 +5,12 @@
 {#- #99: the person's own documents at the search server, one kit list row each. Titles
     and names are escaped like every value; the texts are only in the export. -#}
 {% set name = connection | shown %}
-{{ pk.lead(_("Documents you add here are searched for you, in your name, for example in the chat. %(connection)s keeps them in your personal collection.") | format(connection=name)) }}
+{{ pk.lead(_("Documents you add here are searched for you, in your name. %(connection)s keeps them in your personal collection.") | format(connection=name)) }}
 <dl class="pk-dl" data-documents-facts>
   <dt>{{ _("Data class") }}</dt>
   <dd data-documents-class>{{ data_class }}</dd>
   <dt>{{ _("Who can see them?") }}</dt>
-  <dd data-documents-visibility>{{ _("Only you. A search in the chat or by Assistant finds them only when it runs in your name with your sign-in. Nobody else can open them through the platform, the administration included.") }}</dd>
+  <dd data-documents-visibility>{{ _("Only you. A search in the chat or by Assistant finds them only when it runs in your name with your sign-in and its models are released for this data class. Nobody else can open them through the platform, the administration included.") }}</dd>
 </dl>
 
 {% if notice %}
@@ -19,6 +19,47 @@
 {% include "_outcome.html" %}
 {% else %}
 <div role="status"></div>
+{% endif %}
+
+{% if searchable %}
+<section aria-labelledby="search-heading" data-documents-search>
+  <h2 id="search-heading">{{ _("Search your documents") }}</h2>
+  <div role="search" aria-labelledby="search-heading">
+  <form method="post" action="/documents/search" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="pk-field">
+      <label class="pk-label" for="documents-q">{{ _("What are you looking for?") }}</label>
+      <p id="documents-q-hint">{{ _("Ask in your own words. The search compares meanings, not only the exact words.") }}</p>
+      <input id="documents-q" name="q" type="search" maxlength="{{ search_max }}" autocomplete="off" value="{{ query }}" aria-describedby="documents-q-hint{% if search_error %} documents-q-error{% endif %}"{% if search_error %} aria-invalid="true"{% endif %}>
+      {% if search_error %}
+      <p class="pk-field-error" id="documents-q-error" role="alert">{{ search_error }}</p>
+      {% endif %}
+    </div>
+    <div class="pk-form-actions">
+      <button type="submit" class="pk-btn" data-pk-variant="secondary">{{ pk.icon("search") }}{{ _("Search") }}</button>
+    </div>
+  </form>
+  </div>
+  {% if found is not none %}
+  {% if found %}
+  <p role="status">{{ _("The passages closest to “%(q)s”, the best first. They do not have to contain an answer.") | format(q=query) }}</p>
+  <ul class="pk-list" aria-label="{{ _("Passages found") }}">
+    {% for f in found %}
+    <li class="pk-list-row" data-found="{{ f.document.id }}">
+      <div class="pk-list-body">
+        <p class="pk-list-primary">{{ f.document.name }}</p>
+        {% for passage in f.passages %}<blockquote class="pk-list-meta" data-passage>{{ passage }}</blockquote>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div role="status">{{ pk.empty(_("Nothing found in your documents."), symbol="search") }}</div>
+  {% endif %}
+  <p><a href="/documents">{{ _("End the search") }}</a></p>
+  {% endif %}
+</section>
 {% endif %}
 
 {% if writable %}

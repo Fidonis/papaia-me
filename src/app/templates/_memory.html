@@ -26,6 +26,14 @@
 {% endif %}
 {%- endmacro %}
 
+{#- Something the operator switched off for everyone: said before what it makes idle. -#}
+{% macro off_here(text) -%}
+<div class="pk-alert" data-pk-tone="info" data-off-here>
+  {{ pk.icon("info") }}
+  <p class="pk-message-text">{{ text }}</p>
+</div>
+{%- endmacro %}
+
 {#- What stands under a text: its facts in one line and the mark of a binding rule. -#}
 {% macro meta(facts, binding=false) -%}
 {% if binding %}

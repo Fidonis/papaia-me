@@ -44,11 +44,11 @@ LOOKUP_SIZE, LOOKUP_PAGES = 100, 3
 # Before it stores a text the service lets a model check its topic, which takes longer
 # than the two seconds of every other call. A repeat with the form's key is safe.
 CHECK_SECONDS = 20.0
-SILENT_DAYS = 30
 MAX_ROWS = 500
 _SHOWN_MAX = 4 * TEXT_MAX
 _ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 _SCOPE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+_DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 _BREAKS = re.compile(r"[ \t]*[\r\n\t  \x0b\x0c\x85]+[ \t]*")
 
 
@@ -100,6 +100,10 @@ class Item:
     at: dt.datetime
     can_update: bool
     can_delete: bool
+    # The last day of a learned entry nobody confirmed; None for one that stays.
+    expires: dt.date | None = None
+    # The text of the entry a proposal takes the place of.
+    instead_of: str = ""
 
     @property
     def fields(self) -> dict[str, str]:
@@ -118,7 +122,6 @@ class Learning:
     enabled: bool
     mode: str
     modules_off: tuple[str, ...]
-    company_patterns: bool
 
     @property
     def values(self) -> dict[str, Any]:
@@ -126,7 +129,6 @@ class Learning:
             "enabled": self.enabled,
             "learning": self.mode,
             "modules_off": list(self.modules_off),
-            "company_patterns": self.company_patterns,
         }
 
     def on(self, view: str) -> bool:
@@ -175,6 +177,8 @@ class Suggestion:
     withdraws: bool
     at: dt.datetime
     scope: str = ""
+    # The entry changed since: the change can no longer be approved.
+    stale: bool = False
 
 
 @dataclass(frozen=True)
@@ -195,12 +199,21 @@ class Team:
 
 
 @dataclass(frozen=True)
+class Installation:
+    """What the operator switched on; None where the service does not say."""
+
+    personal: bool | None = None
+    learning: bool | None = None
+
+
+@dataclass(frozen=True)
 class Mine:
     company_on: bool
     company: tuple[SharedEntry, ...]
     teams: tuple[Team, ...]
     also_editable: tuple[Team, ...]
     suggestions: tuple[Suggestion, ...]
+    installation: Installation = Installation()
 
 
 @dataclass(frozen=True)
@@ -252,6 +265,11 @@ def _flag(raw: object, where: str) -> bool:
     return raw
 
 
+def _known(raw: object, where: str) -> bool | None:
+    """A switch the service may leave out: None is unknown, not off."""
+    return None if raw is None else _flag(raw, where)
+
+
 def _number(raw: object, where: str) -> int:
     if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw < 10**9:
         raise ShapeError(where)
@@ -278,6 +296,15 @@ def _time(raw: object, where: str) -> dt.datetime:
     if at is None or at.tzinfo is None:
         raise ShapeError(where)
     return at
+
+
+def _day(raw: object, where: str) -> dt.date:
+    if not isinstance(raw, str) or not _DAY.match(raw):
+        raise ShapeError(where)
+    try:
+        return dt.date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ShapeError(where) from exc
 
 
 def _line(raw: object) -> Line:
@@ -307,6 +334,7 @@ def _item(raw: object) -> Item:
     kind = _one_of(source.get("kind"), ("me", "conversation"), "source kind")
     by = _one_of(origin.get("created_by"), ("person", "assistant"), "created_by")
     operations = _rows(row.get("operations"), "operations")
+    expires, instead_of = fields.get("expires"), fields.get("instead_of")
     return Item(
         id=_match(row.get("id"), _ID, "id"),
         etag=_match(row.get("etag"), ETAG, "etag"),
@@ -317,6 +345,8 @@ def _item(raw: object) -> Item:
         at=_time(origin.get("created_at"), "created_at"),
         can_update="update" in operations,
         can_delete="delete" in operations,
+        expires=_day(expires, "expires") if expires is not None else None,
+        instead_of=_text(instead_of, "instead_of") if instead_of is not None else "",
     )
 
 
@@ -345,7 +375,6 @@ def _learning(raw: object) -> Learning:
         enabled=_flag(values.get("enabled"), "enabled"),
         mode=_one_of(values.get("learning"), MODES, "learning"),
         modules_off=tuple(_one_of(m, VIEWS, "modules_off") for m in off),
-        company_patterns=_flag(values.get("company_patterns"), "company_patterns"),
     )
 
 
@@ -397,6 +426,7 @@ def _suggestion(raw: object) -> Suggestion:
         withdraws=_flag(row.get("withdraws"), "withdraws"),
         at=_time(row.get("created_at"), "created_at"),
         scope=_match(scope, _SCOPE, "scope") if scope is not None else "",
+        stale=bool(_known(row.get("stale"), "stale")),
     )
 
 
@@ -417,12 +447,17 @@ def _team(raw: object) -> Team:
 
 def _mine(body: Mapping[str, Any]) -> Mine:
     company = _mapping(body.get("company"), "company")
+    installed = _mapping(body.get("installation", {}), "installation")
     return Mine(
         company_on=_flag(company.get("on"), "on"),
         company=_entries(company.get("entries")),
         teams=tuple(_team(r) for r in _rows(body.get("teams"), "teams")),
         also_editable=tuple(_team(r) for r in _rows(body.get("also_editable"), "also_editable")),
         suggestions=_suggestions(body.get("suggestions")),
+        installation=Installation(
+            personal=_known(installed.get("personal"), "personal"),
+            learning=_known(installed.get("learning"), "learning"),
+        ),
     )
 
 
@@ -570,6 +605,11 @@ class MemoryService:
     # -- company and teams
     async def mine(self) -> Read[Mine]:
         return _shaped(await self._get("shared", f"{self.shared}/mine"), _mine)
+
+    async def installation(self) -> Installation:
+        """What is switched on here at all; unknown when the service does not say."""
+        read = await self.mine()
+        return read.value.installation if read.value is not None else Installation()
 
     async def suggest(self, scope: str, values: Mapping[str, Any], key: str) -> WriteResult:
         path = f"{self.shared}/scopes/{scope}/suggest"

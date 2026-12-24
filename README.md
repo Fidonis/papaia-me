@@ -501,7 +501,9 @@ of the pages below exist and everything is as described above
   approve, the changes that wait. The service finds the right again on every
   request; a team that may not be edited is "Nicht gefunden". The accounts
   behind a suggestion or a version are never shown.
-- `/memory/settings` switches the memory and the learning. Export and erase run
+- `/memory/settings` switches the memory and the learning. What the installation has
+  switched off (`installation` of `GET /api/shared/mine`) is said there and at the
+  suggestions; an answer without it says nothing. Export and erase run
   through "Meine Daten" (`/memory/export`, `/data/papaia-memory`).
 - Every form carries one `Idempotency-Key` and keeps it when it is shown again,
   so a repeat after a lost answer writes nothing twice. A change carries

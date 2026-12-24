@@ -437,6 +437,7 @@ def _waiting_row(ctx: Ctx, scope: pm.Scope, s: pm.Suggestion) -> dict[str, Any]:
         "before": before.text if before is not None and not s.withdraws else "",
         # Nobody approves her own change; an idea of her own she may take herself.
         "decide": s.source == "member" or not s.mine,
+        "stale": s.stale,
         "take_back": s.source == "change" and s.mine,
     }
 

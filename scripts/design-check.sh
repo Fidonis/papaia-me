@@ -4,7 +4,8 @@
 # Serves the area with the stand-ins of the tests on 127.0.0.1 (tests/design_serve.py),
 # runs `pk-conform --design` of the vendored kit on the pages of check_design.DESIGN_PAGES
 # (overview, settings, entry lists) in both themes, and lets scripts/check_design.py decide with
-# ui/design-known.yaml. Known accessibility findings come from ui/a11y-known.yaml.
+# ui/design-known.yaml. Known accessibility findings come from ui/a11y-known.yaml. Then
+# scripts/design/memory-walk.mjs goes through the memory pages with the keyboard.
 # pk-conform comes from .pk/ (scripts/design-tools.sh), the contract files it reads
 # (--kit-dir) from the installed kit wheel (papaia_kit/_data).
 #
@@ -69,3 +70,5 @@ if ((status > 1)); then
   exit "${status}"
 fi
 uv run --locked python scripts/check_design.py --report "${report}" --known ui/design-known.yaml
+# The memory pages with the keyboard, without script and in the states only an answer brings.
+node scripts/design/memory-walk.mjs "http://127.0.0.1:${port}" "${state}"

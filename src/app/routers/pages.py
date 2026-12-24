@@ -691,8 +691,7 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     module = registry_of(request).module(module_name)
     group = module.group(group_id) if module else None
     if module is not None and memory_place.is_own(module):
-        settings = group is not None and not is_memory(group)
-        return RedirectResponse("/memory/settings" if settings else "/memory", 303)
+        return RedirectResponse(memory_place.page_of(group_id), 303)
     if module is not None and group is not None and is_memory(group):
         page = memory_place.addon_page(registry_of(request), session.hidden_modules)
         return RedirectResponse(page, 303)

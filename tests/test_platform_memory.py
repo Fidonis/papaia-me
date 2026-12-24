@@ -689,6 +689,20 @@ def test_no_answer_keeps_the_text_and_the_key(
     assert service.texts(ANNA).count("Kommt an oder nicht.") == 1
 
 
+def test_a_decision_without_an_answer_asks_to_look_again(
+    anna: TestClient, world: World, service: PlatformMemory
+) -> None:
+    p = entry(service, "Möchte Zahlen")
+    action = f"/memory/proposals/{p.id}/confirm"
+    data = form_of(anna.get("/memory/proposals"), action)
+    world.net.down.add(HOST)
+    r = anna.post(action, data=data)
+    assert r.status_code == 503
+    said = words(main_of(r).select_one("#notice"))
+    assert "Ob Ihre Eingabe angekommen ist, wissen wir nicht." in said
+    assert "Sehen Sie sich den aktuellen Stand an und entscheiden Sie neu." in said
+
+
 def test_a_text_changed_after_a_lost_answer_gets_a_new_key(
     anna: TestClient, service: PlatformMemory
 ) -> None:
@@ -954,6 +968,7 @@ def test_one_row_in_the_navigation_and_one_card(anna: TestClient, world: World) 
     for path, to in (
         ("/m/papaia-memory/memory", "/memory"),
         ("/m/papaia-memory/learning", "/memory/settings"),
+        ("/m/papaia-memory/proposals", "/memory/proposals"),
     ):
         assert anna.get(path).headers["location"] == to
     token = csrf(anna, "/memory/settings")

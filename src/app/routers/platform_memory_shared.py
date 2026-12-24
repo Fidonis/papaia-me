@@ -15,6 +15,7 @@ accounts, which this page never shows.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -106,7 +107,8 @@ def _addressed(scope: str, mine: pm.Mine, _: Callable[[str], str]) -> str:
 async def _shared_page(
     ctx: Ctx, *, status_code: int = 200, notice: states.Notice | None = None
 ) -> Response:
-    read = await ctx.service.mine()
+    # The count of her own suggestions is a detail of the parts; without it the page stands.
+    read, overview = await asyncio.gather(ctx.service.mine(), ctx.service.overview())
     if read.status == "forbidden":
         ctx.hide()
         return not_found_page(ctx.request)
@@ -144,7 +146,7 @@ async def _shared_page(
         notice=notice,
         title=_("Team and company"),
         crumbs=[],
-        tabs=tabs(ctx, SHARED),
+        tabs=tabs(ctx, SHARED, overview.value.proposals if overview.value else None),
         loaded=mine is not None,
         sections=sections,
         also_editable=mine.also_editable if mine else (),

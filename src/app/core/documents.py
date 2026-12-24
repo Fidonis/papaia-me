@@ -13,6 +13,11 @@ search server takes PDF, DOCX and ODT files itself and extracts their text
 (`Source.file_types`, the declared media types Me offers); otherwise only
 text files, read by Me, are offered.
 
+When the entry also declares `search_personal_documents`, the area offers a
+search (`Source.searchable`, #106). The server compares meanings and answers
+with the nearest passages, however far they are; the area shows them by
+document and takes off the fence that marks stored text for a model.
+
 Every call uses the person's token exchanged for exactly the entry's
 audience, never a service identity. The tools `export_personal_data` and
 `erase_personal_data`, which name a subject and need global management
@@ -22,9 +27,9 @@ person herself, to no model.
 
 Of every answer the area keeps only what the page shows (title, file name,
 size, time added, number of pieces), bounded in length and number; an export
-is put together for the download and not kept. A write leaves one
-`papaia.audit/1` row with the correlation id the server receives too, never a
-title or a text.
+is put together for the download and not kept, and passages of a search are
+shown once. A write leaves one `papaia.audit/1` row with the correlation id
+the server receives too, never a title or a text.
 """
 
 from __future__ import annotations
@@ -60,7 +65,8 @@ FILE_TYPES = (PDF, DOCX, ODT)
 LIST = "list_personal_documents"
 EXPORT = "export_personal_documents"
 DELETE = "delete_personal_document"
-# The operations the page needs; the search of the documents is the chat's.
+SEARCH = "search_personal_documents"
+# The operations the page needs; the search is offered when it is declared too.
 OPERATIONS = (ADD, LIST, EXPORT, DELETE)
 ROUTE_CLASS_HEADER = "X-Papaia-Route-Class"
 CLASS_EXCEEDED = "class_exceeded"
@@ -73,6 +79,16 @@ EXPORT_PAGE = 1
 # takes longer than a read.
 ADD_TIMEOUT = 180.0
 EXPORT_TIMEOUT = 30.0
+# Searching embeds the query first; a model that is not loaded yet takes seconds.
+SEARCH_TIMEOUT = 30.0
+# Each passage brings the metadata of its document, and the answer comes twice (text
+# and structured), so it may exceed the bound of the other answers.
+SEARCH_MAX_BYTES = 2 * 1024 * 1024
+SEARCH_LIMIT = 10
+MAX_QUERY = 500
+MAX_PASSAGE = 600
+# Passages shown per document.
+MAX_PASSAGES = 3
 MAX_DOCUMENTS = 1000
 MAX_TITLE = 500
 MAX_FILE_NAME = 200
@@ -81,6 +97,8 @@ MAX_OFFSET = 128
 MAX_CHUNKS = 1_000_000
 DOCUMENT_ID = re.compile(r"^[^\x00-\x1f\x7f]{1,255}$")
 OFFSET = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
+# The random marker of one answer, between whose lines the server puts stored text.
+FENCE_MARKER = re.compile(r"^retrieved-data-[0-9a-f]{32}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 ERROR_CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
@@ -102,6 +120,10 @@ class Source:
     @property
     def data_class(self) -> str:
         return self.classes[LIST]
+
+    @property
+    def searchable(self) -> bool:
+        return SEARCH in self.classes
 
 
 @dataclass(frozen=True)
@@ -134,6 +156,21 @@ class Listing:
     documents: list[Document] = field(default_factory=list)
     next_offset: str | None = None
     data_class: str | None = None
+    correlation_id: str = ""
+
+
+@dataclass
+class Found:
+    """A document a search names, with its passages, the nearest first."""
+
+    document: Document
+    passages: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Findings:
+    status: str
+    documents: list[Found] = field(default_factory=list)
     correlation_id: str = ""
 
 
@@ -191,7 +228,11 @@ def source_of(catalog: Catalog | None) -> Source | None:
             url=address,
             audience=audience,
             running=entry.state is None or entry.state.value == "running",
-            classes={name: str(classes[name]) for name in OPERATIONS},
+            classes={
+                name: str(classes[name])
+                for name in (*OPERATIONS, SEARCH)
+                if isinstance(classes.get(name), str)
+            },
             file_types=file_types_of(declared.get(ADD)),
         )
     return None
@@ -245,6 +286,43 @@ def _listing(payload: Mapping[str, Any]) -> Listing:
         offset if isinstance(offset, str) and OFFSET.match(offset) else None,
         data_class if isinstance(data_class, str) and len(data_class) <= 32 else None,  # noqa: PLR2004
     )
+
+
+def _marker(payload: Mapping[str, Any]) -> str | None:
+    fence = payload.get("fence")
+    marker = fence.get("marker") if isinstance(fence, Mapping) else None
+    return marker if isinstance(marker, str) and FENCE_MARKER.match(marker) else None
+
+
+def _passage(value: object, marker: str | None) -> str:
+    """The stored text of a hit without its fence, one line, shortened with an ellipsis."""
+    if not isinstance(value, str):
+        return ""
+    if marker is not None:
+        value = value.strip().removeprefix(f"<{marker}>").removesuffix(f"</{marker}>")
+    text = _text(value, MAX_PASSAGE + 1)
+    return text if len(text) <= MAX_PASSAGE else text[:MAX_PASSAGE].rstrip() + "…"
+
+
+def findings_of(payload: Mapping[str, Any]) -> Findings:
+    """The hits of a search by document, in the server's order (nearest first)."""
+    raw = payload.get("results")
+    if not isinstance(raw, list):
+        return Findings("invalid")
+    marker = _marker(payload)
+    found: dict[str, Found] = {}
+    for hit in raw[:SEARCH_LIMIT]:
+        stored = hit.get("payload") if isinstance(hit, Mapping) else None
+        document = parse_document(stored)
+        if document is None or not isinstance(stored, Mapping):
+            continue
+        passage = _passage(stored.get("text"), marker)
+        if not passage:
+            continue
+        entry = found.setdefault(document.id, Found(document))
+        if len(entry.passages) < MAX_PASSAGES and passage not in entry.passages:
+            entry.passages.append(passage)
+    return Findings("ok", list(found.values()))
 
 
 class DocumentsClient:
@@ -358,6 +436,20 @@ class DocumentsClient:
         listing = _listing(answer.payload)
         listing.correlation_id = answer.correlation_id
         return listing
+
+    async def search(self, session: Session, source: Source, query: str) -> Findings:
+        """The nearest passages of the person's own documents; the query is never logged."""
+        answer = await self.call(
+            session,
+            source,
+            SEARCH,
+            {"query": query, "limit": SEARCH_LIMIT},
+            wait=SEARCH_TIMEOUT,
+            max_bytes=SEARCH_MAX_BYTES,
+        )
+        findings = findings_of(answer.payload) if answer.status == "ok" else Findings(answer.status)
+        findings.correlation_id = answer.correlation_id
+        return findings
 
     async def find(self, session: Session, source: Source, document_id: str) -> Document | Listing:
         """The person's document with this id, read page by page; else the page answer."""

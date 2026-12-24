@@ -229,6 +229,9 @@ exempt:
     path: /documents/export.json
     reason: Reading, sensitive; streams a copy and writes nothing (MF-10 lesend, heikel; fresh sign-in ME-33).
   - method: POST
+    path: /documents/search
+    reason: Reading; the query is in the body so that it reaches no address, history or access log, and nothing is written (MF-10 lesend).
+  - method: POST
     path: /documents/undo
     reason: Takes back the last added document within its window (MF-21) by deleting it again.
   - method: POST

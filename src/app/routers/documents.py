@@ -9,6 +9,11 @@ server extracts its text. The page exists only while the catalog declares the pe
 operations (`app.core.documents.source_of`); otherwise it is "Nicht gefunden"
 like any unknown address.
 
+While the catalog also declares `search_personal_documents`, `/documents/search`
+searches the person's own documents by meaning and shows the nearest passages on
+the same page (#106). The query comes in the body of a POST: in an address it
+would reach the browser's history and the access logs.
+
 Adding is reversible within the kit's window: "Rückgängig" deletes the
 document again. Deleting one document asks first (pattern 5) and names it.
 The export needs a sign-in at most five minutes old (ME-33) and streams one
@@ -42,7 +47,7 @@ from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core import documents, states
-from app.core.documents import Answer, Document, DocumentsClient, Listing, Source
+from app.core.documents import Answer, Document, DocumentsClient, Findings, Listing, Source
 from app.core.memory import day
 from app.core.text import pick
 from app.i18n import gettext_for
@@ -61,6 +66,7 @@ router = APIRouter()
 PAGE = "/documents"
 DELETE = "/documents/delete"
 UNDO = "/documents/undo"
+SEARCH = "/documents/search"
 EXPORT = "/documents/export"
 EXPORT_FILE = "/documents/export.json"
 NO_STORE = {"Cache-Control": "no-store"}
@@ -74,6 +80,7 @@ MAX_BODY_BYTES = MAX_FILE_BYTES + 16 * 1024
 FIELD_MAX = 300
 TITLE_MAX = 200
 UPLOAD_FIELDS = frozenset({"csrf_token", "file", "title", "_idempotency"})
+SEARCH_FIELDS = frozenset({"csrf_token", "q"})
 DELETE_FIELDS = frozenset({"csrf_token", "_confirmed", "document"})
 UNDO_FIELDS = frozenset({"csrf_token", "_action", "_etag"})
 EXPORT_FIELDS = frozenset({"csrf_token", "ticket"})
@@ -153,7 +160,9 @@ def _row(document: Document, lang: str) -> dict[str, Any]:
     }
 
 
-def _notice(answer: Answer | Listing, lang: str, title: str, *, writing: bool) -> states.Notice:
+def _notice(
+    answer: Answer | Listing | Findings, lang: str, title: str, *, writing: bool
+) -> states.Notice:
     """What a refused or failed call means for the person, in the kit's words."""
     _ = gettext_for(lang)
     if answer.status == "not_released":
@@ -247,6 +256,9 @@ def _list_page(  # noqa: PLR0913
     error: str = "",
     typed_title: str = "",
     offset: str | None = None,
+    query: str = "",
+    findings: Findings | None = None,
+    search_error: str = "",
 ) -> Response:
     lang = lang_of(request, session)
     title = pick(source.title, lang)
@@ -282,6 +294,12 @@ def _list_page(  # noqa: PLR0913
         formats=_format_list(source),
         accept=",".join([*_formats(source), *sorted(set(_formats(source).values()))]),
         writable=listing.status == "ok",
+        # Kept beside a failed search, so the person can send the query again.
+        searchable=source.searchable and (listing.status == "ok" or bool(query)),
+        search_max=documents.MAX_QUERY,
+        query=query,
+        found=findings.documents if findings is not None and findings.status == "ok" else None,
+        search_error=search_error,
     )
     return _no_store(response)
 
@@ -299,10 +317,80 @@ async def documents_page(request: Request) -> Response:
     if offset is not None and not documents.OFFSET.match(offset):
         return not_found_page(request)
     listing = await _client(request).listing(session, source, offset)
-    status = 200 if listing.status in ("ok", "not_released") else 503
-    if listing.status in ("forbidden", "class_exceeded", "refused"):
-        status = 403 if listing.status == "forbidden" else 502
+    status = _read_status(listing.status)
     return _list_page(request, session, source, listing, status_code=status, offset=offset)
+
+
+def _read_status(status: str) -> int:
+    """The page's status for the result of a read."""
+    if status in ("ok", "not_released"):
+        return 200
+    return {"forbidden": 403, "class_exceeded": 502, "refused": 502}.get(status, 503)
+
+
+# -- searching ------------------------------------------------------------------------
+
+
+@router.get(SEARCH)
+async def search_again(request: Request) -> Response:
+    """The address of a result page opened again: the query is not in it, so the list."""
+    require_session(request)
+    source = _source(request)
+    if source is None or not source.searchable:
+        return not_found_page(request)
+    return RedirectResponse(PAGE, 303)
+
+
+@router.post(SEARCH)
+async def search(request: Request) -> Response:
+    session = require_session(request)
+    _ = translator(request)
+    lang = lang_of(request, session)
+    source = _source(request)
+    if source is None or not source.searchable:
+        return not_found_page(request)
+    form = await request.form(max_files=0, max_fields=len(SEARCH_FIELDS))
+    items = form.multi_items()
+    values = {k: v for k, v in items if isinstance(v, str)}
+    if not csrf_ok(request, session, values.get("csrf_token", "")):
+        return error_page(
+            request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
+        )
+    if set(form.keys()) - SEARCH_FIELDS or len(values) != len(items):
+        return error_page(request, 400, _("Error"), _("The request failed."))
+    client = _client(request)
+    query = " ".join(values.get("q", "").split())
+    if not query or len(query) > documents.MAX_QUERY:
+        error = (
+            _("At most %(max)s characters.") % {"max": documents.MAX_QUERY}
+            if query
+            else _("Please enter what you are looking for.")
+        )
+        listing = await client.listing(session, source)
+        return _list_page(
+            request,
+            session,
+            source,
+            listing,
+            status_code=422,
+            query=query[: documents.MAX_QUERY],
+            search_error=error,
+        )
+    findings = await client.search(session, source, query)
+    listing = await client.listing(session, source)
+    notice = None
+    if findings.status != "ok":
+        notice = _notice(findings, lang, pick(source.title, lang), writing=False)
+    return _list_page(
+        request,
+        session,
+        source,
+        listing,
+        status_code=_read_status(findings.status),
+        notice=notice,
+        query=query,
+        findings=findings,
+    )
 
 
 # -- adding ---------------------------------------------------------------------------

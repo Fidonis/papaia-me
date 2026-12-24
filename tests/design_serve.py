@@ -31,6 +31,7 @@ import yaml
 from fastapi import FastAPI
 from papaia_kit.catalog import content_hash
 from platform_memory_world import HOST as MEMORY_HOST
+from platform_memory_world import SALES
 from platform_memory_world import catalog_entry as memory_entry
 from platform_memory_world import declaration as memory_declaration
 from platform_memory_world import service as memory_service
@@ -50,6 +51,7 @@ from standins.idp import PEOPLE
 from standins.mcp import StandInMcp
 from standins.memory import BASE, Entry
 from standins.pki import make_pki
+from standins.platform_memory import Own, SharedEntry, Suggested
 
 HOST = "127.0.0.1"
 PERSON = "anna"
@@ -118,7 +120,21 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
     ]
     world.net.add(ASSIST_HOST, assistant.app())
     # The memory of the platform beside the assistant's own.
-    world.net.add(MEMORY_HOST, memory_service(world).app())
+    memory = memory_service(world)
+    memory.gather = {"company": "review", "team": "auto"}
+    memory.contributions = {
+        PEOPLE[PERSON].sub: [
+            Own("Rechnungen gehen über DATEV.", expires="2027-01-20"),
+            Own("Der Innendienst hat montags um neun eine Runde.", expires="2027-01-21"),
+        ]
+    }
+    memory.versions.append(
+        SharedEntry(SALES.id, "Angebote stehen in Pipedrive.", "fact", expires="2027-03-24")
+    )
+    memory.suggestions.append(
+        Suggested(SALES.id, "", "Reisekosten laufen über Circula.", "fact", source="gathered")
+    )
+    world.net.add(MEMORY_HOST, memory.app())
     write_registry(world.config_dir)
     for host, audience, scopes in (
         ("paperless-mcp", "mcp-paperless", DOCS_WRITE),

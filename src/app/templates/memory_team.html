@@ -26,9 +26,10 @@
       <p class="pk-list-primary" data-entry-text>{{ w.s.text }}</p>
       {{ meta([w.kind, w.data_class, w.at], w.s.binding) }}
       {% if w.take_back %}<p>{{ _("Waits for a second person.") }}</p>{% endif %}
+      {% if w.stale %}<p>{{ _("The entry was changed since. This change can no longer be approved.") }}</p>{% endif %}
       <div class="pk-cluster">
         {% if w.decide %}
-        {{ go(at, _("Check and approve") if w.s.source == "change" else _("Check and take over"), about(w.s.text), small=false) }}
+        {% if not w.stale %}{{ go(at, _("Check and approve") if w.s.source == "change" else _("Check and take over"), about(w.s.text), small=false) }}{% endif %}
         {{ go(at ~ "/reject", _("Reject"), about(w.s.text), variant="ghost", small=false) }}
         {% endif %}
         {% if w.take_back %}

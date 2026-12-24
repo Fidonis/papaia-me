@@ -279,8 +279,8 @@ def _field_text(name: str, code: str, _: Callable[[str], str]) -> str:
         }.get(
             code,
             _(
-                "The text contains characters that cannot be seen. Please type it instead of "
-                "pasting it."
+                "The text contains characters that cannot be seen, or it starts like a source in "
+                "brackets, for example “(Team …)”. Please type it as a plain sentence."
             ),
         )
     if name == "binding":

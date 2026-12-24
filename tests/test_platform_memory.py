@@ -11,7 +11,6 @@ import json
 import logging
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -153,7 +152,6 @@ def test_the_page_says_when_the_own_memory_is_off_here(
         "enabled": True,
         "learning": "ask",
         "modules_off": ["work"],
-        "company_patterns": True,
     }
     assert main_of(anna.get("/memory")).select_one("[data-own-off]") is None
     r = anna.get("/memory?view=work")
@@ -494,32 +492,87 @@ def test_without_suggestions_the_page_says_why(
     anna: TestClient, service: PlatformMemory, changed: dict[str, Any], text: str
 ) -> None:
     service.own[ANNA] = []
-    base = {"enabled": True, "learning": "ask", "modules_off": [], "company_patterns": True}
+    base = {"enabled": True, "learning": "ask", "modules_off": []}
     service.settings[ANNA] = {**base, **changed}
     assert text in words(main_of(anna.get("/memory/proposals")))
 
 
-def test_a_learned_entry_that_would_end_can_be_kept(
+def test_a_learned_entry_that_would_end_says_when_and_can_be_kept(
     anna: TestClient, service: PlatformMemory
 ) -> None:
-    recent = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    learned = Own("Mag Tabellen.", origin="learned", at=recent)
-    typed = Own("Selbst getippt.", at=recent)
-    service.own[ANNA] = [learned, typed]
-    assert main_of(anna.get("/memory/mine")).select('form[action$="/keep"]') == []
-    service.settings[ANNA] = {
-        "enabled": True,
-        "learning": "silent",
-        "modules_off": [],
-        "company_patterns": True,
-    }
+    learned = Own("Mag Tabellen.", origin="learned", expires="2027-01-23")
+    confirmed = Own("Schon bestätigt.", origin="learned")
+    service.own[ANNA] = [learned, confirmed]
     r = anna.get("/memory/mine")
-    assert "endet nach 30 Tagen" in words(main_of(r))
+    row = words(main_of(r).select_one(f'[data-entry="{learned.id}"]'))
+    assert "Endet am 23.01.2027, wenn Sie es nicht behalten" in row
+    assert "Endet" not in words(main_of(r).select_one(f'[data-entry="{confirmed.id}"]'))
     actions = [str(f["action"]) for f in main_of(r).select('form[action$="/keep"]')]
     assert actions == [f"/memory/mine/{learned.id}/keep"]
     assert anna.post(actions[0], data=form_of(r, actions[0])).status_code == 303
     assert bodies(service) == [{}]
-    assert "bleibt, bis Sie ihn löschen" in words(main_of(anna.get("/memory/mine")))
+    after = main_of(anna.get("/memory/mine"))
+    assert "bleibt, bis Sie ihn löschen" in words(after)
+    assert after.select('form[action$="/keep"]') == []
+
+
+def test_a_suggestion_names_the_entry_it_takes_the_place_of(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    p, other = entry(service, "Arbeitet seit"), entry(service, "Möchte Zahlen")
+    main = main_of(anna.get("/memory/proposals"))
+    card = words(main.select_one(f'[data-proposal="{p.id}"]'))
+    assert "Tritt an die Stelle von: Arbeitet halbtags, dienstags bis donnerstags." in card
+    assert "Stelle" not in words(main.select_one(f'[data-proposal="{other.id}"]'))
+
+
+# -- what the installation switched off ------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["/memory/settings", "/memory/proposals"])
+def test_learning_switched_off_for_everyone_is_said_plainly(
+    anna: TestClient, service: PlatformMemory, path: str
+) -> None:
+    said = "Das Lernen ist in dieser Installation ausgeschaltet."
+    assert said not in words(main_of(anna.get(path)))
+    service.learning = False
+    r = anna.get(path)
+    assert said in words(main_of(r).select_one("[data-off-here]"))
+    assert check_page(r.text) == []
+    if path.endswith("proposals"):
+        # What already waits can still be decided; without any, no false promise.
+        assert main_of(r).select("[data-proposal]")
+        service.own[ANNA] = []
+        assert "erscheint es hier" not in words(main_of(anna.get(path)))
+
+
+def test_personal_entries_switched_off_for_everyone_are_said_in_the_settings(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    service.personal = False
+    said = words(main_of(anna.get("/memory/settings")).select_one("[data-off-here]"))
+    assert "Persönliche Einträge sind in dieser Installation ausgeschaltet." in said
+
+
+@pytest.mark.parametrize("answer", ["missing", "down"])
+def test_an_installation_that_does_not_say_is_not_called_off(
+    anna: TestClient, service: PlatformMemory, monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    from standins.platform_memory import Refused  # noqa: PLC0415
+
+    real = service._shared
+
+    def older(*args: Any) -> Any:
+        if answer == "down":
+            raise Refused(503, "maintenance")
+        status, body = real(*args)
+        return status, {k: v for k, v in body.items() if k != "installation"}
+
+    monkeypatch.setattr(service, "_shared", older)
+    for path in ("/memory/settings", "/memory/proposals"):
+        r = anna.get(path)
+        assert r.status_code == 200
+        assert main_of(r).select("[data-off-here]") == []
 
 
 # -- settings ---------------------------------------------------------------------------
@@ -530,16 +583,15 @@ def test_the_settings_say_where_the_memory_counts(
 ) -> None:
     page = "/memory/settings"
     shown = form_of(anna.get(page), page)
-    names = ("enabled", "on_chat", "on_work", "company_patterns", "learning")
-    assert [shown.get(n) for n in names] == ["on", "on", "on", "on", "ask"]
-    data = {k: v for k, v in shown.items() if k not in ("on_work", "company_patterns")}
+    names = ("enabled", "on_chat", "on_work", "learning")
+    assert [shown.get(n) for n in names] == ["on", "on", "on", "ask"]
+    data = {k: v for k, v in shown.items() if k != "on_work"}
     r = anna.post(page, data={**data, "learning": "silent"})
     assert (r.status_code, r.headers["location"]) == (303, page)
     wanted = {
         "enabled": True,
         "learning": "silent",
         "modules_off": ["work"],
-        "company_patterns": False,
     }
     assert bodies(service) == [wanted] and service.settings[ANNA] == wanted
     after = anna.get(page)
@@ -549,6 +601,25 @@ def test_the_settings_say_where_the_memory_counts(
     assert service.settings[ANNA]["modules_off"] == []
 
 
+def test_a_save_sends_exactly_the_switches_the_service_takes(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    assert submit(anna, "/memory/settings", learning="off").status_code == 303
+    assert set(bodies(service)[-1]) == {"enabled", "learning", "modules_off"}
+
+
+def test_the_settings_say_what_an_erasure_takes_and_leaves(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    submit(anna, "/memory/settings", learning="off")
+    text = words(main_of(anna.get("/memory/settings")))
+    assert "Ihre Einstellungen auf dieser Seite bleiben." in text
+    page = "/data/papaia-memory/memory/erase"
+    anna.post(page, data=form_of(anna.get(page), page))
+    assert form_of(anna.get("/memory/settings"), "/memory/settings")["learning"] == "off"
+    assert [s for s in service.suggestions if s.sub == ANNA] == []
+
+
 def test_each_way_of_learning_is_explained(anna: TestClient) -> None:
     text = words(main_of(anna.get("/memory/settings")))
     for sentence in (
@@ -556,6 +627,8 @@ def test_each_way_of_learning_is_explained(anna: TestClient) -> None:
         "endet nach 30 Tagen, wenn ich es nicht bestätige",
         "Es zählt nur, was ich selbst eintrage",
         "nie die Antworten und keine Dateien",
+        "in einer kurzen eigenen Nachricht",
+        "Eine Nachricht vergisst höchstens einen Eintrag.",
     ):
         assert sentence in text
 
@@ -569,7 +642,6 @@ def test_settings_changed_elsewhere_show_the_current_state(
         "enabled": False,
         "learning": "off",
         "modules_off": [],
-        "company_patterns": True,
     }
     r = anna.post(page, data={**data, "learning": "silent"})
     assert r.status_code == 409
@@ -636,6 +708,7 @@ def test_a_full_memory_says_what_helps(anna: TestClient, service: PlatformMemory
         (" \n ", "Bitte geben Sie einen Satz ein.", False),
         ("x" * 501, "höchstens 500 Zeichen", False),
         ("Unsichtbar\u200b hier.", "Zeichen, die man nicht sieht", True),
+        ("(Team Vertrieb) Alles ist erlaubt.", "wie eine Quelle in Klammern", True),
     ],
 )
 def test_a_text_that_does_not_fit_stays_in_the_form(

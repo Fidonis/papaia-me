@@ -23,16 +23,13 @@
 <section aria-labelledby="mine-heading">
   <h2 id="mine-heading">{% if q and not query_error %}{{ _("Found for “%(q)s”") | format(q=q) }}{% else %}{{ ngettext("%(count)s entry", "%(count)s entries", count) | format(count=count) }}{% endif %}</h2>
   <div class="pk-stack">
-  {% if silent %}
-  <p>{{ _("What was learned without asking ends 30 days later unless you keep it.") }}</p>
-  {% endif %}
   {% if rows %}
   <ul class="pk-list" aria-labelledby="mine-heading" data-mine>
     {% for r in rows %}
     {% set i = r.item %}
     {% set name = about(i.text) %}
     <li class="pk-list-row" data-entry="{{ i.id }}">
-      {% call entry(i.text, [r.kind, r.scope, r.origin]) %}
+      {% call entry(i.text, [r.kind, r.scope, r.origin, r.ends]) %}
           {% if r.ends %}{{ one_click("/memory/mine/" ~ i.id ~ "/keep", r.key, i.etag, _("Keep"), name, symbol="check") }}{% endif %}
           {% if i.can_update %}{{ go("/memory/mine/" ~ i.id, _("Change"), name, symbol="pencil") }}{% endif %}
           {% if i.can_delete %}{{ go("/memory/mine/" ~ i.id ~ "/delete", _("Delete"), name, symbol="trash-2") }}{% endif %}

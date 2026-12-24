@@ -430,7 +430,11 @@ def test_a_change_to_an_older_version_is_not_approved(
     service.suggestions.append(old)
     page = f"{TEAM}/suggestions/{old.id}"
     data = form_of(anna.get(page), f"{page}/approve")
+    assert main_of(anna.get(TEAM)).select_one(f'a[href="{page}"]') is not None
     service.versions.append(SharedEntry(SALES.id, "Neuer.", id=e.id, version=2))
+    card = main_of(anna.get(TEAM)).select_one(f'[data-suggestion="{old.id}"]')
+    assert "Diese Änderung lässt sich nicht mehr freigeben." in words(card)
+    assert card is not None and card.select_one(f'a[href="{page}"]') is None
     r = anna.post(f"{page}/approve", data=data)
     assert r.status_code == 409
     assert "inzwischen an anderer Stelle geändert" in words(main_of(r).select_one("#notice"))

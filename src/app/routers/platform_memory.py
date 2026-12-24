@@ -18,7 +18,6 @@ every call itself; the area only offers what fits.
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import re
 import uuid
 from collections.abc import Callable, Mapping
@@ -74,7 +73,7 @@ from app.web import (
 ENTRY_FIELDS = frozenset({"csrf_token", "text", "kind", "scope", "_etag", "_idempotency"})
 CONFIRM_FIELDS = DECIDE_FIELDS | {"_confirmed"}
 DELETE_ALL_FIELDS = CONFIRM_FIELDS | {"count", "confirm_count"}
-SWITCHES = ("enabled", *(f"on_{v}" for v in pm.VIEWS), "company_patterns")
+SWITCHES = ("enabled", *(f"on_{v}" for v in pm.VIEWS))
 SETTINGS_FIELDS = DECIDE_FIELDS | {"learning", *SWITCHES}
 UNDO_FIELDS = frozenset({"csrf_token", "undo_token"})
 COUNT = re.compile(r"^[0-9]{1,9}$")
@@ -177,14 +176,12 @@ def _row(ctx: Ctx, item: pm.Item) -> dict[str, Any]:
         "kind": kind_label(item.kind, True, ctx._),
         "scope": scope_label(item.scope, ctx._),
         "origin": origin_label(ctx, item),
+        "ends": ctx._("Ends on %(date)s unless you keep it")
+        % {"date": memory.day(item.expires, ctx.lang)}
+        if item.expires is not None
+        else "",
         "key": str(uuid.uuid4()),
     }
-
-
-def _ends(item: pm.Item, mode: str) -> bool:
-    """A learned entry of the silent mode may end by itself unless the person keeps it."""
-    age = dt.datetime.now(dt.UTC) - item.at
-    return mode == "silent" and item.origin == "learned" and age <= dt.timedelta(pm.SILENT_DAYS)
 
 
 async def _found(ctx: Ctx, q: str, token: str | None, *, skip: bool) -> pm.Read[pm.ItemPage]:
@@ -213,7 +210,6 @@ async def _mine_page(
         return not_found_page(ctx.request)
     if overview.value is None or (page.value is None and not query_error):
         status_code, notice = 503, notice or down(ctx)
-    mode = overview.value.learning.mode if overview.value else ""
     more = None
     if page.value is not None and page.value.next:
         more = MINE + "?" + urlencode({"page": page.value.next, **({"q": q} if q else {})})
@@ -226,17 +222,13 @@ async def _mine_page(
         title=_("My entries"),
         crumbs=[],
         tabs=tabs(ctx, MINE, overview.value.proposals if overview.value else None),
-        rows=[
-            {**_row(ctx, i), "ends": _ends(i, mode)}
-            for i in (page.value.items if page.value else ())
-        ],
+        rows=[_row(ctx, i) for i in (page.value.items if page.value else ())],
         count=overview.value.count if overview.value else 0,
         loaded=page.value is not None,
         q=q,
         query_error=query_error,
         more=more,
         continued=token is not None,
-        silent=mode == "silent",
         primary={"label": _("New entry"), "href": NEW},
     )
 
@@ -524,7 +516,7 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
         return bad_request(ctx)
     if values.get("confirm_count", "").strip() != count:
         # The dialog the person saw, with its number and version.
-        seen = pm.Overview(pm.Learning("", True, "ask", (), True), int(count), etag, 0)
+        seen = pm.Overview(pm.Learning("", True, "ask", ()), int(count), etag, 0)
         error = _("Please type the number %(count)s.") % {"count": count}
         return _delete_all_page(ctx, seen, status_code=422, key=key, error=error)
     result = await ctx.service.delete_all(etag, key)
@@ -660,7 +652,9 @@ async def delete(request: Request, item_id: str) -> Response:
 async def _proposals_page(
     ctx: Ctx, *, status_code: int = 200, notice: states.Notice | None = None
 ) -> Response:
-    overview, page = await asyncio.gather(ctx.service.overview(), ctx.service.items(pm.PROPOSALS))
+    overview, page, installed = await asyncio.gather(
+        ctx.service.overview(), ctx.service.items(pm.PROPOSALS), ctx.service.installation()
+    )
     if "forbidden" in (overview.status, page.status):
         ctx.hide()
         return not_found_page(ctx.request)
@@ -680,6 +674,7 @@ async def _proposals_page(
         rows=[_row(ctx, i) for i in items],
         mode=overview.value.learning.mode if overview.value else "",
         enabled=overview.value.learning.enabled if overview.value else True,
+        learns=installed.learning is not False and installed.personal is not False,
     )
 
 
@@ -756,7 +751,6 @@ def _switches(learning: pm.Learning) -> dict[str, Any]:
     return {
         "enabled": learning.enabled,
         "learning": learning.mode,
-        "company_patterns": learning.company_patterns,
         **on,
     }
 
@@ -770,7 +764,7 @@ async def _settings_page(
     key: str = "",
     error: str = "",
 ) -> Response:
-    overview = await ctx.service.overview()
+    overview, installed = await asyncio.gather(ctx.service.overview(), ctx.service.installation())
     if overview.status == "forbidden":
         ctx.hide()
         return not_found_page(ctx.request)
@@ -807,6 +801,8 @@ async def _settings_page(
             },
             {"value": "off", "label": _("Learn nothing: only what I enter myself counts.")},
         ],
+        personal_off=installed.personal is False,
+        learning_off=installed.learning is False,
         erase_href=f"/data/{ctx.service.module.module}/memory/erase",
     )
 
@@ -841,13 +837,12 @@ async def settings_save(request: Request) -> Response:
     if typed["learning"] not in pm.MODES:
         error = _("Please choose one of the options.")
         return await _settings_page(ctx, status_code=422, typed=typed, key=key, error=error)
+    before = await ctx.service.overview()
     sent = {
         "enabled": typed["enabled"],
         "learning": typed["learning"],
         "modules_off": [v for v in pm.VIEWS if not typed[f"on_{v}"]],
-        "company_patterns": typed["company_patterns"],
     }
-    before = await ctx.service.overview()
     result = await ctx.service.settings(sent, etag, key)
     if result.status == "step_up":
         return step_up(ctx, SETTINGS, values)

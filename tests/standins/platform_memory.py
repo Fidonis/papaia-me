@@ -50,7 +50,6 @@ DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "learning": "ask",
     "modules_off": [],
-    "company_patterns": True,
 }
 AT = "2026-12-20T09:14:03Z"
 
@@ -68,6 +67,7 @@ class Own:
     state: str = "active"
     at: str = AT
     replaces: str | None = None
+    expires: str | None = None
     id: str = field(default_factory=new_id)
     version: int = 1
 
@@ -75,7 +75,7 @@ class Own:
     def etag(self) -> str:
         return f'"{self.id}-{self.version}"'
 
-    def item(self) -> dict[str, Any]:
+    def item(self, instead_of: str | None = None) -> dict[str, Any]:
         kind, by = {
             "manual": ("me", "person"),
             "said": ("conversation", "person"),
@@ -85,12 +85,14 @@ class Own:
         return {
             "id": self.id,
             "etag": self.etag,
-            "state": self.state,
+            "state": "active",
             "fields": {
                 "text": self.text,
                 "kind": self.kind,
                 "scope": self.module or "all",
                 "origin": {"source": source, "created_at": self.at, "created_by": by},
+                **({"expires": self.expires} if self.expires else {}),
+                **({"instead_of": instead_of} if instead_of else {}),
             },
             "operations": ["update", "delete"],
         }
@@ -188,6 +190,7 @@ class PlatformMemory:
     suggestions: list[Suggested] = field(default_factory=list)
     company: bool = True
     personal: bool = True
+    learning: bool = True
     four_eyes: bool = False
     # Characters all teams of a person may take in one request.
     team_room: int = 6000
@@ -311,9 +314,9 @@ class PlatformMemory:
 
     @staticmethod
     def _storable(text: str) -> None:
-        if any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in text):
-            errors = [{"pointer": "/text", "code": "not_allowed"}]
-            raise Refused(422, "invalid", module_code="memory.invalid", errors=errors)
+        hidden = any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in text)
+        if hidden or text.lower().startswith(("(team", "(person", "(organisation")):
+            raise Refused(422, "invalid", errors=[{"pointer": "/text", "code": "pattern_mismatch"}])
 
     @staticmethod
     def _full() -> Refused:
@@ -403,7 +406,9 @@ class PlatformMemory:
             }
         if match("POST", f"{BASE}/data/memory/erase"):
             self._fresh(claims)
+            # Her switches stay, so nothing she switched off comes back on.
             n = len(self.own.pop(sub, []))
+            self.suggestions = [s for s in self.suggestions if s.sub != sub]
             done = note("erase")
             return 200, {
                 "receipt_id": done,
@@ -438,7 +443,10 @@ class PlatformMemory:
             more = str(offset + limit) if len(rows) > offset + limit else None
             return 200, {
                 "etag": self._list_tag(sub, state),
-                "items": [e.item() for e in rows[offset : offset + limit]],
+                "items": [
+                    e.item(next((o.text for o in self.own[sub] if o.id == e.replaces), None))
+                    for e in rows[offset : offset + limit]
+                ],
                 "next_page_token": more,
             }
         if match("POST", f"{BASE}/memory/items"):
@@ -468,6 +476,7 @@ class PlatformMemory:
             if "scope" in values:
                 old.module = None if values["scope"] == "all" else values["scope"]
             old.state, old.replaces, old.version = "active", None, old.version + 1
+            old.expires = None
             return 200, {"operation_id": note("update", old.id), "item": old.item()}
         if found := match("POST", f"{BASE}/(memory|proposals)/items/([0-9a-f-]{{36}})/delete"):
             old = self._item(sub, found[1], states[found[0]])
@@ -507,6 +516,7 @@ class PlatformMemory:
 
         if match("GET", f"{SHARED}/mine"):
             return 200, {
+                "installation": {"personal": self.personal, "learning": self.learning},
                 "company": {
                     "on": self.company,
                     "entries": [e.shown() for e in self.current(None)] if self.company else [],
@@ -563,7 +573,11 @@ class PlatformMemory:
                 "scope": scope,
                 "four_eyes": self.four_eyes,
                 "entries": [e.shown() for e in rows],
-                "suggestions": [s.shown(sub) for s in self.suggestions if s.team == scope],
+                "suggestions": [
+                    {**s.shown(sub), "stale": self._stale(s)}
+                    for s in self.suggestions
+                    if s.team == scope
+                ],
                 "characters": sum(len(e.text) for e in rows),
                 "limits": {"entries": 100, "characters": 3000},
             }
@@ -630,6 +644,10 @@ class PlatformMemory:
                 "entry": None if new.withdrawn else new.shown(),
             }
         raise Refused(404, "unknown_operation")
+
+    def _stale(self, s: Suggested) -> bool:
+        now_there = next((e for e in self.current(s.team) if e.id == s.entry_id), None)
+        return s.entry_id is not None and (now_there is None or now_there.version != s.base_version)
 
     def _judge_shared(self, text: str) -> None:
         if "[[no-check]]" in text:

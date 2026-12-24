@@ -1898,14 +1898,44 @@ msgid_plural "All %(count)s entries of yours will be deleted for good. Open sugg
 msgstr[0] "%(count)s Eintrag von Ihnen wird endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
 msgstr[1] "Alle %(count)s Einträge von Ihnen werden endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
 
+msgid "Ends on %(date)s unless you keep it"
+msgstr "Endet am %(date)s, wenn Sie es nicht behalten"
+
+msgid "Takes the place of:"
+msgstr "Tritt an die Stelle von:"
+
+msgid "There are no suggestions."
+msgstr "Es gibt keine Vorschläge."
+
+msgid "The entry was changed since. This change can no longer be approved."
+msgstr "Der Eintrag wurde seitdem geändert. Diese Änderung lässt sich nicht mehr freigeben."
+
+msgid "Learning is switched off in this installation. No new suggestions are made."
+msgstr "Das Lernen ist in dieser Installation ausgeschaltet. Es entstehen keine neuen Vorschläge."
+
+msgid "Learning is switched off in this installation. Nothing is learned, whatever you choose here. Your choice counts once your administration switches it on."
+msgstr "Das Lernen ist in dieser Installation ausgeschaltet. Es wird nichts gelernt, egal was Sie hier wählen. Ihre Wahl zählt, sobald Ihre Verwaltung es einschaltet."
+
+msgid "Personal entries are switched off in this installation. No model reads them, whatever you choose here."
+msgstr "Persönliche Einträge sind in dieser Installation ausgeschaltet. Kein Modell liest sie, egal was Sie hier wählen."
+
+msgid "While learning is on, a model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out."
+msgstr "Ist das Lernen an, liest ein Modell dieser Installation Ihre eigenen Nachrichten, nie die Antworten und keine Dateien, und sucht darin nach Bleibendem über Sie. Gesundheit, Glaube, Politik, Gewerkschaft, Herkunft, Sexualität, Straftaten und Kennwörter bleiben außen vor."
+
+msgid "If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message forgets one entry at most."
+msgstr "Bitten Sie in einer kurzen eigenen Nachricht darum, etwas zu merken oder zu vergessen, zählt das sofort, außer das Lernen ist aus. Eine Nachricht vergisst höchstens einen Eintrag."
+
+msgid "Take a copy of your memory with you or delete all of it: entries, earlier versions, suggestions, and your open ideas for team and company. Your settings on this page stay. You sign in again first."
+msgstr "Nehmen Sie eine Kopie Ihres Gedächtnisses mit, oder löschen Sie es ganz: Einträge, frühere Fassungen, Vorschläge und Ihre offenen Ideen für Team und Unternehmen. Ihre Einstellungen auf dieser Seite bleiben. Vorher melden Sie sich neu an."
+
+msgid "The text contains characters that cannot be seen, or it starts like a source in brackets, for example “(Team …)”. Please type it as a plain sentence."
+msgstr "Der Text enthält Zeichen, die man nicht sieht, oder er beginnt wie eine Quelle in Klammern, zum Beispiel „(Team …)“. Bitte tippen Sie ihn als einfachen Satz."
+
 msgid "%(entries)s of %(max_entries)s entries, %(characters)s of %(max_characters)s characters"
 msgstr "%(entries)s von %(max_entries)s Einträgen, %(characters)s von %(max_characters)s Zeichen"
 
 msgid "%(module)s did not answer in time."
 msgstr "%(module)s hat nicht rechtzeitig geantwortet."
-
-msgid "A model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out."
-msgstr "Ein Modell dieser Installation liest Ihre eigenen Nachrichten, nie die Antworten und keine Dateien, und sucht darin nach Bleibendem über Sie. Gesundheit, Glaube, Politik, Gewerkschaft, Herkunft, Sexualität, Straftaten und Kennwörter bleiben außen vor."
 
 msgid "A second person has to approve this. Until then nothing changes for %(team)s."
 msgstr "Eine zweite Person muss zustimmen. Bis dahin ändert sich für %(team)s nichts."
@@ -1975,9 +2005,6 @@ msgstr "Vertraulich"
 
 msgid "Confidential: only for models released for it"
 msgstr "Vertraulich: nur für Modelle, die dafür freigegeben sind"
-
-msgid "Count my conversations for nameless patterns"
-msgstr "Meine Gespräche für Muster ohne Namen mitzählen"
 
 msgid "Counts at once: models read it in every conversation of everyone in %(team)s and in the groups below it."
 msgstr "Zählt sofort: Die Modelle lesen es in jedem Gespräch aller in %(team)s und in den Gruppen darunter mit."
@@ -2060,14 +2087,8 @@ msgstr "Verlauf"
 msgid "How should your memory learn from conversations?"
 msgstr "Wie soll Ihr Gedächtnis aus Gesprächen lernen?"
 
-msgid "If many people keep explaining the same thing, it can become a suggestion for the company, without names and without quotes."
-msgstr "Wenn viele immer wieder dasselbe erklären, kann daraus ein Vorschlag für das Unternehmen werden, ohne Namen und ohne Zitate."
-
 msgid "If you need it, ask %(contact)s."
 msgstr "Wenn Sie es brauchen, wenden Sie sich an %(contact)s."
-
-msgid "If you ask in a conversation for something to be remembered or forgotten, it counts at once, unless learning is off."
-msgstr "Bitten Sie im Gespräch selbst darum, etwas zu merken oder zu vergessen, zählt das sofort, außer das Lernen ist aus."
 
 msgid "Internal"
 msgstr "Intern"
@@ -2249,9 +2270,6 @@ msgstr "Vorschlag aus dem Team"
 msgid "Suggestions"
 msgstr "Vorschläge"
 
-msgid "Take a copy of your memory with you or delete all of it: entries, suggestions and earlier versions. You sign in again first."
-msgstr "Nehmen Sie eine Kopie Ihres Gedächtnisses mit, oder löschen Sie es ganz: Einträge, Vorschläge und frühere Fassungen. Vorher melden Sie sich neu an."
-
 msgid "Take back"
 msgstr "Zurücknehmen"
 
@@ -2311,9 +2329,6 @@ msgstr "Der Satz sagt etwas über eine einzelne Person. Einträge für alle besc
 
 msgid "The text cannot be checked right now."
 msgstr "Der Text kann gerade nicht geprüft werden."
-
-msgid "The text contains characters that cannot be seen. Please type it instead of pasting it."
-msgstr "Der Text enthält Zeichen, die man nicht sieht. Bitte tippen Sie ihn, statt ihn einzufügen."
 
 msgid "The text is too long. An entry holds at most %(max)s characters."
 msgstr "Der Text ist zu lang. Ein Eintrag fasst höchstens %(max)s Zeichen."
@@ -2414,14 +2429,8 @@ msgstr "Was die Modelle über Sie wissen, woher es kommt und wie Sie es ändern.
 msgid "What the models know about you."
 msgstr "Was die Modelle über Sie wissen."
 
-msgid "What was learned without asking ends 30 days later unless you keep it."
-msgstr "Was ohne Rückfrage gelernt wurde, endet nach 30 Tagen, wenn Sie es nicht behalten."
-
 msgid "What you entered or confirmed. Only you see these entries."
 msgstr "Was Sie eingetragen oder bestätigt haben. Diese Einträge sehen nur Sie."
-
-msgid "Where a suggestion contradicts an older entry of yours, it takes its place when you keep it."
-msgstr "Widerspricht ein Vorschlag einem älteren Eintrag von Ihnen, tritt er an dessen Stelle, sobald Sie ihn behalten."
 
 msgid "Where are you talking to the model?"
 msgstr "Wo sprechen Sie mit dem Modell?"

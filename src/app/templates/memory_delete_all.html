@@ -11,7 +11,7 @@
   {% endif %}
   <p id="confirm-text">{{ ngettext("%(count)s entry of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.", "All %(count)s entries of your memory will be deleted for good. Afterwards the assistant knows nothing of what it remembered for you.", count | int) | format(count=count) }}</p>
   <div class="pk-dialog-actions">
-    <form method="get" action="/memory">
+    <form method="get" action="{{ page }}">
       <button type="submit" class="pk-btn" data-pk-variant="secondary" autofocus>{{ cancel_label }}</button>
     </form>
     <form method="post" action="/memory/delete-all" novalidate>

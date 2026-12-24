@@ -36,6 +36,8 @@ from app.routers import (
     memory,
     notifications,
     pages,
+    platform_memory,
+    platform_memory_shared,
     reminders,
     welcome,
 )
@@ -200,6 +202,8 @@ def test_every_writing_route_is_classified() -> None:
             (connections.router, ""),
             (documents.router, ""),
             (memory.router, ""),
+            (platform_memory.router, ""),
+            (platform_memory_shared.router, ""),
             (reminders.router, ""),
             (welcome.router, ""),
         )
@@ -229,12 +233,13 @@ def test_every_writing_route_is_classified() -> None:
         )
     }
     assert final == {**pages.CONFIRM, **delegations.CONFIRM}
-    # The memory page asks before deleting one entry and before deleting all (MF-14).
+    # The memory page asks before deleting one entry and before deleting all (MF-14), and
+    # before anything others feel in the entries of a team or the company.
     assert {
         a.operation: a.confirm
         for a in listed.actions
         if a.cls != "umkehrbar" and a.path.startswith("/memory/")
-    } == memory.CONFIRM
+    } == {**memory.CONFIRM, **platform_memory.CONFIRM, **platform_memory_shared.CONFIRM}
     # The linked accounts page asks before ending a module's permission (MF-16, ME-13).
     assert {
         a.operation: a.confirm

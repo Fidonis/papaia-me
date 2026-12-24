@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
-from app.core import memory, states
+from app.core import memory, memory_place, states
 from app.core.memory import MemoryEntry
 from app.core.modules import (
     ITEM_ID,
@@ -44,6 +44,7 @@ from app.core.registry import Group, Module, Registry
 from app.core.text import pick
 from app.i18n import ngettext_for
 from app.routers.pages import WRITE_STATUS, offer_undo
+from app.routers.platform_memory_page import open_memory, tabs
 from app.web import error_page, lang_of, not_found_page, render, require_session, translator
 
 router = APIRouter()
@@ -73,6 +74,21 @@ def _source(request: Request, session: Session) -> tuple[Module, Group] | None:
     return memory.source(registry, session.hidden_modules)
 
 
+def _page(request: Request, session: Session) -> str:
+    """The address of this list: `/memory`, or its part of that page."""
+    registry: Registry = request.app.state.registry.get()
+    return memory_place.addon_page(registry, session.hidden_modules)
+
+
+def _parts(request: Request, session: Session) -> list[dict[str, Any]]:
+    """The parts of the page around this list, while the platform keeps a memory too."""
+    page = _page(request, session)
+    if page == PAGE:
+        return []
+    ctx = open_memory(request)
+    return tabs(ctx, page) if ctx is not None else []
+
+
 def _no_store(response: Response) -> Response:
     # The entries are content of the person (contract `content: true`).
     response.headers.update(NO_STORE)
@@ -83,7 +99,7 @@ def _key(module: Module, group: Group) -> str:
     return f"{module.module}/{group.id}"
 
 
-async def _form(
+async def read_form(
     request: Request, session: Session, fields: frozenset[str], limit: int
 ) -> dict[str, str] | Response:
     """The form's fields, each once and within its bound; 403 without the form token,
@@ -197,16 +213,24 @@ def _list_page(  # noqa: PLR0913
     more = None
     if page is not None and page.next_page_token and first is None:
         params = {"page": page.next_page_token, **({"q": q} if q else {})}
-        more = PAGE + "?" + urlencode(params)
+        more = _page(request, session) + "?" + urlencode(params)
     if notice is None and source is not None and page is not None and page.status != "ok":
         notice = states.stopped(lang, pick(source[0].title, lang), writing=False)
     module, group = source if source else (None, None)
+    parts = _parts(request, session)
+    trail = {}
+    if parts:
+        label = _("Memory of %(module)s") % {"module": pick(module.title, lang) if module else ""}
+        trail = {"crumbs": [{"label": _("Memory"), "href": PAGE}, {"label": label}]}
     response = render(
         request,
-        "memory.html",
+        "memory_assistant.html" if parts else "memory.html",
         session,
         status_code,
         source=source is not None,
+        page=_page(request, session),
+        parts=parts,
+        **trail,
         module_title=pick(module.title, lang) if module else "",
         hint=pick(group.empty_hint, lang) if group else "",
         cards=[_card(e, lang, _) for e in entries],
@@ -299,6 +323,7 @@ def _delete_all_page(  # noqa: PLR0913
         idempotency_key=str(uuid.uuid4()),
         error=error,
         notice=notice,
+        page=_page(request, session),
         cancel_label=states.pattern(lang, "cancel"),
     )
     response.headers.update(NO_STORE)
@@ -339,7 +364,7 @@ async def delete_all_confirm(request: Request, ticket: str = "") -> Response:
         return found
     _module, _group, head = found
     if not head.count:
-        return RedirectResponse(PAGE, 303)
+        return RedirectResponse(_page(request, session), 303)
     return _delete_all_page(request, session, head)
 
 
@@ -348,7 +373,7 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
     session = require_session(request)
     _ = translator(request)
     lang = lang_of(request, session)
-    values = await _form(request, session, DELETE_ALL_FIELDS, FIELD_MAX)
+    values = await read_form(request, session, DELETE_ALL_FIELDS, FIELD_MAX)
     if isinstance(values, Response):
         return values
     if values.get("_confirmed") != "yes":
@@ -382,7 +407,7 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
             "receipt": result.receipt_id or result.correlation_id,
             "at": states.now(),
         }
-        return RedirectResponse(PAGE, 303)
+        return RedirectResponse(_page(request, session), 303)
     if result.status == "step_up":
         # The module's check of the sign-in is the control (ME-33-A2).
         return fresh.refused_by_module(request, session, "delete_memory")
@@ -471,7 +496,7 @@ async def entry_correct(request: Request, entry_id: str) -> Response:  # noqa: P
     session = require_session(request)
     _ = translator(request)
     lang = lang_of(request, session)
-    values = await _form(request, session, EDIT_FIELDS, memory.TEXT_MAX * 2)
+    values = await read_form(request, session, EDIT_FIELDS, memory.TEXT_MAX * 2)
     if isinstance(values, Response):
         return values
     found = await _entry(request, session, entry_id)
@@ -603,7 +628,7 @@ async def delete_confirm(request: Request, entry_id: str) -> Response:
         object=entry.name,
         sentence=sentence % {"entry": entry.name},
         action=f"/memory/{entry.id}/delete",
-        back=PAGE,
+        back=_page(request, session),
         labels={**_dialog_labels(lang), "submit": _("Delete for good")},
     )
     return _no_store(response)
@@ -614,7 +639,7 @@ async def delete_entry(request: Request, entry_id: str) -> Response:
     session = require_session(request)
     _ = translator(request)
     lang = lang_of(request, session)
-    values = await _form(request, session, DELETE_FIELDS, FIELD_MAX)
+    values = await read_form(request, session, DELETE_FIELDS, FIELD_MAX)
     if isinstance(values, Response):
         return values
     found = await _entry(request, session, entry_id)
@@ -632,7 +657,7 @@ async def delete_entry(request: Request, entry_id: str) -> Response:
     )
     if result.status == "ok":
         session.flash[PAGE] = {"kind": "deleted", "cid": result.correlation_id}
-        return RedirectResponse(PAGE, 303)
+        return RedirectResponse(_page(request, session), 303)
     if result.status == "forbidden":
         return not_found_page(request)
     module_title = pick(module.title, lang)

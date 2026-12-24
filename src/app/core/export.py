@@ -13,7 +13,8 @@ touches the disk and the archive never claims to be complete when it is not.
 The memory export takes the table `memory_entries` from the export of every
 module whose summary names the memory, as the category `memory_entries` (the
 table's name) or `memory` (contract version 2, the assistant), and nothing else
-of it.
+of it. The memory of the platform exports its entries in a format of its own
+(`papaia.memory-export/1`); its `entries` are the rows then.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ from app.core.registry import Registry
 MEMORY_CATEGORY = "memory_entries"
 # Summary categories that hold the memory: the table's name, or `memory` (version 2).
 MEMORY_CATEGORIES = (MEMORY_CATEGORY, "memory")
+# The export of the core service `papaia-memory`.
+PLATFORM_FORMAT = "papaia.memory-export/1"
 README = "LIESMICH.txt"
 INDEX = "index.json"
 # The client's result of a module export -> (status in the archive, reason).
@@ -243,6 +246,9 @@ def _entries(raw: bytes) -> list[Any] | None:
         body = parse_json(raw)
     except Malformed:
         return None
+    if isinstance(body, dict) and body.get("format") == PLATFORM_FORMAT:
+        entries = body.get("entries")
+        return entries if isinstance(entries, list) else None
     tables = body.get("tables") if isinstance(body, dict) else None
     rows = tables.get(MEMORY_CATEGORY) if isinstance(tables, dict) else None
     return rows if isinstance(rows, list) else None

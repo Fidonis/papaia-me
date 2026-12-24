@@ -135,6 +135,118 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: own_memory_create
+    method: POST
+    path: "/memory/mine/new"
+    operation: own_create
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: own_memory_update
+    method: POST
+    path: "/memory/mine/{item_id}"
+    operation: own_update
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: own_memory_delete
+    method: POST
+    path: "/memory/mine/{item_id}/delete"
+    operation: own_delete
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: own_memory_delete_all
+    method: POST
+    path: "/memory/mine/delete-all"
+    operation: own_delete_all
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: own_memory_reject
+    method: POST
+    path: "/memory/proposals/{item_id}/reject"
+    operation: own_reject
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: own_memory_settings
+    method: POST
+    path: "/memory/settings"
+    operation: own_settings
+    class: umkehrbar
+    confirm: muster_3
+    undo: true
+    fresh_login: "no"
+  - id: shared_memory_suggest
+    method: POST
+    path: "/memory/shared/suggest"
+    operation: suggest
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_take_back
+    method: POST
+    path: "/memory/shared/suggestions/{item_id}/withdraw"
+    operation: suggest_withdraw
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_create
+    method: POST
+    path: "/memory/teams/{team}/new"
+    operation: shared_create
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_update
+    method: POST
+    path: "/memory/teams/{team}/entries/{entry_id}"
+    operation: shared_update
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_withdraw
+    method: POST
+    path: "/memory/teams/{team}/entries/{entry_id}/withdraw"
+    operation: shared_withdraw
+    class: wirkt auf andere
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_accept
+    method: POST
+    path: "/memory/teams/{team}/suggestions/{item_id}"
+    operation: shared_accept
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_approve
+    method: POST
+    path: "/memory/teams/{team}/suggestions/{item_id}/approve"
+    operation: shared_approve
+    class: wirkt auf andere
+    confirm: muster_4
+    undo: false
+    fresh_login: "no"
+  - id: shared_memory_reject
+    method: POST
+    path: "/memory/teams/{team}/suggestions/{item_id}/reject"
+    operation: shared_reject
+    class: wirkt auf andere
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
   - id: documents_add
     method: POST
     path: /documents
@@ -216,6 +328,18 @@ actions:
     undo: false
     fresh_login: "no"
 exempt:
+  - method: POST
+    path: "/memory/mine/{item_id}/keep"
+    reason: The person confirms an entry already in her list, so that it stays; she can change or delete it there.
+  - method: POST
+    path: "/memory/proposals/{item_id}/confirm"
+    reason: The person agrees to one named sentence; it moves to her list, where she can change or delete it.
+  - method: POST
+    path: "/memory/proposals/{item_id}"
+    reason: The same agreement with the wording she typed herself; the entry stays hers to change or delete.
+  - method: POST
+    path: /memory/undo
+    reason: Takes back the last write to the person's memory within its window (MF-21); each token works once.
   - method: POST
     path: /undo
     reason: Takes back a reversible write within its window (MF-21); the group form action undo does the same for version 1.

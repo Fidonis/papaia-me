@@ -21,6 +21,7 @@ from typing import Any
 
 from papaia_kit.ui.formats import FormatError, format_moment
 
+from app.core import memory_place
 from app.core.modules import ITEM_ID
 from app.core.registry import Group, Module, Registry
 from app.core.states import TIME_ZONE
@@ -80,12 +81,15 @@ class MemoryEntry:
 
 
 def source(registry: Registry, hidden: set[str]) -> tuple[Module, Group] | None:
-    """The module and collection that hold the person's memory, if any.
+    """The module and collection of an add-on that hold the person's memory, if any.
 
-    Only a collection with role `memory` of a module of version 2 counts; one
-    module holds the memory of an installation (the assistant)."""
+    Only a collection with role `memory` of a module of version 2 counts; one add-on
+    keeps such a memory (the assistant). The memory of the platform has pages of its
+    own and is not one of them."""
     for module in registry.modules:
         if module.api < 2 or module.module in hidden:  # noqa: PLR2004 - contract generation
+            continue
+        if module.module == memory_place.MODULE:
             continue
         for group in module.groups:
             if group.role == ROLE and group.collection:

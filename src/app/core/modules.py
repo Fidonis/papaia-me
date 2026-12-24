@@ -135,6 +135,8 @@ class GroupView:
     # written back from here unchanged, never as null (contract 3.2: a PUT replaces
     # the whole group).
     raw: dict[str, Any] | None = None
+    # How many items a version 2 collection holds, by its own count.
+    count: int | None = None
 
     @property
     def key(self) -> str:
@@ -180,6 +182,11 @@ class WriteResult:
     codes: dict[str, str] = field(default_factory=dict)
     # Version 2: the item a create or an item operation answers with (contract 3.3).
     item: dict[str, Any] | None = None
+    # The contract code of a refusal and the module's own code beside it, as sent.
+    code: str | None = None
+    module_code: str | None = None
+    # The write waits for a second person and does not count yet (shared memory).
+    pending: bool | None = None
 
 
 @dataclass
@@ -201,6 +208,15 @@ class CollectionHead:
     status: str
     etag: str | None = None
     count: int | None = None
+
+
+@dataclass
+class Answer:
+    """One read of a route a module offers beside the contract's group routes."""
+
+    # ok | unreachable | invalid | forbidden | missing
+    status: str
+    body: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -274,6 +290,18 @@ def module_body(
         for k, v in values.items()
         if k not in by_key or by_key[k].editable
     }
+
+
+def _module_code(body: dict[str, Any]) -> str | None:
+    """The module's own code of a refusal as a whole (`module_code` of the error body)."""
+    value = body.get("module_code")
+    return value if isinstance(value, str) and CODE.match(value) else None
+
+
+def _count(raw: object) -> int | None:
+    if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= COUNT_MAX:
+        return raw
+    return None
 
 
 def _ref(raw: object) -> str | None:
@@ -620,7 +648,8 @@ class ModuleClient:
             item = _item(raw, g, fields, today)
             if item is not None:
                 items.append(item)
-        return GroupView(module, g, fields, "ok", items=items, dropped=dropped)
+        count = _count(entry.get("count")) if isinstance(entry, dict) else None
+        return GroupView(module, g, fields, "ok", items=items, dropped=dropped, count=count)
 
     async def _items(self, session: Session, module: Module, g: Group) -> Any:
         status, raw, _tag = await self._send(
@@ -727,16 +756,26 @@ class ModuleClient:
     def _write_result(
         self, status: int, raw: bytes, etag_header: str | None, api: int = 1
     ) -> WriteResult:
+        """The outcome of a write; a refusal keeps the codes it was sent with."""
         body: dict[str, Any] = {}
         try:
             parsed = parse_json(raw) if raw else {}
             body = parsed if isinstance(parsed, dict) else {}
         except Malformed:
             body = {}
+        result = self._outcome(status, body, etag_header, api)
+        if result.status != "ok":
+            result.code, result.module_code = contract_code(body), _module_code(body)
+        return result
+
+    def _outcome(
+        self, status: int, body: dict[str, Any], etag_header: str | None, api: int
+    ) -> WriteResult:
         if 200 <= status < 300:  # noqa: PLR2004
             values = body.get("values")
             deleted = body.get("deleted")
             item = body.get("item")
+            pending = body.get("pending")
             return WriteResult(
                 "ok",
                 values=values if isinstance(values, dict) else None,
@@ -750,6 +789,7 @@ class ModuleClient:
                 and not isinstance(deleted, bool)
                 and 0 <= deleted <= COUNT_MAX
                 else None,
+                pending=pending if isinstance(pending, bool) else None,
             )
         code = contract_code(body)
         if status == 403 and code == "step_up_required":  # noqa: PLR2004
@@ -825,6 +865,7 @@ class ModuleClient:
         body: Any,
         if_match: str | None = None,
         idempotency_key: str | None = None,
+        time_limit: float | None = None,
     ) -> WriteResult:
         correlation_id = new_correlation_id()
         try:
@@ -837,6 +878,7 @@ class ModuleClient:
                 if_match=if_match,
                 idempotency_key=idempotency_key,
                 correlation_id=correlation_id,
+                time_limit=time_limit,
             )
             result = self._write_result(status, raw, tag, module.api)
         except Unreachable:
@@ -868,6 +910,57 @@ class ModuleClient:
             error_code=None if outcome == "allowed" else result.status,
             count=result.deleted if outcome == "allowed" and op == "erase" else None,
             catalog_id=module.exposes or module.module,
+        )
+
+    # -- routes a module offers beside the contract's groups ------------------------------
+    async def ask(self, session: Session, module: Module, op: str, path: str) -> Answer:
+        """One JSON object from a route of the module, read with the person's token."""
+        answer = await self._ask(session, module, path)
+        self._log(session, module, op, answer.status)
+        return answer
+
+    async def _ask(self, session: Session, module: Module, path: str) -> Answer:
+        if not module.running:
+            return Answer("unreachable")
+        try:
+            status, raw, _tag = await self._send(session, module, "GET", path)
+            if status in (401, 403):
+                return Answer("forbidden")
+            if status == 404:  # noqa: PLR2004
+                return Answer("missing")
+            if status != 200:  # noqa: PLR2004
+                return Answer("unreachable")
+            body = self._json(raw)
+        except Malformed:
+            return Answer("invalid")
+        except Unreachable:
+            return Answer("unreachable")
+        return Answer("ok", body) if isinstance(body, dict) else Answer("invalid")
+
+    async def submit(
+        self,
+        session: Session,
+        module: Module,
+        *,
+        op: str,
+        path: str,
+        body: Any = None,
+        if_match: str | None = None,
+        idempotency_key: str,
+        method: str = "POST",
+        time_limit: float | None = None,
+    ) -> WriteResult:
+        """One write to such a route, with the form's own key; one audit row as always."""
+        return await self._write(
+            session,
+            module,
+            op=op,
+            method=method,
+            path=path,
+            body=body,
+            if_match=if_match,
+            idempotency_key=new_idempotency_key(idempotency_key),
+            time_limit=time_limit,
         )
 
     @staticmethod

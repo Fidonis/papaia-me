@@ -31,6 +31,8 @@ PLACEHOLDERS = {
     "operation": "end",
     "category": "settings",
     "entry_id": "m-1",
+    "item_id": "m-1",
+    "team": "t-1",
     "reminder_id": "r-1",
     "delegation": "d-1",
     "purpose": "read",

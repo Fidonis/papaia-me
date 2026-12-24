@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import message, stamp with context %}
+{# Pattern 4 on its own page: what changes, for whom, before it is done. #}
+{{ pk.lead(_("Another person who keeps this team suggests this. You decide.")) }}
+{{ message(notice, outcome) }}
+<dl class="pk-dl" data-change>
+  <dt>{{ _("For") }}</dt><dd>{{ _("Team %(name)s") | format(name=team) }}</dd>
+  <dt>{{ _("What happens") }}</dt><dd>{{ row.what }}</dd>
+  {% if row.before %}<dt>{{ _("Until now") }}</dt><dd>{{ row.before }}</dd>{% endif %}
+  <dt>{% if row.s.withdraws %}{{ _("Entry") }}{% else %}{{ _("New wording") }}{% endif %}</dt><dd>{{ row.s.text }}</dd>
+  <dt>{{ _("Kind") }}</dt><dd>{{ row.kind }}{% if row.s.binding %}, {{ _("binding") }}{% endif %}</dd>
+  <dt>{{ _("Who may read it?") }}</dt><dd>{{ row.data_class }}</dd>
+</dl>
+<div class="pk-alert" data-pk-tone="info" data-effect>
+  {{ pk.icon("info") }}
+  <p class="pk-message-text">{{ effect }}</p>
+</div>
+<form method="post" action="{{ action }}">
+  {{ stamp(key) }}
+  <input type="hidden" name="_confirmed" value="yes">
+  <div class="pk-form-actions">
+    <button type="submit" class="pk-btn" data-pk-variant="primary">{{ _("Approve") }}</button>
+    <a class="pk-btn" data-pk-variant="secondary" href="{{ back }}">{{ cancel_label }}</a>
+  </div>
+</form>
+{% endblock %}

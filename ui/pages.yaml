@@ -123,6 +123,120 @@ pages:
     needs_neighbours: true
     person: anna
   - module: me
+    path: /memory/mine
+    title_key: me.memory_mine
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/mine/new
+    title_key: me.memory_new
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/mine/{item_id}"
+    title_key: me.memory_change
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/mine/{item_id}/delete"
+    title_key: me.memory_mine_delete
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/mine/delete-all
+    title_key: me.memory_mine_delete_all
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/proposals
+    title_key: me.memory_proposals
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/proposals/{item_id}"
+    title_key: me.memory_proposal
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/shared
+    title_key: me.memory_shared
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/shared/suggest
+    title_key: me.memory_suggest
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/shared/suggestions/{item_id}/withdraw"
+    title_key: me.memory_take_back
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}"
+    title_key: me.memory_team
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/new"
+    title_key: me.memory_team_new
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/entries/{entry_id}"
+    title_key: me.memory_team_change
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/entries/{entry_id}/withdraw"
+    title_key: me.memory_team_withdraw
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/entries/{entry_id}/history"
+    title_key: me.memory_team_history
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/suggestions/{item_id}"
+    title_key: me.memory_team_decide
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: "/memory/teams/{team}/suggestions/{item_id}/reject"
+    title_key: me.memory_team_reject
+    kinds: [zerstörend]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/settings
+    title_key: me.memory_settings
+    kinds: [formular]
+    needs_neighbours: true
+    person: anna
+  - module: me
+    path: /memory/assistant
+    title_key: me.memory_assistant
+    kinds: [liste]
+    needs_neighbours: true
+    person: anna
+  - module: me
     path: /documents
     target: documents
     title_key: me.documents

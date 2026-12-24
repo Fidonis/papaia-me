@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import back_link with context %}
+{% from "_memory.html" import meta with context %}
+{{ pk.lead(_("Every version of this entry of the team %(team)s, the newest first.") | format(team=team)) }}
+<div>
+<ol class="pk-list" role="list" aria-label="{{ _("Versions") }}" data-versions>
+  {% for r in rows %}
+  <li class="pk-list-row" data-version="{{ r.version }}">
+    <div class="pk-list-body">
+      <p class="pk-list-meta">{{ _("Version %(number)s") | format(number=r.version) }}{% if loop.first and not r.withdrawn %} · {{ _("counts now") }}{% endif %}</p>
+      <p{% if r.withdrawn %} class="pk-list-primary"{% endif %} data-entry-text>{% if r.withdrawn %}{{ _("Withdrawn") }}{% else %}{{ r.entry.text }}{% endif %}</p>
+      {{ meta([r.kind, r.data_class, r.at, r.by, r.approved], r.entry.binding and not r.withdrawn) }}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+</div>
+{{ back_link(_("Back to “%(page)s”") | format(page=team), back) }}
+{% endblock %}

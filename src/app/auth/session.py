@@ -83,6 +83,9 @@ class Session:
     undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
     # Version 2 undo tokens handed to this session: token -> (module, page, time).
     undo_tokens: dict[str, tuple[str, str, float]] = field(default_factory=dict, repr=False)
+    # How to take back a write to the platform's memory: one-time token -> (what to
+    # write, time). Dropped after the undo window (MF-21).
+    memory_undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)

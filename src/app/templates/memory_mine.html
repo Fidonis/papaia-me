@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import parts, message, entry, one_click, go, about with context %}
+{{ pk.lead(_("What you entered or confirmed. Only you see these entries.")) }}
+{{ parts(tabs) }}
+{{ message(notice, outcome) }}
+{% if loaded or query_error %}
+<div class="pk-stack" data-pk-gap="lg">
+{% if count or q %}
+<form method="get" action="/memory/mine" role="search" novalidate>
+  <label for="memory-q">{{ _("Search my entries") }}</label>
+  <div class="pk-inline">
+    <input id="memory-q" name="q" type="search" value="{{ q }}" maxlength="64" autocomplete="off"{% if query_error %} aria-invalid="true" aria-describedby="memory-q-error"{% endif %}>
+    <button type="submit" class="pk-btn" data-pk-variant="secondary">{{ pk.icon("search") }}{{ _("Search") }}</button>
+  </div>
+  {% if query_error %}
+  <p class="pk-field-error" id="memory-q-error" role="alert">{{ _("Please enter at least 2 and at most 64 characters.") }}</p>
+  {% endif %}
+</form>
+{% endif %}
+<section aria-labelledby="mine-heading">
+  <h2 id="mine-heading">{% if q and not query_error %}{{ _("Found for “%(q)s”") | format(q=q) }}{% else %}{{ ngettext("%(count)s entry", "%(count)s entries", count) | format(count=count) }}{% endif %}</h2>
+  <div class="pk-stack">
+  {% if silent %}
+  <p>{{ _("What was learned without asking ends 30 days later unless you keep it.") }}</p>
+  {% endif %}
+  {% if rows %}
+  <ul class="pk-list" aria-labelledby="mine-heading" data-mine>
+    {% for r in rows %}
+    {% set i = r.item %}
+    {% set name = about(i.text) %}
+    <li class="pk-list-row" data-entry="{{ i.id }}">
+      {% call entry(i.text, [r.kind, r.scope, r.origin]) %}
+          {% if r.ends %}{{ one_click("/memory/mine/" ~ i.id ~ "/keep", r.key, i.etag, _("Keep"), name, symbol="check") }}{% endif %}
+          {% if i.can_update %}{{ go("/memory/mine/" ~ i.id, _("Change"), name, symbol="pencil") }}{% endif %}
+          {% if i.can_delete %}{{ go("/memory/mine/" ~ i.id ~ "/delete", _("Delete"), name, symbol="trash-2") }}{% endif %}
+      {% endcall %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif q and not query_error %}
+  {{ pk.empty(_("No entry contains this text."), symbol="search") }}
+  {% elif not query_error %}
+  {{ pk.empty(_("Nothing here yet. Tell the models what they should know about you, for example that you like short answers."), action={"label": _("New entry"), "href": "/memory/mine/new"}, symbol="sticky-note") }}
+  {% endif %}
+  {% if more %}<p><a class="pk-btn" data-pk-variant="secondary" data-more href="{{ more }}">{{ _("More entries") }}</a></p>{% endif %}
+  {% if q or continued %}<p><a href="/memory/mine">{{ _("Show all entries") }}</a></p>{% endif %}
+  </div>
+</section>
+{% if count and not q and not continued %}
+<section aria-labelledby="all-heading">
+  <h2 id="all-heading">{{ _("Delete all entries") }}</h2>
+  <p>{{ _("Deletes everything on this list for good. For your security you sign in again first.") }}</p>
+  <p><a class="pk-btn" data-pk-variant="secondary" href="/memory/mine/delete-all">{{ pk.icon("trash-2") }}{{ _("Delete all entries") }}</a></p>
+</section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

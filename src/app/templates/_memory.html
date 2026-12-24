@@ -1,0 +1,69 @@
+{#- Parts the pages of the memory share. Import with context:
+    {% from "_memory.html" import parts, message, ... with context %}. Every text of an
+    entry is escaped like any other value and never rendered as markup. -#}
+{% import "pk/components.html" as pk with context %}
+
+{#- The parts of the memory as links; the current one is marked by its border and for
+    assistive technology by aria-current, never by colour alone. -#}
+{% macro parts(tabs) -%}
+<div>
+<nav class="pk-cluster" aria-label="{{ _("Parts of the memory") }}" data-memory-parts>
+  {% for tab in tabs %}
+  <a class="pk-btn" data-pk-variant="{{ "secondary" if tab.current else "ghost" }}" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}{% if tab.count %} {{ pk.count(tab.count) }}{% endif %}</a>
+  {% endfor %}
+</nav>
+</div>
+{%- endmacro %}
+
+{#- What the last action did, or why it did nothing: it takes the focus (ME-42-A2). -#}
+{% macro message(notice, outcome) -%}
+{% if notice %}
+{% with n = notice, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+{% include "_outcome.html" %}
+{% else %}
+<div role="status"></div>
+{% endif %}
+{%- endmacro %}
+
+{#- What stands under a text: its facts in one line and the mark of a binding rule. -#}
+{% macro meta(facts, binding=false) -%}
+{% if binding %}
+<div class="pk-cluster"><p class="pk-list-meta">{{ facts | select | join(" · ") }}</p>{{ pk.badge(_("binding"), tone="info", symbol="lock") }}</div>
+{% else %}
+<p class="pk-list-meta">{{ facts | select | join(" · ") }}</p>
+{% endif %}
+{%- endmacro %}
+
+{#- One entry of a list: the text, its facts, and the actions of the row below them. -#}
+{% macro entry(text, facts, binding=false, strong=false) -%}
+<div class="pk-list-body pk-stack" data-pk-gap="sm">
+  <p{% if strong %} class="pk-list-primary"{% endif %} data-entry-text>{{ text }}</p>
+  {{ meta(facts, binding) }}
+  {% if caller is defined %}<div class="pk-cluster">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- The fields every small form carries: the token, one key and the version seen. -#}
+{% macro stamp(key, etag="") -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="_idempotency" value="{{ key }}">
+{% if etag %}<input type="hidden" name="_etag" value="{{ etag }}">{% endif %}
+{%- endmacro %}
+
+{#- One form with one button, for an action that needs nothing typed. -#}
+{% macro one_click(action, key, etag, label, about, variant="secondary", symbol=None, small=true) -%}
+<form method="post" action="{{ action }}">
+  {{ stamp(key, etag) }}
+  <button type="submit" class="pk-btn" data-pk-variant="{{ variant }}"{% if small %} data-pk-size="sm"{% endif %}>{% if symbol %}{{ pk.icon(symbol) }}{% endif %}{{ label }}<span class="pk-sr-only">: {{ about }}</span></button>
+</form>
+{%- endmacro %}
+
+{% macro go(href, label, about, variant="secondary", symbol=None, small=true) -%}
+<a class="pk-btn" data-pk-variant="{{ variant }}"{% if small %} data-pk-size="sm"{% endif %} href="{{ href }}">{% if symbol %}{{ pk.icon(symbol) }}{% endif %}{{ label }}<span class="pk-sr-only">: {{ about }}</span></a>
+{%- endmacro %}
+
+{#- The start of a text, to name a button or a link after its entry. -#}
+{% macro about(text) -%}
+{{ text | truncate(80, true, "…", 0) }}
+{%- endmacro %}

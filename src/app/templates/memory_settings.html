@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import parts, message, stamp with context %}
+{{ pk.lead(_("You decide whether your memory counts, where, and how it grows.")) }}
+{{ parts(tabs) }}
+{{ message(notice, outcome) }}
+{% if loaded %}
+<div class="pk-stack" data-pk-gap="lg">
+<form method="post" action="/memory/settings" novalidate>
+  {{ stamp(key, etag) }}
+  <div class="pk-stack">
+  <section aria-labelledby="use-heading">
+    <h2 id="use-heading">{{ _("Use") }}</h2>
+    {{ pk.field("checkbox", "enabled", _("Use my memory"), value="on", checked=values.enabled, hint=_("Off: no model reads your entries and nothing is learned. The entries stay until you delete them.")) }}
+    <fieldset class="pk-field" aria-describedby="where-hint">
+      <legend>{{ _("Where does my memory count?") }}</legend>
+      <label for="on_chat"><input type="checkbox" id="on_chat" name="on_chat" value="on"{% if values.on_chat %} checked{% endif %}> {{ _("Chat") }}</label>
+      <label for="on_work"><input type="checkbox" id="on_work" name="on_work" value="on"{% if values.on_work %} checked{% endif %}> {{ _("Workplace") }}</label>
+      <p id="where-hint">{{ _("Where it is off, your entries are not read and nothing is learned.") }}</p>
+    </fieldset>
+  </section>
+  <section aria-labelledby="learn-heading">
+    <h2 id="learn-heading">{{ _("Learning") }}</h2>
+    <p>{{ _("A model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out.") }}</p>
+    <p>{{ _("If you ask in a conversation for something to be remembered or forgotten, it counts at once, unless learning is off.") }}</p>
+    {{ pk.field("radio_group", "learning", _("How should your memory learn from conversations?"), value=values.learning, options=modes, error=error or None) }}
+  </section>
+  <section aria-labelledby="company-heading">
+    <h2 id="company-heading">{{ _("Company") }}</h2>
+    {{ pk.field("checkbox", "company_patterns", _("Count my conversations for nameless patterns"), value="on", checked=values.company_patterns, hint=_("If many people keep explaining the same thing, it can become a suggestion for the company, without names and without quotes.")) }}
+  </section>
+  <div class="pk-form-actions">
+    <button type="submit" class="pk-btn" data-pk-variant="primary">{{ _("Save") }}</button>
+  </div>
+  </div>
+</form>
+<section aria-labelledby="data-heading">
+  <h2 id="data-heading">{{ _("Your data") }}</h2>
+  <p>{{ _("Take a copy of your memory with you or delete all of it: entries, suggestions and earlier versions. You sign in again first.") }}</p>
+  <div class="pk-cluster">
+    <a class="pk-btn" data-pk-variant="secondary" href="/memory/export">{{ pk.icon("download") }}{{ _("Export the memory") }}</a>
+    <a class="pk-btn" data-pk-variant="secondary" href="{{ erase_href }}">{{ pk.icon("trash-2") }}{{ _("Delete the whole memory") }}</a>
+  </div>
+</section>
+</div>
+{% endif %}
+{% endblock %}

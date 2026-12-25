@@ -23,8 +23,8 @@ msgstr "Von mehreren Personen genannt"
 msgid "Off: nothing more is taken from your conversations, and what still waits is deleted at once."
 msgstr "Aus: Aus Ihren Gesprächen wird nichts mehr entnommen, und was noch wartet, wird sofort gelöscht."
 
-msgid "Only you see this list. An entry disappears when enough others have said the same, or on the day named."
-msgstr "Nur Sie sehen diese Liste. Ein Eintrag verschwindet, sobald genug andere dasselbe gesagt haben, oder am genannten Tag."
+msgid "Only you see this list. You can take a statement back while it is listed. After that it can no longer be taken back."
+msgstr "Nur Sie sehen diese Liste. Solange eine Aussage hier steht, können Sie sie zurücknehmen. Danach lässt sie sich nicht mehr zurücknehmen."
 
 msgid "Settings from %(n)s module."
 msgid_plural "Settings from %(n)s modules."
@@ -288,8 +288,8 @@ msgstr "Was die Plattform über mich weiß"
 msgid "What waits from you"
 msgstr "Was von Ihnen noch wartet"
 
-msgid "When several people mention the same thing about the company or a team, it can become common knowledge. Until then nobody sees it. After that it is passed on without names."
-msgstr "Erwähnen mehrere Personen dasselbe über das Unternehmen oder ein Team, kann daraus gemeinsames Wissen werden. Bis dahin sieht es niemand. Danach wird es ohne Namen weitergegeben."
+msgid "A model reads the messages you write in the chat and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it."
+msgstr "Ein Modell liest, was Sie im Chat schreiben, und wählt Aussagen über das Unternehmen oder Ihre Teams aus. Sagen genug Personen dasselbe, entsteht daraus ein Satz. Bis dahin sieht es sonst niemand. Ihr Name wird nicht weitergegeben. In einem kleinen Team können Kollegen trotzdem erraten, wer es gesagt hat."
 
 msgid "at most %(n)s day ahead"
 msgid_plural "at most %(n)s days ahead"

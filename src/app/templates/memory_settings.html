@@ -32,7 +32,7 @@
   {% if gathers %}
   <section aria-labelledby="gather-heading" data-gather>
     <h2 id="gather-heading">{{ _("Knowledge of the company and your teams") }}</h2>
-    <p>{{ _("When several people mention the same thing about the company or a team, it can become common knowledge. Until then nobody sees it. After that it is passed on without names.") }}
+    <p>{{ _("A model reads the messages you write in the chat and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it.") }}
     {% if at_once %}{{ _("In this installation such a fact can count at once, without anybody checking it first.") }}{% else %}{{ _("Somebody who looks after the memory decides whether it counts.") }}{% endif %}</p>
     <input type="hidden" name="contribute_asked" value="1">
     {{ pk.field("checkbox", "contribute", _("Use my conversations for this"), value="on", checked=values.contribute, hint=_("Off: nothing more is taken from your conversations, and what still waits is deleted at once.")) }}
@@ -47,7 +47,7 @@
 <section aria-labelledby="contributions-heading">
   <h2 id="contributions-heading">{{ _("What waits from you") }}</h2>
   <div class="pk-stack">
-  <p>{{ _("Only you see this list. An entry disappears when enough others have said the same, or on the day named.") }}</p>
+  <p>{{ _("Only you see this list. You can take a statement back while it is listed. After that it can no longer be taken back.") }}</p>
   <ul class="pk-list" aria-labelledby="contributions-heading" data-contributions>
     {% for c in contributions %}
     <li class="pk-list-row">

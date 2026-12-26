@@ -30,7 +30,7 @@ from app import shell
 from app.auth.csrf import csrf_ok
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
-from app.core import states
+from app.core import memory_place, states
 from app.core.fields import editable, form_name, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
@@ -52,6 +52,7 @@ from app.core.summary import sentence
 from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import PersonChoice, error_text, field_states, move, submitted
+from app.i18n import ngettext_for
 from app.web import (
     contact_of,
     error_page,
@@ -107,7 +108,13 @@ async def _load(
     registry = registry_of(request)
     module = registry.module(module_name)
     group = module.group(group_id) if module else None
-    if module is None or group is None or is_memory(group) or is_reminders(group):
+    if (
+        module is None
+        or group is None
+        or is_memory(group)
+        or is_reminders(group)
+        or memory_place.is_own(module)
+    ):
         # The memory and the reminders have their own pages and no second way to
         # change them (MF-14, MF-15).
         return not_found_page(request)
@@ -161,6 +168,8 @@ async def home(request: Request) -> Response:
     tiles: list[dict[str, Any]] = []
     for view in views:
         remember(session, view)
+    memory_page = memory_place.addon_page(registry, session.hidden_modules)
+    for view in views:
         if view.state == "forbidden":
             continue
         tiles.append(
@@ -168,7 +177,12 @@ async def home(request: Request) -> Response:
                 "module": view.module,
                 "state": view.state,
                 "consequence": states.partial_consequence(lang),
-                "groups": [_card(g, view.module, lang, _) for g in view.groups],
+                "groups": [
+                    _card(g, view.module, memory_page, lang, _)
+                    for g in view.groups
+                    # The switches of the platform's memory are a part of its page.
+                    if is_memory(g.group) or not memory_place.is_own(view.module)
+                ],
             }
         )
     connected = sum(1 for v in views if v.state != "forbidden")
@@ -204,10 +218,14 @@ async def home(request: Request) -> Response:
     )
 
 
-def _card(g: GroupView, module: Module, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+def _card(
+    g: GroupView, module: Module, addon_memory: str, lang: str, _: Callable[[str], str]
+) -> dict[str, Any]:
     """A group as a card of the overview: its page, its sentence and the one action."""
     group = g.group
-    href = "/memory" if group.role == "memory" else f"/m/{module.module}/{group.id}"
+    href = f"/m/{module.module}/{group.id}"
+    if group.role == "memory":
+        href = "/memory" if memory_place.is_own(module) else addon_memory
     if g.state != "ok":
         action = _("View")
     elif group.collection and not g.items:
@@ -218,8 +236,22 @@ def _card(g: GroupView, module: Module, lang: str, _: Callable[[str], str]) -> d
         "view": g,
         "href": href,
         "action": action,
-        "sentence": sentence(g, lang, _) if g.state == "ok" else _card_note(g, lang, _),
+        "sentence": _card_sentence(g, lang, _) if g.state == "ok" else _card_note(g, lang, _),
     }
+
+
+def _card_sentence(g: GroupView, lang: str, _: Callable[[str], str]) -> str:
+    if memory_place.is_own(g.module) and g.count is not None:
+        # The service's own count: the overview reads the first page of the entries only.
+        return (
+            _("What the models know about you.")
+            + " "
+            + ngettext_for(lang)(
+                "%(count)s entry of yours.", "%(count)s entries of yours.", g.count
+            )
+            % {"count": g.count}
+        )
+    return sentence(g, lang, _)
 
 
 def _card_note(g: GroupView, lang: str, _: Callable[[str], str]) -> str:
@@ -658,8 +690,11 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     _ = translator(request)
     module = registry_of(request).module(module_name)
     group = module.group(group_id) if module else None
+    if module is not None and memory_place.is_own(module):
+        return RedirectResponse(memory_place.page_of(group_id), 303)
     if module is not None and group is not None and is_memory(group):
-        return RedirectResponse("/memory", 303)
+        page = memory_place.addon_page(registry_of(request), session.hidden_modules)
+        return RedirectResponse(page, 303)
     if module is not None and group is not None and is_reminders(group):
         return RedirectResponse("/reminders", 303)
     loaded = await _load(request, session, module_name, group_id)

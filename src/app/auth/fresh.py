@@ -101,6 +101,13 @@ ACTIONS: dict[str, SensitiveAction] = {
             "memory_delete_all",
         ),
         SensitiveAction(
+            "delete_own_memory",
+            _("Delete all my entries"),
+            "/memory/mine/delete-all",
+            "/memory/mine",
+            "memory_delete_all",
+        ),
+        SensitiveAction(
             "erase_category",
             _("Delete data"),
             "/data/{module_name}/{category_id}/erase",

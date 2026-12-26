@@ -474,6 +474,45 @@ the person's token for that module and keeps nothing (MF-14):
   never the text. The navigation, the overview and "Meine Daten" lead here;
   the generic group page of the collection forwards to this page.
 
+### Page "Gedächtnis" while the platform keeps it
+
+While the core renders its service `papaia-memory` (core profile `memory`: a
+declaration of contract version 2 in the registry and the catalog entry
+`memory.me` with the audience `papaia-memory`), `/memory` is the page of that
+service, and the list above is one part of it at `/memory/assistant`; the
+addresses of its entries stay. Without the service, or with an older core, none
+of the pages below exist and everything is as described above
+([ADR 0007](docs/adr/0007-gedaechtnis-der-plattform.md)).
+
+- `/memory` shows the answer of `GET /api/me/preview` line by line in its order,
+  for the chat or the workplace (`?view=chat|work`), with the source of each
+  line, "verbindlich" and what was left out for lack of room. An answer with one
+  line outside its shape is refused as a whole: the page claims to show
+  everything.
+- `/memory/mine` lists the person's entries (search, pages of 50); `new`,
+  `{id}`, `{id}/delete` and `delete-all` add, change and delete.
+  `/memory/proposals` keeps, changes or rejects what was learned. A new or
+  changed entry, a rejected suggestion and the settings can be taken back for
+  15 seconds; the service hands no undo token, so the area writes the previous
+  values back with the version its own write left (`POST /memory/undo`).
+- `/memory/shared` shows the entries of the company and of the person's teams
+  and takes suggestions; `/memory/teams/{team}` is for the people named to keep
+  a team, with history, open suggestions and, where a second person has to
+  approve, the changes that wait. The service finds the right again on every
+  request; a team that may not be edited is "Nicht gefunden". The accounts
+  behind a suggestion or a version are never shown.
+- `/memory/settings` switches the memory and the learning. What the installation has
+  switched off (`installation` of `GET /api/shared/mine`) is said there and at the
+  suggestions; an answer without it says nothing. Export and erase run
+  through "Meine Daten" (`/memory/export`, `/data/papaia-memory`).
+- Every form carries one `Idempotency-Key` and keeps it when it is shown again,
+  so a repeat after a lost answer writes nothing twice. A change carries
+  `If-Match` with the version shown; after a 412 the page shows the current
+  version beside the person's text. A refused text stays in the form with the
+  reason in plain words, one text per `memory.topic.*`.
+- A write that carries a text may take 20 seconds: the service lets a model
+  check it first. Every other call is bounded by `ME_MODULE_TIMEOUT`.
+
 ### Page "Meine Dokumente" (`/documents`)
 
 The person's own documents in her personal collection at the search server.
@@ -779,7 +818,10 @@ overview, "Meine Daten" (`/data`), the search, the help, the settings pages
 dialogs to delete a memory entry, call off a reminder and revoke a delegation,
 in both themes at 1440, 390
 and 320 px. The design server gives Anna memory entries, reminders, two
-connections and a delegation at Flow and at the assistant (synthetic). `make design` installs the kit's tool into `.pk/`
+connections and a delegation at Flow and at the assistant (synthetic). After it
+`scripts/design/memory-walk.mjs` goes through the memory pages with the keyboard
+at 320 px, once without script, and checks the focus after each answer.
+`make design` installs the kit's tool into `.pk/`
 (`scripts/design-tools.sh`: the kit's npm package vendored next to the wheel,
 checked against its SHA-256 in `kit.lock`, with `playwright-core` and
 `axe-core` in the versions the kit pins, locked in

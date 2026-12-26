@@ -30,6 +30,11 @@ import uvicorn
 import yaml
 from fastapi import FastAPI
 from papaia_kit.catalog import content_hash
+from platform_memory_world import HOST as MEMORY_HOST
+from platform_memory_world import SALES
+from platform_memory_world import catalog_entry as memory_entry
+from platform_memory_world import declaration as memory_declaration
+from platform_memory_world import service as memory_service
 from test_connection_registry import ACCOUNTS, MANDATES, USES, registry_entry, tls_settings
 from test_connection_registry import HOST as REGISTRY_HOST
 from test_connections import DOCS_WRITE, PAPERLESS, QDRANT, TEAM_READ
@@ -46,6 +51,7 @@ from standins.idp import PEOPLE
 from standins.mcp import StandInMcp
 from standins.memory import BASE, Entry
 from standins.pki import make_pki
+from standins.platform_memory import Own, SharedEntry, Suggested
 
 HOST = "127.0.0.1"
 PERSON = "anna"
@@ -113,6 +119,22 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
         }
     ]
     world.net.add(ASSIST_HOST, assistant.app())
+    # The memory of the platform beside the assistant's own.
+    memory = memory_service(world)
+    memory.gather = {"company": "review", "team": "auto"}
+    memory.contributions = {
+        PEOPLE[PERSON].sub: [
+            Own("Rechnungen gehen über DATEV.", expires="2027-01-20"),
+            Own("Der Innendienst hat montags um neun eine Runde.", expires="2027-01-21"),
+        ]
+    }
+    memory.versions.append(
+        SharedEntry(SALES.id, "Angebote stehen in Pipedrive.", "fact", expires="2027-03-24")
+    )
+    memory.suggestions.append(
+        Suggested(SALES.id, "", "Reisekosten laufen über Circula.", "fact", source="gathered")
+    )
+    world.net.add(MEMORY_HOST, memory.app())
     write_registry(world.config_dir)
     for host, audience, scopes in (
         ("paperless-mcp", "mcp-paperless", DOCS_WRITE),
@@ -136,6 +158,7 @@ def build(config_root: Path, port: int) -> tuple[FastAPI, World]:
     add_entries(
         services,
         me_entry("assist.me", ASSIST_ADDRESS, MODULE),
+        memory_entry(),
         PAPERLESS,
         QDRANT,
         registry_entry(),
@@ -183,7 +206,7 @@ def write_registry(config_dir: Path) -> None:
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     doc["modules"] = [
         assistant_declaration() if m["module"] == "assist" else m for m in doc["modules"]
-    ]
+    ] + [memory_declaration()]
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 

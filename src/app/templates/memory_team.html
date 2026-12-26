@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_guide.html" import back_link with context %}
+{% from "_memory.html" import message, meta, entry, go, about with context %}
+{{ pk.lead(_("You keep what the models know about this team.")) }}
+{{ message(notice, outcome) }}
+{% if scope.four_eyes %}
+<div class="pk-alert" data-pk-tone="info" data-four-eyes>
+  {{ pk.icon("shield-check") }}
+  <p class="pk-message-text">{{ _("Every change needs a second person: it counts once another person who keeps this team approved it.") }}</p>
+</div>
+{% endif %}
+<div class="pk-stack" data-pk-gap="lg">
+{% if waiting %}
+<section aria-labelledby="waiting-heading">
+  <h2 id="waiting-heading">{{ _("Waiting for a decision") }}</h2>
+  <div>
+  <ul class="pk-grid" data-pk-min="lg" aria-labelledby="waiting-heading" data-waiting-list>
+    {% for w in waiting %}
+    {% set at = base ~ "/suggestions/" ~ w.s.id %}
+    <li class="pk-card" data-suggestion="{{ w.s.id }}" data-source="{{ w.s.source }}">
+      <p class="pk-list-meta">{{ w.what }}</p>
+      {% if w.before %}<p>{{ _("Until now") }}: <del>{{ w.before }}</del></p>{% endif %}
+      <p class="pk-list-primary" data-entry-text>{{ w.s.text }}</p>
+      {{ meta([w.kind, w.data_class, w.at], w.s.binding) }}
+      {% if w.take_back %}<p>{{ _("Waits for a second person.") }}</p>{% endif %}
+      {% if w.stale %}<p>{{ _("The entry was changed since. This change can no longer be approved.") }}</p>{% endif %}
+      <div class="pk-cluster">
+        {% if w.decide %}
+        {% if not w.stale %}{{ go(at, _("Check and approve") if w.s.source == "change" else _("Check and take over"), about(w.s.text), small=false) }}{% endif %}
+        {{ go(at ~ "/reject", _("Reject"), about(w.s.text), variant="ghost", small=false) }}
+        {% endif %}
+        {% if w.take_back %}
+        {{ go("/memory/shared/suggestions/" ~ w.s.id ~ "/withdraw", _("Take back"), about(w.s.text), symbol="undo-2", small=false) }}
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  </div>
+</section>
+{% endif %}
+<section aria-labelledby="entries-heading">
+  <h2 id="entries-heading">{{ _("Entries") }}</h2>
+  <div class="pk-stack">
+  <p>{{ usage }}</p>
+  {% if rows %}
+  <ul class="pk-list" aria-labelledby="entries-heading" data-entries>
+    {% for r in rows %}
+    {% set at = base ~ "/entries/" ~ r.entry.id %}
+    {% set name = about(r.entry.text) %}
+    <li class="pk-list-row" data-shared-entry="{{ r.entry.id }}">
+      {% call entry(r.entry.text, [r.kind, r.data_class, r.at, r.gathered], r.entry.binding) %}
+          {{ go(at, _("Change"), name, symbol="pencil") }}
+          {{ go(at ~ "/history", _("History"), name, symbol="history") }}
+          {{ go(at ~ "/withdraw", _("Withdraw"), name, symbol="archive") }}
+      {% endcall %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {{ pk.empty(_("No entries yet. What should the models know about this team?"), action={"label": _("New entry"), "href": base ~ "/new"}, symbol="sticky-note") }}
+  {% endif %}
+  </div>
+</section>
+</div>
+{{ back_link(_("Back to “%(page)s”") | format(page=_("Team and company")), "/memory/shared") }}
+{% endblock %}

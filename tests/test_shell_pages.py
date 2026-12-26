@@ -49,6 +49,8 @@ from app.routers import (
     memory,
     notifications,
     pages,
+    platform_memory,
+    platform_memory_shared,
     reminders,
 )
 from app.shell import render_input
@@ -991,6 +993,8 @@ def test_pages_yaml_is_a_valid_part_of_the_page_list() -> None:
             memory,
             notifications,
             pages,
+            platform_memory,
+            platform_memory_shared,
             reminders,
         )
         for r in m.router.routes

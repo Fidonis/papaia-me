@@ -43,7 +43,8 @@
 {% set module_title = t(tile.module.title) | shown %}
 {% if tile.state == "ok" %}
 {% for g in tile.groups %}
-{% call pk.card(t(g.view.group.title) | shown, "tile-" ~ tile.module.module ~ "-" ~ g.view.group.id, action={"label": g.action, "href": g.href}, foot=module_title) %}
+{% set group_title = t(g.view.group.title) | shown %}
+{% call pk.card(group_title, "tile-" ~ tile.module.module ~ "-" ~ g.view.group.id, action={"label": g.action, "href": g.href}, foot=module_title if module_title != group_title else None) %}
 <p>{{ g.sentence }}</p>
 {% endcall %}
 {% endfor %}

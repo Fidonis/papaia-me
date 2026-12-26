@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% import "pk/components.html" as pk with context %}
+{% from "_memory.html" import parts, message, off_here, meta, one_click, go, about with context %}
+{{ pk.lead(_("Noticed in your conversations. Nothing of this counts before you agree.")) }}
+{{ parts(tabs) }}
+{{ message(notice, outcome) }}
+{% if loaded %}
+<section aria-labelledby="proposals-heading">
+  <h2 id="proposals-heading">{{ _("Waiting for you") }}</h2>
+  <div class="pk-stack">
+  {% if not learns %}{{ off_here(_("Learning is switched off in this installation. No new suggestions are made.")) }}{% endif %}
+  {% if rows %}
+  <ul class="pk-grid" data-pk-min="lg" aria-labelledby="proposals-heading" data-proposals>
+    {% for r in rows %}
+    {% set i = r.item %}
+    {% set name = about(i.text) %}
+    <li class="pk-card" data-proposal="{{ i.id }}">
+      <p class="pk-list-primary" data-entry-text>{{ i.text }}</p>
+      {% if i.instead_of %}<p data-instead-of>{{ _("Takes the place of:") }} {{ i.instead_of }}</p>{% endif %}
+      {{ meta([r.kind, r.scope, r.origin]) }}
+      <div class="pk-cluster">
+        {{ one_click("/memory/proposals/" ~ i.id ~ "/confirm", r.key, i.etag, _("Keep"), name, symbol="check") }}
+        {{ go("/memory/proposals/" ~ i.id, _("Change first"), name, variant="ghost") }}
+        {{ one_click("/memory/proposals/" ~ i.id ~ "/reject", r.key, i.etag, _("Reject"), name, variant="ghost") }}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not learns %}
+  {{ pk.empty(_("There are no suggestions."), symbol="sticky-note") }}
+  {% elif not enabled %}
+  {{ pk.empty(_("Your memory is switched off. No suggestions are made."), action={"label": _("To the settings"), "href": "/memory/settings"}, symbol="sticky-note") }}
+  {% elif mode == "off" %}
+  {{ pk.empty(_("Learning is switched off. No suggestions are made."), action={"label": _("To the settings"), "href": "/memory/settings"}, symbol="sticky-note") }}
+  {% elif mode == "silent" %}
+  {{ pk.empty(_("No suggestions. What is learned counts at once and stands under “My entries”."), action={"label": _("My entries"), "href": "/memory/mine"}, symbol="sticky-note") }}
+  {% else %}
+  {{ pk.empty(_("No suggestions. When you mention something lasting about yourself in a conversation, it appears here."), symbol="sparkles") }}
+  {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

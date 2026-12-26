@@ -33,7 +33,7 @@ from papaia_kit.ui.prefs import SIDEBAR_COOKIE, sidebar_set_cookie
 from app import shell
 from app.auth.session import COOKIE, Session
 from app.config import Settings
-from app.core import states
+from app.core import memory_place, states
 from app.core.registry import Registry
 from app.core.text import pick
 from app.i18n import choose, gettext_for, ngettext_for
@@ -115,6 +115,11 @@ class NavGroup:
 
 # Collections with a role that has a page of its own (MF-14, MF-15).
 OWN_PAGES = {"memory": "/memory", "reminders": "/reminders"}
+MEMORY = "/memory"
+# The pages below the memory of the platform (routers/platform_memory.py).
+MEMORY_PARTS = tuple(
+    f"{MEMORY}/{part}" for part in ("mine", "proposals", "shared", "teams", "settings")
+)
 # The kit's symbols of the module rows (shell.md section 15): the open sidebar shows row
 # symbols only when every row has one. A group without an entry here is a form of settings.
 GROUP_SYMBOLS = {"memory": "sticky-note", "reminders": "clock"}
@@ -193,12 +198,14 @@ def lang_of(request: Request, session: Session | None) -> str:
 
 def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup]:
     hidden = session.hidden_modules if session else set()
+    pages = {**OWN_PAGES, "memory": memory_place.addon_page(registry, hidden)}
     out: list[NavGroup] = []
     for m in registry.modules:
-        if m.module in hidden:
+        # The memory of the platform is a page of the area (`frame_nav`), no module's row.
+        if m.module in hidden or memory_place.is_own(m):
             continue
         for g in m.groups:
-            href = OWN_PAGES.get(g.role or "", "") if g.collection else ""
+            href = pages.get(g.role or "", "") if g.collection else ""
             href = href or f"/m/{m.module}/{g.id}"
             symbol = GROUP_SYMBOLS.get(g.role or "", GROUP_SYMBOL)
             out.append(NavGroup(m.module, g.id, pick(g.title, lang), href, symbol))
@@ -222,10 +229,13 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
         if client is not None and client.source() is not None
         else []
     )
+    own = memory_place.of(registry, session.hidden_modules)
+    own_memory = [{"label": _("Memory"), "href": MEMORY, "symbol": "sticky-note"}] if own else []
     groups: list[dict[str, Any]] = [
         {
             "label": _("My area"),
             "items": [
+                *own_memory,
                 {"label": _("My data"), "href": "/data", "symbol": "database"},
                 *own_documents,
                 {"label": _("In my name"), "href": "/delegations", "symbol": "key"},
@@ -254,11 +264,11 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
     modules = list(dict.fromkeys(item.module for item in rows))
     room = MAX_NAV_GROUPS - len(groups)
     cut = len(modules) if len(modules) <= room else room - 1
-    own, shared = modules[:cut], modules[cut:]
+    single, shared = modules[:cut], modules[cut:]
     # A module's group named like a row above ("Benachrichtigungen") carries the module's
     # name, so the two rows can be told apart ("Flow-Benachrichtigungen").
     fixed = {item["label"].casefold() for g in groups for item in g["items"]}
-    for module in own:
+    for module in single:
         items = [
             {
                 "label": shell.label(
@@ -285,7 +295,11 @@ def frame_nav(request: Request, registry: Registry, session: Session, lang: str)
             if item.module in shared
         ]
         groups.append({"label": _("More module settings"), "items": items[:MAX_NAV_ROWS]})
-    return {"current": request.url.path, "groups": groups}
+    current = request.url.path
+    if own and current.startswith(MEMORY_PARTS):
+        # The parts of the memory are one row of the navigation.
+        current = MEMORY
+    return {"current": current, "groups": groups}
 
 
 def data_class_title(data_class: str) -> dict[str, str]:

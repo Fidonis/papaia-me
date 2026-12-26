@@ -6,6 +6,19 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **The memory of the platform** (Fidonis/papaia#913): with the core profile `memory`, the page
+  "Gedächtnis" shows a person what the models know about her, in the order they read it: her own
+  entries, suggestions from conversations, and what her teams and the company keep. She adds,
+  corrects and deletes her own entries, decides on suggestions and switches the memory, the
+  learning and single modules off. Named editors keep the entries of their team here. ADR 0007.
+- A person sees what waits from her for the company and her teams without anybody else seeing it,
+  takes single statements back or steps out.
+- The entries are part of "Meine Daten": export, and deletion after a fresh sign-in.
+
+Without the core profile `memory` (papAIa core 1.16.0) the page stays as it was.
+
 ## [0.4.0] - 2026-12-23
 
 The personal area for papAIa core 1.15.0: the page "Meine Dokumente", on which

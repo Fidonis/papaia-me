@@ -64,6 +64,7 @@ def test_a_document_is_found_with_its_passage(anna: TestClient, server: StandInD
     doc = soup(r.text)
     (row,) = doc.select("li[data-found]")
     assert row.select_one(".pk-list-primary").get_text(strip=True) == "Wartungsplan"
+    assert "Hinzugefügt am" in row.get_text(" ", strip=True)
     # Without the fence that marks stored text for a model.
     passage = row.select_one("[data-passage]").get_text(strip=True)
     assert passage == "Die Wartung der Presse ist am Montag."

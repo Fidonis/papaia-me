@@ -495,7 +495,7 @@ approved) reads "noch nicht freigegeben", not "nicht erreichbar".
   entry also declares `search_personal_documents`; the rest of the page does not
   depend on it. The search server compares meanings, so it answers with the
   nearest passages (at most 10) even when none fits; the page says so, groups
-  them by document and shortens each to 600 characters. The fence around stored
+  them by document and shortens each to 2000 characters. The fence around stored
   text is taken off and the text is shown escaped. The query is at most 500
   characters, comes in the body of the request, and appears in no address, log
   or audit row.

@@ -48,6 +48,7 @@
     <li class="pk-list-row" data-found="{{ f.document.id }}">
       <div class="pk-list-body">
         <p class="pk-list-primary">{{ f.document.name }}</p>
+        {% if f.added %}<p class="pk-list-meta">{{ _("Added on %(date)s") | format(date=f.added) }}</p>{% endif %}
         {% for passage in f.passages %}<blockquote class="pk-list-meta" data-passage>{{ passage }}</blockquote>
         {% endfor %}
       </div>

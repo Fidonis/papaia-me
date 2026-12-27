@@ -152,6 +152,13 @@ def _size(n: int | None, lang: str) -> str:
     return (kib.replace(".", ",") if lang == "de" else kib) + " KB"
 
 
+def _found(findings: Findings | None, lang: str) -> list[dict[str, Any]] | None:
+    """The documents a search names, each as a list row with its passages."""
+    if findings is None or findings.status != "ok":
+        return None
+    return [{**_row(f.document, lang), "passages": f.passages} for f in findings.documents]
+
+
 def _row(document: Document, lang: str) -> dict[str, Any]:
     return {
         "document": document,
@@ -298,7 +305,7 @@ def _list_page(  # noqa: PLR0913
         searchable=source.searchable and (listing.status == "ok" or bool(query)),
         search_max=documents.MAX_QUERY,
         query=query,
-        found=findings.documents if findings is not None and findings.status == "ok" else None,
+        found=_found(findings, lang),
         search_error=search_error,
     )
     return _no_store(response)

@@ -380,8 +380,17 @@ def test_deleting_all_needs_a_fresh_sign_in_and_the_number(
     r = anna.get(page)
     assert "neu an" in words(main_of(r)) or "erneut an" in words(main_of(r))
     fresh = fresh_sign_in(anna, world, step_up_link(r.text))
+    # An earlier version of one entry and the suggestion to delete another go along;
+    # the number she types and reads stays the number of her entries.
+    first, second = service.entries(ANNA)[:2]
+    earlier = Own("Früher so.", state="replaced", replaced_by=first.id)
+    ended = Own("Gilt nicht mehr.", state="proposed", replaces=second.id, ends=True)
+    service.own[ANNA] += [earlier, ended]
     r = anna.get(fresh.headers["location"])
     assert "Alle 4 Einträge löschen?" in r.text
+    said = words(main_of(r))
+    assert "mit ihren früheren Fassungen und den Vorschlägen, sie zu löschen" in said
+    assert "Andere offene Vorschläge und Ihre Einstellungen bleiben." in said
     data = form_of(r, page)
     wrong = anna.post(page, data={**data, "confirm_count": "3"})
     assert wrong.status_code == 422 and "Geben Sie die Zahl 4 ein." in wrong.text
@@ -391,7 +400,8 @@ def test_deleting_all_needs_a_fresh_sign_in_and_the_number(
     assert service.texts(ANNA) == []
     assert len(service.entries(ANNA, "proposed")) == 2, "open suggestions stay"
     assert service.texts(BEN) == ["Ben trinkt keinen Kaffee."]
-    assert "4 Einträge gelöscht." in words(main_of(anna.get("/memory/mine")))
+    receipt = words(main_of(anna.get("/memory/mine")))
+    assert "4 Einträge gelöscht, mit ihren früheren Fassungen." in receipt
 
 
 def test_deleting_all_with_an_old_session_sends_nothing(

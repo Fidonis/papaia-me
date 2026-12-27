@@ -1953,11 +1953,6 @@ msgid_plural "%(count)s suggestions wait for your decision."
 msgstr[0] "%(count)s Vorschlag wartet auf Ihre Entscheidung."
 msgstr[1] "%(count)s Vorschläge warten auf Ihre Entscheidung."
 
-msgid "%(count)s entry of yours will be deleted for good. Open suggestions and your settings stay."
-msgid_plural "All %(count)s entries of yours will be deleted for good. Open suggestions and your settings stay."
-msgstr[0] "%(count)s Eintrag von Ihnen wird endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
-msgstr[1] "Alle %(count)s Einträge von Ihnen werden endgültig gelöscht. Offene Vorschläge und Ihre Einstellungen bleiben."
-
 msgid "Ends on %(date)s unless you keep it"
 msgstr "Endet am %(date)s, wenn Sie es nicht behalten"
 
@@ -2653,3 +2648,13 @@ msgstr "Diesmal wurde nichts gesendet."
 
 msgid "Please try again in a moment."
 msgstr "Bitte versuchen Sie es gleich noch einmal."
+
+msgid "%(count)s entry of yours will be deleted for good, with its earlier versions and any suggestion to delete it. Other open suggestions and your settings stay."
+msgid_plural "All %(count)s entries of yours will be deleted for good, with their earlier versions and the suggestions to delete them. Other open suggestions and your settings stay."
+msgstr[0] "%(count)s Eintrag von Ihnen wird endgültig gelöscht, mit seinen früheren Fassungen und einem etwaigen Vorschlag, ihn zu löschen. Andere offene Vorschläge und Ihre Einstellungen bleiben."
+msgstr[1] "Alle %(count)s Einträge von Ihnen werden endgültig gelöscht, mit ihren früheren Fassungen und den Vorschlägen, sie zu löschen. Andere offene Vorschläge und Ihre Einstellungen bleiben."
+
+msgid "%(count)s entry deleted, with its earlier versions."
+msgid_plural "%(count)s entries deleted, with their earlier versions."
+msgstr[0] "%(count)s Eintrag gelöscht, mit seinen früheren Fassungen."
+msgstr[1] "%(count)s Einträge gelöscht, mit ihren früheren Fassungen."

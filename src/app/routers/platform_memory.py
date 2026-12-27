@@ -493,10 +493,10 @@ def _delete_all_page(
         "Delete %(count)s entry?", "Delete all %(count)s entries?", count
     )
     sentence = ngettext_for(ctx.lang)(
-        "%(count)s entry of yours will be deleted for good. Open suggestions and your settings "
-        "stay.",
-        "All %(count)s entries of yours will be deleted for good. Open suggestions and your "
-        "settings stay.",
+        "%(count)s entry of yours will be deleted for good, with its earlier versions and any "
+        "suggestion to delete it. Other open suggestions and your settings stay.",
+        "All %(count)s entries of yours will be deleted for good, with their earlier versions "
+        "and the suggestions to delete them. Other open suggestions and your settings stay.",
         count,
     )
     return show(
@@ -562,8 +562,13 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
         return _delete_all_page(ctx, seen, status_code=422, key=key, error=error)
     result = await ctx.service.delete_all(etag, key)
     if result.status == "ok":
-        n = result.deleted if result.deleted is not None else int(count)
-        text = ngettext_for(ctx.lang)("%(count)s entry deleted.", "%(count)s entries deleted.", n)
+        # The number she confirmed: the service also counts earlier versions.
+        n = int(count)
+        text = ngettext_for(ctx.lang)(
+            "%(count)s entry deleted, with its earlier versions.",
+            "%(count)s entries deleted, with their earlier versions.",
+            n,
+        )
         ctx.session.flash[MINE] = {
             "text": text % {"count": n},
             "receipt": result.receipt_id or result.correlation_id,

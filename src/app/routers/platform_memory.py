@@ -851,7 +851,11 @@ async def proposal_reject(request: Request, item_id: str) -> Response:
     if result.status == "step_up":
         return step_up(ctx, PROPOSALS)
     if result.status == "ok":
-        undo = {"do": "create", "values": before.value.fields} if before.value else None
+        # Adding the sentence anew would not undo this where it was about an entry: that
+        # entry would then count beside it.
+        found, undo = before.value, None
+        if found is not None and not (found.instead_of or found.removes):
+            undo = {"do": "create", "values": found.fields}
         label = ctx._("Keep it after all")
         return done(ctx, PROPOSALS, ctx._("Rejected."), undo=undo, undo_label=label)
     refused = refusal(ctx, result)

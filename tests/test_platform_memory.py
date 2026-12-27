@@ -488,6 +488,22 @@ def test_rejecting_is_one_click_and_can_be_thought_over(
     assert "Möchte Zahlen immer mit Quelle." in service.texts(ANNA)
 
 
+@pytest.mark.parametrize("ends", [True, False])
+def test_no_taking_back_where_adding_would_not_be_the_same(
+    anna: TestClient, service: PlatformMemory, ends: bool
+) -> None:
+    """Adding the sentence as a new entry would leave the entry it was about beside it."""
+    _old, end = ending(service)
+    end.ends = ends
+    action = f"/memory/proposals/{end.id}/reject"
+    anna.post(action, data=form_of(anna.get("/memory/proposals"), action))
+    main = main_of(anna.get("/memory/proposals"))
+    assert "Abgelehnt." in words(main.select_one("#notice"))
+    assert main.select_one('form[action="/memory/undo"]') is None
+    sessions = anna.app.state.sessions  # type: ignore[attr-defined]
+    assert all(not s.memory_undo for s in sessions.all())
+
+
 def test_a_suggestion_decided_elsewhere_says_so(anna: TestClient, service: PlatformMemory) -> None:
     p = entry(service, "Möchte Zahlen")
     page = anna.get("/memory/proposals")

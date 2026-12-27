@@ -913,17 +913,22 @@ class ModuleClient:
         )
 
     # -- routes a module offers beside the contract's groups ------------------------------
-    async def ask(self, session: Session, module: Module, op: str, path: str) -> Answer:
-        """One JSON object from a route of the module, read with the person's token."""
-        answer = await self._ask(session, module, path)
+    async def ask(
+        self, session: Session, module: Module, op: str, path: str, *, limit: int | None = None
+    ) -> Answer:
+        """One JSON object from a route of the module, read with the person's token. `limit`
+        replaces the usual bound of an answer's size."""
+        answer = await self._ask(session, module, path, limit)
         self._log(session, module, op, answer.status)
         return answer
 
-    async def _ask(self, session: Session, module: Module, path: str) -> Answer:
+    async def _ask(
+        self, session: Session, module: Module, path: str, limit: int | None = None
+    ) -> Answer:
         if not module.running:
             return Answer("unreachable")
         try:
-            status, raw, _tag = await self._send(session, module, "GET", path)
+            status, raw, _tag = await self._send(session, module, "GET", path, limit=limit)
             if status in (401, 403):
                 return Answer("forbidden")
             if status == 404:  # noqa: PLR2004

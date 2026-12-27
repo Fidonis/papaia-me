@@ -49,7 +49,10 @@ LOOKUP_SIZE, LOOKUP_PAGES = 100, 3
 # Before it stores a text the service lets a model check its topic, which takes longer
 # than the two seconds of every other call. A repeat with the form's key is safe.
 CHECK_SECONDS = 20.0
-MAX_ROWS = 500
+# The service keeps more than the area's usual bounds allow: up to 600 suggestions for one
+# team, the entries of every team of a person, and a history without an end.
+MAX_ROWS = 5000
+MAX_BYTES = 4 * 1024 * 1024
 _SHOWN_MAX = 4 * TEXT_MAX
 _ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 _SCOPE = re.compile(r"^[A-Za-z0-9-]{1,64}\Z")
@@ -598,7 +601,7 @@ class MemoryService:
         self.shared = self.base.rpartition("/")[0] + "/shared"
 
     async def _get(self, op: str, path: str) -> Answer:
-        return await self.client.ask(self.session, self.module, op, path)
+        return await self.client.ask(self.session, self.module, op, path, limit=MAX_BYTES)
 
     async def _post(
         self,

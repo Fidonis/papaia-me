@@ -217,6 +217,20 @@ def test_the_same_form_goes_through_once_the_check_is_back(
     assert len([v for v in service.versions if "[[no-check]]" in v.text]) == 1
 
 
+def test_as_much_as_the_service_keeps_for_a_team_is_shown(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    """Up to 200 suggestions of each of three sources wait for one team."""
+    for source in ("member", "change", "gathered"):
+        service.suggestions += [
+            Suggested(SALES.id, BEN, "ü" * 500, source=source) for _ in range(200)
+        ]
+    r = anna.get(TEAM)
+    assert r.status_code == 200
+    waiting = [s for s in service.suggestions if s.team == SALES.id]
+    assert len(main_of(r).select("[data-suggestion]")) == len(waiting) >= 600
+
+
 def test_no_room_for_a_shared_entry_or_a_suggestion(
     anna: TestClient, service: PlatformMemory
 ) -> None:

@@ -46,6 +46,10 @@ TOPICS = {
     "privilege": "freigabe",
 }
 SHARED_REFUSED = {"other_person", "secret", "health", "sex", "origin", "crime"}
+# Entries and characters the service keeps for the company and for one team.
+LIMITS = {"company": (300, 30000), "team": (100, 10000)}
+# Marks of emoji the service takes out of a text before it stores it.
+DROPPED = dict.fromkeys((0x200C, 0x200D, 0xFE0E, 0xFE0F))
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "learning": "ask",
@@ -59,6 +63,11 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+def clean(text: str) -> str:
+    """A text as the service stores it."""
+    return unicodedata.normalize("NFC", text.translate(DROPPED)).strip()
+
+
 @dataclass
 class Own:
     text: str
@@ -69,6 +78,9 @@ class Own:
     at: str = AT
     replaces: str | None = None
     expires: str | None = None
+    # A proposal that says the entry it names no longer holds.
+    ends: bool = False
+    replaced_by: str | None = None
     id: str = field(default_factory=new_id)
     version: int = 1
 
@@ -76,7 +88,7 @@ class Own:
     def etag(self) -> str:
         return f'"{self.id}-{self.version}"'
 
-    def item(self, instead_of: str | None = None) -> dict[str, Any]:
+    def item(self, replaced: str | None = None) -> dict[str, Any]:
         kind, by = {
             "manual": ("me", "person"),
             "said": ("conversation", "person"),
@@ -93,7 +105,7 @@ class Own:
                 "scope": self.module or "all",
                 "origin": {"source": source, "created_at": self.at, "created_by": by},
                 **({"expires": self.expires} if self.expires else {}),
-                **({"instead_of": instead_of} if instead_of else {}),
+                **({"removes" if self.ends else "instead_of": replaced} if replaced else {}),
             },
             "operations": ["update", "delete"],
         }
@@ -106,7 +118,8 @@ class SharedEntry:
     kind: str = "rule"
     binding: bool = False
     data_class: str = "internal"
-    author: str = "somebody"
+    # None once her data is erased; what came about by itself has none either.
+    author: str | None = "somebody"
     approved_by: str | None = None
     withdrawn: bool = False
     at: str = AT
@@ -145,6 +158,8 @@ class Suggested:
     entry_id: str | None = None
     base_version: int | None = None
     withdraws: bool = False
+    # Somebody said otherwise, or an entry does.
+    contested: bool = False
     at: str = AT
     id: str = field(default_factory=new_id)
 
@@ -159,6 +174,7 @@ class Suggested:
             "binding": self.binding,
             "data_class": self.data_class,
             "entry_id": self.entry_id,
+            "contested": self.contested,
             "withdraws": self.withdraws,
             "created_at": self.at,
         }
@@ -200,10 +216,12 @@ class PlatformMemory:
     gather: dict[str, str] = field(default_factory=lambda: {"company": "off", "team": "off"})
     contributions: dict[str, list[Own]] = field(default_factory=dict)
     # Characters all teams of a person may take in one request.
-    team_room: int = 6000
+    team_room: int = 10000
     max_entries: int = 100
-    max_chars: int = 6000
+    max_chars: int = 10000
+    # Open suggestions of one person and of one scope, each counted by source.
     max_suggestions: int = 20
+    max_scope_suggestions: int = 200
     step_up_window: int = 300
     answered: dict[tuple[str, str], tuple[str, bytes, int, Any]] = field(default_factory=dict)
     seen: list[tuple[str, str, str, dict[str, str], bytes]] = field(default_factory=list)
@@ -274,7 +292,8 @@ class PlatformMemory:
                     add(o, "module" if o.module else "person", False, None)
         room, full, left = self.team_room, False, []
         teams = [r for r in rows if r[1]["level"] == "team"]
-        for row in sorted(teams, key=lambda r: (not r[1]["binding"], -r[2], r[1]["kind"])):
+        first = sorted(teams, key=lambda r: (not r[1]["binding"], -r[2], r[1]["kind"] != "rule"))
+        for row in first:
             full = full or len(row[1]["text"]) > room
             if full:
                 left.append(row)
@@ -291,7 +310,13 @@ class PlatformMemory:
     def _fields(self, body: Any, known: tuple[str, ...], *, partial: bool) -> dict[str, Any]:
         if not isinstance(body, dict):
             raise Refused(400, "malformed_request")
-        errors = [("", "unknown_key") for name in body if name not in known]
+        errors = [
+            (f"/{name}", "read_only")
+            if name in ("origin", "expires", "instead_of", "removes")
+            else ("", "unknown_key")
+            for name in body
+            if name not in known
+        ]
         text = body.get("text")
         if "text" in body or not partial:
             if not isinstance(text, str):
@@ -310,7 +335,7 @@ class PlatformMemory:
             errors.append(("/data_class", "not_an_option"))
         if errors:
             raise self._errors(*errors)
-        return {**body, **({"text": text.strip()} if isinstance(text, str) else {})}
+        return {**body, **({"text": clean(text)} if isinstance(text, str) else {})}
 
     @staticmethod
     def _judge(text: str, refused: set[str]) -> None:
@@ -348,6 +373,17 @@ class PlatformMemory:
     def _tag(raw: object) -> str:
         return f'"{hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:32]}"'
 
+    def _with_history(self, sub: str, item_id: str) -> None:
+        """Deletes an entry with its older versions and what says that it ended."""
+        rows, gone = self.own.get(sub, []), {item_id}
+        while more := {
+            e.id
+            for e in rows
+            if e.id not in gone and (e.replaced_by in gone or (e.ends and e.replaces in gone))
+        }:
+            gone |= more
+        self.own[sub] = [e for e in rows if e.id not in gone]
+
     def _list_tag(self, sub: str, state: str) -> str:
         return self._tag([state, *sorted(e.etag for e in self.entries(sub, state))])
 
@@ -383,6 +419,11 @@ class PlatformMemory:
                 for group, state in states.items()
             }
             learning = {"etag": self._tag(values), "values": values}
+            waiting = self.contributions.get(sub, [])
+            groups["contributions"] = {
+                "etag": self._tag(sorted(e.etag for e in waiting)),
+                "count": len(waiting),
+            }
             return 200, {
                 "contract": 2,
                 "module": "papaia-memory",
@@ -397,7 +438,7 @@ class PlatformMemory:
             row = {
                 "id": "memory",
                 "title": {"de": "Gedächtnis", "en": "Memory"},
-                "count": len(self.own.get(sub, [])),
+                "count": len(self.own.get(sub, [])) + len(self.contributions.get(sub, [])),
                 "data_class": "personal",
                 "purpose": {"de": "Damit Antworten passen.", "en": "So that answers fit."},
                 "retention": {"de": "Bis Sie löschen.", "en": "Until you delete."},
@@ -409,13 +450,34 @@ class PlatformMemory:
                 "format": "papaia.memory-export/1",
                 "entries": [{**e.item(), "operations": []} for e in self.own.get(sub, [])],
                 "settings": self.settings.get(sub, DEFAULTS),
-                "suggestions": [],
+                "suggestions": [
+                    {"team": s.team, "kind": s.kind, "text": s.text, "created_at": s.at}
+                    for s in self.suggestions
+                    if s.sub == sub
+                ],
+                "editor_of": sorted(t for t, who in self.editors.items() if sub in who),
+                "written": [
+                    {
+                        "entry_id": v.id,
+                        "version": v.version,
+                        "team": v.team,
+                        "text": v.text,
+                        "created_at": v.at,
+                    }
+                    for v in self.versions
+                    if sub in (v.author, v.approved_by)
+                ],
+                "contributions": [
+                    {"kind": e.kind, "text": e.text, "teams": [], "created_at": e.at}
+                    for e in self.contributions.get(sub, [])
+                ],
             }
         if match("POST", f"{BASE}/data/memory/erase"):
             self._fresh(claims)
             # Her switches stay, so nothing she switched off comes back on.
             n = len(self.own.pop(sub, []))
             self.suggestions = [s for s in self.suggestions if s.sub != sub]
+            self.contributions.pop(sub, None)
             done = note("erase")
             return 200, {
                 "receipt_id": done,
@@ -498,27 +560,42 @@ class PlatformMemory:
                 self._storable(values["text"])
             old = self._item(sub, found[1], states[found[0]])
             self._match(etag, old.etag)
-            self._room(sub, values.get("text", old.text), without=old.replaces or old.id)
+            text = values.get("text", old.text)
+            if old.ends and text == old.text:
+                # Saved as it is, it deletes what it names, with its history.
+                shown = old.item()
+                for ended in (old.replaces, old.id):
+                    if ended:
+                        self._with_history(sub, ended)
+                return 200, {"operation_id": note("confirm", old.id), "item": shown}
+            self._room(sub, text, without=old.replaces or old.id)
+            if old.state == "active" and text != old.text:
+                self.own[sub] = [e for e in self.own[sub] if not (e.ends and e.replaces == old.id)]
             replaced = next((e for e in self.own[sub] if e.id == old.replaces), None)
             if replaced is not None:
-                replaced.state = "replaced"
-            old.text, old.kind = values.get("text", old.text), values.get("kind", old.kind)
+                replaced.state, replaced.replaced_by = "replaced", old.id
+            old.text, old.kind = text, values.get("kind", old.kind)
             if "scope" in values:
                 old.module = None if values["scope"] == "all" else values["scope"]
             old.state, old.replaces, old.version = "active", None, old.version + 1
-            old.expires = None
+            old.expires, old.ends = None, False
             return 200, {"operation_id": note("update", old.id), "item": old.item()}
         if found := match("POST", f"{BASE}/(memory|proposals)/items/([0-9a-f-]{{36}})/delete"):
             old = self._item(sub, found[1], states[found[0]])
             self._match(etag, old.etag)
-            self.own[sub].remove(old)
+            self._with_history(sub, old.id)
             done = note("delete", old.id)
             return 200, {"operation_id": done, "receipt_id": done, "deleted": 1}
         if found := match("POST", f"{BASE}/(memory|proposals)/delete_all"):
             self._fresh(claims)
             state = states[found[0]]
             self._match(etag, self._list_tag(sub, state))
-            gone = [e for e in self.own.get(sub, []) if e.state in (state, "replaced")]
+            both = (state, "replaced") if state == "active" else (state,)
+            gone = [
+                e
+                for e in self.own.get(sub, [])
+                if e.state in both or (e.ends and state == "active")
+            ]
             self.own[sub] = [e for e in self.own.get(sub, []) if e not in gone]
             done = note("delete_all")
             return 200, {"operation_id": done, "receipt_id": done, "deleted": len(gone)}
@@ -578,8 +655,7 @@ class PlatformMemory:
                 raise Refused(404, "unknown_group")
             values = self._fields(body, ("text", "kind"), partial=False)
             self._judge_shared(values["text"])
-            if len([s for s in self.suggestions if s.sub == sub]) >= self.max_suggestions:
-                raise self._full()
+            self._suggestion_room(sub, target, "member")
             idea = Suggested(target, sub, values["text"], values.get("kind", "rule"))
             self.suggestions.append(idea)
             return 201, {"operation_id": note("suggest", idea.id), "id": idea.id}
@@ -613,7 +689,7 @@ class PlatformMemory:
                     if s.team == scope
                 ],
                 "characters": sum(len(e.text) for e in rows),
-                "limits": {"entries": 100, "characters": 3000},
+                "limits": dict(zip(("entries", "characters"), self._limits(scope), strict=True)),
             }
         if step := re.fullmatch(r"/entries/([0-9a-f-]{36})/history", rest):
             rows = [v for v in reversed(self.versions) if v.id == step[1] and v.team == scope]
@@ -624,7 +700,7 @@ class PlatformMemory:
                     {
                         **v.shown(),
                         "withdrawn": v.withdrawn,
-                        "author": v.author,
+                        "author": None if v.expires is not None else v.author,
                         "approved_by": v.approved_by,
                     }
                     for v in rows
@@ -660,13 +736,15 @@ class PlatformMemory:
             if "text" in changed:
                 self._judge_shared(changed["text"])
             values = {k: getattr(waiting, k) for k in full} | changed
-            if waiting.source == "member":
+            if waiting.source in ("member", "gathered"):
                 self._consistent(values)
                 answer = self._write(sub, scope, values, None, note)
                 self.suggestions.remove(waiting)
                 return 200, answer
             if waiting.sub == sub:
                 raise Refused(403, "forbidden", module_code="memory.second_person")
+            if changed:
+                raise Refused(422, "invalid", errors=[{"pointer": "", "code": "read_only"}])
             new = self._version(scope, values, waiting.entry_id, waiting.base_version or 0)
             new.withdrawn, new.author, new.approved_by = waiting.withdraws, waiting.sub, sub
             self.suggestions.remove(waiting)
@@ -682,6 +760,17 @@ class PlatformMemory:
     def _stale(self, s: Suggested) -> bool:
         now_there = next((e for e in self.current(s.team) if e.id == s.entry_id), None)
         return s.entry_id is not None and (now_there is None or now_there.version != s.base_version)
+
+    @staticmethod
+    def _limits(scope: str | None) -> tuple[int, int]:
+        return LIMITS["company" if scope == "company" else "team"]
+
+    def _suggestion_room(self, sub: str, team: str | None, source: str) -> None:
+        same = [s for s in self.suggestions if s.source == source]
+        if len([s for s in same if s.sub == sub]) >= self.max_suggestions or (
+            len([s for s in same if s.team == team]) >= self.max_scope_suggestions
+        ):
+            raise self._full()
 
     def _judge_shared(self, text: str) -> None:
         if "[[no-check]]" in text:
@@ -721,6 +810,7 @@ class PlatformMemory:
         withdraw: bool = False,
     ) -> dict[str, Any]:
         if self.four_eyes:
+            self._suggestion_room(sub, scope, "change")
             change = Suggested(
                 scope,
                 sub,
@@ -733,7 +823,10 @@ class PlatformMemory:
             self.suggestions.append(change)
             return {"operation_id": note("request", change.id), "pending": True, "id": change.id}
         rest = [e for e in self.current(scope) if old is None or e.id != old.id]
-        if not withdraw and sum(len(e.text) for e in rest) + len(values["text"]) > 3000:
+        most, characters = self._limits(scope)
+        if not withdraw and (
+            len(rest) >= most or sum(len(e.text) for e in rest) + len(values["text"]) > characters
+        ):
             raise self._full()
         new = self._version(scope, values, old.id if old else None, old.version if old else 0)
         new.author, new.withdrawn = sub, withdraw
@@ -794,10 +887,23 @@ class PlatformMemory:
             first, body, status, answer = self.answered[known]
             if first != route or body != raw:
                 raise Refused(409, "conflict")
-            return status, answer
+            return status, self._again(sub, path, answer)
         status, answer = self.answer(request.method, path, query, parsed, claims, etag)
         self.answered[known] = (route, raw, status, answer)
         return status, answer
+
+    def _again(self, sub: str, path: str, answer: dict[str, Any]) -> dict[str, Any]:
+        """A repeat finds what the first request did: an entry of the person as it stands
+        now, or 409 once it is gone; of a shared write only its id, without `pending`."""
+        if "item" in answer:
+            item_id = answer["item"]["id"]
+            row = next((e for e in self.own.get(sub, []) if e.id == item_id), None)
+            if row is None:
+                raise Refused(409, "conflict")
+            return {"operation_id": answer["operation_id"], "item": row.item()}
+        if path.startswith(SHARED) and "pending" in answer:
+            return {"operation_id": answer["operation_id"], "repeated": True, "id": answer["id"]}
+        return answer
 
 
 def now() -> str:

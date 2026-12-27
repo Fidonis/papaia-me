@@ -220,7 +220,7 @@ def test_the_same_form_goes_through_once_the_check_is_back(
 def test_no_room_for_a_shared_entry_or_a_suggestion(
     anna: TestClient, service: PlatformMemory
 ) -> None:
-    service.versions += [SharedEntry(SALES.id, "x" * 499) for _ in range(6)]
+    service.versions += [SharedEntry(SALES.id, "x" * 499) for _ in range(20)]
     r = submit(anna, f"{TEAM}/new", text="Passt nicht mehr.")
     assert r.status_code == 422
     assert "Für diesen Eintrag ist kein Platz mehr." in words(main_of(r).select_one("#notice"))
@@ -250,7 +250,7 @@ def test_an_editor_adds_an_entry_that_counts_at_once(
     assert "Muster schicken wir gratis." in [e["text"] for e in service.known(BEN, "chat")[0]]
     shown = anna.get(TEAM)
     assert "Gespeichert. Das zählt ab der nächsten Nachricht." in words(main_of(shown))
-    assert "4 von 100 Einträgen, 129 von 3.000 Zeichen" in words(main_of(shown))
+    assert "4 von 100 Einträgen, 129 von 10.000 Zeichen" in words(main_of(shown))
 
 
 def test_only_a_rule_can_be_binding(anna: TestClient, service: PlatformMemory) -> None:

@@ -408,6 +408,26 @@ def test_a_change_waits_for_a_second_person_and_not_for_oneself(
         assert "von einer anderen Person · freigegeben von Ihnen" in h
 
 
+@pytest.mark.parametrize("four_eyes", [True, False])
+def test_a_write_sent_again_does_not_claim_that_it_counts(
+    anna: TestClient, service: PlatformMemory, four_eyes: bool
+) -> None:
+    service.four_eyes = four_eyes
+    e = shared(service, "Angebote")
+    for page, more in (
+        (f"{TEAM}/new", {"text": "Neu für alle."}),
+        (f"{TEAM}/entries/{e.id}/withdraw", {}),
+    ):
+        data = {**form_of(anna.get(page), page), **more}
+        assert anna.post(page, data=data).status_code == 303
+        first = words(main_of(anna.get(TEAM)).select_one("#notice"))
+        assert ("Eingereicht." in first) is four_eyes
+        assert anna.post(page, data=data).status_code == 303
+        again = words(main_of(anna.get(TEAM)).select_one("#notice"))
+        assert "Das war schon angekommen." in again
+        assert "Gespeichert." not in again and "Kein Modell liest ihn mehr." not in again
+
+
 def test_the_author_takes_back_a_waiting_change(anna: TestClient, service: PlatformMemory) -> None:
     service.four_eyes = True
     submit(anna, f"{TEAM}/new", text="Doch nicht.")

@@ -568,8 +568,16 @@ def _typed(values: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _arrived(ctx: Ctx) -> str:
+    """A repeat of a write that had arrived: the service does not say again whether it
+    counts or waits, and the page below shows which."""
+    return ctx._("This had already arrived. The page shows what counts and what still waits.")
+
+
 def _saved(ctx: Ctx, team: str, result: WriteResult) -> Response:
     _ = ctx._
+    if result.pending is None:
+        return done(ctx, team_page(team), _arrived(ctx))
     if result.pending:
         return done(
             ctx, team_page(team), _("Handed in. It counts once a second person approved it.")
@@ -750,7 +758,9 @@ async def entry_withdraw(request: Request, team: str, entry_id: str) -> Response
     _ = ctx._
     if result.status == "ok":
         text = (
-            _("Handed in. It counts once a second person approved it.")
+            _arrived(ctx)
+            if result.pending is None
+            else _("Handed in. It counts once a second person approved it.")
             if result.pending
             else _("Withdrawn. No model reads it any more.")
         )

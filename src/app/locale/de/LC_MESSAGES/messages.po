@@ -2667,3 +2667,6 @@ msgstr "von einer Person, deren Daten gelöscht sind"
 
 msgid "Something speaks against it: another statement or an entry says otherwise. Check before you take it over."
 msgstr "Es gibt Widerspruch: Eine andere Aussage oder ein Eintrag sagt etwas anderes. Bitte prüfen Sie das, bevor Sie es übernehmen."
+
+msgid "This had already arrived. The page shows what counts and what still waits."
+msgstr "Das war schon angekommen. Die Seite zeigt, was zählt und was noch wartet."

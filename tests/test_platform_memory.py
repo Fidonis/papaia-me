@@ -1590,3 +1590,34 @@ def test_every_page_has_the_baseline_structure_in_both_languages(
                 assert german not in shown.replace("Einträge", "") or german == "Sie ", path
         for jargon in ("Token", "Scope", "ETag", "API", "Modul ", "memory."):
             assert jargon not in shown, (path, jargon)
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_the_rarer_states_keep_the_baseline_structure(
+    anna: TestClient, gathers: PlatformMemory, monkeypatch: pytest.MonkeyPatch, lang: str
+) -> None:
+    """A suggestion that deletes, a contested statement and what cannot be read."""
+    if lang == "en":
+        token = csrf(anna)
+        anna.post("/_kit/language", data={"pk_csrf": token, "language": "en"})
+    _old, end = ending(gathers)
+    waiting = Suggested(SALES.id, "", "Angebote stehen in Pipedrive.", "fact", "gathered")
+    waiting.contested = True
+    gathers.suggestions.append(waiting)
+    team = f"/memory/teams/{SALES.id}"
+    paths = (
+        "/memory/proposals",
+        f"/memory/proposals/{end.id}",
+        f"/memory/proposals/{end.id}/remove",
+        team,
+        f"{team}/suggestions/{waiting.id}",
+        "/memory/settings",
+    )
+    for path in paths:
+        if path == "/memory/settings":
+            unanswered(gathers, monkeypatch, "GET", "/shared/mine")
+            unanswered(gathers, monkeypatch, "GET", "/contributions/items")
+        r = anna.get(path)
+        assert r.status_code == 200, path
+        assert check_page(r.text) == [], path
+        assert structure_problems(r.text, lang) == [], path

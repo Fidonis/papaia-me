@@ -2664,3 +2664,6 @@ msgstr "von selbst entstanden"
 
 msgid "by a person whose data was erased"
 msgstr "von einer Person, deren Daten gelöscht sind"
+
+msgid "Something speaks against it: another statement or an entry says otherwise. Check before you take it over."
+msgstr "Es gibt Widerspruch: Eine andere Aussage oder ein Eintrag sagt etwas anderes. Bitte prüfen Sie das, bevor Sie es übernehmen."

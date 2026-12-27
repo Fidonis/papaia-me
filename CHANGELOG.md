@@ -15,6 +15,7 @@ semantic versioning.
   learning and single modules off. Named editors keep the entries of their team here. ADR 0007.
   A suggestion that says an entry no longer holds names that entry and deletes it, with its earlier
   versions, only after a confirmation.
+  A statement that something speaks against is marked before an editor takes it over.
 - A person sees what waits from her for the company and her teams without anybody else seeing it,
   takes single statements back or steps out.
 - The entries are part of "Meine Daten": export, and deletion after a fresh sign-in.

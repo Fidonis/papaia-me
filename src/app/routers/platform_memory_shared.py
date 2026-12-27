@@ -193,6 +193,7 @@ def _shared_form(  # noqa: PLR0913
     full: bool = True,
     current: dict[str, Any] | None = None,
     refused: Refusal | None = None,
+    contested: bool = False,
 ) -> Response:
     """The form of a shared entry; `full` adds what only an editor decides."""
     _ = ctx._
@@ -239,6 +240,7 @@ def _shared_form(  # noqa: PLR0913
         scopes=[],
         classes=classes if full else [],
         removes="",
+        contested=contested,
         current=current,
         etag=etag,
         key=form_key(key),
@@ -445,6 +447,7 @@ def _waiting_row(ctx: Ctx, scope: pm.Scope, s: pm.Suggestion) -> dict[str, Any]:
         # Nobody approves her own change; an idea of her own she may take herself.
         "decide": s.source != "change" or not s.mine,
         "stale": s.stale,
+        "contested": s.contested,
         "take_back": s.source == "change" and s.mine,
     }
 
@@ -518,6 +521,7 @@ def _editor_form(
     etag: str = "",
     current: pm.SharedEntry | None = None,
     refused: Refusal | None = None,
+    contested: bool = False,
 ) -> Response:
     _ = ctx._
     titles = {
@@ -541,6 +545,7 @@ def _editor_form(
         target=_("For the team %(name)s") % {"name": scope.team.name},
         current=_entry_row(ctx, current) if current is not None else None,
         refused=refused,
+        contested=contested,
     )
 
 
@@ -827,7 +832,9 @@ async def decide_page(request: Request, team: str, item_id: str) -> Response:
         draft = draft_of(ctx, page)
         typed = _typed(draft) if draft else _shown_values(waiting)
         key = draft.get("_idempotency", "") if draft else ""
-        return _editor_form(ctx, scope, page, typed, mode="accept", key=key)
+        return _editor_form(
+            ctx, scope, page, typed, mode="accept", key=key, contested=waiting.contested
+        )
     if waiting.mine:
         return not_found_page(request)
     return _approve_page(ctx, scope, waiting)
@@ -871,10 +878,21 @@ async def accept(request: Request, team: str, item_id: str) -> Response:
         return not_found_page(request)
     page, typed = f"{team_page(team)}/suggestions/{item_id}", _typed(values)
     key = form_key(values.get("_idempotency", ""))
+    waiting = _waiting_in(scope, item_id)
+    contested = waiting is not None and waiting.contested
     sent, errors = _values(values, full=True)
     if errors:
         refused = Refusal(422, typed_errors(errors, ctx._))
-        return _editor_form(ctx, scope, page, typed, mode="accept", key=key, refused=refused)
+        return _editor_form(
+            ctx,
+            scope,
+            page,
+            typed,
+            mode="accept",
+            key=key,
+            refused=refused,
+            contested=contested,
+        )
     result = await ctx.service.accept(team, item_id, sent, key)
     if result.status == "step_up":
         return step_up(ctx, page, values)
@@ -884,7 +902,16 @@ async def accept(request: Request, team: str, item_id: str) -> Response:
         return await _refused_in(ctx, team, result)
     again = "" if result.status == "conflict" else key
     refused = refusal(ctx, result, shared=True)
-    return _editor_form(ctx, scope, page, typed, mode="accept", key=again, refused=refused)
+    return _editor_form(
+        ctx,
+        scope,
+        page,
+        typed,
+        mode="accept",
+        key=again,
+        refused=refused,
+        contested=contested,
+    )
 
 
 @router.post("/memory/teams/{team}/suggestions/{item_id}/approve")

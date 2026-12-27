@@ -323,6 +323,7 @@ def _entry_form(
         else _("Save"),
         removes=removes,
         remove_href=f"{page}/remove" if removes else "",
+        contested=False,
     )
 
 

@@ -577,6 +577,22 @@ def test_every_shared_page_has_the_baseline_structure(
             assert jargon not in words(main_of(r)), (path, jargon)
 
 
+@pytest.mark.parametrize("contested", [True, False])
+def test_a_contested_statement_is_marked_before_it_is_taken_over(
+    anna: TestClient, service: PlatformMemory, contested: bool
+) -> None:
+    waiting = Suggested(
+        SALES.id, "", "Angebote stehen in Pipedrive.", "fact", "gathered", contested=contested
+    )
+    service.suggestions.append(waiting)
+    page = f"{TEAM}/suggestions/{waiting.id}"
+    for shown in (anna.get(TEAM), anna.get(page), submit(anna, page, text="x" * 501)):
+        warned = main_of(shown).select_one("[data-contested]")
+        assert (warned is not None) is contested
+        if contested:
+            assert "Es gibt Widerspruch" in words(warned)
+
+
 def test_what_several_people_said_is_shown_without_them_and_taken_over(
     anna: TestClient, service: PlatformMemory
 ) -> None:

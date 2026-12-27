@@ -195,6 +195,8 @@ class Suggestion:
     scope: str = ""
     # The entry changed since: the change can no longer be approved.
     stale: bool = False
+    # Somebody said otherwise, or an entry does.
+    contested: bool = False
 
 
 @dataclass(frozen=True)
@@ -480,6 +482,7 @@ def _suggestion(raw: object) -> Suggestion:
         at=_time(row.get("created_at"), "created_at"),
         scope=_match(scope, _SCOPE, "scope") if scope is not None else "",
         stale=bool(_known(row.get("stale"), "stale")),
+        contested=bool(_known(row.get("contested"), "contested")),
     )
 
 

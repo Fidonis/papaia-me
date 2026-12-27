@@ -19,6 +19,12 @@
 {% else %}
 {{ message(notice, outcome) }}
 {% endif %}
+{% if contested %}
+<div class="pk-alert" data-pk-tone="warning" data-contested>
+  {{ pk.icon("shield-check") }}
+  <p class="pk-message-text">{{ _("Something speaks against it: another statement or an entry says otherwise. Check before you take it over.") }}</p>
+</div>
+{% endif %}
 {% if removes %}
 <div class="pk-alert" data-pk-tone="warning" data-removes>
   {{ pk.icon("trash-2") }}

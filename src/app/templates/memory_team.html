@@ -26,6 +26,7 @@
       <p class="pk-list-primary" data-entry-text>{{ w.s.text }}</p>
       {{ meta([w.kind, w.data_class, w.at], w.s.binding) }}
       {% if w.take_back %}<p>{{ _("Waits for a second person.") }}</p>{% endif %}
+      {% if w.contested %}<p data-contested>{{ _("Something speaks against it: another statement or an entry says otherwise. Check before you take it over.") }}</p>{% endif %}
       {% if w.stale %}<p>{{ _("The entry was changed since. This change can no longer be approved.") }}</p>{% endif %}
       <div class="pk-cluster">
         {% if w.decide %}

@@ -492,10 +492,13 @@ of the pages below exist and everything is as described above
   preview does not know a model's room, and the page says so.
 - `/memory/mine` lists the person's entries (search, pages of 50); `new`,
   `{id}`, `{id}/delete` and `delete-all` add, change and delete.
-  `/memory/proposals` keeps, changes or rejects what was learned. A new or
-  changed entry, a rejected suggestion and the settings can be taken back for
-  15 seconds; the service hands no undo token, so the area writes the previous
-  values back with the version its own write left (`POST /memory/undo`).
+  `/memory/proposals` keeps, changes or rejects what was learned. A suggestion
+  that says an entry no longer holds names that entry and deletes it, with its
+  history, only through a dialog (`/memory/proposals/{id}/remove`). A new or
+  changed entry, a rejected suggestion that was about no entry and the settings
+  can be taken back for 15 seconds; the service hands no undo token, so the area
+  writes the previous values back with the version its own write left
+  (`POST /memory/undo`). A deletion drops everything that could be taken back.
 - `/memory/shared` shows the entries of the company and of the person's teams
   and takes suggestions; `/memory/teams/{team}` is for the people named to keep
   a team, with history, open suggestions and, where a second person has to

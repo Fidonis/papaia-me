@@ -1420,6 +1420,19 @@ def test_one_row_in_the_navigation_and_one_card(anna: TestClient, world: World) 
     assert anna.post("/m/papaia-memory/learning", data={"csrf_token": token}).status_code == 404
 
 
+def test_no_general_route_decides_a_suggestion_without_the_question(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    """The page of a module group would agree without saying what that deletes."""
+    _old, end = ending(service)
+    token = csrf(anna, "/memory/proposals")
+    for operation in ("update", "delete"):
+        path = f"/m/papaia-memory/proposals/items/{end.id}/{operation}"
+        data = {"csrf_token": token, "_etag": end.etag, "_confirmed": "yes"}
+        assert anna.post(path, data=data).status_code == 404
+    assert service.writes() == []
+
+
 def test_the_parts_of_the_page_are_named_links(anna: TestClient) -> None:
     nav = main_of(anna.get("/memory/mine")).select_one("nav[data-memory-parts]")
     assert nav is not None and nav["aria-label"] == "Bereiche des Gedächtnisses"

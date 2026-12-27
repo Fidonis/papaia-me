@@ -316,7 +316,7 @@ def _full(ctx: Ctx, shared: bool, suggesting: bool) -> states.Notice:
         what = _("There is no room left for this entry.")
         todo = _("Shorten or withdraw another entry, then it fits.")
     else:
-        what = _("Your memory is full. It holds 100 entries or 6,000 characters.")
+        what = _("Your memory is full. It holds 100 entries or 10,000 characters.")
         todo = _("Shorten or delete an entry you no longer need, then the new one fits.")
     return states.Notice("warning", what, _("Your text is still here."), todo)
 

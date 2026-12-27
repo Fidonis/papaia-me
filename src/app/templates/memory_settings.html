@@ -26,13 +26,13 @@
     <h2 id="learn-heading">{{ _("Learning") }}</h2>
     {% if learning_off %}{{ off_here(_("Learning is switched off in this installation. Nothing is learned, whatever you choose here. Your choice counts once your administration switches it on.")) }}{% endif %}
     <p>{{ _("While learning is on, a model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out.") }}</p>
-    <p>{{ _("If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message forgets one entry at most.") }}</p>
+    <p>{{ _("If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message can forget up to three entries; if it would take more, none is forgotten.") }}</p>
     {{ pk.field("radio_group", "learning", _("How should your memory learn from conversations?"), value=values.learning, options=modes, error=error or None) }}
   </section>
   {% if gathers %}
   <section aria-labelledby="gather-heading" data-gather>
     <h2 id="gather-heading">{{ _("Knowledge of the company and your teams") }}</h2>
-    <p>{{ _("A model reads the messages you write in the chat and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it.") }}
+    <p>{{ _("A model reads the messages you write in the chat and at the workplace and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it.") }}
     {% if at_once %}{{ _("In this installation such a fact can count at once, without anybody checking it first.") }}{% else %}{{ _("Somebody who looks after the memory decides whether it counts.") }}{% endif %}</p>
     <input type="hidden" name="contribute_asked" value="1">
     {{ pk.field("checkbox", "contribute", _("Use my conversations for this"), value="on", checked=values.contribute, hint=_("Off: nothing more is taken from your conversations, and what still waits is deleted at once.")) }}

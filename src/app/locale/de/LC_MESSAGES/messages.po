@@ -288,8 +288,8 @@ msgstr "Was die Plattform über mich weiß"
 msgid "What waits from you"
 msgstr "Was von Ihnen noch wartet"
 
-msgid "A model reads the messages you write in the chat and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it."
-msgstr "Ein Modell liest, was Sie im Chat schreiben, und wählt Aussagen über das Unternehmen oder Ihre Teams aus. Sagen genug Personen dasselbe, entsteht daraus ein Satz. Bis dahin sieht es sonst niemand. Ihr Name wird nicht weitergegeben. In einem kleinen Team können Kollegen trotzdem erraten, wer es gesagt hat."
+msgid "A model reads the messages you write in the chat and at the workplace and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it."
+msgstr "Ein Modell liest, was Sie im Chat und am Arbeitsplatz schreiben, und wählt Aussagen über das Unternehmen oder Ihre Teams aus. Sagen genug Personen dasselbe, entsteht daraus ein Satz. Bis dahin sieht es sonst niemand. Ihr Name wird nicht weitergegeben. In einem kleinen Team können Kollegen trotzdem erraten, wer es gesagt hat."
 
 msgid "at most %(n)s day ahead"
 msgid_plural "at most %(n)s days ahead"
@@ -1977,8 +1977,8 @@ msgstr "Persönliche Einträge sind in dieser Installation ausgeschaltet. Kein M
 msgid "While learning is on, a model of this installation reads the messages you write, never the answers and no files, and looks for something lasting about you. Health, faith, politics, trade union, origin, sexuality, offences and passwords are left out."
 msgstr "Ist das Lernen an, liest ein Modell dieser Installation Ihre eigenen Nachrichten, nie die Antworten und keine Dateien, und sucht darin nach Bleibendem über Sie. Gesundheit, Glaube, Politik, Gewerkschaft, Herkunft, Sexualität, Straftaten und Kennwörter bleiben außen vor."
 
-msgid "If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message forgets one entry at most."
-msgstr "Bitten Sie in einer kurzen eigenen Nachricht darum, etwas zu merken oder zu vergessen, zählt das sofort, außer das Lernen ist aus. Eine Nachricht vergisst höchstens einen Eintrag."
+msgid "If you ask in a short message of your own for something to be remembered or forgotten, it counts at once, unless learning is off. One message can forget up to three entries; if it would take more, none is forgotten."
+msgstr "Bitten Sie in einer kurzen eigenen Nachricht darum, etwas zu merken oder zu vergessen, zählt das sofort, außer das Lernen ist aus. Eine Nachricht kann bis zu drei Einträge vergessen; wären es mehr, wird keiner vergessen."
 
 msgid "Take a copy of your memory with you or delete all of it: entries, earlier versions, suggestions, and your open ideas for team and company. Your settings on this page stay. You sign in again first."
 msgstr "Nehmen Sie eine Kopie Ihres Gedächtnisses mit, oder löschen Sie es ganz: Einträge, frühere Fassungen, Vorschläge und Ihre offenen Ideen für Team und Unternehmen. Ihre Einstellungen auf dieser Seite bleiben. Vorher melden Sie sich neu an."
@@ -2538,8 +2538,8 @@ msgstr "Sie pflegen, was die Modelle über dieses Team wissen."
 msgid "Your data"
 msgstr "Ihre Daten"
 
-msgid "Your memory is full. It holds 100 entries or 6,000 characters."
-msgstr "Ihr Gedächtnis ist voll. Es fasst 100 Einträge oder 6.000 Zeichen."
+msgid "Your memory is full. It holds 100 entries or 10,000 characters."
+msgstr "Ihr Gedächtnis ist voll. Es fasst 100 Einträge oder 10.000 Zeichen."
 
 msgid "Your memory is switched off. No suggestions are made."
 msgstr "Ihr Gedächtnis ist ausgeschaltet. Es entstehen keine Vorschläge."

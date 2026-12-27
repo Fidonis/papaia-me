@@ -140,7 +140,7 @@ def test_what_found_no_room_is_named_as_left_out(anna: TestClient, service: Plat
     assert left
     assert texts(r, "[data-left-out] [data-entry-text]") == [e["text"] for e in left]
     assert "Aus Platzgründen weggelassen" in words(main_of(r))
-    service.team_room = 6000
+    service.team_room = 10000
     assert "weggelassen" not in words(main_of(anna.get("/memory")))
 
 
@@ -801,7 +801,7 @@ def test_each_way_of_learning_is_explained(anna: TestClient) -> None:
         "Es zählt nur, was ich selbst eintrage",
         "nie die Antworten und keine Dateien",
         "in einer kurzen eigenen Nachricht",
-        "Eine Nachricht vergisst höchstens einen Eintrag.",
+        "Eine Nachricht kann bis zu drei Einträge vergessen",
     ):
         assert sentence in text
 
@@ -871,7 +871,11 @@ def test_the_page_says_whether_somebody_checks_it_first(
     anna: TestClient, gathers: PlatformMemory, mode: str, says: str
 ) -> None:
     gathers.gather = {"company": mode, "team": "off"}
-    assert says in words(main_of(anna.get("/memory/settings")).select_one("[data-gather]"))
+    main = main_of(anna.get("/memory/settings"))
+    said = words(main.select_one("[data-gather]"))
+    assert says in said
+    assert "was Sie im Chat und am Arbeitsplatz schreiben" in said
+    assert "bis zu drei Einträge vergessen; wären es mehr, wird keiner vergessen" in words(main)
 
 
 @pytest.mark.parametrize("off", ["gather", "learning", "personal"])
@@ -952,6 +956,7 @@ def test_a_full_memory_says_what_helps(anna: TestClient, service: PlatformMemory
     assert r.status_code == 422
     notice = words(main_of(r).select_one("#notice"))
     assert "Ihr Gedächtnis ist voll." in notice and "löschen Sie einen Eintrag" in notice
+    assert "100 Einträge oder 10.000 Zeichen" in notice
     assert form_of(r, "/memory/mine/new")["text"] == "Noch einer."
 
 

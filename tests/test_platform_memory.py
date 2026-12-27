@@ -151,6 +151,7 @@ def test_what_found_no_room_is_named_as_left_out(anna: TestClient, service: Plat
     assert texts(r, "[data-left-out] [data-entry-text]") == [e["text"] for e in left]
     assert "Aus Platzgründen weggelassen" in words(main_of(r))
     service.team_room = 10000
+    assert "Ein Modell mit wenig Platz bekommt nur einen Teil davon" in words(main_of(r))
     assert "weggelassen" not in words(main_of(anna.get("/memory")))
 
 

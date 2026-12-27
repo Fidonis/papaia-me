@@ -2367,8 +2367,8 @@ msgstr "Straftaten, Ermittlungen, Abmahnungen und Schulden merkt sich das Gedäc
 msgid "The memory never keeps sexuality or gender identity. They are nobody else's business."
 msgstr "Sexualität und Geschlechtsidentität merkt sich das Gedächtnis nie. Das geht nur Sie etwas an."
 
-msgid "The model reads these lines with every message, in exactly this order. Where two contradict each other, the upper one counts."
-msgstr "Diese Zeilen liest das Modell bei jeder Nachricht mit, in genau dieser Reihenfolge. Widersprechen sich zwei, zählt die obere."
+msgid "A model gets these lines with your messages, in exactly this order. Where two contradict each other, the upper one counts. A model with little room gets only part of them: binding rules first, then other rules, then facts."
+msgstr "Diese Zeilen bekommt ein Modell zu Ihren Nachrichten, in genau dieser Reihenfolge. Widersprechen sich zwei, zählt die obere. Ein Modell mit wenig Platz bekommt nur einen Teil davon: zuerst die verbindlichen Regeln, dann die übrigen Regeln, dann die Fakten."
 
 msgid "The room for team entries is used up. The model does not read these lines."
 msgstr "Der Platz für Einträge der Teams ist aufgebraucht. Diese Zeilen liest das Modell nicht mit."

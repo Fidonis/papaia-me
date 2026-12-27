@@ -487,8 +487,9 @@ of the pages below exist and everything is as described above
 - `/memory` shows the answer of `GET /api/me/preview` line by line in its order,
   for the chat or the workplace (`?view=chat|work`), with the source of each
   line, "verbindlich" and what was left out for lack of room. An answer with one
-  line outside its shape is refused as a whole: the page claims to show
-  everything.
+  line outside its shape is refused as a whole: the page claims to show every
+  line a model may get. A model with little room gets only part of them; the
+  preview does not know a model's room, and the page says so.
 - `/memory/mine` lists the person's entries (search, pages of 50); `new`,
   `{id}`, `{id}/delete` and `delete-all` add, change and delete.
   `/memory/proposals` keeps, changes or rejects what was learned. A new or

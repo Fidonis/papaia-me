@@ -892,17 +892,20 @@ async def _settings_page(
     key: str = "",
     error: str = "",
 ) -> Response:
-    overview, installed = await asyncio.gather(ctx.service.overview(), ctx.service.installation())
-    mine: tuple[pm.Contribution, ...] = ()
-    if installed.gathers:
-        mine = (await ctx.service.contributions()).value or ()
+    overview, shared = await asyncio.gather(ctx.service.overview(), ctx.service.mine())
+    # Unreadable is not "nothing is gathered here": the way out stays in sight then.
+    installed = shared.value.installation if shared.value is not None else None
+    here = installed.gathers if installed is not None else True
+    installed = installed or pm.Installation()
+    learning = overview.value.learning if overview.value else None
+    gathers = here and learning is not None and learning.contribute is not None
+    waiting = await ctx.service.contributions() if gathers else None
     if overview.status == "forbidden":
         ctx.hide()
         return not_found_page(ctx.request)
     if overview.value is None:
         status_code, notice = 503, notice or down(ctx)
     _ = ctx._
-    learning = overview.value.learning if overview.value else None
     values = dict(typed) if typed is not None else _switches(learning) if learning else {}
     return show(
         ctx,
@@ -934,12 +937,14 @@ async def _settings_page(
         ],
         personal_off=installed.personal is False,
         learning_off=installed.learning is False,
-        gathers=installed.gathers and learning is not None and learning.contribute is not None,
+        gathers=gathers,
+        installation_unread=shared.value is None,
         at_once="auto" in (installed.gather_company, installed.gather_team),
         contributions=[
             {"item": c, "until": memory.day(c.expires, ctx.lang), "key": str(uuid.uuid4())}
-            for c in mine
+            for c in (waiting.value or () if waiting is not None else ())
         ],
+        contributions_unread=waiting is not None and waiting.value is None,
         erase_href=f"/data/{ctx.service.module.module}/memory/erase",
     )
 

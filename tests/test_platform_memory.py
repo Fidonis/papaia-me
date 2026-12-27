@@ -938,6 +938,33 @@ def test_she_steps_out_and_what_waited_goes_with_it(
     assert "contribute" not in form_of(anna.get(page), page)
 
 
+def test_an_unreadable_installation_hides_no_way_out(
+    anna: TestClient, gathers: PlatformMemory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = "/memory/settings"
+    unanswered(gathers, monkeypatch, "GET", "/shared/mine")
+    main = main_of(anna.get(page))
+    section = main.select_one("[data-gather]")
+    assert "lässt sich gerade nicht feststellen" in words(section)
+    # Nothing is claimed about who checks a statement: that is not known either.
+    assert "ob es zählt" not in words(section) and "vorher jemand prüft" not in words(section)
+    assert SAID in words(main)
+    data = {k: v for k, v in form_of(anna.get(page), page).items() if k != "contribute"}
+    assert anna.post(page, data=data).status_code == 303
+    assert gathers.settings[ANNA]["contribute"] is False
+
+
+def test_an_unreadable_list_of_what_waits_is_named(
+    anna: TestClient, gathers: PlatformMemory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unanswered(gathers, monkeypatch, "GET", "/contributions/items")
+    main = main_of(anna.get("/memory/settings"))
+    assert "Diese Liste lässt sich gerade nicht lesen." in words(
+        main.select_one("[data-contributions-unread]")
+    )
+    assert main.select_one("[data-gather]") is not None
+
+
 @pytest.mark.parametrize(
     ("mode", "says"),
     [("review", "entscheidet, ob es zählt"), ("auto", "ohne dass es vorher jemand prüft")],

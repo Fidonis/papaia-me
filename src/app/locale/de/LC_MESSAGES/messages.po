@@ -2670,3 +2670,9 @@ msgstr "Es gibt Widerspruch: Eine andere Aussage oder ein Eintrag sagt etwas and
 
 msgid "This had already arrived. The page shows what counts and what still waits."
 msgstr "Das war schon angekommen. Die Seite zeigt, was zählt und was noch wartet."
+
+msgid "Whether anything is taken from conversations here cannot be told right now. You can switch it off all the same."
+msgstr "Ob hier etwas aus Gesprächen übernommen wird, lässt sich gerade nicht feststellen. Abschalten können Sie es trotzdem."
+
+msgid "This list cannot be read right now. Switching the use of your conversations off deletes what waits, listed or not."
+msgstr "Diese Liste lässt sich gerade nicht lesen. Wenn Sie die Nutzung Ihrer Gespräche ausschalten, wird gelöscht, was wartet, ob es hier steht oder nicht."

@@ -32,8 +32,9 @@
   {% if gathers %}
   <section aria-labelledby="gather-heading" data-gather>
     <h2 id="gather-heading">{{ _("Knowledge of the company and your teams") }}</h2>
+    {% if installation_unread %}<p>{{ _("Whether anything is taken from conversations here cannot be told right now. You can switch it off all the same.") }}</p>{% endif %}
     <p>{{ _("A model reads the messages you write in the chat and at the workplace and picks out statements about the company or your teams. When enough people say the same, one sentence is made from them. Until then nobody else sees it. Your name is not passed on. In a small team colleagues may still guess who said it.") }}
-    {% if at_once %}{{ _("In this installation such a fact can count at once, without anybody checking it first.") }}{% else %}{{ _("Somebody who looks after the memory decides whether it counts.") }}{% endif %}</p>
+    {% if not installation_unread %}{% if at_once %}{{ _("In this installation such a fact can count at once, without anybody checking it first.") }}{% else %}{{ _("Somebody who looks after the memory decides whether it counts.") }}{% endif %}{% endif %}</p>
     <input type="hidden" name="contribute_asked" value="1">
     {{ pk.field("checkbox", "contribute", _("Use my conversations for this"), value="on", checked=values.contribute, hint=_("Off: nothing more is taken from your conversations, and what still waits is deleted at once.")) }}
   </section>
@@ -43,7 +44,12 @@
   </div>
   </div>
 </form>
-{% if gathers and contributions %}
+{% if contributions_unread %}
+<section aria-labelledby="contributions-heading" data-contributions-unread>
+  <h2 id="contributions-heading">{{ _("What waits from you") }}</h2>
+  <p>{{ _("This list cannot be read right now. Switching the use of your conversations off deletes what waits, listed or not.") }}</p>
+</section>
+{% elif contributions %}
 <section aria-labelledby="contributions-heading">
   <h2 id="contributions-heading">{{ _("What waits from you") }}</h2>
   <div class="pk-stack">

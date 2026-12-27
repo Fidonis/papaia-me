@@ -23,6 +23,15 @@ semantic versioning.
 
 Without the core profile `memory` (papAIa core 1.16.0) the page stays as it was.
 
+### Changed
+
+- **Kit 0.6.0.** The area binds papaia-kit 0.6.0 in place of 0.4.0 (wheel and npm package
+  under `vendor/papaia-kit/0.6.0/`, digests in `kit.lock`).
+  Where the sidebar scrolls in a low window, a band at its edge shows that more
+  entries lie beyond it.
+  Kit 0.6.0 is a visual release: the modules of a suite that render kit UI move to it
+  together.
+
 ## [0.4.0] - 2026-12-23
 
 The personal area for papAIa core 1.15.0: the page "Meine Dokumente", on which

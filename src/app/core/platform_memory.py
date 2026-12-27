@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -52,6 +53,8 @@ _SHOWN_MAX = 4 * TEXT_MAX
 _ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 _SCOPE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 _DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+# Marks of emoji the service takes out of a text before it compares and stores it.
+_DROPPED = dict.fromkeys((0x200C, 0x200D, 0xFE0E, 0xFE0F))
 _BREAKS = re.compile(r"[ \t]*[\r\n\t  \x0b\x0c\x85]+[ \t]*")
 
 
@@ -107,6 +110,8 @@ class Item:
     expires: dt.date | None = None
     # The text of the entry a proposal takes the place of.
     instead_of: str = ""
+    # The text of the entry that agreeing to the proposal as it is deletes, with its history.
+    removes: str = ""
 
     @property
     def fields(self) -> dict[str, str]:
@@ -362,6 +367,7 @@ def _item(raw: object) -> Item:
     by = _one_of(origin.get("created_by"), ("person", "assistant"), "created_by")
     operations = _rows(row.get("operations"), "operations")
     expires, instead_of = fields.get("expires"), fields.get("instead_of")
+    removes = fields.get("removes")
     return Item(
         id=_match(row.get("id"), _ID, "id"),
         etag=_match(row.get("etag"), ETAG, "etag"),
@@ -374,6 +380,7 @@ def _item(raw: object) -> Item:
         can_delete="delete" in operations,
         expires=_day(expires, "expires") if expires is not None else None,
         instead_of=_text(instead_of, "instead_of") if instead_of is not None else "",
+        removes=_text(removes, "removes") if removes is not None else "",
     )
 
 
@@ -551,6 +558,17 @@ def one_line(raw: str) -> str:
     return _BREAKS.sub(" ", raw).strip()
 
 
+def same_text(typed: str, shown: str) -> bool:
+    """Whether the service may take `typed` for the text that is shown as `shown`: it
+    drops some marks, and the area shows any run of spaces as one. Errs towards yes."""
+
+    def compared(text: str) -> str:
+        composed = unicodedata.normalize("NFC", plain_text(text.translate(_DROPPED)))
+        return " ".join(composed.split())
+
+    return compared(typed) == compared(shown)
+
+
 def typed_text(raw: str) -> tuple[str, str | None]:
     text = one_line(raw)
     if not text:
@@ -637,10 +655,20 @@ class MemoryService:
         return await self._post("create", f"{self.base}/{ENTRIES}/items", key, body=dict(values))
 
     async def update(
-        self, group: str, item_id: str, values: Mapping[str, Any], etag: str, key: str
+        self,
+        group: str,
+        item_id: str,
+        values: Mapping[str, Any],
+        etag: str,
+        key: str,
+        *,
+        deletes: bool = False,
     ) -> WriteResult:
+        """Change an entry, or agree to a proposal. `deletes`: agreeing to this one
+        deletes an entry, which the audit row says."""
         path = f"{self.base}/{group}/items/{item_id}/update"
         op = "confirm" if group == PROPOSALS else "update"
+        op = "confirm_delete" if deletes else op
         return await self._post(op, path, key, body=dict(values), etag=etag)
 
     async def delete(self, group: str, item_id: str, etag: str, key: str) -> WriteResult:

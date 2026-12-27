@@ -2617,3 +2617,39 @@ msgstr "„%(entry)s“ zählt für %(team)s dann nicht mehr. Im Verlauf bleibt 
 
 msgid "“%(entry)s” will be deleted for good. No model reads it from then on."
 msgstr "„%(entry)s“ wird endgültig gelöscht. Danach liest es kein Modell mehr."
+
+msgid "Agreeing deletes:"
+msgstr "Beim Zustimmen wird gelöscht:"
+
+msgid "The entry and its earlier versions are then gone for good. With “Change first” and a new text, your sentence takes its place instead."
+msgstr "Der Eintrag und seine früheren Fassungen sind dann endgültig weg. Mit „Erst ändern“ und neuem Text ersetzt Ihr Satz den Eintrag stattdessen."
+
+msgid "The entry and its earlier versions are then gone for good. With a new text here, your sentence takes its place instead."
+msgstr "Der Eintrag und seine früheren Fassungen sind dann endgültig weg. Mit neuem Text ersetzt Ihr Satz hier den Eintrag stattdessen."
+
+msgid "Delete entry"
+msgstr "Eintrag löschen"
+
+msgid "Replace the entry"
+msgstr "Eintrag ersetzen"
+
+msgid "The text is unchanged. Change it to replace the entry, or use “Delete entry”."
+msgstr "Der Text ist unverändert. Ändern Sie ihn, um den Eintrag zu ersetzen, oder wählen Sie „Eintrag löschen“."
+
+msgid "Kept instead of the earlier entry. The models read your sentence from the next message on."
+msgstr "Gemerkt, anstelle des früheren Eintrags. Die Modelle lesen Ihren Satz ab der nächsten Nachricht."
+
+msgid "“%(entry)s” will be deleted for good, with its earlier versions. No model reads it from then on."
+msgstr "„%(entry)s“ wird mit den früheren Fassungen endgültig gelöscht. Danach liest es kein Modell mehr."
+
+msgid "Deleted, with its earlier versions. Reference: %(id)s"
+msgstr "Gelöscht, mit den früheren Fassungen. Kennung: %(id)s"
+
+msgid "This suggestion was already decided. “My entries” shows what counts."
+msgstr "Über diesen Vorschlag ist schon entschieden. Unter „Meine Einträge“ steht, was zählt."
+
+msgid "This time nothing was sent."
+msgstr "Diesmal wurde nichts gesendet."
+
+msgid "Please try again in a moment."
+msgstr "Bitte versuchen Sie es gleich noch einmal."

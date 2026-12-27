@@ -65,6 +65,7 @@ from app.routers.platform_memory_page import (
     step_up,
     tabs,
     typed_errors,
+    unsent,
 )
 from app.web import (
     not_found_page,
@@ -78,7 +79,11 @@ SETTINGS_FIELDS = DECIDE_FIELDS | {"learning", "contribute", "contribute_asked",
 UNDO_FIELDS = frozenset({"csrf_token", "undo_token"})
 COUNT = re.compile(r"^[0-9]{1,9}$")
 # Final operations of these pages and their dialog (MF-10, ui/write-actions.yaml).
-CONFIRM = {"own_delete": "muster_5", "own_delete_all": "muster_5"}
+CONFIRM = {
+    "own_delete": "muster_5",
+    "own_delete_all": "muster_5",
+    "own_remove": "muster_5",
+}
 
 
 router = APIRouter(route_class=OwnMemoryRoute)
@@ -265,8 +270,10 @@ def _entry_form(
     etag: str = "",
     current: pm.Item | None = None,
     refused: Refusal | None = None,
+    removes: str = "",
 ) -> Response:
-    """The form to add (`new`), change (`edit`) or take over a suggestion (`proposal`)."""
+    """The form to add (`new`), change (`edit`) or take over a suggestion (`proposal`);
+    `removes` names the entry that the suggestion deletes as it is."""
     _ = ctx._
     titles = {
         "new": _("New entry"),
@@ -309,7 +316,13 @@ def _entry_form(
         current=_row(ctx, current) if current is not None else None,
         etag=etag,
         key=form_key(key),
-        submit=_("Keep") if mode == "proposal" else _("Save"),
+        submit=_("Replace the entry")
+        if removes
+        else _("Keep")
+        if mode == "proposal"
+        else _("Save"),
+        removes=removes,
+        remove_href=f"{page}/remove" if removes else "",
     )
 
 
@@ -378,6 +391,7 @@ async def _edit_page(ctx: Ctx, item_id: str, group: str, page: str, mode: str) -
         mode=mode,
         key=draft.get("_idempotency", ""),
         etag=draft.get("_etag", found.value.etag),
+        removes=found.value.removes,
     )
 
 
@@ -394,14 +408,33 @@ async def _save(ctx: Ctx, item_id: str, group: str, page: str, mode: str) -> Res
         return bad_request(ctx)
     typed = {k: values.get(k, "") for k in ("text", "kind", "scope")}
     sent, errors = _entry_values(values)
+    before, removes = None, ""
+    if mode == "proposal":
+        # Saved unchanged, a suggestion may delete an entry: that is asked in its dialog.
+        before = await ctx.service.find(group, item_id)
+        if before.status not in ("ok", "missing"):
+            refused = Refusal(503, {}, unsent(ctx))
+            return _entry_form(ctx, page, typed, mode=mode, key=key, etag=etag, refused=refused)
+        if before.value is not None and before.value.removes:
+            removes = before.value.removes
+            if not errors and pm.same_text(sent["text"], before.value.text):
+                errors = {"text": "unchanged"}
     if errors:
         refused = Refusal(422, typed_errors(errors, _))
-        return _entry_form(ctx, page, typed, mode=mode, key=key, etag=etag, refused=refused)
-    before = await ctx.service.find(group, item_id)
+        return _entry_form(
+            ctx, page, typed, mode=mode, key=key, etag=etag, refused=refused, removes=removes
+        )
+    before = before or await ctx.service.find(group, item_id)
     result = await ctx.service.update(group, item_id, sent, etag, key)
     if result.status == "step_up":
         return step_up(ctx, page, values)
     if result.status == "ok":
+        if removes:
+            text = _(
+                "Kept instead of the earlier entry. The models read your sentence from the next "
+                "message on."
+            )
+            return done(ctx, PROPOSALS, text)
         if mode == "proposal":
             return done(ctx, PROPOSALS, _("Kept. The models read it from the next message on."))
         item, undo = pm.item_of(result), None
@@ -431,7 +464,15 @@ async def _save(ctx: Ctx, item_id: str, group: str, page: str, mode: str) -> Res
         etag = current.etag if current is not None else (result.etag or etag)
     again = "" if result.status == "conflict" else key
     return _entry_form(
-        ctx, page, typed, mode=mode, key=again, etag=etag, current=current, refused=refused
+        ctx,
+        page,
+        typed,
+        mode=mode,
+        key=again,
+        etag=etag,
+        current=current,
+        refused=refused,
+        removes=removes,
     )
 
 
@@ -709,11 +750,81 @@ async def proposal_confirm(request: Request, item_id: str) -> Response:
     if isinstance(decided, Response):
         return decided
     etag, key = decided
+    before = await ctx.service.find(pm.PROPOSALS, item_id)
+    if before.status not in ("ok", "missing"):
+        # What agreeing would do cannot be told: nothing is sent.
+        return await _proposals_page(ctx, status_code=503, notice=unsent(ctx))
+    if before.value is not None and before.value.removes:
+        return RedirectResponse(_remove_page(item_id), 303)
     result = await ctx.service.update(pm.PROPOSALS, item_id, {}, etag, key)
     if result.status == "step_up":
         return step_up(ctx, PROPOSALS)
     if result.status == "ok":
         return done(ctx, PROPOSALS, ctx._("Kept. The models read it from the next message on."))
+    refused = refusal(ctx, result)
+    notice = plain_notice(ctx, refused)
+    return await _proposals_page(ctx, status_code=refused.status, notice=notice)
+
+
+def _remove_page(item_id: str) -> str:
+    return f"{PROPOSALS}/{item_id}/remove"
+
+
+@router.get("/memory/proposals/{item_id}/remove")
+async def proposal_remove_page(request: Request, item_id: str) -> Response:
+    """What agreeing to a suggestion deletes, before it does (PLT-59-A1)."""
+    ctx = open_memory(request)
+    if ctx is None:
+        return not_found_page(request)
+    found = await ctx.service.find(pm.PROPOSALS, item_id)
+    if found.value is None:
+        if found.status in ("missing", "forbidden"):
+            return not_found_page(request)
+        return await _proposals_page(ctx, status_code=503, notice=down(ctx))
+    if not found.value.removes:
+        return RedirectResponse(PROPOSALS, 303)
+    _ = ctx._
+    sentence = _(
+        "“%(entry)s” will be deleted for good, with its earlier versions. No model reads it "
+        "from then on."
+    )
+    return deletion_dialog(
+        ctx,
+        _remove_page(item_id),
+        title=_("Delete entry?"),
+        sentence=sentence % {"entry": found.value.removes},
+        back=(_("Suggestions"), PROPOSALS),
+        submit=_("Delete for good"),
+        etag=found.value.etag,
+    )
+
+
+@router.post("/memory/proposals/{item_id}/remove")
+async def proposal_remove(request: Request, item_id: str) -> Response:
+    ctx = open_memory(request)
+    if ctx is None:
+        return not_found_page(request)
+    decided = await _decide(ctx, item_id, CONFIRM_FIELDS)
+    if isinstance(decided, Response):
+        return decided
+    etag, key = decided
+    before = await ctx.service.find(pm.PROPOSALS, item_id)
+    if before.status not in ("ok", "missing"):
+        return await _proposals_page(ctx, status_code=503, notice=unsent(ctx))
+    if before.value is not None and not before.value.removes:
+        # This one deletes nothing; it is decided with its own buttons.
+        return RedirectResponse(PROPOSALS, 303)
+    result = await ctx.service.update(pm.PROPOSALS, item_id, {}, etag, key, deletes=True)
+    if result.status == "step_up":
+        return step_up(ctx, PROPOSALS)
+    _ = ctx._
+    if result.status == "ok":
+        text = _("Deleted, with its earlier versions. Reference: %(id)s")
+        return done(ctx, PROPOSALS, text % {"id": result.correlation_id})
+    if result.status == "conflict":
+        # The same dialog arrived before, and the suggestion is gone since.
+        text = _("This suggestion was already decided. “My entries” shows what counts.")
+        return done(ctx, PROPOSALS, text)
     refused = refusal(ctx, result)
     notice = plain_notice(ctx, refused)
     return await _proposals_page(ctx, status_code=refused.status, notice=notice)

@@ -31,7 +31,7 @@ from app.core import states
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, csrf, hidden, sign_in
 from standins.memory import Entry
-from standins.platform_memory import TOPICS, Own, PlatformMemory
+from standins.platform_memory import TOPICS, Own, PlatformMemory, Refused
 
 HOSTILE = "<img src=x onerror=alert(1)> \"&quot;' {{ 7*7 }} %(date)s </textarea><script>x</script>"
 
@@ -526,6 +526,168 @@ def test_a_suggestion_names_the_entry_it_takes_the_place_of(
     assert "Stelle" not in words(main.select_one(f'[data-proposal="{other.id}"]'))
 
 
+# -- a suggestion that deletes an entry ------------------------------------------------
+
+
+NORDLICHT = "Leitet das Projekt Nordlicht."
+
+
+def unanswered(
+    service: PlatformMemory, monkeypatch: pytest.MonkeyPatch, method: str, tail: str
+) -> None:
+    """The service does not answer `method` calls of paths ending in `tail`."""
+    answer = service.answer
+
+    def down(verb: str, path: str, *rest: Any) -> Any:
+        if verb == method and path.endswith(tail):
+            raise Refused(503, "maintenance")
+        return answer(verb, path, *rest)
+
+    monkeypatch.setattr(service, "answer", down)
+
+
+def ending(service: PlatformMemory, said: str = "Nordlicht wurde eingestellt.") -> tuple[Own, Own]:
+    """An entry and the suggestion that says it no longer holds."""
+    old = Own(NORDLICHT)
+    end = Own(said, origin="learned", state="proposed", replaces=old.id, ends=True)
+    service.own[ANNA] = [old, end]
+    return old, end
+
+
+@pytest.mark.parametrize("said", ["Nordlicht wurde eingestellt.", NORDLICHT])
+def test_a_suggestion_that_deletes_an_entry_says_so_and_offers_no_keep(
+    anna: TestClient, service: PlatformMemory, said: str
+) -> None:
+    _old, end = ending(service, said)
+    main = main_of(anna.get("/memory/proposals"))
+    card = main.select_one(f'[data-proposal="{end.id}"]')
+    assert card is not None
+    assert f"Beim Zustimmen wird gelöscht: {NORDLICHT}" in words(card)
+    assert "Tritt an die Stelle von" not in words(card)
+    assert card.select(f'form[action="/memory/proposals/{end.id}/confirm"]') == []
+    assert card.select_one(f'a[href="/memory/proposals/{end.id}/remove"]') is not None
+    assert card.select_one(f'form[action="/memory/proposals/{end.id}/reject"]') is not None
+
+
+def test_deleting_through_a_suggestion_asks_first_and_says_what_happened(
+    anna: TestClient, service: PlatformMemory, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    _old, end = ending(service)
+    page = f"/memory/proposals/{end.id}/remove"
+    dialog = anna.get(page)
+    assert NORDLICHT in words(main_of(dialog))
+    assert "früheren Fassungen endgültig gelöscht" in words(main_of(dialog))
+    assert service.writes() == []
+    data = form_of(dialog, page)
+    unconfirmed = anna.post(page, data={k: v for k, v in data.items() if k != "_confirmed"})
+    assert (unconfirmed.status_code, unconfirmed.headers["location"]) == (303, page)
+    assert service.writes() == []
+    r = anna.post(page, data=data)
+    assert (r.status_code, r.headers["location"]) == (303, "/memory/proposals")
+    assert service.own[ANNA] == []
+    said = words(main_of(anna.get("/memory/proposals")).select_one("#notice"))
+    assert "Gelöscht, mit den früheren Fassungen." in said
+    assert "Gemerkt" not in said
+    done = [r["operation"] for r in audit_rows(caplog) if r["operation"].startswith("me.")]
+    assert done == ["me.confirm_delete"]
+
+
+def test_an_old_keep_button_deletes_nothing(anna: TestClient, service: PlatformMemory) -> None:
+    p = entry(service, "Arbeitet seit")
+    action = f"/memory/proposals/{p.id}/confirm"
+    data = form_of(anna.get("/memory/proposals"), action)
+    _old, end = ending(service)
+    r = anna.post(f"/memory/proposals/{end.id}/confirm", data={**data, "_etag": end.etag})
+    assert (r.status_code, r.headers["location"]) == (303, f"/memory/proposals/{end.id}/remove")
+    assert service.writes() == []
+
+
+@pytest.mark.parametrize(
+    "typed", ["Nordlicht wurde eingestellt.", "  Nordlicht wurde  eingestellt.\u200d"]
+)
+def test_a_deleting_suggestion_saved_unchanged_sends_nothing(
+    anna: TestClient, service: PlatformMemory, typed: str
+) -> None:
+    _old, end = ending(service)
+    page = f"/memory/proposals/{end.id}"
+    form = anna.get(page)
+    warning = main_of(form).select_one("[data-removes]")
+    assert NORDLICHT in words(warning)
+    assert "Mit neuem Text ersetzt Ihr Satz hier den Eintrag" in words(warning)
+    r = submit(anna, page, text=typed, scope="work")
+    assert r.status_code == 422
+    assert "Der Text ist unverändert." in words(main_of(r).select_one("#text-error"))
+    assert main_of(r).select_one(f'a[href="{page}/remove"]') is not None
+    assert service.writes() == []
+
+
+def test_a_deleting_suggestion_with_a_new_text_replaces_the_entry(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    old, end = ending(service)
+    r = submit(anna, f"/memory/proposals/{end.id}", text="Leitet jetzt das Projekt Südlicht.")
+    assert (r.status_code, r.headers["location"]) == (303, "/memory/proposals")
+    assert service.texts(ANNA) == ["Leitet jetzt das Projekt Südlicht."]
+    assert old.state == "replaced"
+    said = words(main_of(anna.get("/memory/proposals")).select_one("#notice"))
+    assert "anstelle des früheren Eintrags" in said
+
+
+def test_deleting_sent_again_does_not_claim_that_nothing_changed(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    _old, end = ending(service)
+    page = f"/memory/proposals/{end.id}/remove"
+    data = form_of(anna.get(page), page)
+    assert anna.post(page, data=data).status_code == 303
+    again = anna.post(page, data=data)
+    assert (again.status_code, again.headers["location"]) == (303, "/memory/proposals")
+    said = words(main_of(anna.get("/memory/proposals")).select_one("#notice"))
+    assert "Über diesen Vorschlag ist schon entschieden." in said
+    assert "Nichts wurde geändert" not in said
+
+
+def test_only_a_deleting_suggestion_has_the_dialog(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    p = entry(service, "Arbeitet seit")
+    page = f"/memory/proposals/{p.id}/remove"
+    r = anna.get(page)
+    assert (r.status_code, r.headers["location"]) == (303, "/memory/proposals")
+    data = {
+        "csrf_token": csrf(anna, "/memory/proposals"),
+        "_etag": p.etag,
+        "_idempotency": str(uuid.uuid4()),
+        "_confirmed": "yes",
+    }
+    r = anna.post(page, data=data)
+    assert (r.status_code, r.headers["location"]) == (303, "/memory/proposals")
+    assert service.writes() == [] and p.state == "proposed"
+
+
+@pytest.mark.parametrize("step", ["confirm", "remove", ""])
+def test_nothing_is_decided_while_the_suggestion_cannot_be_read(
+    anna: TestClient, service: PlatformMemory, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    _old, end = ending(service)
+    page = f"/memory/proposals/{end.id}"
+    data = {
+        "csrf_token": csrf(anna, "/memory/proposals"),
+        "_etag": end.etag,
+        "_idempotency": str(uuid.uuid4()),
+        "_confirmed": "yes",
+    }
+    if not step:
+        data = {**form_of(anna.get(page), page), "text": "Etwas anderes."}
+    unanswered(service, monkeypatch, "GET", "/proposals/items")
+    sent = data if step != "confirm" else {k: v for k, v in data.items() if k != "_confirmed"}
+    r = anna.post(f"{page}/{step}".rstrip("/"), data=sent)
+    assert r.status_code == 503
+    assert "Diesmal wurde nichts gesendet." in words(main_of(r).select_one("#notice"))
+    assert service.writes() == []
+
+
 # -- what the installation switched off ------------------------------------------------
 
 
@@ -845,12 +1007,12 @@ def test_no_answer_keeps_the_text_and_the_key(
 
 
 def test_a_decision_without_an_answer_asks_to_look_again(
-    anna: TestClient, world: World, service: PlatformMemory
+    anna: TestClient, service: PlatformMemory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     p = entry(service, "Möchte Zahlen")
     action = f"/memory/proposals/{p.id}/confirm"
     data = form_of(anna.get("/memory/proposals"), action)
-    world.net.down.add(HOST)
+    unanswered(service, monkeypatch, "POST", "/update")
     r = anna.post(action, data=data)
     assert r.status_code == 503
     said = words(main_of(r).select_one("#notice"))

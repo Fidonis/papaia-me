@@ -19,6 +19,15 @@
 {% else %}
 {{ message(notice, outcome) }}
 {% endif %}
+{% if removes %}
+<div class="pk-alert" data-pk-tone="warning" data-removes>
+  {{ pk.icon("trash-2") }}
+  <div class="pk-message-text">
+    <p>{{ _("Agreeing deletes:") }} {{ removes }}</p>
+    <p>{{ _("The entry and its earlier versions are then gone for good. With a new text here, your sentence takes its place instead.") }} <a href="{{ remove_href }}">{{ _("Delete entry") }}</a></p>
+  </div>
+</div>
+{% endif %}
 {% if current %}
 <section aria-labelledby="current-heading" data-current>
   <h2 id="current-heading">{{ _("Current version") }}</h2>

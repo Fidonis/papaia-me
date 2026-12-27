@@ -238,6 +238,7 @@ def _shared_form(  # noqa: PLR0913
         ],
         scopes=[],
         classes=classes if full else [],
+        removes="",
         current=current,
         etag=etag,
         key=form_key(key),

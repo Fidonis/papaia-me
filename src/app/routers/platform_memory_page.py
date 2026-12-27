@@ -166,6 +166,18 @@ def down(ctx: Ctx) -> states.Notice:
     return states.stopped(ctx.lang, ctx.title, writing=False)
 
 
+def unsent(ctx: Ctx) -> states.Notice:
+    """The service did not answer a read that comes before a write: this attempt sent
+    nothing. An earlier one may have arrived, so nothing is said about that."""
+    _ = ctx._
+    return states.Notice(
+        "warning",
+        _("%(module)s did not answer in time.") % {"module": ctx.title},
+        _("This time nothing was sent."),
+        _("Please try again in a moment."),
+    )
+
+
 def form_key(raw: str) -> str:
     """The key of a form that is shown again: its own where it is one, else a new one."""
     try:
@@ -273,6 +285,9 @@ def topic_text(code: str, shared: bool, _: Callable[[str], str]) -> str:
 def _field_text(name: str, code: str, _: Callable[[str], str]) -> str:
     if name == "text":
         return {
+            "unchanged": _(
+                "The text is unchanged. Change it to replace the entry, or use “Delete entry”."
+            ),
             "required": _("Please enter a sentence."),
             "too_long": _("The text is too long. An entry holds at most %(max)s characters.")
             % {"max": pm.TEXT_MAX},

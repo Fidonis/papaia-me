@@ -127,7 +127,8 @@ Jede Berichtigung oder Löschung eines Gedächtniseintrags ergibt eine Zeile mit
 erhält; der Wortlaut des Eintrags steht nie darin (ME-04-A3, ME-05-A1, ME-35-A1).
 
 Im Gedächtnis der Plattform kommen `me.create`, `me.confirm` (die Person stimmt einem Vorschlag
-zu) und `me.write` (ihre Einstellungen) dazu, für gemeinsame Einträge `me.suggest`,
+zu), `me.confirm_delete` (sie stimmt einem Vorschlag zu, der einen Eintrag mit seinen früheren
+Fassungen löscht) und `me.write` (ihre Einstellungen) dazu, für gemeinsame Einträge `me.suggest`,
 `me.suggest_withdraw`, `me.shared_create`, `me.shared_update`, `me.shared_withdraw`,
 `me.shared_accept` und `me.shared_reject`. Auch hier steht nie ein Wortlaut, ein Suchwort oder
 die Kennung eines Eintrags in der Zeile (ME-35-A1).

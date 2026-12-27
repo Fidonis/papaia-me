@@ -19,9 +19,17 @@
     <li class="pk-card" data-proposal="{{ i.id }}">
       <p class="pk-list-primary" data-entry-text>{{ i.text }}</p>
       {% if i.instead_of %}<p data-instead-of>{{ _("Takes the place of:") }} {{ i.instead_of }}</p>{% endif %}
+      {% if i.removes %}
+      <p data-removes>{{ _("Agreeing deletes:") }} {{ i.removes }}</p>
+      <p>{{ _("The entry and its earlier versions are then gone for good. With “Change first” and a new text, your sentence takes its place instead.") }}</p>
+      {% endif %}
       {{ meta([r.kind, r.scope, r.origin]) }}
       <div class="pk-cluster">
+        {% if i.removes %}
+        {{ go("/memory/proposals/" ~ i.id ~ "/remove", _("Delete entry"), about(i.removes), symbol="trash-2") }}
+        {% else %}
         {{ one_click("/memory/proposals/" ~ i.id ~ "/confirm", r.key, i.etag, _("Keep"), name, symbol="check") }}
+        {% endif %}
         {{ go("/memory/proposals/" ~ i.id, _("Change first"), name, variant="ghost") }}
         {{ one_click("/memory/proposals/" ~ i.id ~ "/reject", r.key, i.etag, _("Reject"), name, variant="ghost") }}
       </div>

@@ -90,7 +90,7 @@ PAGE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 REF = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 COUNT_MAX = 10**9
 # Writes whose effect is a deletion; every other write is "write" in the audit row.
-DELETING = ("delete", "delete_all", "delegation_revoke", "erase")
+DELETING = ("delete", "delete_all", "confirm_delete", "delegation_revoke", "erase")
 # The kinds of a request to the data protection contact (`erasure_request`).
 REQUEST_KINDS = ("erasure", "rectification")
 NOTE_MAX = 2000

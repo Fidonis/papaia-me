@@ -167,6 +167,14 @@ actions:
     confirm: muster_5
     undo: false
     fresh_login: always (MF-14, MF-20, ME-05-A2)
+  - id: own_memory_remove
+    method: POST
+    path: "/memory/proposals/{item_id}/remove"
+    operation: own_remove
+    class: endgültig
+    confirm: muster_5
+    undo: false
+    fresh_login: "no"
   - id: own_memory_reject
     method: POST
     path: "/memory/proposals/{item_id}/reject"
@@ -336,10 +344,14 @@ exempt:
     reason: Takes back a sentence nobody else has seen and no model reads; stepping out is as easy as taking part.
   - method: POST
     path: "/memory/proposals/{item_id}/confirm"
-    reason: The person agrees to one named sentence; it moves to her list, where she can change or delete it.
+    reason: >-
+      The person agrees to one named sentence; it moves to her list, where she can change or delete it.
+      A suggestion that would delete an entry is not sent from here but asked in its dialog.
   - method: POST
     path: "/memory/proposals/{item_id}"
-    reason: The same agreement with the wording she typed herself; the entry stays hers to change or delete.
+    reason: >-
+      The same agreement with the wording she typed herself; the entry stays hers to change or delete.
+      It sends nothing where the unchanged text would delete an entry.
   - method: POST
     path: /memory/undo
     reason: Takes back the last write to the person's memory within its window (MF-21); each token works once.

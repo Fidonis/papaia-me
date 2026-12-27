@@ -53,6 +53,7 @@ from app.core.modules import (
 from app.core.registry import DataCategory, Group, Module, Registry, surface_of
 from app.core.text import pick
 from app.i18n import gettext_for
+from app.routers.platform_memory_page import forget_waiting
 from app.web import (
     contact_name,
     contact_of,
@@ -700,6 +701,8 @@ async def erase(request: Request, module_name: str, category_id: str) -> Respons
     result = await client.erase(session, summary.module, row.declared)
     if result.status == "step_up":
         return fresh.refused_by_module(request, session, "erase_category", target)
+    if memory_place.is_own(summary.module):
+        forget_waiting(request, session)
     if result.status != "ok":
         return _refused(request, session, summary, result)
     session.flash[f"/data/{module_name}"] = {

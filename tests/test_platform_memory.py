@@ -725,6 +725,54 @@ def test_nothing_is_decided_while_the_suggestion_cannot_be_read(
     assert service.writes() == []
 
 
+# -- what is deleted does not wait to be brought back ----------------------------------
+
+
+def waiting_texts(client: TestClient) -> str:
+    """Everything the area holds in its sessions to take back or to show in a form again."""
+    sessions = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    return repr([(s.memory_undo, s.drafts) for s in sessions])
+
+
+@pytest.mark.parametrize("step", ["delete", "delete_all", "erase", "remove"])
+def test_deleting_leaves_no_earlier_text_behind(
+    anna: TestClient, service: PlatformMemory, step: str
+) -> None:
+    _old, end = ending(service)
+    end.ends = step == "remove"
+    e = Own("Alter Wortlaut.")
+    service.own[ANNA].append(e)
+    # Changed: the earlier wording waits to be brought back.
+    submit(anna, f"/memory/mine/{e.id}", text="Neuer Wortlaut.")
+    assert "Alter Wortlaut." in waiting_texts(anna)
+    for session in anna.app.state.sessions.all():  # type: ignore[attr-defined]
+        session.drafts["/memory/mine/new"] = {"form": {"text": "Getippt."}}
+    page = {
+        "delete": f"/memory/mine/{e.id}/delete",
+        "delete_all": "/memory/mine/delete-all",
+        "erase": "/data/papaia-memory/memory/erase",
+        "remove": f"/memory/proposals/{end.id}/remove",
+    }[step]
+    data = form_of(anna.get(page), page)
+    if step == "delete_all":
+        data["confirm_count"] = "2"
+    assert anna.post(page, data=data).status_code == 303
+    held = waiting_texts(anna)
+    assert "Alter Wortlaut." not in held and "Getippt." not in held
+
+
+def test_what_could_be_taken_back_is_dropped_once_its_time_is_over(
+    anna: TestClient, service: PlatformMemory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    e = entry(service, "Arbeitet halbtags")
+    submit(anna, f"/memory/mine/{e.id}", text="Neuer Wortlaut.")
+    assert "Arbeitet halbtags" in waiting_texts(anna)
+    later = states.now() + UNDO_WINDOW_S + 1
+    monkeypatch.setattr(states, "now", lambda: later)
+    anna.get("/memory")
+    assert "Arbeitet halbtags" not in waiting_texts(anna)
+
+
 # -- what the installation switched off ------------------------------------------------
 
 

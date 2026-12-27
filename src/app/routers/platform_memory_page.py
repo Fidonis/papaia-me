@@ -90,8 +90,27 @@ class Ctx:
         self.session.hidden_modules.add(self.service.module.module)
 
 
+def forget_waiting(request: Request, session: Session) -> None:
+    """After a deletion no earlier text of the memory waits to be brought back or shown in a
+    form again, in any session of the person."""
+    for other in request.app.state.sessions.all():
+        if other.sub != session.sub:
+            continue
+        other.memory_undo.clear()
+        for page in [p for p in other.drafts if p.startswith(HOME)]:
+            del other.drafts[page]
+
+
+def _drop_expired(session: Session) -> None:
+    """What can no longer be taken back keeps its page, which the answer needs, only."""
+    for token, (what, at) in list(session.memory_undo.items()):
+        if not states.within_window(at):
+            session.memory_undo[token] = ({"page": what["page"]}, at)
+
+
 def open_memory(request: Request) -> Ctx | None:
     session = require_session(request)
+    _drop_expired(session)
     registry: Registry = request.app.state.registry.get()
     module = memory_place.of(registry, session.hidden_modules)
     if module is None:

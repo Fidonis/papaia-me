@@ -56,6 +56,7 @@ from app.routers.platform_memory_page import (
     done,
     down,
     draft_of,
+    forget_waiting,
     form_key,
     kind_label,
     open_memory,
@@ -562,6 +563,8 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
         error = _("Please type the number %(count)s.") % {"count": count}
         return _delete_all_page(ctx, seen, status_code=422, key=key, error=error)
     result = await ctx.service.delete_all(etag, key)
+    if result.status != "step_up":
+        forget_waiting(request, ctx.session)
     if result.status == "ok":
         # The number she confirmed: the service also counts earlier versions.
         n = int(count)
@@ -686,6 +689,7 @@ async def delete(request: Request, item_id: str) -> Response:
     result = await ctx.service.delete(pm.ENTRIES, item_id, etag, key)
     if result.status == "step_up":
         return step_up(ctx, MINE)
+    forget_waiting(request, ctx.session)
     if result.status == "ok":
         reference = result.receipt_id or result.correlation_id
         return done(ctx, MINE, ctx._("Deleted. Reference: %(id)s") % {"id": reference})
@@ -823,6 +827,7 @@ async def proposal_remove(request: Request, item_id: str) -> Response:
     result = await ctx.service.update(pm.PROPOSALS, item_id, {}, etag, key, deletes=True)
     if result.status == "step_up":
         return step_up(ctx, PROPOSALS)
+    forget_waiting(request, ctx.session)
     _ = ctx._
     if result.status == "ok":
         text = _("Deleted, with its earlier versions. Reference: %(id)s")

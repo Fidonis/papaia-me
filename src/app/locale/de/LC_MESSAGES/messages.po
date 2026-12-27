@@ -2658,3 +2658,9 @@ msgid "%(count)s entry deleted, with its earlier versions."
 msgid_plural "%(count)s entries deleted, with their earlier versions."
 msgstr[0] "%(count)s Eintrag gelöscht, mit seinen früheren Fassungen."
 msgstr[1] "%(count)s Einträge gelöscht, mit ihren früheren Fassungen."
+
+msgid "came about by itself"
+msgstr "von selbst entstanden"
+
+msgid "by a person whose data was erased"
+msgstr "von einer Person, deren Daten gelöscht sind"

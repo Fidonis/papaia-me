@@ -173,7 +173,8 @@ class SharedEntry:
 class Version:
     entry: SharedEntry
     withdrawn: bool
-    author: str
+    # None for what came about by itself, and once the author's data is erased.
+    author: str | None
     approved_by: str | None
 
 
@@ -531,11 +532,11 @@ def _scope(body: Mapping[str, Any], team: Team) -> Scope:
 
 def _version(raw: object) -> Version:
     row = _mapping(raw, "version")
-    approved = row.get("approved_by")
+    author, approved = row.get("author"), row.get("approved_by")
     return Version(
         entry=_shared(row),
         withdrawn=_flag(row.get("withdrawn"), "withdrawn"),
-        author=_text(row.get("author"), "author"),
+        author=_text(author, "author") if author is not None else None,
         approved_by=_text(approved, "approved_by") if approved is not None else None,
     )
 

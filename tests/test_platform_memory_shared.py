@@ -276,6 +276,21 @@ def test_changing_an_entry_keeps_its_history(anna: TestClient, service: Platform
     assert BEN not in h.text and ANNA not in main_of(h).decode()
 
 
+def test_the_history_opens_where_a_version_has_no_author(
+    anna: TestClient, service: PlatformMemory
+) -> None:
+    gathered = SharedEntry(SALES.id, "Von selbst.", author=None, expires="2027-03-01")
+    erased = SharedEntry(SALES.id, "Von früher.", author=None, id=gathered.id, version=2)
+    saved = SharedEntry(SALES.id, "Jetzt so.", author=ANNA, id=gathered.id, version=3)
+    service.versions += [gathered, erased, saved]
+    h = anna.get(f"{TEAM}/entries/{gathered.id}/history")
+    assert h.status_code == 200
+    rows = [words(li) for li in main_of(h).select("[data-version]")]
+    assert "von Ihnen" in rows[0]
+    assert "von einer Person, deren Daten gelöscht sind" in rows[1]
+    assert "von selbst entstanden" in rows[2] and "Person" not in rows[2]
+
+
 def test_an_entry_changed_by_a_colleague_meanwhile_is_shown(
     anna: TestClient, service: PlatformMemory
 ) -> None:

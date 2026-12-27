@@ -772,8 +772,12 @@ async def history_page(request: Request, team: str, entry_id: str) -> Response:
         return await _scope_page(ctx, team, status_code=503, notice=down(ctx))
     _, me = ctx._, ctx.session.sub
 
-    def by(sub: str) -> str:
-        return _("by you") if sub == me else _("by another person")
+    def by(v: pm.Version) -> str:
+        if v.author is None:
+            if v.entry.gathered_until is not None:
+                return _("came about by itself")
+            return _("by a person whose data was erased")
+        return _("by you") if v.author == me else _("by another person")
 
     def approved(sub: str) -> str:
         return _("approved by you") if sub == me else _("approved by another person")
@@ -792,7 +796,7 @@ async def history_page(request: Request, team: str, entry_id: str) -> Response:
                 "version": v.entry.version,
                 "withdrawn": v.withdrawn,
                 "at": day(ctx, v.entry.at),
-                "by": by(v.author),
+                "by": by(v),
                 "approved": approved(v.approved_by) if v.approved_by else "",
             }
             for v in read.value

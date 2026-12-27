@@ -73,6 +73,10 @@ class StandInDocuments:
             {"jsonrpc": "2.0", "id": rid, "error": {"code": -32003, "message": cls, "data": data}}
         )
 
+    def _tool_error(self, rid: object, text: str) -> JSONResponse:
+        result = {"content": [{"type": "text", "text": text}], "isError": True}
+        return JSONResponse({"jsonrpc": "2.0", "id": rid, "result": result})
+
     def _listing(self, sub: str, args: dict[str, Any], *, texts: bool) -> dict[str, Any]:
         docs = sorted(self.collections.get(sub, {}).items(), key=lambda kv: kv[1]["added_at"])
         start = int(args.get("offset") or 0)
@@ -130,6 +134,7 @@ class StandInDocuments:
                         "document_id": did,
                         "title": d["title"],
                         "metadata": d["metadata"],
+                        "added_at": d["added_at"],
                         "text": f"<{self.marker}>\n{d['text']}\n</{self.marker}>",
                     },
                 }
@@ -181,19 +186,16 @@ class StandInDocuments:
             )
             if method != "tools/call" or tool not in TOOLS:
                 return self._error(rid, "invalid_input", cid)
+            if self.refuse == "class_exceeded":
+                # The search server refuses a class with a tool error whose
+                # text starts with its code.
+                return self._tool_error(rid, f"{self.refuse}: the class is too high")
             if self.refuse is not None:
                 return self._error(rid, self.refuse, cid)
             if self.file_error is not None and "file" in arguments:
                 # The search server refuses a file with a tool error whose text
                 # starts with its code; nothing is stored.
-                text = f"{self.file_error}: the file was refused"
-                return JSONResponse(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": rid,
-                        "result": {"content": [{"type": "text", "text": text}], "isError": True},
-                    }
-                )
+                return self._tool_error(rid, f"{self.file_error}: the file was refused")
             payload = self._run(str(tool), str(claims["sub"]), dict(arguments))
             if payload is None:
                 return self._error(rid, "invalid_input", cid)

@@ -16,6 +16,7 @@ from test_a11y import check_page
 from test_documents import ANNA, AUDIENCE, BEN, HOST, PERSONAL, entry, soup, upload, write_catalog
 
 from app.core.documents import MAX_PASSAGE, MAX_PASSAGES, MAX_QUERY, findings_of
+from app.core.mcp import message_of
 from conftest import World, audit_rows, csrf, sign_in
 from standins.documents import StandInDocuments
 
@@ -165,6 +166,13 @@ def test_a_refused_class_is_named(anna: TestClient, server: StandInDocuments) ->
     r = anna.post("/documents/search", data={"csrf_token": token, "q": "presse"})
     assert r.status_code == 502
     assert "Datenklasse" in soup(r.text).select_one("#notice").get_text(" ", strip=True)
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085"])
+def test_an_event_stream_is_not_cut_inside_a_passage(separator: str) -> None:
+    message = {"jsonrpc": "2.0", "id": 2, "result": {"text": f"eins{separator}zwei"}}
+    body = f"event: message\r\ndata: {json.dumps(message, ensure_ascii=False)}\r\n\r\n"
+    assert message_of("text/event-stream", body.encode(), 2) == message
 
 
 def test_stored_text_is_shown_escaped(anna: TestClient) -> None:

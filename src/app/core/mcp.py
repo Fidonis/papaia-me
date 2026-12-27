@@ -29,10 +29,11 @@ HTTP_FORBIDDEN = 403
 NOTIFICATION_OK = frozenset({200, 202, 204})
 FORBIDDEN = "forbidden_or_not_found"
 # Codes a tool states at the start of its error text that the area tells the
-# person apart (the search server's refusals of a file); any other error text
-# is the class `error`.
+# person apart (the search server's refusals of a file and of a data class
+# above the route class); any other error text is the class `error`.
 TOOL_ERROR_CODES = frozenset(
     {
+        "class_exceeded",
         "no_text",
         "unsupported_file",
         "file_too_large",
@@ -54,7 +55,10 @@ def message_of(content_type: str, body: bytes, request_id: int) -> dict[str, Any
         raise Unanswered("not UTF-8") from exc
     media = content_type.split(";", 1)[0].strip().lower()
     if media == "text/event-stream":
-        candidates = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")]
+        # An event stream ends a line with CR, LF or both. `splitlines` would also
+        # cut at U+2028, U+2029 and U+0085, which stand unescaped inside the JSON.
+        lines = re.split(r"\r\n|\r|\n", text)
+        candidates = [line[5:].strip() for line in lines if line.startswith("data:")]
     elif media == "application/json":
         candidates = [text]
     else:

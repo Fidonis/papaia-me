@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Fidonis/papaia-me/docs/schemas/memory-export.schema.json",
   "title": "Export of the memory (gedaechtnis-<date>.json)",
-  "description": "The memory of the person in every module that holds one (ME-10, MF-14): the rows of the category memory_entries from each module's export, unchanged; the rows themselves are described in the module's repository.",
+  "description": "The memory of the person in every module that holds one (ME-10, MF-14): the rows of the category memory_entries from each module's export, unchanged; the rows themselves are described in the module's repository. The memory of the platform adds what waits from the person for the company and her teams.",
   "type": "object",
   "additionalProperties": false,
   "required": ["created_at", "category", "complete", "modules"],
@@ -29,7 +29,9 @@
             "additionalProperties": {"type": "string", "maxLength": 80}
           },
           "status": {"enum": ["included", "none", "invalid", "too_large", "unreachable", "forbidden", "missing"]},
-          "entries": {"type": "array"}
+          "entries": {"type": "array"},
+          "suggestions": {"type": "array"},
+          "contributions": {"type": "array"}
         }
       }
     }

@@ -18,7 +18,8 @@ semantic versioning.
   A statement that something speaks against is marked before an editor takes it over.
 - A person sees what waits from her for the company and her teams without anybody else seeing it,
   takes single statements back or steps out.
-- The entries are part of "Meine Daten": export, and deletion after a fresh sign-in.
+- The entries are part of "Meine Daten": export, and deletion after a fresh sign-in. The export
+  of the memory also holds what waits from the person for the company and her teams.
 
 Without the core profile `memory` (papAIa core 1.16.0) the page stays as it was.
 

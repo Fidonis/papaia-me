@@ -19,11 +19,21 @@ import pytest
 from bs4 import BeautifulSoup, Tag
 from fastapi.testclient import TestClient
 from papaia_kit.ui.messages import UNDO_WINDOW_S
-from platform_memory_world import ANNA, BEN, HOST, catalog_entry, connect, declaration, install
+from platform_memory_world import (
+    ANNA,
+    BEN,
+    HOST,
+    SALES,
+    catalog_entry,
+    connect,
+    declaration,
+    install,
+)
 from platform_memory_world import service as memory_service
 from test_a11y import check_page
 from test_a11y_baseline import structure_problems
 from test_contract_v2 import catalog_doc
+from test_data import schema_problems
 from test_fresh_login import age, fresh_sign_in, step_up_link
 from test_memory import connect as connect_assistant
 
@@ -31,7 +41,7 @@ from app.core import states
 from app.main import create_app
 from conftest import PUBLIC_URL, World, audit_rows, csrf, hidden, sign_in
 from standins.memory import Entry
-from standins.platform_memory import TOPICS, Own, PlatformMemory, Refused
+from standins.platform_memory import TOPICS, Own, PlatformMemory, Refused, Suggested
 
 HOSTILE = "<img src=x onerror=alert(1)> \"&quot;' {{ 7*7 }} %(date)s </textarea><script>x</script>"
 
@@ -1321,11 +1331,19 @@ def test_the_parts_of_the_page_are_named_links(anna: TestClient) -> None:
 
 
 def test_export_and_erase_run_through_my_data(anna: TestClient, service: PlatformMemory) -> None:
+    service.suggestions.append(Suggested(SALES.id, ANNA, "Angebote stehen in Pipedrive."))
+    service.suggestions.append(Suggested(SALES.id, BEN, "Von Ben."))
+    service.contributions[ANNA] = [Own("Der Drucker steht im Flur.", "fact")]
     r = anna.post("/memory/export.json", data={"csrf_token": csrf(anna, "/memory/export")})
     assert r.status_code == 200
+    assert schema_problems("memory-export.schema.json", r.json()) == []
     (module,) = r.json()["modules"]
     assert (module["module"], module["status"]) == ("papaia-memory", "included")
     assert [e["fields"]["text"] for e in module["entries"]] == [e.text for e in service.own[ANNA]]
+    hers = [s.text for s in service.suggestions if s.sub == ANNA]
+    assert [s["text"] for s in module["suggestions"]] == hers
+    assert "Angebote stehen in Pipedrive." in hers and "Von Ben." not in r.text
+    assert [c["text"] for c in module["contributions"]] == ["Der Drucker steht im Flur."]
     settings = main_of(anna.get("/memory/settings"))
     page = "/data/papaia-memory/memory/erase"
     assert settings.select_one(f'a[href="{page}"]') is not None

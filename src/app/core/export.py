@@ -13,8 +13,9 @@ touches the disk and the archive never claims to be complete when it is not.
 The memory export takes the table `memory_entries` from the export of every
 module whose summary names the memory, as the category `memory_entries` (the
 table's name) or `memory` (contract version 2, the assistant), and nothing else
-of it. The memory of the platform exports its entries in a format of its own
-(`papaia.memory-export/1`); its `entries` are the rows then.
+of it. The memory of the platform exports in a format of its own
+(`papaia.memory-export/1`); its `entries` are the rows then, and what waits from the
+person for the company and her teams comes along (`suggestions`, `contributions`).
 """
 
 from __future__ import annotations
@@ -37,6 +38,8 @@ MEMORY_CATEGORY = "memory_entries"
 MEMORY_CATEGORIES = (MEMORY_CATEGORY, "memory")
 # The export of the core service `papaia-memory`.
 PLATFORM_FORMAT = "papaia.memory-export/1"
+# What that export holds of the person besides her entries.
+PLATFORM_WAITING = ("suggestions", "contributions")
 README = "LIESMICH.txt"
 INDEX = "index.json"
 # The client's result of a module export -> (status in the archive, reason).
@@ -240,18 +243,21 @@ def stream_export(
     )
 
 
-def _entries(raw: bytes) -> list[Any] | None:
-    """The rows of the memory category in a module's export, or None."""
+def _memory(raw: bytes) -> dict[str, list[Any]] | None:
+    """The memory in a module's export as `entries`, with what else the platform's memory
+    holds of the person; None when the export does not have it."""
     try:
         body = parse_json(raw)
     except Malformed:
         return None
     if isinstance(body, dict) and body.get("format") == PLATFORM_FORMAT:
-        entries = body.get("entries")
-        return entries if isinstance(entries, list) else None
-    tables = body.get("tables") if isinstance(body, dict) else None
-    rows = tables.get(MEMORY_CATEGORY) if isinstance(tables, dict) else None
-    return rows if isinstance(rows, list) else None
+        names = ("entries", *(n for n in PLATFORM_WAITING if n in body))
+        found = {name: body.get(name) for name in names}
+    else:
+        tables = body.get("tables") if isinstance(body, dict) else None
+        found = {"entries": tables.get(MEMORY_CATEGORY) if isinstance(tables, dict) else None}
+    lists = {name: rows for name, rows in found.items() if isinstance(rows, list)}
+    return lists if len(lists) == len(found) else None
 
 
 async def memory_export(
@@ -271,15 +277,15 @@ async def memory_export(
         status, raw = await client.export(session, module)
         if status == "step_up_required":
             return None
-        rows = _entries(raw) if raw is not None else None
-        if status == "included" and rows is None:
+        found = _memory(raw) if raw is not None else None
+        if status == "included" and found is None:
             status = "missing"
         modules.append(
             {
                 "module": module.module,
                 "title": module.title,
                 "status": status,
-                "entries": rows if rows is not None else [],
+                **(found if found is not None else {"entries": []}),
             }
         )
         del raw

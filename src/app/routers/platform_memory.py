@@ -78,7 +78,7 @@ DELETE_ALL_FIELDS = CONFIRM_FIELDS | {"count", "confirm_count"}
 SWITCHES = ("enabled", *(f"on_{v}" for v in pm.VIEWS))
 SETTINGS_FIELDS = DECIDE_FIELDS | {"learning", "contribute", "contribute_asked", *SWITCHES}
 UNDO_FIELDS = frozenset({"csrf_token", "undo_token"})
-COUNT = re.compile(r"^[0-9]{1,9}$")
+COUNT = re.compile(r"^[0-9]{1,9}\Z")
 # Final operations of these pages and their dialog (MF-10, ui/write-actions.yaml).
 CONFIRM = {
     "own_delete": "muster_5",

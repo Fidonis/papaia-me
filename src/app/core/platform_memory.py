@@ -15,6 +15,7 @@ Nothing here is kept or logged; the templates escape every value.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
@@ -50,12 +51,14 @@ LOOKUP_SIZE, LOOKUP_PAGES = 100, 3
 CHECK_SECONDS = 20.0
 MAX_ROWS = 500
 _SHOWN_MAX = 4 * TEXT_MAX
-_ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
-_SCOPE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+_ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
+_SCOPE = re.compile(r"^[A-Za-z0-9-]{1,64}\Z")
 _DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 # Marks of emoji the service takes out of a text before it compares and stores it.
 _DROPPED = dict.fromkeys((0x200C, 0x200D, 0xFE0E, 0xFE0F))
 _BREAKS = re.compile(r"[ \t]*[\r\n\t  \x0b\x0c\x85]+[ \t]*")
+
+log = logging.getLogger(__name__)
 
 
 class ShapeError(ValueError):
@@ -549,7 +552,9 @@ def _shaped[T](answer: Answer, read: Callable[[Mapping[str, Any]], T]) -> Read[T
         return Read(answer.status)
     try:
         return Read("ok", read(answer.body))
-    except ShapeError:
+    except ShapeError as exc:
+        # The place only; a ShapeError never carries a value of the answer.
+        log.warning("memory answer outside its shape at %s", exc)
         return Read("invalid")
 
 

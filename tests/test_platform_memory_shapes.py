@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -96,6 +97,17 @@ BROKEN: list[tuple[str, tuple[Any, ...], Any]] = [
     ("scope", ("four_eyes",), "true"),
     ("history", ("versions", 0, "withdrawn"), None),
 ]
+
+
+@pytest.mark.parametrize(
+    ("valid", "text"),
+    [(pm.valid_id, "3f0c7a52-1111-4000-8000-000000000001"), (pm.valid_scope, "company")],
+)
+def test_nothing_with_a_line_break_becomes_part_of_an_address(
+    valid: Callable[[str], bool], text: str
+) -> None:
+    assert valid(text)
+    assert not valid(text + "\n")
 
 
 @pytest.mark.parametrize(("name", "place", "value"), BROKEN)

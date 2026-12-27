@@ -773,6 +773,17 @@ def test_what_could_be_taken_back_is_dropped_once_its_time_is_over(
     assert "Arbeitet halbtags" not in waiting_texts(anna)
 
 
+def test_an_answer_outside_its_shape_is_logged_by_place_only(
+    anna: TestClient, service: PlatformMemory, caplog: pytest.LogCaptureFixture
+) -> None:
+    service.own[ANNA][0].kind = "Geheimer Wortlaut"
+    with caplog.at_level(logging.WARNING, "app.core.platform_memory"):
+        assert anna.get("/memory/mine").status_code == 503
+    said = [r.getMessage() for r in caplog.records if r.name == "app.core.platform_memory"]
+    assert said and all("Geheimer" not in line for line in said)
+    assert any("kind" in line for line in said)
+
+
 # -- what the installation switched off ------------------------------------------------
 
 

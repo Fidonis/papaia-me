@@ -14,7 +14,7 @@ superseded_by: null
 
 ## Kontext
 
-Der Kern führt mit dem Dienst `papaia-memory` (Kernprofil `memory`, ADR 0050 des Kerns) ein
+Der Kern führt mit dem Dienst `papaia-memory` (Kernprofil `memory`, ADR 0052 des Kerns) ein
 Gedächtnis für Personen, Teams und das Unternehmen. Er erklärt sich wie jedes Modul nach
 Version 2 des Vertrags, bietet aber mehr, als der Vertrag kennt: die Vorschau auf das, was ein
 Modell liest, Vorschläge, gemeinsame Einträge mit zweiter Person. Bisher galt: keine Sonderwege

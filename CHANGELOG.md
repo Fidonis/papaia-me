@@ -6,6 +6,28 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+The personal area for papAIa core 1.16.0: the page "Gedächtnis" for the memory
+the platform keeps, a search in "Meine Dokumente", and the look of papaia-kit
+0.6.0.
+
+**Before the upgrade**
+
+- **Core version.** The pages of the platform's memory exist only while the core
+  runs its profile `memory` (core 1.16.0). Without it `/memory` stays the page of
+  the memory of papaia Assistant, and the rest of the area is as before.
+- **No new pairing for the memory.** The core sets the token exchange of
+  `papaia-me` for `papaia-memory` itself.
+- **Search in the documents.** It appears where the catalog declares
+  `search_personal_documents` at the search server (core profile `rag`) and uses
+  the pairing `papaia-me -> mcp-qdrant` that the page already has, with the
+  effect `r`.
+- **Together with the other modules.** Kit 0.6.0 is a visual release:
+  papaia-manager 1.14.0, papaia-work 0.6.0 and this release go together.
+- No setting is new. No migration runs in `prefs-db`; a restart signs every
+  person out, as with every upgrade.
+
 ### Added
 
 - **The memory of the platform** (Fidonis/papaia#913): with the core profile `memory`, the page
@@ -20,8 +42,10 @@ semantic versioning.
   takes single statements back or steps out.
 - The entries are part of "Meine Daten": export, and deletion after a fresh sign-in. The export
   of the memory also holds what waits from the person for the company and her teams.
-
-Without the core profile `memory` (papAIa core 1.16.0) the page stays as it was.
+- **Search in "Meine Dokumente"** (#106). A person searches her own documents in her own words
+  and sees the nearest passages, at most ten, by document and with the day each document was
+  added. The search server compares meanings and answers even when nothing fits; the page says
+  so. The query and the passages appear in no address, log or audit row.
 
 ### Changed
 
@@ -29,8 +53,15 @@ Without the core profile `memory` (papAIa core 1.16.0) the page stays as it was.
   under `vendor/papaia-kit/0.6.0/`, digests in `kit.lock`).
   Where the sidebar scrolls in a low window, a band at its edge shows that more
   entries lie beyond it.
-  Kit 0.6.0 is a visual release: the modules of a suite that render kit UI move to it
-  together.
+- "Meine Dokumente" says that a chat finds these documents only when its models are released
+  for the data class of the collection.
+
+### Fixed
+
+- A document text with the line separators U+2028, U+2029 or U+0085 no longer makes an answer
+  of the search server unreadable; the export of the documents was affected too.
+- Where the data class of the documents is above the class the way to the search server allows,
+  the page names that reason.
 
 ## [0.4.0] - 2026-12-23
 

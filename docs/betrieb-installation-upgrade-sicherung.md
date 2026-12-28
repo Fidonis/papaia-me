@@ -102,6 +102,13 @@ Bereich zeigt das Formular nach der Anmeldung leer.
   die Seite an, sobald die Deklaration von `add_personal_document` im Katalog die Eigenschaft
   `file` trägt (Suchserver ab 0.7.0 mit `RBAC_EXTRACT_URL` auf den Textauslesedienst des
   Profils `rag`); sonst nur TXT und Markdown. Mein Bereich braucht dafür keine Einstellung.
+- **Upgrade auf 0.5.0.** Neu sind die Seiten für das Gedächtnis der Plattform. Es gibt sie,
+  solange der Kern (ab Version 1.16.0) sein Profil `memory` betreibt; den Zugang von Mein
+  Bereich zu `papaia-memory` richtet der Kern selbst ein, eine Kopplung ist dafür nicht zu
+  bestätigen. Ohne das Profil bleibt „Gedächtnis“ die Seite von Assistant. Die Suche in „Meine
+  Dokumente“ erscheint, sobald der Katalog beim Suchserver auch `search_personal_documents`
+  ausweist; die bestätigte Kopplung `papaia-me -> mcp-qdrant` genügt dafür. Mein Bereich
+  braucht für beides keine Einstellung.
 
 ## Sicherung
 

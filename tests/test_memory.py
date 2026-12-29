@@ -461,6 +461,9 @@ def test_a_locked_entry_is_only_deleted(anna: TestClient, memory: MemoryModule) 
     assert anna.get("/memory/12?edit=1").status_code == 404
     assert correct_raw(anna, "12", "Neu.").status_code == 404
     assert memory.writes() == []
+    assert shown["12"].select_one('a[href="/memory/12/delete"]') is not None
+    assert delete_one(anna, "12").status_code == 303
+    assert [e.id for e in memory.entries[ANNA]] == ["11", "13"]
 
 
 def correct_raw(client: TestClient, entry_id: str, text: str) -> Any:

@@ -63,6 +63,8 @@ the platform keeps, a search in "Meine Dokumente", and the look of papaia-kit
 - "In meinem Namen" shows and withdraws the delegation of papaia Assistant again. The area
   looked for it beside the assistant's settings of contract version 2, where it is not served,
   and called the assistant unreachable.
+- "Gedächtnis" lists an entry again that papaia Assistant no longer uses because its source is
+  closed to the person, and deletes it. The area took it for an ended entry and left it out.
 - A document text with the line separators U+2028, U+2029 or U+0085 no longer makes an answer
   of the search server unreadable; the export of the documents was affected too.
 - Where the data class of the documents is above the class the way to the search server allows,

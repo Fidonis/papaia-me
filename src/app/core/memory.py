@@ -168,7 +168,8 @@ def parse_entry(raw: object, group: Group) -> MemoryEntry | None:
     fields = raw.get("fields")
     if not isinstance(iid, str) or not ITEM_ID.match(iid) or iid in (".", ".."):
         return None
-    if raw.get("state") != "active" or not isinstance(fields, Mapping):
+    # "ended": the assistant locked the entry; the person still sees and deletes it.
+    if raw.get("state") not in ("active", "ended") or not isinstance(fields, Mapping):
         return None
     text = fields.get("text")
     if not isinstance(text, str) or len(text) > text_max(group):

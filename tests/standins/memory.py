@@ -86,7 +86,10 @@ class MemoryModule:
         if e.expires is not None:
             fields["expires"] = e.expires
         operations = ["delete"] if e.locked else ["update", "delete"]
-        body = {"id": e.id, "state": "active", "fields": fields, "operations": operations}
+        # As the assistant sends a locked entry: its use has ended, only deleting is left.
+        fields["status"] = "gesperrt" if e.locked else "aktiv"
+        state = "ended" if e.locked else "active"
+        body = {"id": e.id, "state": state, "fields": fields, "operations": operations}
         return {**body, "etag": self._tag(body)}
 
     def collection_etag(self, sub: str) -> str:

@@ -8,7 +8,7 @@ routes each request to the stand-in of its part, unchanged:
 
 * `{BASE}/memory_entries...` and `{BASE}/data/...` to the memory stand-in,
 * `{BASE}/reminders...` to the reminders stand-in,
-* anything else (the settings group, `/api/v2/delegations`) to a stand-in module
+* anything else (the settings group, `/api/v1/me/delegations`) to a stand-in module
   with contract 2 shapes,
 
 and answers `GET {BASE}` with the groups of all three, each read with the

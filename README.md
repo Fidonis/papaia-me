@@ -240,15 +240,15 @@ explains them.
    answers 400.
 15. **In meinem Namen (`/delegations`).** Flow and the assistant hold the
    delegations a person granted them; the area holds none. It asks each holder
-   with the person's own token (`GET <api>/me/delegations`, beside the
-   holder's personal-settings base path) and shows one row per purpose with its
+   with the person's own token (`GET /api/v1/me/delegations` on the service of
+   the holder's personal-settings entry, whatever base path that declares) and shows one row per purpose with its
    fixed sentence, "Erteilt am", "Zuletzt verwendet am" and "Gilt bis"; Flow's
    rows also show "Läuft ab am <Datum>, wenn ungenutzt". Every date is computed
    with the kit's `DelegationLifetime` from the installation's
    `delegations.idle_days` / `delegations.max_days` in the platform catalog,
    never from a number of the area or of the holder, so a changed setting
    changes the page without a code change. "Entziehen" shows a dialog first
-   and then sends `DELETE <api>/me/delegations/<id>/<purpose>` to the holder,
+   and then sends `DELETE /api/v1/me/delegations/<id>/<purpose>` to the holder,
    without a fresh sign-in; the receipt names the correlation id of the audit
    row, and the holder stops what runs in the person's name within 300 s.
    "Vollmacht erteilen" and "Erneuern" lead to the holder's grant page

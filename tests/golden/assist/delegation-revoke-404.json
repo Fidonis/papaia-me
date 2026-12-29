@@ -1,0 +1,17 @@
+{
+  "body": {
+    "code": "ASSIST-API-NOT-FOUND",
+    "message": "Not found."
+  },
+  "headers": {
+    "content-type": "application/json"
+  },
+  "request": {
+    "headers": {
+      "Idempotency-Key": "golden-2"
+    },
+    "method": "DELETE",
+    "path": "/api/v1/me/delegations/0d1e5a7c00004000800000000000ffff/assist.tools"
+  },
+  "status": 404
+}

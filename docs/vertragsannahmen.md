@@ -126,15 +126,20 @@ Vertragsversion 2, Adresse und Audience aus seinem `exposes:`-Eintrag der Art
 Bereich muss genau die aufgezeichnete Anfrage senden und die Antwort verstehen.
 Von Assist liegt die Übersicht „Meine Daten" in Version 2 vor
 (`tests/golden/personal-settings/v2-summary.json` dort, hier `summary.json`);
-seine übrigen Antworten zeichnet Assist nur auf den Routen der Version 1 auf,
-sie werden erst kopiert, wenn Assist sie in Version 2 aufzeichnet.
+dazu seine Vollmachten (`delegations.json`, `delegation-revoke-204.json`,
+`delegation-revoke-404.json`). Seine übrigen Antworten zeichnet Assist nur auf den
+Routen der Version 1 auf, sie werden erst kopiert, wenn Assist sie in Version 2
+aufzeichnet.
 `tests/test_purpose_retention.py` verlangt von jedem Modul, dessen Erklärung
 hier liegt und eine Übersicht erklärt, eine aufgezeichnete Übersicht, in der
 jede Kategorie Zweck und Aufbewahrung auf Deutsch und Englisch nennt (ME-09-A1);
 eine Kopie ohne diese Angaben lässt den Lauf scheitern. Dieselbe Datei spielt
 die Vollmachten von Flow ab (`delegations.json`, `delegation-revoke-200.json`,
 `delegation-revoke-404.json`): Entziehen je Zweck ohne frische Anmeldung, ohne
-Body, mit genau einer Audit-Zeile (ME-14-A2, ME-14-A5). Eine Kopie der Registry des Kerns gibt es nicht: Der Kern
+Body, mit genau einer Audit-Zeile (ME-14-A2, ME-14-A5), und ebenso die von
+Assist. Beide Halter führen die Vollmachten unter `/api/v1/me/delegations` an dem
+Dienst ihres `me`-Eintrags; der Kit-Vertrag nennt dafür keinen Pfad, und aus dem
+erklärten Basispfad leitet der Bereich ihn nicht ab (Assist erklärt `/api/v2/me`). Eine Kopie der Registry des Kerns gibt es nicht: Der Kern
 (`releases/1.10.0`) rendert `personal-settings/registry.yaml` noch nicht, und
 die frühere Quelle lag auf einem abgelösten Entwurfszweig des Kerns. Jedes Verzeichnis `tests/golden/<modul>/` trägt eine Datei `PIN`:
 je Kopie eine Zeile mit SHA-256 der Kopie, Dateiname und festgelegtem Stand der

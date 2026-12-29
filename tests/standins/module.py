@@ -490,7 +490,9 @@ class StandInModule:
 
         if self.held is not None:
             held = self.held
-            root = base.rstrip("/").rpartition("/")[0] + "/delegations"
+            # The address both holders really serve, whatever their base path is
+            # (tests/test_purpose_retention.py checks it against their recordings).
+            root = "/api/v1/me/delegations"
 
             @app.get(root)
             async def held_list(request: Request) -> Response:

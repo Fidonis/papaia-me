@@ -43,10 +43,10 @@ from app.config import Settings, module_tls
 from app.core.activity import ModuleActivity, parse_activity
 from app.core.delegations import (
     DELEGATION_ID,
+    DELEGATIONS,
     PURPOSES,
     Holder,
     HolderView,
-    delegations_path,
     parse_grants,
 )
 from app.core.fields import from_module, narrow, person_display, to_module
@@ -1132,9 +1132,7 @@ class ModuleClient:
             view = HolderView(module, holder, "unreachable")
         else:
             try:
-                status, raw, _tag = await self._send(
-                    session, module, "GET", delegations_path(module)
-                )
+                status, raw, _tag = await self._send(session, module, "GET", DELEGATIONS)
                 if status in (401, 403):
                     view = HolderView(module, holder, "forbidden")
                 elif status != 200:  # noqa: PLR2004
@@ -1167,7 +1165,7 @@ class ModuleClient:
             module,
             op="delegation_revoke",
             method="DELETE",
-            path=f"{delegations_path(module)}/{delegation_id}/{purpose}",
+            path=f"{DELEGATIONS}/{delegation_id}/{purpose}",
             body=None,
             idempotency_key=new_idempotency_key(),
         )

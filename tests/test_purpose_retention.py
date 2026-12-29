@@ -34,7 +34,7 @@ from test_golden_modules import GOLDEN, Keeper, Replay, declaration, exchange, f
 from value_checks import assert_values_absent
 
 from app.audit import AuditLog
-from app.core.delegations import HOLDERS, delegations_path, lifetime_of
+from app.core.delegations import DELEGATIONS, HOLDERS, lifetime_of
 from app.core.modules import ModuleClient, Summary
 from app.core.registry import Module
 from app.main import create_app
@@ -185,13 +185,56 @@ def answering(path: str, recorded: dict[str, Any], rest: Any) -> ASGI:
     return app
 
 
-# -- Flow's delegations (ME-14) -----------------------------------------------------------
+# -- the delegations of both holders (ME-14) ------------------------------------------------
+
+# The holder, its name in the area, and what its recording holds.
+RECORDED = {
+    "flow": ("flow", ["flow.run"]),
+    "assist": ("assist", ["assist.event", "assist.tools"]),
+}
+
+
+@pytest.mark.concept("3.6")
+@pytest.mark.parametrize("name", RECORDED)
+def test_the_area_asks_each_holder_where_its_real_declaration_and_routes_say(
+    world: World, name: str
+) -> None:
+    """The holder's own manifest gives the service, its own recording the address.
+
+    Assist declares its settings at `/api/v2/me` and serves the delegations at
+    `/api/v1/me/delegations`: an address derived from the declared base path met
+    a 404 there, and "In my name" called the assistant unreachable."""
+    module = declaration(name)
+    holder, purposes = RECORDED[name]
+    recorded = exchange(name, "delegations")
+    replay = Replay(name, "delegations")
+    lifetime = lifetime_of(None, world.settings.security_profile)
+    view = run(world, replay, lambda c, s: c.delegations(s, module, HOLDERS[holder], lifetime))
+    [(_, request)] = replay.sent
+    assert (request.method, request.url.path) == ("GET", recorded["request"]["path"])
+    assert request.url.host == module.endpoint.service
+    assert view.state == "ok"
+    assert [g.purpose for g in view.grants] == purposes
+
+
+@pytest.mark.concept("3.6")
+def test_the_assistants_delegation_is_withdrawn_per_purpose(world: World) -> None:
+    """Assist answers a withdrawal with 204 and no body, a foreign one with 404."""
+    assist = declaration("assist")
+    done = exchange("assist", "delegation-revoke-204")
+    assert done["status"] == 204 and done["body"] is None
+    delegation_id, purpose = done["request"]["path"].rsplit("/", 2)[1:]
+    replay = Replay("assist", "delegation-revoke-204")
+    assert revoke(world, replay, assist, delegation_id, purpose).status == "ok"
+    other = exchange("assist", "delegation-revoke-404")["request"]["path"].rsplit("/", 2)[1]
+    replay = Replay("assist", "delegation-revoke-404")
+    assert revoke(world, replay, assist, other, purpose).status == "refused"
 
 
 def test_flow_lists_the_delegation_it_holds_for_the_person(world: World) -> None:
     flow = declaration("flow")
     holder = HOLDERS["flow"]
-    assert delegations_path(flow) == exchange("flow", "delegations")["request"]["path"]
+    assert exchange("flow", "delegations")["request"]["path"] == DELEGATIONS
     lifetime = lifetime_of(None, world.settings.security_profile)
     view = run(
         world,
@@ -247,14 +290,16 @@ def test_another_persons_delegation_is_refused_and_audited(
 STALE_SIGN_IN = 24 * 3600
 
 
-def revoke(world: World, replay: Replay, flow: Module, delegation_id: str) -> Any:
+def revoke(
+    world: World, replay: Replay, module: Module, delegation_id: str, purpose: str = "flow.run"
+) -> Any:
     audit = AuditLog(world.settings.client_id)
     stale = dataclasses.replace(session(), auth_time=int(time.time()) - STALE_SIGN_IN)
 
     async def go() -> Any:
         async with httpx.AsyncClient(transport=httpx.MockTransport(replay)) as http:
             client = ModuleClient(world.settings, http, Keeper(), audit=audit)  # type: ignore[arg-type]
-            return await client.revoke_delegation(stale, flow, delegation_id, "flow.run")
+            return await client.revoke_delegation(stale, module, delegation_id, purpose)
 
     result = asyncio.run(go())
     replay.check()

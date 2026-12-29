@@ -48,6 +48,26 @@
           "mute_info": false,
           "quiet_hours": false
         }
+      },
+      "workflows": {
+        "etag": "\"w66557b01ef404ea31cd1b0aa9285e07\"",
+        "runtime": {
+          "options": {
+            "default_folder": [
+              {
+                "title": {
+                  "de": "/sales",
+                  "en": "/sales"
+                },
+                "value": "/sales"
+              }
+            ]
+          }
+        },
+        "values": {
+          "default_folder": null,
+          "greeting": true
+        }
       }
     },
     "module": "papaia-flow"

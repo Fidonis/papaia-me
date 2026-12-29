@@ -1,5 +1,5 @@
 name: papaia-assist
-version: 0.1.0
+version: 0.2.0
 addon_repo: papaia-assist
 requires:
   # Contract generations of the core this manifest builds on. Generations are
@@ -13,25 +13,46 @@ requires:
   # 11  `pki:`, internal TLS under the `kritis` security profile
   # 12  add-on ingress `integration.nginx`
   # 13  `volumes[]` with `backup: include|exclude` and a reason, read by `backup`
-  addon_api: [13]
+  # 14  reserved `actions` `erasure-replay` and `post-restore`, run by `restore`
+  #      before the add-on starts
+  # 16  `networks.isolated`: internal networks the core joins with the listed
+  #      core services alone (only `litellm`); assist-reader's network
+  # 17  `networks.join_addons[].network`: assist-gate joins the network Flow
+  #      offers for modules; a core below 17 must refuse the manifest instead
+  #      of joining Flow's app network.
+  # 20  azp allow lists, module audit certificates and suite mode: the core
+  #      writes the allow list of every audience an add-on declares in `exposes`
+  #      (`security/addon-azp/<audience>/`), issues the audit client certificate
+  #      of a module add-on (`infra/audit/clients/<add-on>/`) before it starts,
+  #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
+  #      names the papaia-kit register adds (`papaia-flow-use`,
+  #      `papaia-flow-me`)
+  #      Core 1.10.0 lacks it.
+  # 27  `revocations:`, the signed revocation list of papaia-lifecycle
+  # 32  the generation of core 1.16.0, the first core that makes the key folder
+  #      of a declared service account before the containers start. assist-api
+  #      mounts the folder of svc-assist-notify, and Docker refuses a bind
+  #      source that does not exist. Named alone, so an older core refuses the
+  #      manifest instead of failing at the start.
+  addon_api: [32]
   # Flow is an optional neighbour (workflow start, notices): the core installs,
   # starts and upgrades the assistant after Flow when Flow is there, and without
   # it the assistant runs all the same. Me is a profile of the core and always
   # comes before every add-on.
   addons:
     - {name: papaia-flow, optional: true}
-# Fallback for cores that do not read `requires` yet: 1.10.0 is the first core
-# serving addon_api 12.
-papaia_compat: ">=1.10.0"
+# Fallback for cores that do not read `requires` yet: 1.16.0 is the first core
+# serving addon_api 32.
+papaia_compat: ">=1.16.0"
 description: "Team assistant for every person of the installation, with rights checked by the target systems"
 
 components:
   - id: papaia-assist
-    name: papaia Assist (api, core, gate, migrate)
+    name: papaia Assist (api, core, gate, reader, migrate)
     role: primary
     kind: fidonis
     image_var: PAPAIA_ASSIST_IMAGE
-    version: "0.1.0"
+    version: "0.2.0"
     source: https://github.com/Fidonis/papaia-assist
   - id: postgres
     name: PostgreSQL
@@ -48,18 +69,38 @@ networks:
   # Created by this add-on's compose file (internal: no way out). The core
   # attaches the services the assistant calls: the proxy reaches assist-api,
   # the identity provider signs in and exchanges tokens, the model gateway
-  # answers, papaia-audit takes the audit events, the mail relay sends, the
-  # preference store of My area tells how a person wants to be notified.
+  # answers, papaia-audit takes the audit events (assist-api delivers them with
+  # the audit client certificate of the source papaia-assist, ADR 0051), the
+  # mail relay sends, the preference store of My area tells how a person wants
+  # to be notified, and My area (me-web) calls the module API of the personal
+  # area at assist-api, the address of the entry `assist.me`; assist-api checks
+  # the person's token on every call.
   app_network: "${PAPAIA_PROJECT:-papaia}-papaia-assist-net"
-  attach: [nginx-proxy-manager, keycloak, litellm, papaia-audit, smtp-relay, prefs]
+  attach: [nginx-proxy-manager, keycloak, litellm, papaia-audit, smtp-relay, prefs, me-web]
+  # assist-reader gives foreign content to the model (ASS-35). Its network holds
+  # the model gateway and nothing else of the core; the compose file creates it
+  # internal under this name (generation 16).
+  isolated:
+    - network: "${PAPAIA_PROJECT:-papaia}-papaia-assist-reader-net"
+      attach: [litellm]
+  # Flow offers its API to modules only through its relay on this internal
+  # network (catalog entries `flow.runs` and `flow.use`, address
+  # flow-module-relay:8080); its app network is refused. The core joins assist-gate alone to it while Flow is
+  # installed and active, and skips the entry without Flow (generation 17).
+  join_addons:
+    - addon: papaia-flow
+      services: [assist-gate]
+      network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-modules"
 
 # Certificates of the platform PKI for internal TLS (contract papaia.platform-pki/1;
 # generation 11). Used only while PAPAIA_PKI_DIR is set; the assistant issues none
 # itself. Directory per service: <PAPAIA_PKI_DIR>/papaia-assist/<service>/.
+# assist-api and assist-migrate write the erasure journal and run as the account
+# that owns the configuration (ADR 0048), so their files name no uid: they belong
+# to the account that runs papaia-ctl.
 pki:
   services:
     - name: assist-api
-      uid: 10001
       server: {dns: [assist-api]}
       client: true
     # Server for the signed events of assist-api; client for its answers to the
@@ -72,17 +113,28 @@ pki:
       uid: 10001
       server: {dns: [assist-gate]}
       client: true
+    # The reader: a server for assist-core only; it calls nothing but the model
+    # gateway, so it needs no client certificate.
+    - name: assist-reader
+      uid: 10001
+      server: {dns: [assist-reader]}
     # The due service: no server, a client certificate for the database and assist-api.
     - name: assist-timer
       uid: 10001
       client: true
     # One-shot schema step: only the bundle and a client certificate for the database.
     - name: assist-migrate
-      uid: 10001
       client: true
     - name: assist-db
       uid: 999
       server: {dns: [assist-db]}
+
+# The bundled identity provider's CA lies under $PAPAIA_CONFIG_DIR/certs; the two
+# clients of the identity provider read it as SSL_CERT_FILE. With an external
+# identity provider the core clears the variable, so the default trust applies.
+local_ca_env:
+  assist-api: [SSL_CERT_FILE]
+  assist-gate: [SSL_CERT_FILE]
 
 env_prompts:
   OIDC_ISSUER:
@@ -109,24 +161,23 @@ env_prompts:
     type: url
     pattern: "^https://[^/]+$"
 
-  PAPAIA_ASSIST_WEB_CLIENT_SECRET:
-    label: "Client secret of assist-api"
-    hint: "Credentials tab of the client assist-api in the papaia realm"
-    secret: true
+  # Responsible persons of the service account svc-assist-notify: the realm sync
+  # records them at the account and refuses one person for both.
+  PAPAIA_ASSIST_NOTIFY_OWNER:
+    label: "Owner of the service account svc-assist-notify (Keycloak user id)"
+    hint: "Person responsible for the account that reads the notification preference of a person"
+    type: text
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
-  PAPAIA_ASSIST_GATE_CLIENT_SECRET:
-    label: "Client secret of assist-gate"
-    hint: "Credentials tab of the client assist-gate in the papaia realm"
-    secret: true
-
-  PAPAIA_ASSIST_NOTIFY_CLIENT_SECRET:
-    label: "Client secret of svc-assist-notify"
-    hint: "Credentials tab of the service account svc-assist-notify (role prefs-read); reads the notification preference of a person"
-    secret: true
+  PAPAIA_ASSIST_NOTIFY_DEPUTY:
+    label: "Deputy of the service account svc-assist-notify (Keycloak user id)"
+    hint: "Deputy of the owner of svc-assist-notify; another person than the owner"
+    type: text
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   PAPAIA_ASSIST_MODEL_MAX_CLASS:
     label: "Highest data class the model may see"
-    hint: "internal for a model outside the house; confidential only for a model you run yourself"
+    hint: "Only lowers the class the platform catalog names per model; internal for a model outside the house"
     type: text
     default: "internal"
     pattern: "^(public|internal|partner_contact|personal|employee|confidential)$"
@@ -154,7 +205,7 @@ env_prompts:
 
   PAPAIA_ASSIST_LEAVER_DELETE_DAYS:
     label: "Days until the data of a deactivated account is erased"
-    hint: "0 to 90; until then nothing of the person is used or sent"
+    hint: "0 to 90; no run erases by itself in this version, see 'Erase a person who left' in the README"
     type: text
     default: "30"
     pattern: "^([0-9]|[1-8][0-9]|90)$"
@@ -162,6 +213,13 @@ env_prompts:
   PAPAIA_ASSIST_MEMORY_SUGGESTIONS:
     label: "Suggestions to remember"
     hint: "on or off; when on, the assistant may suggest remembering, always as a card and only in learning mode ask"
+    type: text
+    default: "off"
+    pattern: "^(on|off)$"
+
+  PAPAIA_ASSIST_COMPANY_MEMORY:
+    label: "Use what the company keeps in answers"
+    hint: "on or off; answers may then hold what the company keeps in the memory. Leave it off when people outside the company use it"
     type: text
     default: "off"
     pattern: "^(on|off)$"
@@ -218,21 +276,50 @@ exposes:
       purposes: [assist.event, assist.tools, assist.room-check]
       max_idle_days: 30
       max_age_days: 180
+    # The service account of the reminders (ADR 0053): the realm sync of the core
+    # creates it with the read right on the notification preference and nothing
+    # else and keeps its key in the core's configuration folder, which assist-api
+    # mounts read-only.
+    service_accounts:
+      - id: svc-assist-notify
+        purpose:
+          de: "Benachrichtigungsvorliebe lesen"
+          en: "Read notification preferences"
+        owner_sub: ${PAPAIA_ASSIST_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_ASSIST_NOTIFY_DEPUTY}
+        roles: [prefs-read]
+        audiences: [papaia-prefs]
+        effects: [read]
+        realm_management_roles: []
+        credential: private_key_jwt
     # Planner and functions on papaia-chat; reader and intent on papaia-structured.
-    # The core gives the module one key for exactly these aliases.
+    # The core gives the module one key for exactly these aliases. max_class is the
+    # top of PAPAIA_ASSIST_MODEL_MAX_CLASS: every request names its own class in
+    # x-papaia-data-class, never above the class of its route in the catalog.
     models:
       needs:
         - alias: papaia-chat
           features: [chat, tools]
           min_context: 16384
-          max_class: internal
+          max_class: confidential
         - alias: papaia-structured
           features: [chat, json_schema]
-          min_context: 8192
-          max_class: internal
+          # 20000 characters of text (about 7000 tokens) and up to 4000 for the answer.
+          min_context: 16384
+          max_class: confidential
     requires:
       addon_api: [12]
     volumes:
+      - name: assist-api-audit-client
+        backup: exclude
+        reason:
+          de: "Kopie des Audit-Zertifikats von papaia-assist; bei jedem Start neu aus dem Ordner des Kerns kopiert"
+          en: "Copy of the audit certificate of papaia-assist; copied anew from the core's folder at every start"
+      - name: assist-api-client-key
+        backup: exclude
+        reason:
+          de: "Schlüssel des Clients assist-api; nach einer Wiederherstellung neu erzeugt und vom Kern neu eingetragen"
+          en: "Key of the client assist-api; made anew after a restore and registered again by the core"
       - name: assist-db-data
         backup: include
       - name: assist-delegation-key
@@ -240,6 +327,16 @@ exposes:
         reason:
           de: "Versiegelungsschlüssel der Vollmachten; nach einer Wiederherstellung neu erzeugt, Vollmachten neu erteilt"
           en: "Sealing key of the grants; made anew after a restore, grants are given again"
+      - name: assist-gate-client-key
+        backup: exclude
+        reason:
+          de: "Schlüssel des Clients assist-gate; nach einer Wiederherstellung neu erzeugt und vom Kern neu eingetragen"
+          en: "Key of the client assist-gate; made anew after a restore and registered again by the core"
+      - name: papaia-erasure
+        backup: exclude
+        reason:
+          de: "Lokale Kopie des Löschjournals; das Journal liegt am Sicherungsziel, außerhalb der Sicherung"
+          en: "Local copy of the erasure journal; the journal is kept at the backup target, outside the backup"
 
 # Personal area (contract version 2; generation 8): what a person sets here about
 # their assistant and what it remembers about them. assist-api stores and
@@ -596,6 +693,10 @@ personal_settings:
               - {value: mail, title: {de: "Mail", en: "Mail"}}
             title: {de: "Kanal", en: "Channel"}
           - {key: late, type: boolean, editable: false, title: {de: "Verspätet zugestellt", en: "Delivered late"}}
+          - key: caught_up
+            type: boolean
+            editable: false
+            title: {de: "Nachgeholt nach einer Wiederherstellung", en: "Caught up after a restore"}
       operations: [create, update, delete, end, renew]
       empty_hint:
         de: >-
@@ -605,16 +706,76 @@ personal_settings:
           You have no reminders planned. Create one here or write in the conversation, for
           example 'Remind me tomorrow at 9 about the invoice.'
 
+# assist-api checks every token of a person and is the only service that does; the
+# core mounts the signed revocation list of papaia-lifecycle into it, read-only, while
+# the profile `lifecycle` is on, and names the folder in PAPAIA_REVOCATIONS_DIR
+# (generation 27). The compose file mounts nothing for it: the core refuses that.
+revocations: [assist-api]
+
 # What a backup of the platform takes of the assistant (generation 13; read by
 # `papaia-ctl backup`): every volume of the compose file, with what it holds.
 # The same choice stands at the entry `assist.me` for the kit's manifest check.
 volumes:
+  - name: assist-api-audit-client
+    backup: exclude
+    reason: "copy of the audit client certificate of papaia-assist; copied anew from the core's folder at every start"
+  - name: assist-api-client-key
+    backup: exclude
+    reason: "private key of the client assist-api; made anew after a restore, the core registers it again"
   - name: assist-db-data
     backup: include
     reason: "database: memory, reminders, rooms, settings, delegations (sealed), governance chain"
   - name: assist-delegation-key
     backup: exclude
     reason: "sealing key of the delegations; made anew after a restore, persons grant them again"
+  - name: assist-gate-client-key
+    backup: exclude
+    reason: "private key of the client assist-gate; made anew after a restore, the core registers it again"
+  - name: papaia-erasure
+    backup: exclude
+    reason: "local copy of the erasure journal; the journal is kept at the backup target"
+
+# The module actions of a restore (contract generation 14, ADR 0048). Reserved:
+# `papaia-ctl restore` and rollback run them, never `addon run`. Both run in
+# assist-migrate with the database up and before any other service of the
+# assistant starts: the journal first, then the step after a restore. The
+# trigger comes from PAPAIA_ERASURE_TRIGGER. Fixed arguments only.
+actions:
+  erasure-replay:
+    service: assist-migrate
+    args: ["assist-erasure-replay"]
+    description: "Apply the assistant's erasure journal again after a restore"
+  post-restore:
+    service: assist-migrate
+    args: ["assist-post-restore"]
+    description: "Hold reminders on an occasion until the person grants her delegation again"
+
+# Both clients authenticate with private_key_jwt (ASS-39-A1). assist-key-init and
+# assist-api-key-init make each key pair once in the client's own volume, as the
+# account of the client; assist-key-publish writes only the
+# public JWK set to keys/ of the add-on's configuration folder, and the core's realm
+# sync registers it at the client. No client secret, no step at the identity
+# provider's console.
+client_keys:
+  - client: assist-api
+    jwks_file: keys/assist-api.jwks.json
+  - client: assist-gate
+    jwks_file: keys/assist-gate.jwks.json
+
+# The sign-in addresses of both clients on the host of integration.nginx
+# (generation 18): the core's realm sync sets exactly these paths on
+# ASSISTANT_HOST, nobody enters them in the realm. assist-api signs persons in
+# on the pages and takes the back-channel logout; assist-gate takes the grant
+# of a delegation and of a connection of the register.
+client_addresses:
+  - client: assist-api
+    host_key: assistant
+    redirects: [/signin/callback]
+    post_logout: [/]
+    backchannel_logout: /signin/backchannel-logout
+  - client: assist-gate
+    host_key: assistant
+    redirects: [/delegation/callback, /connections/grant/callback]
 
 integration:
   # Ingress of generation 12: the core renders the proxy host of the host key
@@ -629,13 +790,38 @@ integration:
 install_notes:
   - >-
     On a core with the realm sync, the core creates the clients assist-api and assist-gate,
-    the roles assist-member and assist-admin and the exchange scopes from this manifest.
-    One step at the identity provider's console remains: copy the client secrets of
-    assist-api and assist-gate from their credentials tab into
-    PAPAIA_ASSIST_WEB_CLIENT_SECRET and PAPAIA_ASSIST_GATE_CLIENT_SECRET.
+    the roles assist-member and assist-admin and the exchange scopes from this manifest,
+    and sets the sign-in addresses of both clients on ASSISTANT_HOST (client_addresses).
+    Both clients authenticate with private_key_jwt: addon start makes their keys and hands
+    the public keys to keys/ of the add-on's configuration folder; the realm sync registers
+    them (client_keys). Nothing is copied from the identity provider.
   - >-
     Set ASSISTANT_HOST to the public https origin of the assistant; the core's proxy serves it
     and the catalog links to it. No service of the assistant publishes a port.
   - >-
+    Set PAPAIA_ASSIST_NOTIFY_OWNER and PAPAIA_ASSIST_NOTIFY_DEPUTY to two persons
+    responsible for the service account svc-assist-notify, which the realm sync creates with
+    the read right on the notification preference only. The core keeps its key;
+    papaia-ctl service-account rotate svc-assist-notify replaces it without a restart of the
+    assistant. Set PAPAIA_ASSIST_PREFS_URL to http://prefs:8080 (profile me of the core) to
+    deliver reminders by that preference; while it is empty they go to the chat window.
+  - >-
     The model key PAPAIA_MODEL_KEY is made by the core at addon start for the aliases
     papaia-chat and papaia-structured; leave it empty.
+  - >-
+    With the core's lifecycle profile the installation key security/erasure-hmac and
+    the assistant's own journal papaia-assist.jsonl at the backup target, which the core
+    creates and binds into assist-api and assist-migrate, hold the assistant's erasure
+    journal; without it the lines wait in the local copy (volume papaia-erasure) and go
+    to the journal with the next line written after the core binds it. Both services run
+    as the account that owns the configuration (UID and GID of the core's .env). A restore replays the journal
+    (erasure-replay) and runs post-restore before the assistant starts.
+  - >-
+    assist-api delivers the assistant's audit rows to papaia-audit with the audit client
+    certificate of the source papaia-assist, which the core writes to
+    $PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-assist. Until the core issues it at
+    install and start, run papaia-ctl audit cert papaia-assist once and then
+    papaia-ctl addon start papaia-assist: assist-audit-init hands the files to assist-api,
+    which takes them at its next delivery. Run audit cert as root if a start of the
+    add-on found no folder and Docker created it empty for root. Without the certificate
+    the assistant works and its audit rows wait in its outbox (README, section Audit rows).

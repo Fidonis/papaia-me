@@ -8,8 +8,9 @@ lets the area's module client meet one recorded exchange: the request the
 area sends must be the one the module recorded, and the area must understand
 the recorded answer. Recorded by the modules over their
 own test apps, not on a live system. Assist declares contract version 2 and
-records only its data summary in version 2, so its declaration is read here and
-its summary in tests/test_purpose_retention.py (tests/golden/assist/PIN).
+records only its data summary and its delegations for the area, so its
+declaration is read here and those in tests/test_purpose_retention.py
+(tests/golden/assist/PIN).
 """
 
 from __future__ import annotations
@@ -102,9 +103,9 @@ class Replay:
         recorded = self.queue.pop(0)
         self.sent.append((recorded, request))
         headers = {k: v for k, v in recorded["headers"].items() if k != "content-length"}
-        return httpx.Response(
-            recorded["status"], headers=headers, content=json.dumps(recorded["body"]).encode()
-        )
+        # A recording without a body (204) is answered without one.
+        body = b"" if recorded["body"] is None else json.dumps(recorded["body"]).encode()
+        return httpx.Response(recorded["status"], headers=headers, content=body)
 
     def check(self) -> None:
         """Every request is the one the module recorded: method, path, body, headers."""

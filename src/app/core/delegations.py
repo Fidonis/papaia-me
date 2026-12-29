@@ -6,13 +6,16 @@ token which delegations it holds for her and asks it to revoke one. Only Flow
 `contract/exposes.md`, section Delegation), so the holders are a fixed table
 and a purpose of another holder in an answer is dropped.
 
-The holder's delegation surface sits next to its personal-settings base path
-(`{base}` = `/api/v1/me/settings` gives `/api/v1/me/delegations`):
+Both holders serve their delegations at one address of their own on the service
+of their personal-settings entry (`DELEGATIONS`). The kit contract names no such
+route, so it is not derived from the base path: that path is each module's own
+choice and changes with the version of the settings contract (Flow declares
+`/api/v1/me/settings`, the assistant `/api/v2/me`):
 
-* `GET .../delegations`: a list (or `{"delegations": [...]}`) of
+* `GET /api/v1/me/delegations`: a list (or `{"delegations": [...]}`) of
   `{id, purposes[], granted_at, last_redeemed_at?, state?}`; times as RFC 3339
   with offset or as seconds since the epoch.
-* `DELETE .../delegations/{id}/{purpose}`: revokes one purpose (RFC 7009 at the
+* `DELETE /api/v1/me/delegations/{id}/{purpose}`: revokes one purpose (RFC 7009 at the
   holder), takes effect within 300 s (KE-12).
 
 Expiry dates come from the installation's delegation lifetime in the platform
@@ -46,6 +49,8 @@ from app.core.registry import Module, Registry
 
 log = logging.getLogger(__name__)
 
+# Where Flow (ADR 0139 there) and the assistant (ADR 0039 there) serve them.
+DELEGATIONS = "/api/v1/me/delegations"
 DELEGATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_ROWS = 100
 # Seconds since the epoch the area accepts: from 2000 to 2100.
@@ -90,12 +95,6 @@ def holders(registry: Registry) -> list[tuple[Module, Holder]]:
         if holder is not None and module.supported:
             out.append((module, holder))
     return out
-
-
-def delegations_path(module: Module) -> str:
-    """The holder's delegation surface beside its personal-settings base path."""
-    parent = module.endpoint.base_path.rstrip("/").rpartition("/")[0]
-    return f"{parent}/delegations"
 
 
 def lifetime_of(catalog: Catalog | None, security_profile: str) -> DelegationLifetime:

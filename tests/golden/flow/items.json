@@ -10,6 +10,7 @@
             "id": "P-xaver"
           },
           "folder": "/sales",
+          "from": "<today+0>",
           "reason": "personal settings",
           "until": "<today+14>"
         },

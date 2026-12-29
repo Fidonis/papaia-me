@@ -1,0 +1,12 @@
+{
+  "body": null,
+  "headers": {},
+  "request": {
+    "headers": {
+      "Idempotency-Key": "golden-1"
+    },
+    "method": "DELETE",
+    "path": "/api/v1/me/delegations/0d1e5a7c000040008000000000000001/assist.tools"
+  },
+  "status": 204
+}

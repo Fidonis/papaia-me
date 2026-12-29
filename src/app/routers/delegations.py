@@ -61,8 +61,11 @@ def _sentences(_: Any) -> dict[str, tuple[str, str]]:
             _("Your reminders on arrival are paused."),
         ),
         "assist.tools": (
-            _("Check links in reminders"),
-            _("Reminders arrive without checked links."),
+            _("Use functions and workflows in the chat, check links in reminders"),
+            _(
+                "Functions and workflows in the chat stop, and reminders arrive"
+                " without checked links."
+            ),
         ),
         "assist.room-check": (
             _("Check in rooms what you may see"),

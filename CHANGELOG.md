@@ -55,6 +55,8 @@ the platform keeps, a search in "Meine Dokumente", and the look of papaia-kit
   entries lie beyond it.
 - "Meine Dokumente" says that a chat finds these documents only when its models are released
   for the data class of the collection.
+- "Vollmachten" names what the delegation for functions of papaia Assistant 0.2.0 covers, as its
+  grant page does: functions and workflows in the chat, and the check of links in reminders.
 
 ### Fixed
 

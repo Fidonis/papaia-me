@@ -596,11 +596,11 @@ msgstr "Erinnerungen bei Eingang prüfen"
 msgid "Your reminders on arrival are paused."
 msgstr "Ihre Erinnerungen bei Eingang werden angehalten."
 
-msgid "Check links in reminders"
-msgstr "Verweise in Erinnerungen prüfen"
+msgid "Use functions and workflows in the chat, check links in reminders"
+msgstr "Funktionen und Abläufe im Gespräch nutzen, Verweise in Erinnerungen prüfen"
 
-msgid "Reminders arrive without checked links."
-msgstr "Erinnerungen kommen ohne geprüfte Verweise."
+msgid "Functions and workflows in the chat stop, and reminders arrive without checked links."
+msgstr "Funktionen und Abläufe im Gespräch enden, und Erinnerungen kommen ohne geprüfte Verweise."
 
 msgid "Check in rooms what you may see"
 msgstr "in Räumen prüfen, was Sie sehen dürfen"

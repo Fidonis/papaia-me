@@ -197,7 +197,10 @@ def test_the_page_lists_each_purpose_per_module_with_grant_last_use_and_end(
     # "Gilt bis" = grant + max_days (180) in force.
     assert "Gilt bis 30.04.2027" in flow
     assert event.startswith("Erinnerungen bei Eingang prüfen")
-    assert tools.startswith("Verweise in Erinnerungen prüfen")
+    # The grant page of the assistant names the same uses.
+    assert tools.startswith(
+        "Funktionen und Abläufe im Gespräch nutzen, Verweise in Erinnerungen prüfen"
+    )
     assert "Noch nicht verwendet" in event
     # The assistant's delegation ends at the earlier end: unused, grant + 90 days.
     assert "Gilt bis 30.01.2027" in event

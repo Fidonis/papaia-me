@@ -202,7 +202,7 @@ def test_a_manifest_naming_another_generation_fails_the_run(tmp_path: Path, modu
 @pytest.mark.concept("ME-25-A1")
 def test_a_manifest_requiring_a_lower_generation_fails_the_run(tmp_path: Path) -> None:
     repo = this_repository(tmp_path)
-    replace(repo / "tests/golden/flow/papaia-app.yaml", "addon_api: [14]", "addon_api: [7]")
+    replace(repo / "tests/golden/flow/papaia-app.yaml", "addon_api: [32]", "addon_api: [7]")
     result = run(repo)
     assert result.code == 1
     assert "Flow manifest: requires addon_api [7], below 8" in result.err

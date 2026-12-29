@@ -10,8 +10,8 @@
 #
 # sha256:<digest of the copy>  <file>  <repository>@<commit>:<path>
 
-sha256:11bc1ab7b9e8353c18a43ca451dee7239ac6562de22cb5d2facb608a3d284b16  papaia-app.yaml  Fidonis/papaia-assist@8eb6305f3c5edc8018402c24c120b9e06971d66f:deploy/papaia-addon/papaia-app.yaml
-sha256:fe075e7a6f1096ec1f59c01aad9c4f8a8e7af2bc0e608453bba94dd5b43ef4c7  summary.json  Fidonis/papaia-assist@8eb6305f3c5edc8018402c24c120b9e06971d66f:tests/golden/personal-settings/v2-summary.json
-sha256:2663273b8866bf46df458d4edf35aa824eb3af66c50f028258604062eb944843  delegations.json  Fidonis/papaia-assist@8eb6305f3c5edc8018402c24c120b9e06971d66f:tests/golden/personal-settings/delegations.json
-sha256:7b66735d3eff8e435c2c7ada0aac111b05c8794df54fbe458722812ecb1c5ed8  delegation-revoke-204.json  Fidonis/papaia-assist@8eb6305f3c5edc8018402c24c120b9e06971d66f:tests/golden/personal-settings/delegation-revoke-204.json
-sha256:8d0288bd0b421798d24fe73aa2181a7c16d46d1919adac5ec9ed354332b917c5  delegation-revoke-404.json  Fidonis/papaia-assist@8eb6305f3c5edc8018402c24c120b9e06971d66f:tests/golden/personal-settings/delegation-revoke-404.json
+sha256:11bc1ab7b9e8353c18a43ca451dee7239ac6562de22cb5d2facb608a3d284b16  papaia-app.yaml  Fidonis/papaia-assist@936a62d88868743dcaea58c6d063b3b41a6562b4:deploy/papaia-addon/papaia-app.yaml
+sha256:fe075e7a6f1096ec1f59c01aad9c4f8a8e7af2bc0e608453bba94dd5b43ef4c7  summary.json  Fidonis/papaia-assist@936a62d88868743dcaea58c6d063b3b41a6562b4:tests/golden/personal-settings/v2-summary.json
+sha256:2663273b8866bf46df458d4edf35aa824eb3af66c50f028258604062eb944843  delegations.json  Fidonis/papaia-assist@936a62d88868743dcaea58c6d063b3b41a6562b4:tests/golden/personal-settings/delegations.json
+sha256:7b66735d3eff8e435c2c7ada0aac111b05c8794df54fbe458722812ecb1c5ed8  delegation-revoke-204.json  Fidonis/papaia-assist@936a62d88868743dcaea58c6d063b3b41a6562b4:tests/golden/personal-settings/delegation-revoke-204.json
+sha256:8d0288bd0b421798d24fe73aa2181a7c16d46d1919adac5ec9ed354332b917c5  delegation-revoke-404.json  Fidonis/papaia-assist@936a62d88868743dcaea58c6d063b3b41a6562b4:tests/golden/personal-settings/delegation-revoke-404.json

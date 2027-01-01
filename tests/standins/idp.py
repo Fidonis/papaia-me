@@ -89,6 +89,7 @@ class IdP:
     # Audiences the realm does not release to the area (a pairing still waiting).
     refused_audiences: set[str] = field(default_factory=set)
     exchanges: list[dict[str, str]] = field(default_factory=list)
+    refreshes: int = 0
     ended: list[str] = field(default_factory=list)
     ignore_prompt_login: bool = False
     clock_offset: int = 0
@@ -176,12 +177,16 @@ class IdP:
         }
 
     def exchanged(self, subject: dict[str, Any], audience: str) -> dict[str, Any]:
-        grant = next(g for g in self.refresh.values() if g.person.sub == subject["sub"])
+        grants = [g for g in self.refresh.values() if g.person.sub == subject["sub"]]
+        grant = next((g for g in grants if g.sid == subject.get("sid")), grants[0])
+        # `auth_time` is the one of the provider session now, not of the subject token: a
+        # password entry for another client of the same session moves it (Keycloak).
         claims = self._base(grant, aud=audience)
-        claims["auth_time"] = subject.get("auth_time", grant.auth_time)
         # The exchange keeps the provider session of the subject token.
         claims["sid"] = subject.get("sid", grant.sid)
         mode = self.exchange_mode
+        if mode == "other_auth_time":
+            claims["auth_time"] += 1
         if mode == "two_audiences":
             claims["aud"] = [audience, "other-module"]
         elif mode == "account_audience":
@@ -242,6 +247,13 @@ class IdP:
         token = jwt.encode(claims, key, algorithm="RS256", headers={"kid": self.kid})
         self.issued.append(token)
         return token
+
+    def sign_in_elsewhere(self, sub: str, **acting: Any) -> None:
+        """A password entry for another client in the same browser session."""
+        for grant in self.refresh.values():
+            if grant.person.sub == sub:
+                grant.auth_time += 60
+                grant.acting.update(acting)
 
     def sid_of(self, sub: str) -> str:
         """The provider session of the latest sign-in of `sub`."""
@@ -305,6 +317,7 @@ class IdP:
                 grant = self.refresh.pop(refresh_token, None)
                 if grant is None:
                     return JSONResponse({"error": "invalid_grant"}, 400)
+                self.refreshes += 1
                 return JSONResponse(self._token_set(grant))
             if grant_type == EXCHANGE:
                 audiences = audience or []

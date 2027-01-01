@@ -6,6 +6,13 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Modules stay reachable after a password entry elsewhere.** When a person had confirmed
+  herself to another module in the same browser, for example to give a delegation, the area
+  called modules "gerade nicht erreichbar" for up to four minutes, and with them the pages for
+  export and deletion. It now renews its own token once and asks again.
+
 ## [0.5.0] - 2026-12-29
 
 The personal area for papAIa core 1.16.0: the page "Gedächtnis" for the memory

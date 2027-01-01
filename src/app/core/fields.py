@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.core.clock import wall_clock
 from app.core.pattern import safe
 from app.core.registry import (
     MAX_OPTIONS,
@@ -296,6 +297,9 @@ def from_module(f: Field, value: Any, today: dt.date) -> Any:
     Dates are checked without the window: an entry made last week may lie
     outside the window of today and is still the module's current value.
     """
+    if f.type == "datetime":
+        # No form offers it yet; an entry shows it.
+        return value if wall_clock(value) is not None else None
     probe = replace(f, max_days=None) if f.type == "date" else f
     value = _from_wire(f, value)
     return value if validate(probe, value, today) is None else None
@@ -353,6 +357,11 @@ def _one(form: Mapping[str, Sequence[str]], name: str) -> str:
     return values[-1].strip() if values else ""
 
 
+def line_ends(text: str) -> str:
+    """Browsers send the line breaks of a text area as CRLF; the module gets LF."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def parse_field_input(  # noqa: PLR0911
     group: str, f: Field, form: Mapping[str, Sequence[str]], today: dt.date
 ) -> tuple[Any, str | None]:
@@ -390,8 +399,7 @@ def parse_field_input(  # noqa: PLR0911
     elif t == "text":
         value = (form.get(name) or [""])[-1]
     elif t == "multiline_text":
-        # Browsers send the line breaks of a text area as CRLF; the module gets LF.
-        value = (form.get(name) or [""])[-1].replace("\r\n", "\n").replace("\r", "\n")
+        value = line_ends((form.get(name) or [""])[-1])
     elif t == "time_range":
         start, end = _one(form, name + ".start"), _one(form, name + ".end")
         if not start and not end:

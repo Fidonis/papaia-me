@@ -1,0 +1,186 @@
+{# One group: its state, its form or its entries. Used by the group's own page and by the page
+   of the whole module (`origin`), where several stand below one another: ids carry the group. #}
+{% from "pk/components.html" import icon as pk_icon %}
+{% set at = "-" ~ group.id if origin else "" %}
+{% set level = 3 if origin else 2 %}
+{% set first = "secondary" if origin else "primary" %}
+{% set origin_field %}{% if origin %}<input type="hidden" name="_page" value="{{ origin }}">{% endif %}{% endset %}
+{# The head of a group: module and data class as a description list (MF-44), the
+   description and the sign-in hint, spaced as one stack. #}
+{% set own_words = {"public": _("public"), "internal": _("internal"), "confidential": _("confidential"), "personal": _("personal data"), "special": _("special categories of personal data")} %}
+<div class="pk-stack">
+<dl class="pk-dl">
+  {% if not origin %}<dt>{{ _("Source module") }}</dt><dd>{{ t(module.title) }}</dd>{% endif %}
+  <dt>{{ _("Data class") }}</dt><dd>{{ own_words[group.data_class] if group.data_class in own_words else t(data_class_title(group.data_class)) }}</dd>
+</dl>
+{% if group.sensitive and writable %}
+<div class="pk-alert" role="status" data-pk-tone="info">
+  {{ pk_icon("info") }}
+  <p class="pk-message-text">{{ _("Before a change is saved you may be asked to sign in again.") }}</p>
+</div>
+{% endif %}
+</div>
+
+{% if state_notice %}
+{% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
+{% endif %}
+{% if foreign_type %}
+<div class="pk-alert" role="status" data-pk-tone="info" id="foreign-type{{ at }}">
+  {{ pk_icon("info") }}
+  <p class="pk-message-text">{{ foreign_type.text }}{% if foreign_type.href %} <a href="{{ foreign_type.href }}"{% if foreign_type.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ foreign_type.label }}</a>{% endif %}</p>
+</div>
+{% endif %}
+{% if dropped_text %}
+<div class="pk-alert" role="status" data-pk-tone="info">
+  {{ pk_icon("info") }}
+  <p class="pk-message-text">{{ dropped_text }}</p>
+</div>
+{% endif %}
+
+{% if error_summary %}
+{% include "_error_summary.html" %}
+{% endif %}
+
+{# The message after saving or after an error takes the focus, so a person
+   using the keyboard or a screen reader hears it first (ME-42-A2). Errors are
+   alerts, everything else a status (PLT-61-A10); neither goes away by itself. #}
+{% if message %}
+{% with n = message, focus = true %}{% include "_notice.html" %}{% endwith %}
+{% elif outcome %}
+{% include "_outcome.html" %}
+{% else %}
+<div role="status"></div>
+{% endif %}
+
+{% if not group.collection %}
+<form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id) }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}
+  {# The version the person sees; saving sends it as If-Match (concept 3.2). #}
+  <input type="hidden" name="_etag" value="{{ form_etag }}">
+  {# Pressing Enter in a field saves; this button comes first so it is the form's default. #}
+  <button class="pk-btn pk-sr-only" data-pk-variant="ghost" name="_action" value="save" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
+  <fieldset{% if not writable %} disabled{% endif %} id="group-{{ group.id }}">
+    <legend>{{ t(group.title) }}</legend>
+    {% for fs in states %}
+    {% include "_field.html" %}
+    {% endfor %}
+    <div class="pk-form-actions">
+      <button class="pk-btn" data-pk-variant="{{ first }}" name="_action" value="save">{{ _("Save") }}</button>
+      <button class="pk-btn" data-pk-variant="secondary" name="_action" value="reset">{{ _("Reset to defaults") }}</button>
+    </div>
+  </fieldset>
+</form>
+{% else %}
+{% set state_words = {"active": _("Active"), "ended": _("Ended"), "expired": _("Expired"), "scheduled": _("Scheduled")} %}
+{% set state_tones = {"active": "success", "scheduled": "info"} %}
+{# On the page of the whole module the title of the group stands right above. #}
+<section{% if not origin %} aria-labelledby="entries"{% endif %}>
+  {% if not origin %}
+  <div class="pk-section-head">
+    <h2 id="entries">{{ _("Entries") }}</h2>
+  </div>
+  {% endif %}
+  {% if gv.state == "ok" and not items %}
+  <div class="pk-empty" data-pk-state="empty">
+    {{ pk_icon("inbox", size="lg") }}
+    <p>{{ t(group.empty_hint) | shown if group.empty_hint else _("No entries.") }}</p>
+  </div>
+  {% endif %}
+  {% if items %}
+  <ul class="pk-list"{% if origin %} aria-labelledby="part-{{ group.id }}"{% else %} aria-label="{{ _("Entries") }}"{% endif %}>
+    {% for row in items %}
+    {% set ns = namespace(ops=[]) %}
+    {% if writable %}
+    {% for op, label in [("end", _("End")), ("delete", _("Delete"))] %}
+    {% if op in row.offers %}{% set ns.ops = ns.ops + [(op, label)] %}{% endif %}
+    {% endfor %}
+    {% endif %}
+    {% set ops = ns.ops %}
+    <li class="pk-list-row">
+      <div class="pk-list-body">
+        <p class="pk-list-primary">{{ row.shown[0][1] if row.shown else state_words.get(row.item.state, row.item.state) }}</p>
+        <p class="pk-list-meta"><span class="pk-badge" data-pk-tone="{{ state_tones.get(row.item.state, 'neutral') }}">{{ state_words.get(row.item.state, row.item.state) }}</span></p>
+        {% if row.shown %}
+        <dl class="pk-dl">
+          {% for label, text in row.shown %}
+          <dt>{{ label }}</dt><dd>{{ text }}</dd>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        {# Only addresses of the module itself (app.core.own_surface); any other one is text. #}
+        {% for l in row.links %}<p><a class="pk-btn" data-pk-variant="secondary" href="{{ l.href }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a></p>{% endfor %}
+        {% if writable and row.edit %}
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/update") }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}
+          <input type="hidden" name="_etag" value="{{ row.item.etag or '' }}">
+          {% if row.one_step %}
+          {# One step for the whole entry, below everything it says; it is never sent by itself. #}
+          {% set fs = row.edit[0] %}
+          <input type="hidden" name="{{ fs.name }}" value="on">
+          {% if fs.hint %}<p id="{{ fs.id }}-hint">{{ fs.hint }}</p>{% endif %}
+          <div class="pk-form-actions"><button class="pk-btn" data-pk-variant="secondary"{% if fs.hint %} aria-describedby="{{ fs.id }}-hint"{% endif %}>{{ fs.title }}</button></div>
+          {% else %}
+          {% if not row.open %}<details><summary class="pk-btn" data-pk-variant="secondary">{{ _("Change") }}</summary>{% endif %}
+          {% for fs in row.edit %}
+          {% include "_field.html" %}
+          {% endfor %}
+          <div class="pk-form-actions"><button class="pk-btn" data-pk-variant="secondary">{{ _("Save") }}</button></div>
+          {% if not row.open %}</details>{% endif %}
+          {% endif %}
+        </form>
+        {% endif %}
+        {% if writable and "renew" in row.offers %}
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/renew") }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}
+          <input type="hidden" name="_etag" value="{{ row.item.etag or '' }}">
+          {% for fs in row.renew %}
+          {% include "_field.html" %}
+          {% endfor %}
+          <div class="pk-form-actions">
+            <button class="pk-btn" data-pk-variant="secondary">{{ _("Renew") }}</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+      {% if ops %}
+      {# "Weitere Aktionen": a details menu, so it opens without script; each entry is a
+         form of its own, and a final one asks first on its confirmation page (MF-10). #}
+      <span class="pk-list-trail">
+        <details class="pk-menu">
+          <summary class="pk-btn" data-pk-variant="ghost" data-pk-icon-only aria-label="{{ pk_ui.fixed(lang, 'patterns', 'row_actions') }}">{{ pk_icon("ellipsis") }}</summary>
+          <ul class="pk-menu-panel">
+            {% for op, label in ops %}
+            <li><form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/" ~ op) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}<button type="submit" class="pk-menu-item"{% if op == "delete" %} data-pk-destructive{% endif %}>{{ label }}</button></form></li>
+            {% endfor %}
+          </ul>
+        </details>
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% if "create" in group.operations and sign_in_first %}
+<section aria-labelledby="new-entry{{ at }}">
+  <div class="pk-section-head">
+    <h{{ level }} id="new-entry{{ at }}">{{ _("New entry") }}</h{{ level }}>
+  </div>
+  <p>{{ _("For a new entry you sign in again first. The sign-in then counts for five minutes.") }}</p>
+  <p><a class="pk-btn" data-pk-variant="{{ first }}" href="{{ sign_in_first }}">{{ _("Sign in again") }}</a></p>
+</section>
+{% elif "create" in group.operations %}
+<form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items") }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}
+  {# One key per rendered form: posting it twice creates one entry (contract 3.3). #}
+  <input type="hidden" name="_idempotency" value="{{ idempotency_key }}">
+  <fieldset{% if not writable %} disabled{% endif %} id="group-{{ group.id }}">
+    <legend>{{ _("New entry") }}: {{ t(group.title) }}</legend>
+    {% for fs in create %}
+    {% include "_field.html" %}
+    {% endfor %}
+    <div class="pk-form-actions"><button class="pk-btn" data-pk-variant="{{ first }}">{{ _("Add") }}</button></div>
+  </fieldset>
+</form>
+{% endif %}
+{% endif %}

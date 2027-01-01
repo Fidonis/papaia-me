@@ -20,11 +20,12 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from papaia_kit.ui.formats import FormatError, Moment, format_moment
 
 from app.core import reminder_states
+from app.core.clock import wall_clock
 from app.core.memory import check_text, plain_text
 from app.core.modules import ETAG, ITEM_ID
 from app.core.registry import Group, Module, Registry
@@ -36,8 +37,6 @@ PAGE_SIZE = 100
 MAX_PAGES = 10
 TEXT_MAX = 500
 MAX_DAYS = 366
-ZONE_MAX = 64
-AT = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME = re.compile(r"^\d{2}:\d{2}$")
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
@@ -138,30 +137,6 @@ def option_title(group: Group, key: str, value: str, lang: str) -> str:
         if o.value == value:
             return o.title.get(lang) or next(iter(o.title.values()), value)
     return value
-
-
-def zone(raw: object) -> ZoneInfo | None:
-    if not isinstance(raw, str) or not 0 < len(raw) <= ZONE_MAX or raw != raw.strip():
-        return None
-    try:
-        return ZoneInfo(raw)
-    except (ZoneInfoNotFoundError, ValueError):
-        return None
-
-
-def wall_clock(raw: object) -> tuple[dt.datetime, str] | None:
-    """A contract `datetime` value as a moment in its zone, or None when it does not fit."""
-    if not isinstance(raw, Mapping) or set(raw) != {"at", "tz"}:
-        return None
-    z, at = zone(raw["tz"]), raw["at"]
-    match = AT.match(at) if isinstance(at, str) else None
-    if z is None or match is None:
-        return None
-    try:
-        y, mo, d, h, mi, s = (int(p or 0) for p in match.groups())
-        return dt.datetime(y, mo, d, h, mi, s, tzinfo=z), str(raw["tz"])
-    except ValueError:
-        return None
 
 
 def _repeat(raw: object) -> Mapping[str, Any] | None:

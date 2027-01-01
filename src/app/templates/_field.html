@@ -5,8 +5,12 @@
    aria-describedby (PLT-61-A9). #}
 {% if not fs.field.editable and fs.field.supported %}
 <div class="pk-field">
+  {% if fs.link %}
+  {% with l = fs.link %}<p><a class="pk-btn" data-pk-variant="secondary" href="{{ l.href }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a></p>{% endwith %}
+  {% else %}
   <p id="{{ fs.id }}-title">{{ fs.title }}</p>
   <p aria-labelledby="{{ fs.id }}-title">{{ fs.text or "–" }}</p>
+  {% endif %}
   {% if fs.hint %}<p>{{ fs.hint }}</p>{% endif %}
 </div>
 {% elif not fs.field.supported %}

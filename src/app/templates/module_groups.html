@@ -2,29 +2,31 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% import "pk/components.html" as pk with context %}
-{{ pk.lead(_("The settings %(module)s keeps for you, one card per group.") | format(module=title)) }}
+{{ pk.lead(_("The settings %(module)s keeps for you.") | format(module=title)) }}
 {% if state_notice %}
 {% with n = state_notice %}{% include "_notice.html" %}{% endwith %}
 {% endif %}
-{% if groups %}
-{#- The groups of one module as linked cards, like the settings of the overview. -#}
+{% if parts %}
+{#- Every group of the module below one another, in the order the module declares. Its forms
+    lead back here (`origin`); a form that comes back with an error shows on its own page. -#}
+{% if reload %}<p><a class="pk-btn" data-pk-variant="secondary" href="{{ reload }}">{{ _("Show the current state") }}</a></p>{% endif %}
+{% for part in parts %}
+{% call pk.section(t(part.group.title) | shown, "part-" ~ part.group.id) %}
+{% if part.group.description %}<p>{{ t(part.group.description) | shown }}</p>{% endif %}
+{% with gv = part.gv, module = part.module, group = part.group, states = part.states, items = part["items"], create = part.create, writable = part.writable, message = part.message, outcome = part.outcome, error_summary = part.error_summary, state_notice = part.state_notice, dropped_text = part.dropped_text, form_etag = part.form_etag, idempotency_key = part.idempotency_key, sign_in_first = part.sign_in_first, foreign_type = part.foreign_type, origin = part.origin %}
+{% include "_group.html" %}
+{% endwith %}
+{% endcall %}
+{% endfor %}
+{% elif groups %}
+{#- No values to show (the module does not answer, or speaks another version): where they are. -#}
 {% call pk.section(_("Settings"), "module-groups") %}
 {% call pk.grid() %}
-{% for g in groups %}
-{% if g.text or g.sentence %}
-{% call pk.card(g.title | shown, "group-" ~ loop.index, href=g.href) %}
-{% call pk.stack(gap="sm") %}
-{% if g.text %}<p>{{ g.text }}</p>{% endif %}
-{% if g.sentence %}<p>{{ g.sentence }}</p>{% endif %}
+{% for g in groups %}{{ pk.card(g.title | shown, "group-" ~ loop.index, href=g.href) }}{% endfor %}
 {% endcall %}
 {% endcall %}
-{% else %}
-{{ pk.card(g.title | shown, "group-" ~ loop.index, href=g.href) }}
-{% endif %}
-{% endfor %}
-{% endcall %}
-{% endcall %}
-{% else %}
+{% elif not grants %}
 <p>{{ _("This module offers no settings here.") }}</p>
 {% endif %}
+{% if grants %}<p><a href="/delegations">{{ _("What %(module)s may do in your name") | format(module=title) }}</a></p>{% endif %}
 {% endblock %}

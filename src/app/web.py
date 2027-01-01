@@ -34,6 +34,7 @@ from app import shell
 from app.auth.session import COOKIE, Session
 from app.config import Settings
 from app.core import memory_place, states
+from app.core.own_surface import is_grant
 from app.core.registry import Registry
 from app.core.text import pick
 from app.i18n import choose, gettext_for, ngettext_for
@@ -205,6 +206,12 @@ def lang_of(request: Request, session: Session | None) -> str:
     return choose(session.lang, session.token_locale, settings.default_lang)
 
 
+def time_zone_of(request: Request, session: Session) -> str:
+    """The time zone the person chose, else the one of the installation."""
+    settings: Settings = request.app.state.settings
+    return session.time_zone or settings.default_time_zone
+
+
 def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup]:
     hidden = session.hidden_modules if session else set()
     pages = {**OWN_PAGES, "memory": memory_place.addon_page(registry, hidden)}
@@ -216,6 +223,8 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         for g in m.groups:
             if session is not None and f"{m.module}/{g.id}" in session.hidden_groups:
                 continue
+            if is_grant(m, g):
+                continue  # it stands on "In meinem Namen", which has a row of its own
             href = pages.get(g.role or "", "") if g.collection else ""
             href = href or f"/m/{m.module}/{g.id}"
             symbol = GROUP_SYMBOLS.get(g.role or "", GROUP_SYMBOL)

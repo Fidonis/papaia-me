@@ -66,7 +66,9 @@ class Session:
     lang: str | None = None
     # Appearance chosen with the frame's switch (light | dark); none follows the system.
     appearance: str | None = None
-    # Etag of the `prefs` record `lang` and `appearance` were taken from; a `pk_ui`
+    # The person's time zone from the same record; none follows the installation's.
+    time_zone: str | None = None
+    # Etag of the `prefs` record these three were taken from; a `pk_ui`
     # with another etag (a change in another module) reloads them before the page.
     prefs_etag: str | None = None
     # Monotonic time before which `prefs` is not asked again after a failed reload.

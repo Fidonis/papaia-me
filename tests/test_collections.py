@@ -206,18 +206,18 @@ def test_settings_with_what_is_no_version_never_reach_the_module(
 
 
 @pytest.mark.concept("3.2")
-def test_an_entry_whose_version_is_none_is_sent_without_one(
+def test_an_entry_whose_version_is_none_offers_nothing(
     anna: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The form's word does not replace it: the module refuses a step without a version."""
+    """The form's word does not replace it, and the module refuses a step without a version."""
     world.flow.items[(ANNA, "deputies")] = [
         {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
     ]
     monkeypatch.setattr(StandInModule, "item_etag", lambda *_: "ohne Anführung é")
+    assert "/items/i1/" not in anna.get("/m/flow/deputies").text
     form = {"csrf_token": csrf(anna, "/m/flow/deputies"), "_etag": '"from-the-form"'}
-    assert anna.post(END, data={**form, **CONFIRMED}).status_code != 303
-    (post,) = [s for s in world.flow.seen if s.method == "POST"]
-    assert "if-match" not in post.headers
+    assert anna.post(END, data={**form, **CONFIRMED}).status_code == 404
+    assert not [s for s in world.flow.seen if s.method == "POST"]
 
 
 @pytest.mark.concept("3.2")

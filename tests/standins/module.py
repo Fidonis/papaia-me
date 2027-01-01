@@ -380,7 +380,7 @@ class StandInModule:
                 return self.error(412, "stale")
             if item.get("state", "active") != "active" or item_id in self.not_now:
                 return self.error(409, "not_allowed_now", message="Schon beendet.")
-            if operation == "renew" and group in self.sensitive and not fresh(request):
+            if operation in ("renew", "update") and group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
             body = json.loads(await request.body() or b"{}")
             if operation == "end":
@@ -388,7 +388,9 @@ class StandInModule:
             elif operation == "delete":
                 items.remove(item)
                 return JSONResponse({"operation_id": f"op-del-{item_id}"})
-            elif operation == "renew":
+            elif operation == "update" and self.reject:
+                return self.invalid([(k, c) for k, c in self.reject.items() if k in body])
+            elif operation in ("renew", "update"):
                 item["fields"].update(body)
             return JSONResponse(self.shown_item(item))
 

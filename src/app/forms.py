@@ -12,11 +12,10 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from papaia_kit.ui.formats import format_moment
 
-from app.core.clock import wall_clock
+from app.core.clock import offset_note, wall_clock
 from app.core.fields import editable, form_name, line_ends
 from app.core.modules import Person
 from app.core.registry import Field, Option
@@ -169,10 +168,7 @@ def _moment_text(moment: dt.datetime, zone_name: str, lang: str, time_zone: str)
         if shown == stamp(moment.replace(fold=1), time_zone):
             return shown
         return f"{stamp(moment, zone_name)} ({zone_name})"
-    local = moment.astimezone(ZoneInfo(time_zone))
-    if local.replace(fold=0).utcoffset() != local.replace(fold=1).utcoffset():
-        return f"{shown} ({local:UTC%:z})"
-    return shown
+    return shown + offset_note(moment, time_zone)
 
 
 def value_text(f: Field, value: Any, lang: str, _: Callable[[str], str], *, time_zone: str) -> str:

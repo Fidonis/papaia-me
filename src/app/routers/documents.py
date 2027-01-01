@@ -47,8 +47,8 @@ from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core import documents, states
+from app.core.clock import told
 from app.core.documents import Answer, Document, DocumentsClient, Findings, Listing, Source
-from app.core.memory import day
 from app.core.text import pick
 from app.i18n import gettext_for
 from app.web import (
@@ -58,6 +58,7 @@ from app.web import (
     not_found_page,
     render,
     require_session,
+    time_zone_of,
     translator,
 )
 
@@ -152,18 +153,22 @@ def _size(n: int | None, lang: str) -> str:
     return (kib.replace(".", ",") if lang == "de" else kib) + " KB"
 
 
-def _found(findings: Findings | None, lang: str) -> list[dict[str, Any]] | None:
+def _found(findings: Findings | None, lang: str, time_zone: str) -> list[dict[str, Any]] | None:
     """The documents a search names, each as a list row with its passages."""
     if findings is None or findings.status != "ok":
         return None
-    return [{**_row(f.document, lang), "passages": f.passages} for f in findings.documents]
+    return [
+        {**_row(f.document, lang, time_zone), "passages": f.passages} for f in findings.documents
+    ]
 
 
-def _row(document: Document, lang: str) -> dict[str, Any]:
+def _row(document: Document, lang: str, time_zone: str) -> dict[str, Any]:
+    at = document.added_at
+    known = told(at, lang=lang, time_zone=time_zone) if at is not None else None
     return {
         "document": document,
         "size": _size(document.size, lang),
-        "added": day(document.added_at.date(), lang) if document.added_at else "",
+        "added": known.day if known is not None else "",
     }
 
 
@@ -267,7 +272,7 @@ def _list_page(  # noqa: PLR0913
     findings: Findings | None = None,
     search_error: str = "",
 ) -> Response:
-    lang = lang_of(request, session)
+    lang, zone = lang_of(request, session), time_zone_of(request, session)
     title = pick(source.title, lang)
     outcome = None
     if notice is None:
@@ -285,7 +290,7 @@ def _list_page(  # noqa: PLR0913
         status_code,
         connection=title,
         data_class=pick(data_class_title(data_class), lang),
-        rows=[_row(d, lang) for d in listing.documents],
+        rows=[_row(d, lang, zone) for d in listing.documents],
         loaded=listing.status == "ok",
         more=more,
         continued=offset is not None,
@@ -305,7 +310,7 @@ def _list_page(  # noqa: PLR0913
         searchable=source.searchable and (listing.status == "ok" or bool(query)),
         search_max=documents.MAX_QUERY,
         query=query,
-        found=_found(findings, lang),
+        found=_found(findings, lang, zone),
         search_error=search_error,
     )
     return _no_store(response)

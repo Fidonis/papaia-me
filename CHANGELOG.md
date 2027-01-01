@@ -53,6 +53,15 @@ semantic versioning.
   when it refuses a value, for example count an attempt. The form came back with the old state, and
   the next try was refused as changed elsewhere. What the person typed is still there. If the field
   she typed in was changed elsewhere, nothing is sent and the page says so.
+- **Every time is told in the time zone the person stored,** else in the one of the installation. The
+  overview, "Aktivität", the authorisations of Flow and the assistant, the memory, the documents,
+  linked accounts, receipts and the day in a request text used Europe/Berlin for everybody, and a
+  new reminder took the zone of the installation. In the hour that occurs twice, the offset stands
+  with the time.
+- **A time beyond the calendar stops no page.** `0001-01-01` and `9999-12-31` stand for "no date" and
+  "no end" in some services. The documents, the overview and "Aktivität" show the plain day or
+  nothing. An authorisation whose end lies beyond it stays on "In meinem Namen", valid until
+  31.12.9999, and can be ended.
 - **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with

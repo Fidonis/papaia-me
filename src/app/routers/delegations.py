@@ -18,12 +18,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 from papaia_kit.catalog import Catalog
 from papaia_kit.ui.address import delegation_url
-from papaia_kit.ui.formats import format_moment
 
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
+from app.core.clock import day_told, plain_day, told
 from app.core.connection_registry import RegistryError, RegistryNotReleased, RegistryOff
 from app.core.delegations import (
     DELEGATION_ID,
@@ -109,22 +109,26 @@ async def _views(request: Request, session: Session) -> list[HolderView]:
     return [v for v in views if v.state != "forbidden"]
 
 
-def _day(value: dt.datetime, lang: str) -> str:
-    return format_moment(value, kind="log", lang=lang, time_zone=states.TIME_ZONE).date
+def _day(value: dt.datetime, lang: str, time_zone: str) -> str:
+    return day_told(value, lang=lang, time_zone=time_zone)
 
 
-def _row(grant: Grant, lang: str, sentences: dict[str, tuple[str, str]]) -> dict[str, Any]:
+def _row(
+    grant: Grant, lang: str, sentences: dict[str, tuple[str, str]], time_zone: str
+) -> dict[str, Any]:
     used = None
     if grant.last_used_at is not None:
-        used = format_moment(
-            grant.last_used_at, kind="log", lang=lang, time_zone=states.TIME_ZONE
-        ).stamp
+        at = grant.last_used_at
+        known = told(at, lang=lang, time_zone=time_zone)
+        used = known.stamp if known is not None else plain_day(at.date(), lang)
     return {
         "purpose": sentences[grant.purpose][0],
-        "granted": _day(grant.granted_at, lang),
+        "granted": _day(grant.granted_at, lang, time_zone),
         "used": used,
-        "valid_until": _day(grant.valid_until, lang),
-        "idle_until": _day(grant.idle_until, lang) if grant.idle_until is not None else None,
+        "valid_until": _day(grant.valid_until, lang, time_zone),
+        "idle_until": _day(grant.idle_until, lang, time_zone)
+        if grant.idle_until is not None
+        else None,
         "revoke": f"{PAGE}/{grant.module}/{grant.id}/{grant.purpose}/revoke",
     }
 
@@ -134,6 +138,7 @@ async def delegations_page(request: Request) -> Response:
     session = require_session(request)
     _ = translator(request)
     lang = lang_of(request, session)
+    time_zone = time_zone_of(request, session)
     sentences = _sentences(_)
     catalog = _catalog(request)
     sections = []
@@ -145,7 +150,7 @@ async def delegations_page(request: Request) -> Response:
                 "title": title,
                 "state": view.state,
                 "stopped": states.partial(lang, title) if view.state != "ok" else "",
-                "rows": [_row(g, lang, sentences) for g in view.grants],
+                "rows": [_row(g, lang, sentences, time_zone) for g in view.grants],
                 "grant_url": grant,
             }
         )
@@ -211,7 +216,9 @@ async def _grants(request: Request, session: Session, lang: str) -> list[dict[st
         title = pick(view.module.title, lang)
         address = grant_page(catalog, view.module, RETURN_TO)
         for gv in (g for g in view.groups if is_grant(g.module, g.group)):
-            outcome = outcome_of(session, gv, session.flash.pop(gv.key, None), lang, _)
+            outcome = outcome_of(
+                session, gv, session.flash.pop(gv.key, None), lang, _, time_zone=time_zone
+            )
             out.append(
                 {
                     "id": f"{view.module.module}-{gv.group.id}",

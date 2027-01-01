@@ -65,6 +65,7 @@ from app.web import (
     render,
     require_session,
     set_ui_frame_cookie,
+    time_zone_of,
     translator,
 )
 
@@ -516,5 +517,6 @@ def _part(request: Request, session: Session, gv: GroupView) -> dict[str, Any]:
     if draft is not None and "form" not in draft:
         del session.drafts[gv.key]
         notice = chosen_again(session, draft, translator(request))
-    outcome = outcome_of(session, gv, flash, lang_of(request, session), translator(request))
+    lang, zone = lang_of(request, session), time_zone_of(request, session)
+    outcome = outcome_of(session, gv, flash, lang, translator(request), time_zone=zone)
     return group_context(request, session, gv, notice=notice, outcome=outcome, origin=MODULE_PAGE)

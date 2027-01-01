@@ -45,6 +45,7 @@ from app.web import (
     not_found_page,
     render,
     require_session,
+    time_zone_of,
     translator,
 )
 
@@ -152,7 +153,9 @@ async def _page(
         # The read failed: the kit's text, and after a failed end that one first.
         notice = notice or failure(exc, lang)
     else:
-        accounts, uses = linked_accounts.views(overview, _catalog(request), lang, _)
+        accounts, uses = linked_accounts.views(
+            overview, _catalog(request), lang, _, time_zone=time_zone_of(request, session)
+        )
     flash = session.flash.pop(PAGE, None)
     receipt = (
         flash["cid"] if isinstance(flash, dict) and isinstance(flash.get("cid"), str) else None

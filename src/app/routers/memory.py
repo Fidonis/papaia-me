@@ -46,7 +46,15 @@ from app.core.text import pick
 from app.i18n import ngettext_for
 from app.routers.pages import WRITE_STATUS, offer_undo
 from app.routers.platform_memory_page import open_memory, tabs
-from app.web import error_page, lang_of, not_found_page, render, require_session, translator
+from app.web import (
+    error_page,
+    lang_of,
+    not_found_page,
+    render,
+    require_session,
+    time_zone_of,
+    translator,
+)
 
 router = APIRouter()
 
@@ -155,11 +163,11 @@ async def _find(
     return ItemsPage("missing")
 
 
-def _card(entry: MemoryEntry, lang: str, _: Callable[[str], str]) -> dict[str, Any]:
+def _card(entry: MemoryEntry, lang: str, _: Callable[[str], str], time_zone: str) -> dict[str, Any]:
     return {
         "entry": entry,
         "label": memory.label_sentence(entry, _),
-        "origin": memory.origin_sentences(entry, lang, _),
+        "origin": memory.origin_sentences(entry, lang, _, time_zone=time_zone),
         "expires": memory.day(entry.expires, lang) if entry.expires else "",
     }
 
@@ -182,7 +190,10 @@ def _outcome(request: Request, session: Session, lang: str) -> dict[str, Any] | 
         text = _("Deleted. Reference: %(id)s") % {"id": flash.get("cid", "")}
         return {"text": text, "undo": None, "receipt": None}
     if kind == "deleted_all":
-        receipt = states.receipt(lang, str(flash.get("receipt", "")), flash.get("at"))
+        zone = time_zone_of(request, session)
+        receipt = states.receipt(
+            lang, str(flash.get("receipt", "")), flash.get("at"), time_zone=zone
+        )
         deleted = flash.get("deleted", 0)
         n = deleted if isinstance(deleted, int) else 0
         text = ngettext_for(lang)("%(count)s entry deleted.", "%(count)s entries deleted.", n) % {
@@ -234,7 +245,7 @@ def _list_page(  # noqa: PLR0913
         **trail,
         module_title=pick(module.title, lang) if module else "",
         hint=pick(group.empty_hint, lang) if group else "",
-        cards=[_card(e, lang, _) for e in entries],
+        cards=[_card(e, lang, _, time_zone_of(request, session)) for e in entries],
         first=first.id if first else "",
         edit=edit and first is not None,
         typed=typed if typed is not None else (first.text if first else ""),

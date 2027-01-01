@@ -21,6 +21,7 @@ from typing import Any
 from papaia_kit.ui.formats import FormatError, format_moment
 
 from app.core import memory_place
+from app.core.clock import plain_day
 from app.core.modules import ETAG, ITEM_ID
 from app.core.registry import Group, Module, Registry
 
@@ -212,9 +213,8 @@ def label_sentence(entry: MemoryEntry, _: Callable[[str], str]) -> str:
 
 def day(at: dt.date, lang: str) -> str:
     """A date as the kit writes it (pattern 9). It is the same day in every time zone."""
-    moment = dt.datetime(at.year, at.month, at.day, 12, tzinfo=dt.UTC)
     try:
-        return format_moment(moment, kind="log", lang=lang, time_zone="UTC").date
+        return plain_day(at, lang)
     except FormatError:
         return at.isoformat()
 
@@ -222,7 +222,7 @@ def day(at: dt.date, lang: str) -> str:
 def weekday_date(at: dt.datetime, lang: str, time_zone: str) -> str:
     try:
         m = format_moment(at, kind="due", lang=lang, time_zone=time_zone)
-    except FormatError:
+    except (OverflowError, FormatError):
         return at.date().isoformat()
     return f"{m.weekday}{m.weekday_separator}{m.date}" if m.weekday else m.date
 

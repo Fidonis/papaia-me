@@ -209,7 +209,7 @@ def parse_all(listed: list[Any], group: Group) -> list[Reminder]:
 def moment(at: dt.datetime, tz: str, lang: str, kind: str = "reminder") -> Moment | None:
     try:
         return format_moment(at, kind=kind, lang=lang, time_zone=tz)
-    except FormatError:
+    except (OverflowError, FormatError):
         return None
 
 

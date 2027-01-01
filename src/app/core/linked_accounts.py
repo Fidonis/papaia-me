@@ -16,9 +16,8 @@ from dataclasses import dataclass
 from urllib.parse import quote
 
 from papaia_kit.catalog import Catalog
-from papaia_kit.ui.formats import format_moment
 
-from app.core.clock import offset_note
+from app.core.clock import day_told, plain_day, told
 from app.core.connection_registry import Account, Mandate, Overview
 from app.core.registry import catalog_title
 from app.core.text import pick
@@ -64,12 +63,12 @@ def module_name(catalog: Catalog | None, service: str, lang: str, other: str) ->
 def _day(value: dt.datetime | None, lang: str, time_zone: str) -> str | None:
     if value is None:
         return None
-    return format_moment(value, kind="log", lang=lang, time_zone=time_zone).date
+    return day_told(value, lang=lang, time_zone=time_zone)
 
 
 def _stamp(value: dt.datetime, lang: str, time_zone: str) -> str:
-    shown = format_moment(value, kind="log", lang=lang, time_zone=time_zone).stamp
-    return shown + offset_note(value, time_zone)
+    known = told(value, lang=lang, time_zone=time_zone)
+    return known.stamp if known is not None else plain_day(value.date(), lang)
 
 
 def held(overview: Overview) -> tuple[Mandate, ...]:

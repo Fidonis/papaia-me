@@ -41,13 +41,13 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
-from papaia_kit.ui.formats import format_moment
 from starlette.datastructures import FormData, UploadFile
 
 from app.auth import fresh
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.core import documents, states
+from app.core.clock import told
 from app.core.documents import Answer, Document, DocumentsClient, Findings, Listing, Source
 from app.core.text import pick
 from app.i18n import gettext_for
@@ -164,10 +164,11 @@ def _found(findings: Findings | None, lang: str, time_zone: str) -> list[dict[st
 
 def _row(document: Document, lang: str, time_zone: str) -> dict[str, Any]:
     at = document.added_at
+    known = told(at, lang=lang, time_zone=time_zone) if at is not None else None
     return {
         "document": document,
         "size": _size(document.size, lang),
-        "added": format_moment(at, kind="log", lang=lang, time_zone=time_zone).date if at else "",
+        "added": known.day if known is not None else "",
     }
 
 

@@ -159,7 +159,10 @@ def parse_grants(
     out: list[Grant] = []
     skipped = 0
     for raw in rows[:MAX_ROWS]:
-        grants = _row(raw, module, holder, lifetime)
+        try:
+            grants = _row(raw, module, holder, lifetime)
+        except OverflowError:  # its end lies beyond the calendar
+            grants = None
         if grants is None:
             skipped += 1
             continue

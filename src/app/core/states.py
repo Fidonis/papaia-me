@@ -27,8 +27,6 @@ from app.core.clock import offset_note
 if TYPE_CHECKING:
     from app.core.modules import WriteResult
 
-# Until the person's own time zone is read from `prefs` (MF-11), times are
-# shown in the installation's zone.
 UNDO_WINDOW_MS = UNDO_WINDOW_S * 1000
 # The code whose "what to do" fits every stopped or broken module.
 UPSTREAM_CODE = "PK-UPSTREAM-001"

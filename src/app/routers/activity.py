@@ -28,7 +28,6 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 from papaia_kit.catalog import Catalog
-from papaia_kit.ui.formats import format_moment
 
 from app.core.activity import (
     DEFAULT_PERIOD,
@@ -39,7 +38,7 @@ from app.core.activity import (
     Entry,
     Operation,
 )
-from app.core.clock import offset_note
+from app.core.clock import plain_day, told
 from app.core.modules import ModuleClient
 from app.core.registry import Module, Registry
 from app.core.text import pick
@@ -182,8 +181,10 @@ class _When:
 
 
 def _moment(value: dt.datetime, lang: str, time_zone: str) -> _When:
-    m = format_moment(value, kind="log", lang=lang, time_zone=time_zone)
-    return _When(m.iso, m.date, m.time + offset_note(value, time_zone))
+    known = told(value, lang=lang, time_zone=time_zone)
+    if known is None:
+        return _When(value.isoformat(), plain_day(value.date(), lang), "")
+    return _When(known.iso, known.day, known.time)
 
 
 def _catalog(request: Request) -> Catalog | None:
@@ -255,7 +256,7 @@ async def activity(request: Request) -> Response:
         when = _moment(e.time, lang, time_zone)
         row = {
             "iso": when.iso,
-            "when": f"{when.date} {when.time}",
+            "when": f"{when.date} {when.time}".strip(),
             "where": pick(e.module.title, lang),
             "what": _what(e, labels, lang),
             "who": _("You"),
@@ -356,7 +357,7 @@ def _operation_rows(
         when = _moment(op.time, lang, time_zone)
         row = {
             "iso": when.iso,
-            "when": f"{when.date} {when.time}",
+            "when": f"{when.date} {when.time}".strip(),
             "where": shown(where),
             "what": shown(what),
             "who": _("You"),

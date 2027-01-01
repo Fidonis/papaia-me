@@ -58,6 +58,9 @@ semantic versioning.
   linked accounts, receipts and the day in a request text used Europe/Berlin for everybody, and a
   new reminder took the zone of the installation. In the hour that occurs twice, the offset stands
   with the time.
+- **A time beyond the calendar stops no page.** `0001-01-01` and `9999-12-31` stand for "no date" and
+  "no end" in some services. The documents, the overview and "Aktivität" show the plain day or
+  nothing.
 - **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with

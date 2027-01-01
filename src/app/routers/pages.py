@@ -32,7 +32,7 @@ from app.auth.fresh import is_fresh
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
 from app.core import memory_place, states
-from app.core.clock import offset_note
+from app.core.clock import offset_note, told
 from app.core.fields import editable, form_name, line_ends, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
@@ -304,9 +304,12 @@ def _card_note(g: GroupView, lang: str, _: Callable[[str], str]) -> str:
 
 
 def _due_row(raw: object, time_zone: str) -> dict[str, Any]:
-    """When a task is due, with the offset in the hour that occurs twice."""
+    """When a task is due, with the offset in the hour that occurs twice. Nothing for a time
+    the person's calendar does not reach."""
     due = _due(raw)
-    return {"due": due, "due_note": offset_note(due, time_zone) if due is not None else ""}
+    if due is None or told(due, lang="de", time_zone=time_zone) is None:
+        return {"due": None, "due_note": ""}
+    return {"due": due, "due_note": offset_note(due, time_zone)}
 
 
 def _due(raw: object) -> dt.datetime | None:

@@ -18,13 +18,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 from papaia_kit.catalog import Catalog
 from papaia_kit.ui.address import delegation_url
-from papaia_kit.ui.formats import format_moment
 
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
-from app.core.clock import offset_note
+from app.core.clock import day_told, plain_day, told
 from app.core.connection_registry import RegistryError, RegistryNotReleased, RegistryOff
 from app.core.delegations import (
     DELEGATION_ID,
@@ -111,7 +110,7 @@ async def _views(request: Request, session: Session) -> list[HolderView]:
 
 
 def _day(value: dt.datetime, lang: str, time_zone: str) -> str:
-    return format_moment(value, kind="log", lang=lang, time_zone=time_zone).date
+    return day_told(value, lang=lang, time_zone=time_zone)
 
 
 def _row(
@@ -120,8 +119,8 @@ def _row(
     used = None
     if grant.last_used_at is not None:
         at = grant.last_used_at
-        used = format_moment(at, kind="log", lang=lang, time_zone=time_zone).stamp
-        used += offset_note(at, time_zone)
+        known = told(at, lang=lang, time_zone=time_zone)
+        used = known.stamp if known is not None else plain_day(at.date(), lang)
     return {
         "purpose": sentences[grant.purpose][0],
         "granted": _day(grant.granted_at, lang, time_zone),

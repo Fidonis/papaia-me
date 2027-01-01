@@ -26,18 +26,20 @@ from test_activity import (
     table_rows,
 )
 from test_delegations import FLOW_ID, clock, held, rows
+from test_documents import server
 from test_fresh_login import sessions
 from test_reminders import anna as reminding
 from test_reminders import create, local, reminders
 from test_shell_pages import TASKS, anna_roles, platform, task_calls
 
 from app.core import linked_accounts, memory, states
-from app.core.clock import offset_note
+from app.core.clock import day_told, offset_note, told
 from app.core.connection_registry import Account, Mandate, Overview, Use
 from app.core.documents import Document
 from app.routers.data import _today
 from app.routers.documents import _row
 from conftest import World, sign_in
+from standins.documents import StandInDocuments
 from standins.idp import PEOPLE
 
 __all__ = [
@@ -50,6 +52,7 @@ __all__ = [
     "platform",
     "reminders",
     "reminding",
+    "server",
     "settings",
     "task_calls",
 ]
@@ -178,3 +181,92 @@ def test_a_receipt_a_document_and_a_request_follow_the_person() -> None:
     assert _row(document, "de", NEW_YORK)["added"] == "30.10.2027"
     # These two are never on the same day.
     assert _today("de", "Pacific/Kiritimati") != _today("de", "Etc/GMT+12")
+
+
+# Often "no date" and "no end"; the clock of a person further west or east does not get there.
+NO_DATE = ("0001-01-01T00:00:00+00:00", NEW_YORK)
+NO_END = ("9999-12-31T23:59:59+00:00", "Asia/Tokyo")
+ENDS = pytest.mark.parametrize(("at", "zone"), [NO_DATE, NO_END], ids=["no date", "no end"])
+
+
+@ENDS
+def test_where_the_calendar_ends_there_is_a_plain_day_or_nothing(at: str, zone: str) -> None:
+    moment = dt.datetime.fromisoformat(at)
+    assert told(moment, lang="de", time_zone=zone) is None
+    assert offset_note(moment, zone) == ""
+    day = f"{at[8:10]}.{at[5:7]}.{at[:4]}"
+    assert day_told(moment, lang="de", time_zone=zone) == day
+    assert memory.weekday_date(moment, "de", zone) == at[:10]
+    overview = Overview(
+        (Account("a", "Postfach", None, ()),),
+        (Mandate("a", "flow", moment, moment, moment),),
+        (Use("flow", "a", moment),),
+    )
+    (account,), (use,) = linked_accounts.views(overview, None, "de", lambda t: t, time_zone=zone)
+    (row,) = account.rows
+    assert {row.granted, row.used, row.valid_until, use.at} == {day}
+
+
+@pytest.mark.concept("MF-12")
+@ENDS
+def test_the_overview_stands_with_a_due_time_beyond_the_calendar(
+    client: TestClient,
+    world: World,
+    platform: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    at: str,
+    zone: str,
+) -> None:
+    task = cast("dict[str, object]", TASKS[0])
+    monkeypatch.setitem(task, "due_at", at)
+    sign_in(client, world.idp, "anna")
+    chosen(world, client, zone)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Urlaubsantrag Cem freigeben" in r.text and at[:4] not in r.text.split("<main")[1]
+
+
+@pytest.mark.concept("MF-12")
+@ENDS
+def test_the_documents_stand_with_a_day_beyond_the_calendar(
+    client: TestClient, world: World, server: StandInDocuments, at: str, zone: str
+) -> None:
+    server.collections[ANNA] = {
+        "d": {"title": "Plan", "metadata": {}, "text": "Text", "added_at": at}
+    }
+    sign_in(client, world.idp, "anna")
+    chosen(world, client, zone)
+    r = client.get("/documents")
+    assert r.status_code == 200
+    assert "Plan" in r.text and "Hinzugefügt am" not in r.text
+
+
+@pytest.mark.concept("MF-12", "MF-18")
+@ENDS
+def test_the_activity_stands_with_a_time_beyond_the_calendar(
+    area: TestClient, world: World, flow_activity: Activity, at: str, zone: str
+) -> None:
+    flow_activity.entries[ANNA] = [
+        entry(ago(minutes=5), "replace", "op-1", group="notifications"),
+        entry(dt.datetime.fromisoformat(at), "replace", "op-2", group="notifications"),
+    ]
+    sign_in(area, world.idp, "anna")
+    chosen(world, area, zone)
+    r = area.get("/activity")
+    assert r.status_code == 200
+    listed = table_rows(BeautifulSoup(r.text, "html.parser"))
+    # Long before the period, or on top with the day alone.
+    assert [row[4] for row in listed][-1] == "op-1"
+    assert at == NO_DATE[0] or listed[0][0] == "31.12.9999"
+
+
+@pytest.mark.concept("MF-12", "MF-17")
+@ENDS
+def test_the_delegations_stand_with_a_time_beyond_the_calendar(
+    client: TestClient, world: World, held: World, at: str, zone: str
+) -> None:
+    assert held.flow.held is not None
+    held.flow.held[ANNA][0] |= {"granted_at": at, "last_redeemed_at": None}
+    chosen(world, client, zone)
+    assert client.get("/delegations").status_code == 200

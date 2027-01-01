@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -29,7 +30,6 @@ from fastapi.responses import Response
 from papaia_kit.catalog import Catalog
 from papaia_kit.ui.formats import format_moment
 
-from app.core import states
 from app.core.activity import (
     DEFAULT_PERIOD,
     PERIODS,
@@ -39,11 +39,12 @@ from app.core.activity import (
     Entry,
     Operation,
 )
+from app.core.clock import offset_note
 from app.core.modules import ModuleClient
 from app.core.registry import Module, Registry
 from app.core.text import pick
 from app.i18n import gettext_for, ngettext_for
-from app.web import error_page, lang_of, render, require_session, shown
+from app.web import error_page, lang_of, render, require_session, shown, time_zone_of
 
 router = APIRouter()
 QUERY_FIELDS = frozenset({"module", "days"})
@@ -173,8 +174,16 @@ def _what(entry: Entry, labels: dict[str, str], lang: str) -> str:
     return action
 
 
-def _moment(value: dt.datetime, lang: str) -> Any:
-    return format_moment(value, kind="log", lang=lang, time_zone=states.TIME_ZONE)
+@dataclass(frozen=True)
+class _When:
+    iso: str
+    date: str
+    time: str
+
+
+def _moment(value: dt.datetime, lang: str, time_zone: str) -> _When:
+    m = format_moment(value, kind="log", lang=lang, time_zone=time_zone)
+    return _When(m.iso, m.date, m.time + offset_note(value, time_zone))
 
 
 def _catalog(request: Request) -> Catalog | None:
@@ -227,7 +236,7 @@ async def activity(request: Request) -> Response:
         reader.operations(session),
     )
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
-    labels = action_labels(_)
+    labels, time_zone = action_labels(_), time_zone_of(request, session)
     entries: list[Entry] = []
     without: list[str] = []
     unreachable: list[str] = []
@@ -243,7 +252,7 @@ async def activity(request: Request) -> Response:
             entries += [e for e in result.entries if e.time >= since]
     rows: list[tuple[dt.datetime, dict[str, Any]]] = []
     for e in entries:
-        when = _moment(e.time, lang)
+        when = _moment(e.time, lang, time_zone)
         row = {
             "iso": when.iso,
             "when": f"{when.date} {when.time}",
@@ -258,7 +267,7 @@ async def activity(request: Request) -> Response:
         e.correlation_id for r in results if r.state == "ok" for e in r.entries if e.correlation_id
     }
     shown_ops = [o for o in operations.operations if sources is None or o.catalog_id in sources]
-    rows += _operation_rows(catalog, shown_ops, known, since, lang)
+    rows += _operation_rows(catalog, shown_ops, known, since, lang, time_zone=time_zone)
     rows.sort(key=lambda r: r[0], reverse=True)
     ngettext = ngettext_for(lang)
     return render(
@@ -275,7 +284,7 @@ async def activity(request: Request) -> Response:
         if without
         else "",
         unreachable=unreachable,
-        reads=_reads(audit, since, lang),
+        reads=_reads(audit, since, lang, time_zone),
         audit_state=audit.state,
         modules=_filter_options(visible, catalog, operations, chosen, lang),
         chosen=chosen,
@@ -330,6 +339,8 @@ def _operation_rows(
     known: set[str],
     since: dt.datetime,
     lang: str,
+    *,
+    time_zone: str,
 ) -> list[tuple[dt.datetime, dict[str, Any]]]:
     """The person's operations from the audit service as rows of the list (no link)."""
     _ = gettext_for(lang)
@@ -342,7 +353,7 @@ def _operation_rows(
         if op.operation == STORE_WRITE and op.correlation_id in named:
             continue
         where, what = operation_names(catalog, op, lang)
-        when = _moment(op.time, lang)
+        when = _moment(op.time, lang, time_zone)
         row = {
             "iso": when.iso,
             "when": f"{when.date} {when.time}",
@@ -355,7 +366,7 @@ def _operation_rows(
     return out
 
 
-def _reads(audit: AuditReads, since: dt.datetime, lang: str) -> list[str]:
+def _reads(audit: AuditReads, since: dt.datetime, lang: str, time_zone: str) -> list[str]:
     """One sentence per read with a person filter (GV-31, wording verbatim), newest first."""
     _ = gettext_for(lang)
     sentence = _(
@@ -367,14 +378,14 @@ def _reads(audit: AuditReads, since: dt.datetime, lang: str) -> list[str]:
     for read in sorted(audit.reads, key=lambda r: r.time, reverse=True):
         if read.time < since:
             continue
-        at = _moment(read.time, lang)
+        at = _moment(read.time, lang, time_zone)
         out.append(
             sentence
             % {
                 "date": at.date,
                 "time": at.time,
-                "start": _moment(read.start, lang).date,
-                "end": _moment(read.end, lang).date,
+                "start": _moment(read.start, lang, time_zone).date,
+                "end": _moment(read.end, lang, time_zone).date,
             }
         )
     return out

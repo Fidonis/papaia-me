@@ -22,12 +22,13 @@ from papaia_kit.errors import consequence_text, load_catalog
 from papaia_kit.ui.formats import format_moment
 from papaia_kit.ui.messages import UNDO_WINDOW_S, load_texts, text
 
+from app.core.clock import offset_note
+
 if TYPE_CHECKING:
     from app.core.modules import WriteResult
 
 # Until the person's own time zone is read from `prefs` (MF-11), times are
 # shown in the installation's zone.
-TIME_ZONE = "Europe/Berlin"
 UNDO_WINDOW_MS = UNDO_WINDOW_S * 1000
 # The code whose "what to do" fits every stopped or broken module.
 UPSTREAM_CODE = "PK-UPSTREAM-001"
@@ -203,15 +204,12 @@ def sign_in_down(_: Callable[[str], str], contact: str) -> Notice:
     )
 
 
-def receipt(lang: str, correlation_id: str, at: float | None = None) -> Receipt:
+def receipt(lang: str, correlation_id: str, at: float | None = None, *, time_zone: str) -> Receipt:
     """Pattern 4 receipt of a write, the time as pattern 9 of kind "log"."""
-    moment = format_moment(
-        dt.datetime.fromtimestamp(now() if at is None else at, dt.UTC),
-        kind="log",
-        lang=lang,
-        time_zone=TIME_ZONE,
-    )
+    done = dt.datetime.fromtimestamp(now() if at is None else at, dt.UTC)
+    moment = format_moment(done, kind="log", lang=lang, time_zone=time_zone)
     template = load_texts("patterns", lang)["receipt"]
     before, _, rest = template.partition("{time}")
     between = rest.replace("{id}", "")
-    return Receipt(before, moment.iso, moment.stamp, between, correlation_id)
+    stamp = moment.stamp + offset_note(done, time_zone)
+    return Receipt(before, moment.iso, stamp, between, correlation_id)

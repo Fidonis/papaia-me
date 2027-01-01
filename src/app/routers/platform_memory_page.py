@@ -34,6 +34,7 @@ from app.web import (
     render,
     require_session,
     sign_in_path,
+    time_zone_of,
     translator,
 )
 
@@ -84,6 +85,10 @@ class Ctx:
     @property
     def title(self) -> str:
         return pick(self.service.module.title, self.lang)
+
+    @property
+    def time_zone(self) -> str:
+        return time_zone_of(self.request, self.session)
 
     def hide(self) -> None:
         """The service does not let the person in: shown nowhere until it does."""
@@ -178,7 +183,7 @@ def show(
 
 
 def day(ctx: Ctx, at: dt.datetime) -> str:
-    return memory.weekday_date(at, ctx.lang)
+    return memory.weekday_date(at, ctx.lang, ctx.time_zone)
 
 
 def down(ctx: Ctx) -> states.Notice:
@@ -220,7 +225,9 @@ def _outcome(ctx: Ctx, flash: Mapping[str, Any]) -> dict[str, Any]:
         undo = {"path": UNDO, "token": token, "label": label}
     receipt = None
     if flash.get("receipt"):
-        receipt = states.receipt(ctx.lang, str(flash["receipt"]), flash.get("at"))
+        receipt = states.receipt(
+            ctx.lang, str(flash["receipt"]), flash.get("at"), time_zone=ctx.time_zone
+        )
     return {"text": flash.get("text", ""), "undo": undo, "receipt": receipt}
 
 

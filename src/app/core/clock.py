@@ -1,4 +1,5 @@
-"""The wall-clock times of the module contract: `{"at": "YYYY-MM-DDTHH:MM[:SS]", "tz": zone}`."""
+"""The wall-clock times of the module contract: `{"at": "YYYY-MM-DDTHH:MM[:SS]", "tz": zone}`,
+and what stands beside a time in the hour that occurs twice."""
 
 from __future__ import annotations
 
@@ -33,3 +34,12 @@ def wall_clock(raw: object) -> tuple[dt.datetime, str] | None:
         return dt.datetime(y, mo, d, h, mi, s, tzinfo=z), str(raw["tz"])
     except ValueError:
         return None
+
+
+def offset_note(moment: dt.datetime, time_zone: str) -> str:
+    """` (UTC+02:00)` where the clock of `time_zone` shows this time twice, because it goes back;
+    else nothing."""
+    local = moment.astimezone(ZoneInfo(time_zone))
+    if local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset():
+        return ""
+    return f" ({local:UTC%:z})"

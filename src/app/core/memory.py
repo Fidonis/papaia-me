@@ -23,7 +23,6 @@ from papaia_kit.ui.formats import FormatError, format_moment
 from app.core import memory_place
 from app.core.modules import ETAG, ITEM_ID
 from app.core.registry import Group, Module, Registry
-from app.core.states import TIME_ZONE
 
 ROLE = "memory"
 # Entries per page of the list (MF-14); the contract allows 1 to 100.
@@ -212,29 +211,31 @@ def label_sentence(entry: MemoryEntry, _: Callable[[str], str]) -> str:
 
 
 def day(at: dt.date, lang: str) -> str:
-    """A date as the kit writes it (pattern 9)."""
+    """A date as the kit writes it (pattern 9). It is the same day in every time zone."""
     moment = dt.datetime(at.year, at.month, at.day, 12, tzinfo=dt.UTC)
     try:
-        return format_moment(moment, kind="log", lang=lang, time_zone=TIME_ZONE).date
+        return format_moment(moment, kind="log", lang=lang, time_zone="UTC").date
     except FormatError:
         return at.isoformat()
 
 
-def weekday_date(at: dt.datetime, lang: str) -> str:
+def weekday_date(at: dt.datetime, lang: str, time_zone: str) -> str:
     try:
-        m = format_moment(at, kind="due", lang=lang, time_zone=TIME_ZONE)
+        m = format_moment(at, kind="due", lang=lang, time_zone=time_zone)
     except FormatError:
         return at.date().isoformat()
     return f"{m.weekday}{m.weekday_separator}{m.date}" if m.weekday else m.date
 
 
-def origin_sentences(entry: MemoryEntry, lang: str, _: Callable[[str], str]) -> list[str]:
+def origin_sentences(
+    entry: MemoryEntry, lang: str, _: Callable[[str], str], *, time_zone: str
+) -> list[str]:
     """Where and when the entry was remembered, and by whom (MF-14)."""
     o = entry.origin
     if o is None:
         return []
     out = []
-    when = weekday_date(o.at, lang) if o.at is not None else ""
+    when = weekday_date(o.at, lang, time_zone) if o.at is not None else ""
     if when and o.kind == "conversation" and o.title:
         out.append(
             _("Remembered on %(date)s in the conversation “%(title)s”")

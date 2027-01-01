@@ -53,6 +53,11 @@ semantic versioning.
   when it refuses a value, for example count an attempt. The form came back with the old state, and
   the next try was refused as changed elsewhere. What the person typed is still there. If the field
   she typed in was changed elsewhere, nothing is sent and the page says so.
+- **Every time is told in the time zone the person stored,** else in the one of the installation. The
+  overview, "Aktivität", the authorisations of Flow and the assistant, the memory, the documents,
+  linked accounts, receipts and the day in a request text used Europe/Berlin for everybody, and a
+  new reminder took the zone of the installation. In the hour that occurs twice, the offset stands
+  with the time.
 - **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with

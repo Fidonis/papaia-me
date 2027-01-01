@@ -18,7 +18,7 @@ from urllib.parse import quote
 from papaia_kit.catalog import Catalog
 from papaia_kit.ui.formats import format_moment
 
-from app.core import states
+from app.core.clock import offset_note
 from app.core.connection_registry import Account, Mandate, Overview
 from app.core.registry import catalog_title
 from app.core.text import pick
@@ -61,14 +61,15 @@ def module_name(catalog: Catalog | None, service: str, lang: str, other: str) ->
     return pick(title, lang) if title is not None else other
 
 
-def _day(value: dt.datetime | None, lang: str) -> str | None:
+def _day(value: dt.datetime | None, lang: str, time_zone: str) -> str | None:
     if value is None:
         return None
-    return format_moment(value, kind="log", lang=lang, time_zone=states.TIME_ZONE).date
+    return format_moment(value, kind="log", lang=lang, time_zone=time_zone).date
 
 
-def _stamp(value: dt.datetime, lang: str) -> str:
-    return format_moment(value, kind="log", lang=lang, time_zone=states.TIME_ZONE).stamp
+def _stamp(value: dt.datetime, lang: str, time_zone: str) -> str:
+    shown = format_moment(value, kind="log", lang=lang, time_zone=time_zone).stamp
+    return shown + offset_note(value, time_zone)
 
 
 def held(overview: Overview) -> tuple[Mandate, ...]:
@@ -93,7 +94,12 @@ def account_label(account: Account, _: Callable[[str], str]) -> str:
 
 
 def views(
-    overview: Overview, catalog: Catalog | None, lang: str, _: Callable[[str], str]
+    overview: Overview,
+    catalog: Catalog | None,
+    lang: str,
+    _: Callable[[str], str],
+    *,
+    time_zone: str,
 ) -> tuple[list[AccountView], list[UseRow]]:
     """Per account its delegations by module name, and the last uses of all accounts."""
     other = _("Another module of the installation")
@@ -103,9 +109,11 @@ def views(
         rows = [
             ModuleRow(
                 module=module_name(catalog, m.service, lang, other),
-                granted=_day(m.granted_at, lang),
-                used=_stamp(m.last_used_at, lang) if m.last_used_at is not None else None,
-                valid_until=_day(m.ends_at, lang),
+                granted=_day(m.granted_at, lang, time_zone),
+                used=_stamp(m.last_used_at, lang, time_zone)
+                if m.last_used_at is not None
+                else None,
+                valid_until=_day(m.ends_at, lang, time_zone),
                 end=end_path(m.account, m.service),
             )
             for m in mandates
@@ -118,7 +126,11 @@ def views(
         (u for u in overview.uses if u.account in labels), key=lambda u: u.at, reverse=True
     )
     shown = [
-        UseRow(module_name(catalog, u.service, lang, other), _stamp(u.at, lang), labels[u.account])
+        UseRow(
+            module_name(catalog, u.service, lang, other),
+            _stamp(u.at, lang, time_zone),
+            labels[u.account],
+        )
         for u in uses[:MAX_USES_SHOWN]
     ]
     return accounts, shown

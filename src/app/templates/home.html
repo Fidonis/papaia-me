@@ -26,7 +26,7 @@
 {% if tasks.rows %}
 {% call pk.list(_("My tasks")) %}
 {% for item in tasks.rows %}
-{% set meta %}{{ _("in %(module)s") | format(module=item.source) }}{% if item.due %} · {{ _("due") }} {{ pk.datetime(item.due, "due", time_zone) }}{% endif %}{% endset %}
+{% set meta %}{{ _("in %(module)s") | format(module=item.source) }}{% if item.due %} · {{ _("due") }} {{ pk.datetime(item.due, "due", time_zone) }}{{ item.due_note }}{% endif %}{% endset %}
 {{ pk.list_row(item.title | shown, href=item.href, symbol="clock", meta=meta) }}
 {% endfor %}
 {% endcall %}

@@ -27,7 +27,6 @@ from fastapi.responses import RedirectResponse, Response
 
 from app.auth.csrf import csrf_ok
 from app.auth.session import Session
-from app.config import Settings
 from app.core import reminder_states, reminders, states
 from app.core.clock import wall_clock
 from app.core.modules import ETAG, ITEM_ID, Item, ItemsPage, ModuleClient, WriteResult
@@ -35,7 +34,15 @@ from app.core.registry import Group, Module, Registry
 from app.core.reminders import Draft, Reminder
 from app.core.text import pick
 from app.routers.pages import WRITE_STATUS, offer_undo
-from app.web import error_page, lang_of, not_found_page, render, require_session, translator
+from app.web import (
+    error_page,
+    lang_of,
+    not_found_page,
+    render,
+    require_session,
+    time_zone_of,
+    translator,
+)
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -423,11 +430,6 @@ def _creatable(request: Request, session: Session) -> tuple[Module, Group] | Non
     return source
 
 
-def _zone(request: Request) -> str:
-    settings: Settings = request.app.state.settings
-    return settings.default_time_zone
-
-
 @router.get(NEW)
 async def new_page(request: Request) -> Response:
     session = require_session(request)
@@ -454,7 +456,7 @@ async def create(request: Request) -> Response:
             else error_page(request, 400, _("Error"), _("The request failed."))
         )
     module, group = source
-    tz = _zone(request)
+    tz = time_zone_of(request, session)
     draft = reminders.check(
         values, now=_now(), tz=tz, limit=reminders.text_max(group), days=reminders.max_days(group)
     )

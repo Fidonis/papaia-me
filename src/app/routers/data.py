@@ -64,6 +64,7 @@ from app.web import (
     render,
     require_session,
     shown,
+    time_zone_of,
     translator,
 )
 
@@ -457,8 +458,8 @@ async def _category(
     return (summary, row) if row is not None else not_found_page(request)
 
 
-def _today(lang: str) -> str:
-    today = dt.datetime.now(dt.UTC).astimezone(ZoneInfo(states.TIME_ZONE)).date()
+def _today(lang: str, time_zone: str) -> str:
+    today = dt.datetime.now(dt.UTC).astimezone(ZoneInfo(time_zone)).date()
     return today.strftime("%d.%m.%Y") if lang == "de" else today.isoformat()
 
 
@@ -737,7 +738,7 @@ async def request_page(
             kind=kind,
             category=category,
             module=module,
-            date=_today(lang),
+            date=_today(lang, time_zone_of(request, session)),
             name=session.name,
             receipt_id=None,
         )
@@ -804,7 +805,7 @@ async def request_post(request: Request, module_name: str, category_id: str) -> 
             kind=kind,
             category=category,
             module=module,
-            date=_today(lang),
+            date=_today(lang, time_zone_of(request, session)),
             name=session.name,
             receipt_id=result.receipt_id,
         ),

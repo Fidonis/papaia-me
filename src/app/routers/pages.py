@@ -32,6 +32,7 @@ from app.auth.fresh import is_fresh
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
 from app.core import memory_place, states
+from app.core.clock import offset_note
 from app.core.fields import editable, form_name, line_ends, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
@@ -196,7 +197,7 @@ async def home(request: Request) -> Response:
     if answer.platform is not None:
         # The record just read is what the page shows: its language and appearance too.
         answer.platform.apply(session)
-    lang = lang_of(request, session)
+    lang, time_zone = lang_of(request, session), time_zone_of(request, session)
     _ = translator(request)
     tiles: list[dict[str, Any]] = []
     for view in views:
@@ -238,7 +239,12 @@ async def home(request: Request) -> Response:
             "count": tasks.count,
             "hints": tasks.hints,
             "rows": [
-                {"title": i.title, "href": i.href, "source": i.source, "due": _due(i.due_at)}
+                {
+                    "title": i.title,
+                    "href": i.href,
+                    "source": i.source,
+                    **_due_row(i.due_at, time_zone),
+                }
                 for i in tasks.items
             ],
         },
@@ -246,7 +252,7 @@ async def home(request: Request) -> Response:
         connected=connected,
         others=len(registry.not_connected),
         rejected=registry.rejected,
-        time_zone=states.TIME_ZONE,
+        time_zone=time_zone,
         welcome=welcome_step(request, answer, lang, _),
     )
 
@@ -295,6 +301,12 @@ def _card_note(g: GroupView, lang: str, _: Callable[[str], str]) -> str:
     if g.state == "missing":
         return _("The module sent no values for this group.")
     return _("The settings are shown read-only.")
+
+
+def _due_row(raw: object, time_zone: str) -> dict[str, Any]:
+    """When a task is due, with the offset in the hour that occurs twice."""
+    due = _due(raw)
+    return {"due": due, "due_note": offset_note(due, time_zone) if due is not None else ""}
 
 
 def _due(raw: object) -> dt.datetime | None:
@@ -925,9 +937,9 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
             origin=origin,
             form_etag=(form.get("_etag") or [""])[-1] or None,
         )
-    return _group_page(
-        request, session, gv, outcome=outcome_of(session, gv, flash, lang_of(request, session), _)
-    )
+    lang, zone = lang_of(request, session), time_zone_of(request, session)
+    outcome = outcome_of(session, gv, flash, lang, _, time_zone=zone)
+    return _group_page(request, session, gv, outcome=outcome)
 
 
 def signed_in_since(session: Session, draft: Mapping[str, Any]) -> bool:
@@ -944,7 +956,13 @@ def chosen_again(session: Session, draft: Mapping[str, Any], _: Callable[[str], 
 
 
 def outcome_of(
-    session: Session, gv: GroupView, flash: object, lang: str, _: Callable[[str], str]
+    session: Session,
+    gv: GroupView,
+    flash: object,
+    lang: str,
+    _: Callable[[str], str],
+    *,
+    time_zone: str,
 ) -> dict[str, Any] | None:
     """What the last write of this page left: status line, undo offer or receipt."""
     if not isinstance(flash, dict):
@@ -968,7 +986,7 @@ def outcome_of(
     }.get(str(kind), "")
     receipt = None
     if kind == "done" and isinstance(flash.get("cid"), str):
-        receipt = states.receipt(lang, flash["cid"], flash.get("at"))
+        receipt = states.receipt(lang, flash["cid"], flash.get("at"), time_zone=time_zone)
     return {"text": text, "undo": undo, "receipt": receipt}
 
 

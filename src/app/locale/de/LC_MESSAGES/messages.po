@@ -1577,9 +1577,6 @@ msgstr "Zugang anfragen"
 msgid "The search finds settings of every module by their title and hint; it does not search your documents."
 msgstr "Die Suche findet Einstellungen aller Module nach Titel und Hinweis; Ihre Dokumente durchsucht sie nicht."
 
-msgid "The settings %(module)s keeps for you, one card per group."
-msgstr "Die Einstellungen, die %(module)s für Sie führt, eine Karte je Gruppe."
-
 msgid "The systems the modules reach for you, such as an archive or a knowledge base, and what you may do there."
 msgstr "Die Systeme, die die Module für Sie erreichen, etwa ein Archiv oder eine Wissensdatenbank, und was Sie dort dürfen."
 
@@ -2682,3 +2679,15 @@ msgstr "Anmeldung bestätigt. Bitte wählen Sie den Schritt noch einmal."
 
 msgid "For a new entry you sign in again first. The sign-in then counts for five minutes."
 msgstr "Für einen neuen Eintrag melden Sie sich zuerst noch einmal an. Die Anmeldung gilt dann fünf Minuten."
+
+msgid "The settings %(module)s keeps for you."
+msgstr "Die Einstellungen, die %(module)s für Sie führt."
+
+msgid "Show the current state"
+msgstr "Stand neu laden"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"

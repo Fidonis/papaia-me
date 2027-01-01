@@ -11,9 +11,9 @@ before any call and named by their field (ME-02-A3). "Auf Standard zurück" and
 "Rückgängig" work as on every group page (ME-02-A4, MF-21). Each write attempt
 leaves one `papaia.audit/1` row with the correlation id, never a value.
 
-`/groups/{module_id}` lists the groups a module declared for this page, each
-with its current state and a link to its form; groups with a role have their
-own pages (MF-11).
+`/groups/{module_id}` shows the groups a module declared for this page below one
+another, with their forms and entries; groups with a role have their own pages
+(MF-11).
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import states
+from app.core.modules import GroupView
 from app.core.prefs import (
     ETAG,
     FIELDS,
@@ -43,9 +44,16 @@ from app.core.prefs import (
     valid_value,
 )
 from app.core.states import Notice
-from app.core.summary import sentence
 from app.core.text import pick
-from app.routers.pages import client_of, form_of, registry_of, remember
+from app.routers.pages import (
+    MODULE_PAGE,
+    client_of,
+    form_of,
+    group_context,
+    outcome_of,
+    registry_of,
+    remember,
+)
 from app.web import (
     contact_name,
     error_page,
@@ -457,25 +465,52 @@ async def module_page(request: Request, module_id: str) -> Response:
     remember(session, view)
     if view.state == "forbidden":
         return not_found_page(request)
-    groups = [
-        {
-            "href": f"/m/{module.module}/{g.group.id}",
-            "title": pick(g.group.title, lang),
-            "text": pick(g.group.description, lang),
-            "sentence": sentence(g, lang, _),
-        }
-        # Groups with a role have pages of their own (MF-11).
-        for g in view.groups
-        if g.group.role is None
-    ]
+    # Groups with a role have pages of their own (MF-11).
+    own = [g for g in view.groups if g.group.role is None]
+    parts = (
+        [_part(request, session, g) for g in own if not _nothing_to_do(g)]
+        if view.state == "ok"
+        else []
+    )
     notice = None
     if view.state in ("unreachable", "invalid"):
         notice = states.stopped(lang, pick(module.title, lang), writing=False)
+    here = keep_from(request, f"/groups/{module.module}")
     return render(
         request,
         "module_groups.html",
         session,
         title=pick(module.title, lang),
-        groups=groups,
+        parts=parts,
+        groups=[
+            {"href": f"/m/{module.module}/{g.group.id}", "title": pick(g.group.title, lang)}
+            for g in own
+        ]
+        if view.state != "ok"
+        else [],
+        # Entries can change without the person, for example when something arrives.
+        reload=here if any(p["group"].collection for p in parts) else None,
         state_notice=notice,
     )
+
+
+def _nothing_to_do(gv: GroupView) -> bool:
+    """An empty list nobody can add to says nothing here; its own page still exists."""
+    return (
+        gv.state == "ok"
+        and gv.group.collection
+        and not gv.items
+        and "create" not in gv.group.operations
+    )
+
+
+def _part(request: Request, session: Session, gv: GroupView) -> dict[str, Any]:
+    """One group on the page of its module, with what the last step on it left behind."""
+    flash = session.flash.pop(gv.key, None)
+    notice = ""
+    draft = session.drafts.get(gv.key)
+    if draft is not None and "form" not in draft:
+        del session.drafts[gv.key]
+        notice = translator(request)("Sign-in confirmed. Please choose the step once more.")
+    outcome = outcome_of(session, gv, flash, lang_of(request, session), translator(request))
+    return group_context(request, session, gv, notice=notice, outcome=outcome, origin=MODULE_PAGE)

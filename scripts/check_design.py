@@ -60,6 +60,7 @@ DESIGN_PAGES = (
     "/search",
     "/help",
     "/groups/platform",
+    "/groups/flow",
     "/notifications",
     "/memory",
     "/memory/mine",

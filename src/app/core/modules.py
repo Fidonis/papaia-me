@@ -116,6 +116,8 @@ class Item:
     operations: tuple[str, ...] | None = None
     # Names the module sent with person values ({"id", "display"}).
     display: dict[str, str] = field(default_factory=dict)
+    # The keys the module sent for this entry; a form for it asks for nothing else.
+    sent: frozenset[str] = frozenset()
 
     def allows(self, operation: str) -> bool:
         return self.operations is None or operation in self.operations
@@ -364,7 +366,8 @@ def _item(raw: object, g: Group, fields: tuple[Field, ...], today: dt.date) -> I
             if name:
                 display[f.key] = clean(name)[:TITLE_MAX]
     shown = {f.key: from_module(f, values.get(f.key), today) for f in fields}
-    return Item(iid, state, shown, _etag(raw.get("etag")), operations, display)
+    sent = frozenset(k for k in values if isinstance(k, str))
+    return Item(iid, state, shown, _etag(raw.get("etag")), operations, display, sent)
 
 
 def _persons(listed: list[object]) -> list[Person]:

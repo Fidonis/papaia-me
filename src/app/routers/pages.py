@@ -13,8 +13,8 @@ import datetime as dt
 import logging
 import re
 import uuid
-from collections.abc import Callable
-from dataclasses import replace
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, replace
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -47,13 +47,22 @@ from app.core.modules import (
 from app.core.prefs import WELCOME_KEY
 from app.core.prefs import Answer as PrefsAnswer
 from app.core.prefs import PrefsClient as PlatformPrefs
-from app.core.registry import OPERATIONS, Module, Registry, surface_of
+from app.core.registry import OPERATIONS, Field, Module, Registry, surface_of
 from app.core.reminders import is_reminders
 from app.core.states import Notice
 from app.core.summary import sentence
 from app.core.tasks import my_tasks
 from app.core.text import pick
-from app.forms import PersonChoice, error_text, field_states, move, submitted, value_text
+from app.forms import (
+    FieldState,
+    PersonChoice,
+    error_text,
+    field_states,
+    move,
+    submitted,
+    typed_to_form,
+    value_text,
+)
 from app.i18n import ngettext_for
 from app.web import (
     contact_of,
@@ -522,12 +531,83 @@ async def help_page(request: Request) -> Response:
 # -- group pages -------------------------------------------------------------------------
 
 
-def _group_page(
+@dataclass(frozen=True)
+class EntryForm:
+    """The form of one entry as it came back: what was typed and what does not fit."""
+
+    item_id: str
+    values: dict[str, Any]
+    errors: dict[str, str]
+    messages: dict[str, str]
+
+
+def edit_fields(gv: GroupView, item: Item) -> list[Field]:
+    """What the form of an entry asks for: the fields a person can change that the module
+    sent with this very entry. So the module decides per entry, and nothing else is taken
+    from the form. A person is chosen when an entry is made, not exchanged in it."""
+    if not _offers(gv, item, "update"):
+        return []
+    return [f for f in gv.fields if editable(f) and f.type != "person" and f.key in item.sent]
+
+
+def _one_step(gv: GroupView, item: Item, fields: list[Field]) -> bool:
+    """One button in place of the form: a single yes/no field that stands on "no". Only in a
+    sensitive group, where the module asks for a fresh sign-in; the contract has no word yet
+    with which a module could ask for it elsewhere."""
+    return (
+        gv.group.sensitive
+        and len(fields) == 1
+        and fields[0].type == "boolean"
+        and item.values.get(fields[0].key) is False
+    )
+
+
+def _entry(
+    gv: GroupView,
+    item: Item,
+    lang: str,
+    _: Callable[[str], str],
+    came_back: EntryForm | None,
+) -> dict[str, Any]:
+    """One entry of a collection: its values, its form and its other operations."""
+    fields = edit_fields(gv, item)
+    back = came_back if came_back is not None and came_back.item_id == item.id else None
+    one_step = _one_step(gv, item, fields)
+    # A single field stands open at the entry; the list does not repeat it.
+    in_form = {fields[0].key} if len(fields) == 1 else set()
+
+    def states_of(asked: list[Field], *, typed: bool) -> list[FieldState]:
+        return field_states(
+            gv.group.id,
+            asked,
+            back.values if typed and back is not None else item.values,
+            lang,
+            _,
+            writable=gv.writable,
+            errors=back.errors if typed and back is not None else None,
+            messages=back.messages if typed and back is not None else None,
+            id_prefix=f"{item.id}--",
+            from_form=typed and back is not None,
+        )
+
+    dates = [f for f in gv.fields if f.type == "date" and editable(f)]
+    return {
+        "item": item,
+        "shown": _item_text(gv, item, lang, _, leave_out=in_form),
+        "offers": [op for op in OPERATIONS if _offers(gv, item, op)],
+        "edit": states_of(fields, typed=True),
+        "one_step": one_step,
+        "open": len(fields) == 1 or back is not None,
+        # Two forms of one entry never share an id.
+        "renew": [replace(fs, id=f"{fs.id}--renew") for fs in states_of(dates, typed=False)],
+    }
+
+
+def group_context(
     request: Request,
     session: Session,
     gv: GroupView,
     *,
-    status_code: int = 200,
     form_values: dict[str, Any] | None = None,
     errors: dict[str, str] | None = None,
     notice: str | Notice = "",
@@ -538,7 +618,10 @@ def _group_page(
     form_etag: str | None = None,
     messages: dict[str, str] | None = None,
     searches: dict[str, PersonChoice] | None = None,
-) -> Response:
+    entry_form: EntryForm | None = None,
+    origin: str = "",
+) -> dict[str, Any]:
+    """What `_group.html` shows of one group. `origin`: the page its forms lead back to."""
     lang = lang_of(request, session)
     _ = translator(request)
     g = gv.group
@@ -558,24 +641,7 @@ def _group_page(
         )
     items = []
     if g.collection and gv.items is not None:
-        for item in gv.items:
-            renew_fields = [f for f in gv.fields if f.type == "date" and editable(f)]
-            items.append(
-                {
-                    "item": item,
-                    "shown": _item_text(gv, item, lang),
-                    "offers": [op for op in OPERATIONS if _offers(gv, item, op)],
-                    "renew": field_states(
-                        g.id,
-                        renew_fields,
-                        item.values,
-                        lang,
-                        _,
-                        writable=writable,
-                        id_prefix=f"{item.id}--",
-                    ),
-                }
-            )
+        items = [_entry(gv, item, lang, _, entry_form) for item in gv.items]
     create = []
     if g.collection:
         # A field that is not editable is shown with the entry; a form never asks for it.
@@ -595,39 +661,38 @@ def _group_page(
             required={f.key for f in gv.fields if f.type == "person"},
         )
     all_errors = {**(errors or {}), **(create_errors or {})}
-    summary = []
-    source = states if not g.collection else create
-    for fs in source:
-        if fs.error:
-            summary.append({"href": "#" + fs.anchor, "text": f"{fs.title}: {fs.error_text}"})
+    if entry_form is not None:
+        all_errors |= {k: v for k, v in entry_form.errors.items() if not k}
+        messages = {**(messages or {}), **entry_form.messages}
+    source = [*states, *create, *(fs for row in items for fs in row["edit"])]
+    summary = [
+        {"href": "#" + fs.anchor, "text": f"{fs.title}: {fs.error_text}"}
+        for fs in source
+        if fs.error
+    ]
     if "" in all_errors:
         summary.append(
             {"href": "", "text": error_text(all_errors[""], None, _, (messages or {}).get(""))}
         )
-    return render(
-        request,
-        "group.html",
-        session,
-        status_code,
-        gv=gv,
-        module=gv.module,
-        group=g,
-        states=states,
-        items=items,
-        create=create,
-        writable=writable,
-        message=notice
-        if isinstance(notice, Notice)
-        else Notice(notice_kind, notice)
-        if notice
-        else None,
-        outcome=outcome,
-        error_summary=summary,
+    message = notice if isinstance(notice, Notice) else None
+    if message is None and notice:
+        message = Notice(notice_kind, str(notice))
+    return {
+        "gv": gv,
+        "module": gv.module,
+        "group": g,
+        "states": states,
+        "items": items,
+        "create": create,
+        "writable": writable,
+        "message": message,
+        "outcome": outcome,
+        "error_summary": summary,
         # A refused write says why itself; the state line would repeat it.
-        state_notice=None
+        "state_notice": None
         if isinstance(notice, Notice) and notice.alert
         else _state_notice(gv, lang, _),
-        dropped_text=(
+        "dropped_text": (
             _(
                 "The module offered more than it declared at installation. "
                 "That part is not offered here."
@@ -635,20 +700,48 @@ def _group_page(
             if gv.dropped
             else ""
         ),
-        form_etag=form_etag or gv.etag or "",
+        "form_etag": form_etag or gv.etag or "",
         # A UUID: version 2 modules take nothing else (Idempotency-Key, D-08).
-        idempotency_key=str(uuid.uuid4()),
-        sign_in_first=_sign_in_first(request, session, gv) if create_values is None else None,
-        foreign_type=_foreign_type(request, gv, lang, _),
-    )
+        "idempotency_key": str(uuid.uuid4()),
+        "sign_in_first": _sign_in_first(request, session, gv, origin)
+        if create_values is None
+        else None,
+        "foreign_type": _foreign_type(request, gv, lang, _),
+        "origin": origin,
+    }
 
 
-def _sign_in_first(request: Request, session: Session, gv: GroupView) -> str | None:
+def _group_page(
+    request: Request, session: Session, gv: GroupView, *, status_code: int = 200, **parts: Any
+) -> Response:
+    context = group_context(request, session, gv, **parts)
+    return render(request, "group.html", session, status_code, **context)
+
+
+# The hidden field with which a form on the page of the whole module says so.
+ORIGIN = "_page"
+MODULE_PAGE = "module"
+
+
+def _origin(form: dict[str, list[str]]) -> str:
+    return MODULE_PAGE if (form.get(ORIGIN) or [""])[-1] == MODULE_PAGE else ""
+
+
+def _page_of(request: Request, gv: GroupView, origin: str, *, at_group: bool = True) -> str:
+    """Where a step on the group leads back to: its own page, or its place on the page of the
+    whole module when the step began there."""
+    if origin != MODULE_PAGE:
+        return keep_from(request, f"/m/{gv.key}")
+    page = keep_from(request, f"/groups/{gv.module.module}")
+    return f"{page}#part-{gv.group.id}" if at_group else page
+
+
+def _sign_in_first(request: Request, session: Session, gv: GroupView, origin: str) -> str | None:
     """Where a new entry of a sensitive collection starts while the sign-in is too old: with
     the fresh sign-in, so nobody fills in a form twice. The module checks it all the same."""
     if not (gv.group.collection and gv.group.sensitive and gv.writable) or is_fresh(session):
         return None
-    return sign_in_path("/auth/step-up", keep_from(request, f"/m/{gv.key}"))
+    return sign_in_path("/auth/step-up", _page_of(request, gv, origin, at_group=False))
 
 
 def _with_read_only(gv: GroupView, typed: dict[str, Any]) -> dict[str, Any]:
@@ -703,13 +796,20 @@ def _state_notice(gv: GroupView, lang: str, _: Callable[[str], str]) -> Notice |
     return Notice("info", text) if text else None
 
 
-def _item_text(gv: GroupView, item: Item, lang: str) -> list[tuple[str, str]]:
+def _item_text(
+    gv: GroupView,
+    item: Item,
+    lang: str,
+    _: Callable[[str], str],
+    *,
+    leave_out: Collection[str] = (),
+) -> list[tuple[str, str]]:
     out = []
     for f in gv.fields:
         v = item.values.get(f.key)
-        if v is None:
+        if v is None or f.key in leave_out:
             continue
-        shown = item.display[f.key] if f.key in item.display else value_text(f, v, lang)
+        shown = item.display[f.key] if f.key in item.display else value_text(f, v, lang, _)
         out.append((pick(f.title, lang), shown))
     return out
 
@@ -739,6 +839,7 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
             notice = _("Sign-in confirmed. Please choose the step once more.")
             return _group_page(request, session, gv, notice=notice)
         form = draft["form"]
+        origin = _origin(form)
         notice = _("Sign-in confirmed. Please save once more.")
         if gv.group.collection:
             values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
@@ -748,6 +849,7 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
                 gv,
                 create_values=values,
                 notice=notice,
+                origin=origin,
                 searches=await _search_persons(request, session, gv, form),
             )
         values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
@@ -757,14 +859,15 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
             gv,
             form_values=values,
             notice=notice,
+            origin=origin,
             form_etag=(form.get("_etag") or [""])[-1] or None,
         )
     return _group_page(
-        request, session, gv, outcome=_outcome(session, gv, flash, lang_of(request, session), _)
+        request, session, gv, outcome=outcome_of(session, gv, flash, lang_of(request, session), _)
     )
 
 
-def _outcome(
+def outcome_of(
     session: Session, gv: GroupView, flash: object, lang: str, _: Callable[[str], str]
 ) -> dict[str, Any] | None:
     """What the last write of this page left: status line, undo offer or receipt."""
@@ -784,6 +887,7 @@ def _outcome(
     text = {
         "saved": states.pattern(lang, "saved"),
         "created": _("Entry added."),
+        "unchanged": _("Nothing was changed."),
         "undone": states.pattern(lang, "undone"),
     }.get(str(kind), "")
     receipt = None
@@ -823,28 +927,35 @@ def _after_write(
     form_etag: str | None = None,
     searches: dict[str, PersonChoice] | None = None,
     dialog: str | None = None,
-    entry: bool = False,
+    entry: EntryForm | None = None,
 ) -> Response | None:
     """The common answers to a write; None when it succeeded.
 
-    `entry`: the write was a step on an entry. Nothing of its form is kept over a fresh
+    `entry`: the write was a step on this entry. Nothing of its form is kept over a fresh
     sign-in, and a step with a dialog (`dialog`) goes back to that."""
     _ = translator(request)
-    path = f"/m/{gv.module.module}/{gv.group.id}"
+    origin = _origin(form)
+    path = _page_of(request, gv, origin if entry is not None else "", at_group=False)
     if result.status == "ok":
         return None
     if result.status == "step_up":
         if dialog is not None:
             return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, dialog)), 303)
         # Keep what was typed, only in the server-side session, until the person is back.
-        session.drafts[gv.key] = {} if entry else {"form": form}
-        return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, path)), 303)
+        session.drafts[gv.key] = {} if entry is not None else {"form": form}
+        return RedirectResponse(sign_in_path("/auth/step-up", path), 303)
     if result.status == "invalid":
+        if entry is not None:
+            entry = replace(entry, errors=result.errors, messages=result.messages)
+            return _group_page(
+                request, session, gv, status_code=422, entry_form=entry, origin=origin
+            )
         if create:
             return _group_page(
                 request,
                 session,
                 gv,
+                origin=origin,
                 status_code=422,
                 create_values=retry_values,
                 create_errors=result.errors,
@@ -855,6 +966,7 @@ def _after_write(
             request,
             session,
             gv,
+            origin=origin,
             status_code=422,
             form_values=retry_values,
             errors=result.errors,
@@ -866,6 +978,7 @@ def _after_write(
             request,
             session,
             gv,
+            origin=origin,
             status_code=409,
             notice_kind="warning",
             notice=result.messages.get("")
@@ -877,6 +990,7 @@ def _after_write(
             request,
             session,
             gv,
+            origin=origin,
             status_code=409,
             notice_kind="warning",
             notice=_(
@@ -893,6 +1007,7 @@ def _after_write(
         request,
         session,
         gv,
+        origin=origin,
         status_code=WRITE_STATUS.get(result.status, 502),
         notice=notice
         or states.stopped(
@@ -950,19 +1065,18 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     session, form, gv = prelude
     _ = translator(request)
     g = gv.group
-    path = f"/m/{module_name}/{group_id}"
     if g.collection:
         return not_found_page(request)
     action = (form.get("_action") or ["save"])[-1]
     client = client_of(request)
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
     if gv.etag is None or gv.values is None:
-        return _group_page(request, session, gv, status_code=409)
+        return _group_page(request, session, gv, status_code=409, origin=_origin(form))
     # The version the form was built from; a change in between is a conflict (412). Without
     # a usable one nobody can tell what the person saw, so nothing is written either.
     etag = (form.get("_etag") or [""])[-1]
     if not ETAG.fullmatch(etag):
-        return await _group_changed(request, session, module_name, group_id, WriteResult("stale"))
+        return await _group_changed(request, session, gv, WriteResult("stale"), _origin(form))
 
     if action.startswith("move:"):
         parts = action.split(":")
@@ -974,6 +1088,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
             request,
             session,
             gv,
+            origin=_origin(form),
             form_values=typed,
             form_etag=etag,
             notice=_("Order changed, not saved yet."),
@@ -983,7 +1098,12 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
         previous = session.undo.get(gv.key)
         if previous is None:
             return _group_page(
-                request, session, gv, status_code=409, notice=_("There is nothing to undo.")
+                request,
+                session,
+                gv,
+                origin=_origin(form),
+                status_code=409,
+                notice=_("There is nothing to undo."),
             )
         if not states.within_window(previous[1]):
             # MF-21: past the window the server writes nothing, whatever the page shows.
@@ -992,6 +1112,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
                 request,
                 session,
                 gv,
+                origin=_origin(form),
                 status_code=409,
                 notice=states.undo_expired(lang_of(request, session), _),
             )
@@ -1008,6 +1129,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
                 request,
                 session,
                 gv,
+                origin=_origin(form),
                 status_code=422,
                 form_values=typed,
                 errors=errors,
@@ -1017,20 +1139,20 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     values, raw_keys = keep_unread(gv, values)
     result = await client.put_group(session, gv.module, g, values, etag, raw_keys=raw_keys)
     if result.status == "stale":
-        return await _group_changed(request, session, module_name, group_id, result)
+        return await _group_changed(request, session, gv, result, _origin(form))
     answer = _after_write(request, session, gv, result, form, retry_values=typed, form_etag=etag)
     if answer is not None:
         return answer
     if action == "undo":
         session.undo.pop(gv.key, None)
         session.flash[gv.key] = {"kind": "undone"}
-        return RedirectResponse(keep_from(request, path), 303)
+        return RedirectResponse(_page_of(request, gv, _origin(form)), 303)
     # The module's token where it hands one (version 2), else the previous values.
     token = _offer_undo(session, gv, result.undo_token)
     if token is None:
         session.undo[gv.key] = (dict(gv.values), states.now())
     session.flash[gv.key] = {"kind": "saved", "undo_token": token}
-    return RedirectResponse(keep_from(request, path), 303)
+    return RedirectResponse(_page_of(request, gv, _origin(form)), 303)
 
 
 async def _search_persons(
@@ -1080,6 +1202,7 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
             request,
             session,
             gv,
+            origin=_origin(form),
             status_code={"too_short": 422, "rate_limited": 429}.get(status, 200),
             create_values=typed,
             create_errors={key: "query_too_short"} if status == "too_short" else None,
@@ -1094,6 +1217,7 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
             request,
             session,
             gv,
+            origin=_origin(form),
             status_code=422,
             create_values=typed,
             create_errors=errors,
@@ -1121,14 +1245,14 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         "kind": "created",
         "undo_token": _offer_undo(session, gv, result.undo_token),
     }
-    return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
+    return RedirectResponse(_page_of(request, gv, _origin(form)), 303)
 
 
 async def _group_changed(
-    request: Request, session: Session, module_name: str, group_id: str, result: WriteResult
+    request: Request, session: Session, gv: GroupView, result: WriteResult, origin: str
 ) -> Response:
     """Nothing was saved: the settings are no longer the ones the person saw."""
-    fresh = await _load(request, session, module_name, group_id)
+    fresh = await _load(request, session, gv.module.module, gv.group.id)
     if isinstance(fresh, Response):
         return fresh
     lang = lang_of(request, session)
@@ -1137,13 +1261,14 @@ async def _group_changed(
         request,
         session,
         fresh[1],
+        origin=origin,
         status_code=409,
         notice=states.for_write(result, lang, title, translator(request)) or "",
     )
 
 
 async def _entry_changed(
-    request: Request, session: Session, module_name: str, group_id: str
+    request: Request, session: Session, module_name: str, group_id: str, origin: str
 ) -> Response:
     """Nothing was done: the entry is no longer the one the person saw."""
     _ = translator(request)
@@ -1154,6 +1279,7 @@ async def _entry_changed(
         request,
         session,
         fresh[1],
+        origin=origin,
         status_code=409,
         notice_kind="warning",
         notice=_(
@@ -1161,6 +1287,32 @@ async def _entry_changed(
             "has been reloaded."
         ),
     )
+
+
+def _dialog(gv: GroupView, item_id: str, operation: str, origin: str) -> str:
+    """The page that asks before a final step; it leads back to where the step began."""
+    path = f"/m/{gv.key}/items/{item_id}/{operation}"
+    return f"{path}?page={MODULE_PAGE}" if origin else path
+
+
+def _typed(
+    group: str, asked: list[Field], item: Item, form: dict[str, list[str]]
+) -> tuple[EntryForm, dict[str, Any]]:
+    """What a person typed into the form of an entry, and the values that changed: only those
+    are checked and sent (contract: "the changed editable fields"), so a date that has passed
+    meanwhile does not hold up another change. Names the form did not ask for are not read."""
+    typed = {f.key: submitted(group, f, form) for f in asked}
+    changed = [f for f in asked if typed[f.key] != _as_shown(f, item.values.get(f.key))]
+    values, errors = parse_form(group, changed, form, dt.date.today())
+    return EntryForm(item.id, typed, errors, {}), values
+
+
+def _as_shown(f: Field, value: Any) -> Any:
+    """A stored value as its form sends it back when nobody touches it."""
+    shown = typed_to_form(f, value)
+    if f.type == "multi_choice":
+        return [o.value for o in f.options or () if o.value in shown]
+    return shown
 
 
 @router.post("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
@@ -1185,16 +1337,32 @@ async def item_operation(
         or not _offers(gv, item, operation)
     ):
         return not_found_page(request)
+    origin = _origin(form)
     if operation in CONFIRM and (form.get("_confirmed") or [""])[-1] != "yes":
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
-        confirm = f"/m/{module_name}/{group_id}/items/{item_id}/{operation}"
-        return RedirectResponse(keep_from(request, confirm), 303)
+        return RedirectResponse(keep_from(request, _dialog(gv, item_id, operation, origin)), 303)
     # The version the page or the dialog showed (If-Match), never the one just read: whoever
     # confirms an entry confirms what stood there, and a change in between is a conflict.
     seen = (form.get("_etag") or [""])[-1]
     if item.etag is not None and not ETAG.fullmatch(seen):
-        return await _entry_changed(request, session, module_name, group_id)
+        return await _entry_changed(request, session, module_name, group_id, origin)
     values: dict[str, Any] = {}
+    entry = EntryForm(item.id, {}, {}, {})
+    if operation == "update":
+        if item.etag is not None and seen != item.etag:
+            # What was typed is measured against the entry the person saw.
+            return await _entry_changed(request, session, module_name, group_id, origin)
+        asked = edit_fields(gv, item)
+        if not asked:
+            return not_found_page(request)
+        entry, values = _typed(g.id, asked, item, form)
+        if entry.errors:
+            return _group_page(
+                request, session, gv, status_code=422, entry_form=entry, origin=origin
+            )
+        if not values:
+            session.flash[gv.key] = {"kind": "unchanged"}
+            return RedirectResponse(_page_of(request, gv, origin), 303)
     if operation == "renew":
         date_fields = [f for f in gv.fields if f.type == "date" and editable(f)]
         values, errors = parse_form(g.id, date_fields, form, dt.date.today())
@@ -1203,6 +1371,7 @@ async def item_operation(
                 request,
                 session,
                 gv,
+                origin=origin,
                 status_code=422,
                 notice_kind="error",
                 notice=_("Please check the new date."),
@@ -1217,8 +1386,7 @@ async def item_operation(
         fields=gv.fields,
     )
     if result.status == "stale":
-        return await _entry_changed(request, session, module_name, group_id)
-    here = f"/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+        return await _entry_changed(request, session, module_name, group_id, origin)
     answer = _after_write(
         request,
         session,
@@ -1226,8 +1394,8 @@ async def item_operation(
         result,
         form,
         retry_values=None,
-        entry=True,
-        dialog=here if operation in CONFIRM else None,
+        entry=entry,
+        dialog=_dialog(gv, item_id, operation, origin) if operation in CONFIRM else None,
     )
     if answer is not None:
         return answer
@@ -1243,7 +1411,7 @@ async def item_operation(
             "kind": "saved",
             "undo_token": _offer_undo(session, gv, result.undo_token),
         }
-    return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
+    return RedirectResponse(_page_of(request, gv, origin), 303)
 
 
 @router.get("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
@@ -1263,7 +1431,7 @@ async def item_confirm(
     item = next((i for i in gv.items or [] if i.id == item_id), None)
     if not gv.writable or item is None or not _offers(gv, item, operation):
         return not_found_page(request)
-    shown = _item_text(gv, item, lang)
+    shown = _item_text(gv, item, lang, _)
     name = (shown[0][1] if shown else _("Entry"))[:OBJECT_MAX].strip() or _("Entry")
     name = " ".join(name.split())
     integration = pick(gv.module.title, lang)
@@ -1276,7 +1444,8 @@ async def item_confirm(
         title = states.pattern(lang, "confirm_title", integration=integration)
         sentence = _("“%(object)s” will be ended for good.") % {"object": name}
         submit = states.pattern(lang, "confirm_button")
-    back = f"/m/{module_name}/{group_id}"
+    origin = MODULE_PAGE if request.query_params.get("page") == MODULE_PAGE else ""
+    back = f"/groups/{module_name}" if origin else f"/m/{module_name}/{group_id}"
     return render(
         request,
         "confirm.html",
@@ -1287,9 +1456,12 @@ async def item_confirm(
         function=_("End"),
         object=name,
         sentence=sentence,
-        action=f"{back}/items/{item_id}/{operation}",
+        action=f"/m/{module_name}/{group_id}/items/{item_id}/{operation}",
         back=back,
-        hidden={"_etag": item.etag} if item.etag else {},
+        hidden={
+            **({"_etag": item.etag} if item.etag else {}),
+            **({ORIGIN: origin} if origin else {}),
+        },
         labels={
             "integration": states.pattern(lang, "confirm_integration"),
             "function": states.pattern(lang, "confirm_function"),

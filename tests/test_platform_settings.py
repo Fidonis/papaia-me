@@ -314,20 +314,14 @@ def test_a_broken_prefs_answer_is_not_shown(client: TestClient, world: World) ->
 # -- MF-11: the settings page of one module ---------------------------------------------------
 
 
-def test_a_module_page_lists_its_groups(client: TestClient, world: World) -> None:
+def test_a_module_page_shows_its_groups_below_one_another(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     doc = page(client, "/groups/flow")
-    links = {a["href"] for a in doc.select("main a")}
-    assert {"/m/flow/notifications", "/m/flow/deputies"} <= links
     assert doc.find("h1").get_text(strip=True) == "Abläufe"
-    # Built from the kit like the overview: one linked card per group, no bare list.
-    cards = doc.select("main article.pk-card[data-pk-linked]")
-    assert [c.select_one("a.pk-card-link")["href"] for c in cards] == [
-        "/m/flow/notifications",
-        "/m/flow/deputies",
-    ]
-    assert all(c.select_one(".pk-card-body p") for c in cards)
-    assert not doc.select("main > ul")
+    # One section per group in the declared order, each with its form (test_entry_forms.py).
+    assert [h["id"] for h in doc.select("main h2")] == ["part-notifications", "part-deputies"]
+    forms = {f["action"] for f in doc.select("main form")}
+    assert {"/m/flow/notifications", "/m/flow/deputies/items"} <= forms
 
 
 @pytest.mark.parametrize("module", ["nobody", "files", "platform-x"])

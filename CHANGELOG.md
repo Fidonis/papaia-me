@@ -6,6 +6,21 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **Entries of a module can be changed here.** The form of an entry asks for the fields the module
+  sends with that entry, and sends only what changed. In a group that is marked sensitive, a single
+  yes/no field that stands on "no" is one button with the field's name; the contract has no word yet
+  with which a module could ask for that elsewhere.
+- **The page of a module shows all its groups** below one another, with their forms and entries, and
+  every step leads back there. An empty list nobody can add to is left out. "Stand neu laden" shows
+  what changed meanwhile.
+
+### Changed
+
+- Entries show days and moments in the person's format and yes/no as "Ja" and "Nein"; a moment was
+  left out before. An empty list shows the sentence the module declares for it.
+
 ### Fixed
 
 - **Modules stay reachable after a password entry elsewhere.** When a person had confirmed

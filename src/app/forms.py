@@ -7,14 +7,19 @@ typed, so a form shown again after an error keeps the input exactly.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from typing import Any
 
+from papaia_kit.ui.formats import format_moment
+
+from app.core.clock import wall_clock
 from app.core.fields import editable, form_name
 from app.core.modules import Person
 from app.core.registry import Field, Option
+from app.core.states import TIME_ZONE
 from app.core.text import pick
 
 
@@ -121,8 +126,25 @@ def typed_to_form(f: Field, value: Any) -> Any:  # noqa: PLR0911
     return str(value)
 
 
-def value_text(f: Field, value: Any, lang: str) -> str:
+def _day(value: str, lang: str) -> str:
+    try:
+        moment = dt.datetime.combine(dt.date.fromisoformat(value), dt.time(12), dt.UTC)
+    except ValueError:
+        return value
+    return format_moment(moment, kind="log", lang=lang, time_zone="UTC").date
+
+
+def value_text(f: Field, value: Any, lang: str, _: Callable[[str], str]) -> str:
     """A value of the module as text, for entries and for fields nobody can change here."""
+    if f.type == "boolean":
+        return _("Yes") if value else _("No")
+    if f.type == "date":
+        return _day(str(value), lang)
+    if f.type == "datetime":
+        moment = wall_clock(value)
+        if moment is None:
+            return ""
+        return format_moment(moment[0], kind="log", lang=lang, time_zone=TIME_ZONE).stamp
     if f.options:
         titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
         if isinstance(value, list):
@@ -274,7 +296,7 @@ def field_states(
                 error=code,
                 error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
                 required=f.key in required,
-                text="" if raw is None else value_text(f, raw, lang),
+                text="" if raw is None else value_text(f, raw, lang, _),
                 options=list(f.options or ()),
                 search=choice,
                 search_text=search_text(choice, _) if choice is not None else "",

@@ -29,6 +29,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import reminder_states, reminders, states
+from app.core.clock import wall_clock
 from app.core.modules import ETAG, ITEM_ID, Item, ItemsPage, ModuleClient, WriteResult
 from app.core.registry import Group, Module, Registry
 from app.core.reminders import Draft, Reminder
@@ -694,7 +695,7 @@ async def _operate(  # noqa: PLR0913
         flash: dict[str, Any] = {"kind": kind[action]}
         changed = result.item.get("fields") if result.item is not None else None
         if action == "snooze" and isinstance(changed, Mapping):
-            due = reminders.wall_clock(changed.get("due"))
+            due = wall_clock(changed.get("due"))
             if due is not None:
                 flash.update(at=due[0].isoformat(), tz=due[1])
         session.flash[PAGE] = flash

@@ -1,0 +1,445 @@
+"""The form of an entry, the one button in its place, and the page of a whole module.
+
+What a form of an entry asks for is what the module sends with that entry. A module of its own
+declares the collections here; nothing in the area knows its name or its groups.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+import yaml
+from bs4 import BeautifulSoup, Tag
+from fastapi.testclient import TestClient
+from test_a11y import check_page
+from test_a11y_baseline import structure_problems
+from test_contract_v2 import _probe_pages
+from test_fresh_login import age, fresh_sign_in
+
+from app.main import create_app
+from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
+from standins.idp import PEOPLE
+from standins.module import StandInModule
+
+ANNA = PEOPLE["anna"].sub
+MODULE = "papaia-probe"
+PAGE = f"/groups/{MODULE}"
+
+
+def _t(text: str) -> dict[str, str]:
+    return {"de": text, "en": text}
+
+
+def _f(key: str, kind: str, title: str, **more: Any) -> dict[str, Any]:
+    return {"key": key, "type": kind, "title": _t(title), **more}
+
+
+KEYS = {
+    "id": "keys",
+    "kind": "collection",
+    "title": _t("Ist das Ihr Schlüssel?"),
+    "data_class": "personal",
+    "sensitive": True,
+    "item": {
+        "fields": [
+            _f("source", "text", "Kam von", max_length=80, editable=False, content=True),
+            _f("mine", "boolean", "Das ist meiner", hint=_t("Erst danach gilt er."), default=False),
+            _f(
+                "code", "text", "Zahl", max_length=6, hint=_t("Nur die Zahl, die Sie selbst lesen.")
+            ),
+        ]
+    },
+    "operations": ["update", "delete"],
+}
+ROOMS = {
+    "id": "rooms",
+    "kind": "collection",
+    "title": _t("Räume"),
+    "data_class": "personal",
+    "item": {
+        "fields": [
+            _f("name", "text", "Raum", max_length=80, editable=False),
+            _f("locked", "boolean", "Gesperrt"),
+        ]
+    },
+    "operations": ["update"],
+}
+NOTES = {
+    "id": "notes",
+    "kind": "collection",
+    "title": _t("Notizen"),
+    "description": _t("Was Sie sich merken."),
+    "data_class": "personal",
+    "item": {
+        "fields": [
+            _f("text", "text", "Text", max_length=40),
+            _f("until", "date", "Bis", max_days=90),
+            _f(
+                "tags",
+                "multi_choice",
+                "Art",
+                options=[{"value": v, "title": _t(v.upper())} for v in ("a", "b", "c")],
+            ),
+            _f("who", "person", "Für"),
+            _f("seen", "datetime", "Gesehen", max_days=90, editable=False),
+        ]
+    },
+    "operations": ["create", "update", "delete", "end"],
+    "empty_hint": _t("Noch nichts notiert."),
+}
+SETTINGS = {
+    "id": "general",
+    "title": _t("Allgemein"),
+    "data_class": "personal",
+    "settings": [
+        _f("short", "boolean", "Kurz", default=False),
+        _f("plan", "text", "Tarif", max_length=20, editable=False),
+    ],
+}
+
+
+def install(world: World, *groups: dict[str, Any]) -> StandInModule:
+    probe = _probe_pages(world)
+    path = world.config_dir / "personal-settings" / "registry.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["modules"][-1]["groups"] = list(groups)
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    probe.collections = {g["id"] for g in groups if g.get("kind") == "collection"}
+    probe.groups = {
+        g["id"]: {} if g["id"] in probe.collections else {"short": False} for g in groups
+    }
+    probe.sensitive = {g["id"] for g in groups if g.get("sensitive")}
+    return probe
+
+
+@pytest.fixture
+def probe(world: World) -> StandInModule:
+    module = install(world, KEYS, NOTES, ROOMS, SETTINGS)
+    module.people = {"p-ben": "Ben Muster"}
+    # `plan` is the module's own: a write never holds it, so the stand-in must not ask for it.
+    module.set(ANNA, "general", {"short": False, "plan": "Gold"})
+    return module
+
+
+@pytest.fixture
+def anna(world: World, probe: StandInModule) -> Iterator[TestClient]:
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        yield client
+
+
+def entry(ident: str, *operations: str, state: str = "active", **fields: Any) -> dict[str, Any]:
+    return {"id": ident, "state": state, "fields": fields, "operations": list(operations)}
+
+
+def form_of(page: str, group: str, ident: str) -> Tag | None:
+    action = f"/m/{MODULE}/{group}/items/{ident}/update"
+    return BeautifulSoup(page, "html.parser").select_one(f'form[action="{action}"]')
+
+
+def asked(form: Tag) -> set[str]:
+    """The fields of the group a form asks for, hidden ones included."""
+    names = {str(i["name"]) for i in form.select("input[name], select[name], textarea[name]")}
+    return {n.split(".", 1)[1] for n in names if "." in n}
+
+
+def sent(probe: StandInModule) -> list[Any]:
+    return [s for s in probe.seen if s.method == "POST"]
+
+
+def carried(form: Tag) -> dict[str, str]:
+    return {str(i["name"]): str(i.get("value", "")) for i in form.select("input[type=hidden]")}
+
+
+# -- what the form of an entry asks for ---------------------------------------------------
+
+
+@pytest.mark.concept("MF-41")
+def test_the_form_asks_for_what_the_module_sent_with_this_entry(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [
+        entry("a", "update", source="… 0001", mine=False),
+        entry("b", "update", source="Zwei", code=""),
+        entry("c", "delete", source="Drei", mine=False),
+        entry("d", "update", source="Vier"),
+    ]
+    page = anna.get(f"/m/{MODULE}/keys").text
+    forms = {i: form_of(page, "keys", i) for i in "abcd"}
+    assert {i: asked(f) for i, f in forms.items() if f is not None} == {
+        "a": {"mine"},
+        "b": {"code"},
+    }
+    # A text field is asked with its hint; the sentence of the module stands at the field.
+    assert forms["b"] is not None and "Nur die Zahl, die Sie selbst lesen." in forms["b"].text
+
+
+@pytest.mark.concept("MF-41")
+def test_only_the_changed_fields_are_sent(anna: TestClient, probe: StandInModule) -> None:
+    past = (dt.date.today() - dt.timedelta(days=3)).isoformat()
+    stored: dict[str, Any] = {"text": "Alt", "until": past, "tags": ["c", "a"], "who": "p-ben"}
+    probe.items[(ANNA, "notes")] = [entry("n", "update", **stored)]
+    form = form_of(anna.get(f"/m/{MODULE}/notes").text, "notes", "n")
+    assert form is not None and asked(form) == {"text", "until", "tags"}  # a person stays
+    data = {**carried(form), "notes.text": "Neu", "notes.until": past, "notes.tags": ["a", "c"]}
+    # A name the form did not ask for is not read, and a date that has passed does not hold it up.
+    r = anna.post(str(form["action"]), data={**data, "notes.who": "p-cem", "notes.seen": "x"})
+    assert (r.status_code, r.headers["location"]) == (303, f"/m/{MODULE}/notes")
+    (post,) = sent(probe)
+    assert json.loads(post.body) == {"text": "Neu"}
+    assert post.headers["if-match"] == carried(form)["_etag"]
+
+
+@pytest.mark.concept("MF-41")
+def test_a_form_nobody_changed_sends_nothing(anna: TestClient, probe: StandInModule) -> None:
+    probe.items[(ANNA, "rooms")] = [entry("r", "update", name="Lager", locked=True)]
+    form = form_of(anna.get(f"/m/{MODULE}/rooms").text, "rooms", "r")
+    assert form is not None
+    data = {**carried(form), "rooms.locked": "on"}
+    r = anna.post(str(form["action"]), data=data)
+    assert r.status_code == 303 and sent(probe) == []
+    assert "Es wurde nichts geändert." in anna.get(r.headers["location"]).text
+
+
+@pytest.mark.concept("MF-41")
+def test_an_error_stands_at_the_field_of_its_entry(anna: TestClient, probe: StandInModule) -> None:
+    probe.items[(ANNA, "notes")] = [
+        entry("n", "update", text="Eins", tags=[]),
+        entry("m", "update", text="Zwei", tags=[]),
+    ]
+    page = anna.get(f"/m/{MODULE}/notes").text
+    form = form_of(page, "notes", "n")
+    assert form is not None
+    # Found by the area: nothing is sent.
+    r = anna.post(str(form["action"]), data={**carried(form), "notes.text": "x" * 41})
+    assert r.status_code == 422 and sent(probe) == []
+    doc = BeautifulSoup(r.text, "html.parser")
+    (bad,) = doc.select('[aria-invalid="true"]')
+    assert (bad["id"], bad["value"]) == ("notes--n--text", "x" * 41)
+    link = doc.select_one("#error-summary a")
+    assert link is not None and link["href"] == "#notes--n--text"
+    # Refused by the module: the same place, and what was typed is still there.
+    probe.reject = {"text": "pattern_mismatch"}
+    r = anna.post(str(form["action"]), data={**carried(form), "notes.text": "Neu"})
+    assert r.status_code == 422
+    (bad,) = BeautifulSoup(r.text, "html.parser").select('[aria-invalid="true"]')
+    assert (bad["id"], bad["value"]) == ("notes--n--text", "Neu")
+
+
+@pytest.mark.concept("MF-41")
+def test_an_entry_that_changed_meanwhile_is_not_measured_against_the_new_one(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    item = entry("a", "update", source="… 0001", mine=False)
+    probe.items[(ANNA, "keys")] = [item]
+    form = form_of(anna.get(f"/m/{MODULE}/keys").text, "keys", "a")
+    assert form is not None
+    item["fields"] = {"source": "… 9999", "mine": False}
+    r = anna.post(str(form["action"]), data=carried(form))
+    assert r.status_code == 409 and sent(probe) == []
+    assert "… 9999" in r.text and "inzwischen" in r.text
+
+
+@pytest.mark.concept("MF-41")
+def test_an_entry_that_asks_for_nothing_takes_nothing(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [
+        entry("c", "delete", source="Drei", mine=False),
+        entry("d", "update", source="Vier"),
+    ]
+    token = csrf(anna, f"/m/{MODULE}/notes")
+    for ident in "cd":
+        tag = probe.item_etag(next(i for i in probe.items[(ANNA, "keys")] if i["id"] == ident))
+        data = {"csrf_token": token, "_etag": tag, "keys.mine": "on"}
+        path = f"/m/{MODULE}/keys/items/{ident}/update"
+        assert anna.post(path, data=data).status_code == 404
+    assert sent(probe) == []
+
+
+# -- one button in place of the form ------------------------------------------------------
+
+
+@pytest.mark.concept("MF-41", "3.6")
+def test_one_button_only_in_a_sensitive_group_and_only_for_a_single_no(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [
+        entry("no", "update", source="Eins", mine=False),
+        entry("yes", "update", source="Zwei", mine=True),
+        entry("two", "update", source="Drei", mine=False, code=""),
+    ]
+    probe.items[(ANNA, "rooms")] = [entry("r", "update", name="Lager", locked=False)]
+    page = anna.get(f"/m/{MODULE}/keys").text
+    buttons = {}
+    for ident in ("no", "yes", "two"):
+        form = form_of(page, "keys", ident)
+        assert form is not None
+        button = form.select_one("button")
+        assert button is not None
+        buttons[ident] = (button.get_text(strip=True), bool(form.select("input[type=checkbox]")))
+    assert buttons == {
+        "no": ("Das ist meiner", False),
+        "yes": ("Speichern", True),
+        "two": ("Speichern", True),
+    }
+    # The button stands below everything the entry says, with the module's hint.
+    one = form_of(page, "keys", "no")
+    assert one is not None and "Erst danach gilt er." in one.text
+    row = one.find_parent("li")
+    assert row is not None and row.text.index("Eins") < row.text.index("Das ist meiner")
+    # Elsewhere a yes/no field is a tick and "Speichern", without a sign-in.
+    form = form_of(anna.get(f"/m/{MODULE}/rooms").text, "rooms", "r")
+    assert form is not None and form.select_one("input[type=checkbox]") is not None
+    age(anna, 3600)
+    r = anna.post(str(form["action"]), data={**carried(form), "rooms.locked": "on"})
+    assert r.status_code == 303
+    assert json.loads(sent(probe)[-1].body) == {"locked": True}
+
+
+@pytest.mark.concept("3.6", "MF-20")
+def test_after_the_fresh_sign_in_nothing_is_sent_by_itself(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "update", source="… 0001", mine=False)]
+    form = form_of(anna.get(PAGE).text, "keys", "a")
+    assert form is not None
+    probe.step_up_window = 0
+    age(anna, 3600)
+    r = anna.post(str(form["action"]), data=carried(form))
+    assert r.headers["location"] == "/auth/step-up?next=%2Fgroups%2Fpapaia-probe"
+    before = len(sent(probe))
+    probe.step_up_window = 300
+    back = fresh_sign_in(anna, world, r.headers["location"]).headers["location"]
+    page = anna.get(back).text
+    assert back == PAGE and "Bitte wählen Sie den Schritt noch einmal." in page
+    assert len(sent(probe)) == before
+    assert probe.items[(ANNA, "keys")][0]["fields"]["mine"] is False
+    form = form_of(page, "keys", "a")
+    assert form is not None
+    r = anna.post(str(form["action"]), data=carried(form))
+    assert (r.status_code, r.headers["location"]) == (303, f"{PAGE}#part-keys")
+    assert json.loads(sent(probe)[-1].body) == {"mine": True}
+
+
+@pytest.mark.concept("3.6", "ME-36")
+def test_what_was_typed_for_an_entry_is_not_kept_over_the_sign_in(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("b", "update", source="Zwei", code="")]
+    form = form_of(anna.get(PAGE).text, "keys", "b")
+    assert form is not None
+    probe.step_up_window = 0
+    age(anna, 3600)
+    r = anna.post(str(form["action"]), data={**carried(form), "keys.code": "493817"})
+    store = anna.app.state.sessions  # type: ignore[attr-defined]
+    assert "493817" not in repr([vars(s) for s in vars(store).get("_sessions", {}).values()])
+    back = fresh_sign_in(anna, world, r.headers["location"]).headers["location"]
+    assert "493817" not in anna.get(back).text
+
+
+# -- the page of the whole module ---------------------------------------------------------
+
+
+def full(probe: StandInModule) -> None:
+    seen = {"at": "2027-01-02T09:30", "tz": "Europe/Berlin"}
+    probe.items[(ANNA, "keys")] = [entry("a", "update", "delete", source="… 0001", mine=False)]
+    probe.items[(ANNA, "rooms")] = [entry("r", "update", name="Lager", locked=False)]
+    probe.items[(ANNA, "notes")] = [
+        entry("n", "update", "delete", "end", text="Eins", until="2027-02-03", seen=seen),
+        entry("o", "delete", state="ended", text="Zwei", tags=["a", "b"]),
+    ]
+
+
+@pytest.mark.concept("MF-11")
+def test_the_module_page_shows_every_group_in_the_declared_order(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    full(probe)
+    doc = BeautifulSoup(anna.get(PAGE).text, "html.parser")
+    titles = [h.get_text(strip=True) for h in doc.select("main h2")]
+    assert titles == ["Ist das Ihr Schlüssel?", "Notizen", "Räume", "Allgemein"]
+    assert "Was Sie sich merken." in doc.text
+    actions = {str(f["action"]) for f in doc.select("main form")}
+    assert {
+        f"/m/{MODULE}/keys/items/a/update",
+        f"/m/{MODULE}/notes/items",
+        f"/m/{MODULE}/notes/items/n/update",
+        f"/m/{MODULE}/rooms/items/r/update",
+        f"/m/{MODULE}/general",
+    } <= actions
+    reload = doc.find("a", string="Stand neu laden")
+    assert isinstance(reload, Tag) and reload["href"] == PAGE
+    # Values a person can read: a day, a moment, yes or no.
+    text = " ".join(doc.text.split())
+    assert "03.02.2027" in text and "02.01.2027, 09:30" in text
+    assert "False" not in text and "2027-02-03" not in text.replace('value="2027-02-03"', "")
+    # A settings field nobody can change is text.
+    assert "Gold" in text and 'name="general.plan"' not in str(doc)
+
+
+@pytest.mark.concept("MF-11")
+def test_an_empty_list_nobody_can_add_to_is_left_out(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    doc = BeautifulSoup(anna.get(PAGE).text, "html.parser")
+    assert [h.get_text(strip=True) for h in doc.select("main h2")] == ["Notizen", "Allgemein"]
+    assert "Noch nichts notiert." in doc.text
+    assert anna.get(f"/m/{MODULE}/rooms").status_code == 200
+
+
+@pytest.mark.concept("MF-11", "PLT-61-A9")
+def test_the_module_page_is_accessible(anna: TestClient, probe: StandInModule) -> None:
+    full(probe)
+    for path in (PAGE, f"/m/{MODULE}/notes", f"/m/{MODULE}/keys"):
+        page = anna.get(path).text
+        assert check_page(page) == [] and structure_problems(page, "de") == [], path
+        ids = re.findall(r'\sid="([^"]+)"', page)
+        assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+
+
+@pytest.mark.concept("MF-11", "MF-10")
+def test_every_step_leads_back_to_where_it_began(anna: TestClient, probe: StandInModule) -> None:
+    full(probe)
+    page = anna.get(PAGE).text
+    token = csrf(anna, PAGE)
+    # A new entry and a settings group.
+    day = (dt.date.today() + dt.timedelta(days=9)).isoformat()
+    new = {"csrf_token": token, "notes.text": "Drei", "notes.who": "p-ben", "notes.until": day}
+    data = {**new, "_page": "module"}
+    r = anna.post(f"/m/{MODULE}/notes/items", data=data)
+    assert r.headers["location"] == f"{PAGE}#part-notes"
+    assert "Eintrag" in anna.get(PAGE).text
+    form = BeautifulSoup(page, "html.parser").select_one(f'form[action="/m/{MODULE}/general"]')
+    assert form is not None
+    r = anna.post(f"/m/{MODULE}/general", data={**carried(form), "general.short": "on"})
+    assert r.headers["location"] == f"{PAGE}#part-general"
+    # A final step: its dialog, "Abbrechen" and the step itself.
+    r = anna.post(f"/m/{MODULE}/notes/items/n/end", data={"csrf_token": token, "_page": "module"})
+    dialog = r.headers["location"]
+    assert dialog == f"/m/{MODULE}/notes/items/n/end?page=module"
+    shown = anna.get(dialog).text
+    assert f'<form method="get" action="{PAGE}">' in shown
+    data = {name: hidden(shown, name) for name in ("csrf_token", "_etag", "_page")}
+    r = anna.post(f"/m/{MODULE}/notes/items/n/end", data={**data, "_confirmed": "yes"})
+    assert r.headers["location"] == f"{PAGE}#part-notes"
+    # Only this one word leads there; anything else is the group's own page.
+    r = anna.post(f"/m/{MODULE}/notes/items", data={**new, "_page": "//evil.test"})
+    assert r.headers["location"] == f"/m/{MODULE}/notes"
+
+
+@pytest.mark.concept("MF-11", "ME-43")
+def test_a_module_that_does_not_answer_names_its_groups_only(
+    anna: TestClient, world: World
+) -> None:
+    world.net.down.add("probe-api")
+    doc = BeautifulSoup(anna.get(PAGE).text, "html.parser")
+    assert "nicht erreichbar" in doc.text and not doc.select("main form")
+    links = [a["href"] for a in doc.select("main a.pk-card-link")]
+    assert links == [f"/m/{MODULE}/{g}" for g in ("keys", "notes", "rooms", "general")]

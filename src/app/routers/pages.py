@@ -1403,6 +1403,34 @@ def _typed(
     return EntryForm(item.id, typed, errors, {}), values
 
 
+async def _as_it_stands(
+    request: Request,
+    at: tuple[Session, GroupView, Item],
+    entry: EntryForm,
+    result: WriteResult,
+) -> tuple[GroupView, EntryForm, WriteResult]:
+    """The entry as the module has it after it refused a value: the next step is measured
+    against this version. What the person typed stays; a field she left alone shows its
+    current value. What was refused and is not asked for any more is told for the whole form."""
+    session, gv, before = at
+    loaded = await _load(request, session, gv.module.module, gv.group.id)
+    if isinstance(loaded, Response) or loaded[1].state != "ok":
+        return gv, entry, result
+    now = loaded[1]
+    item = next((i for i in now.items or [] if i.id == before.id), None)
+    values: dict[str, Any] = {}
+    for f in edit_fields(now, item) if item is not None else []:
+        typed = entry.values.get(f.key)
+        left_alone = f.key not in entry.values or typed == _as_shown(f, before.values.get(f.key))
+        values[f.key] = typed_to_form(f, item.values.get(f.key)) if item and left_alone else typed
+    errors = {k: v for k, v in result.errors.items() if not k or k in values}
+    messages = {k: v for k, v in result.messages.items() if not k or k in values}
+    gone = next((k for k in result.errors if k and k not in values), None)
+    if gone is not None and "" not in errors:
+        errors[""], messages[""] = result.errors[gone], result.messages.get(gone, "")
+    return now, replace(entry, values=values), replace(result, errors=errors, messages=messages)
+
+
 def _as_shown(f: Field, value: Any) -> Any:
     """A stored value as its form sends it back when nobody touches it."""
     shown = typed_to_form(f, value)
@@ -1483,6 +1511,9 @@ async def item_operation(
     )
     if result.status == "stale":
         return await _entry_changed(request, session, module_name, group_id, origin)
+    if result.status == "invalid":
+        # What was refused may have changed the entry, for example a count of attempts.
+        gv, entry, result = await _as_it_stands(request, (session, gv, item), entry, result)
     answer = _after_write(
         request,
         session,

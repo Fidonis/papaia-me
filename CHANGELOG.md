@@ -60,7 +60,8 @@ semantic versioning.
   with the time.
 - **A time beyond the calendar stops no page.** `0001-01-01` and `9999-12-31` stand for "no date" and
   "no end" in some services. The documents, the overview and "Aktivität" show the plain day or
-  nothing.
+  nothing. An authorisation whose end lies beyond it stays on "In meinem Namen", valid until
+  31.12.9999, and can be ended.
 - **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with

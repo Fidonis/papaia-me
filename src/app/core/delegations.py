@@ -39,7 +39,7 @@ import datetime as dt
 import logging
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from papaia_kit.catalog import Catalog
@@ -56,6 +56,8 @@ MAX_ROWS = 100
 # Seconds since the epoch the area accepts: from 2000 to 2100.
 EPOCH_MIN, EPOCH_MAX = 946_684_800, 4_102_444_800
 TIME_MAX = 64
+# Shown as the end where working it out goes beyond the calendar: 31 December 9999.
+CALENDAR_END = dt.datetime(9999, 12, 31, 12, tzinfo=dt.UTC)
 PURPOSE_MAX = 64
 
 
@@ -159,10 +161,7 @@ def parse_grants(
     out: list[Grant] = []
     skipped = 0
     for raw in rows[:MAX_ROWS]:
-        try:
-            grants = _row(raw, module, holder, lifetime)
-        except OverflowError:  # its end lies beyond the calendar
-            grants = None
+        grants = _row(raw, module, holder, lifetime)
         if grants is None:
             skipped += 1
             continue
@@ -171,6 +170,15 @@ def parse_grants(
         log.warning("me.delegation_rows_skipped module=%s count=%d", module.module, skipped)
     out.sort(key=lambda g: (g.granted_at, g.purpose))
     return out
+
+
+def _end(work_out: Callable[..., dt.datetime], *times: dt.datetime | None) -> dt.datetime:
+    """When a delegation ends; the last day of the calendar where the end lies beyond it. The
+    row is never left out for that: what acts in the person's name stands on the page."""
+    try:
+        return work_out(*times)
+    except OverflowError:
+        return CALENDAR_END
 
 
 def _row(
@@ -206,11 +214,11 @@ def _row(
                 granted_at=granted,
                 last_used_at=used,
                 valid_until=(
-                    lifetime.max_expires_at(granted)
+                    _end(lifetime.max_expires_at, granted)
                     if holder.shows_idle
-                    else lifetime.expires_at(granted, used)
+                    else _end(lifetime.expires_at, granted, used)
                 ),
-                idle_until=lifetime.expires_at(granted, used) if holder.shows_idle else None,
+                idle_until=_end(lifetime.expires_at, granted, used) if holder.shows_idle else None,
             )
         )
     return out

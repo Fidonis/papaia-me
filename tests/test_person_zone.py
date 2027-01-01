@@ -269,4 +269,11 @@ def test_the_delegations_stand_with_a_time_beyond_the_calendar(
     assert held.flow.held is not None
     held.flow.held[ANNA][0] |= {"granted_at": at, "last_redeemed_at": None}
     chosen(world, client, zone)
-    assert client.get("/delegations").status_code == 200
+    page = client.get("/delegations")
+    assert page.status_code == 200
+    # It is never left out: the person sees it and can end it.
+    found = BeautifulSoup(page.text, "html.parser").select("li[data-me-delegation]")
+    end = f"/delegations/flow/{FLOW_ID}/flow.run/revoke"
+    (row,) = [li for li in found if li.select_one(f'a[href="{end}"]')]
+    assert at != NO_END[0] or "Gilt bis 31.12.9999" in row.get_text(" ", strip=True)
+    assert client.get(end).status_code == 200

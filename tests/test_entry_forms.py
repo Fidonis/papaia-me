@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import uuid
 from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
@@ -23,6 +24,8 @@ from test_contract_v2 import _probe_pages
 from test_fresh_login import age, fresh_sign_in, sessions
 from test_notifications import form as notifications_form
 
+from app.core.modules import ModuleClient
+from app.core.text import clean
 from app.forms import moment_text
 from app.main import create_app
 from conftest import PUBLIC_URL, World, csrf, hidden, query, sign_in
@@ -777,3 +780,77 @@ def test_a_module_that_does_not_answer_names_its_groups_only(
     assert "nicht erreichbar" in doc.text and not doc.select("main form")
     links = [a["href"] for a in doc.select("main a.pk-card-link")]
     assert links == [f"/m/{MODULE}/{g}" for g in ("keys", "notes", "rooms", "general")]
+
+
+# -- the reason of a module ----------------------------------------------------------------
+
+WISHES = {
+    "id": "wishes",
+    "kind": "collection",
+    "title": _t("Wünsche"),
+    "data_class": "personal",
+    "item": {"fields": [_f("text", "text", "Text", max_length=40)]},
+    "operations": ["create"],
+}
+REASON = "Diese Räume trägt die Verwaltung ein. <b>Bitte</b> fragen Sie dort."
+
+
+def shown_text(page: str) -> str:
+    return BeautifulSoup(page, "html.parser").get_text()
+
+
+@pytest.mark.concept("3.6", "MF-09")
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (403, {"code": "forbidden"}),
+        (409, {"code": "not_allowed_now"}),
+        (422, {"code": "invalid", "errors": [{"pointer": "/text", "code": "not_allowed"}]}),
+    ],
+    ids=["forbidden", "not now", "invalid"],
+)
+def test_the_reason_of_a_module_stands_beside_the_form(
+    world: World, status: int, body: dict[str, Any]
+) -> None:
+    """Contract, "Errors": `detail` is shown as text, and nothing typed is lost."""
+    probe = install(world, WISHES)
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        _refused_with_and_without_a_reason(client, probe, status, body)
+
+
+def _refused_with_and_without_a_reason(
+    anna: TestClient, probe: StandInModule, status: int, body: dict[str, Any]
+) -> None:
+    page = f"/m/{MODULE}/wishes"
+    data = {
+        "csrf_token": csrf(anna, page),
+        "wishes.text": "Werkstatt",
+        "_idempotency": str(uuid.uuid4()),
+    }
+    probe.answer_to_create = (status, {"status": status, **body, "detail": REASON})
+    r = anna.post(f"{page}/items", data=data)
+    assert r.status_code == status
+    shown = BeautifulSoup(r.text, "html.parser")
+    assert clean(REASON) in shown.get_text()
+    assert "<b>" not in r.text
+    typed = shown.select_one('input[name="wishes.text"]')
+    assert typed is not None and typed["value"] == "Werkstatt"
+    # It is asked for in the language of the page.
+    assert sent(probe)[-1].headers["accept-language"] == "de"
+
+    # Without a reason nothing changes: a 403 says no more than a page that is not there.
+    probe.answer_to_create = (status, {"status": status, **body})
+    r = anna.post(f"{page}/items", data=data)
+    assert r.status_code == (404 if status == 403 else status) and clean(REASON) not in shown_text(
+        r.text
+    )
+
+
+@pytest.mark.concept("3.6")
+def test_only_version_2_has_the_reason_in_detail(world: World) -> None:
+    client = ModuleClient(world.settings, None, None)  # type: ignore[arg-type]
+    raw = json.dumps({"code": "not_allowed_now", "detail": "state=ENDED"}).encode()
+    assert client._write_result(409, raw, None, 1).messages == {}  # noqa: SLF001
+    assert client._write_result(409, raw, None, 2).messages == {"": "state=ENDED"}  # noqa: SLF001

@@ -1045,10 +1045,17 @@ def _after_write(
         }
         return RedirectResponse(sign_in_path("/auth/step-up", path), 303)
     if result.status == "invalid":
+        # The module's reason for the form as a whole; one that belongs to a code the area does
+        # not know stands in the summary with it.
+        whole = result.errors.get("", "invalid") == "invalid"
+        said: dict[str, Any] = {
+            "notice": result.messages.get("", "") if whole else "",
+            "notice_kind": "warning",
+        }
         if entry is not None:
             entry = replace(entry, errors=result.errors, messages=result.messages)
             return _group_page(
-                request, session, gv, status_code=422, entry_form=entry, origin=origin
+                request, session, gv, status_code=422, entry_form=entry, origin=origin, **said
             )
         if create:
             return _group_page(
@@ -1061,6 +1068,7 @@ def _after_write(
                 create_errors=result.errors,
                 messages=result.messages,
                 searches=searches,
+                **said,
             )
         return _group_page(
             request,
@@ -1072,6 +1080,7 @@ def _after_write(
             errors=result.errors,
             form_etag=form_etag,
             messages=result.messages,
+            **said,
         )
     if result.status == "not_now":
         return _group_page(
@@ -1081,6 +1090,7 @@ def _after_write(
             origin=origin,
             status_code=409,
             notice_kind="warning",
+            create_values=retry_values if create else None,
             notice=result.messages.get("")
             or _("This step does not fit the entry's current state. Nothing was changed."),
         )
@@ -1099,7 +1109,19 @@ def _after_write(
             ),
         )
     if result.status == "forbidden":
-        # MF-09: 403 and 404 of the module read as "Nicht gefunden".
+        # MF-09: 403 and 404 of the module read as "Nicht gefunden". The person sees this group
+        # already, so a reason the module gives her for this step discloses nothing.
+        if reason := result.messages.get(""):
+            return _group_page(
+                request,
+                session,
+                gv,
+                origin=origin,
+                status_code=403,
+                create_values=retry_values if create else None,
+                notice_kind="warning",
+                notice=reason,
+            )
         return not_found_page(request)
     lang = lang_of(request, session)
     notice = states.for_write(result, lang, pick(gv.module.title, lang), _)

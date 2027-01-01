@@ -28,6 +28,10 @@ semantic versioning.
 
 ### Changed
 
+- **The person reads why a module refused.** The contract has `detail` for it (version 2), and it was
+  ignored. It now stands above the form, as plain text, and what was typed stays. A module that gives
+  no reason is shown as before. Every request carries `Accept-Language` with the language of the page,
+  so a module can write its reason in it.
 - **For those who maintain a module for "Mein Bereich".** Nothing has to be changed in a module that
   keeps to the contract. What you will see:
   - Send every version (`etag`) in quotes, as the contract says: `"a-3"`, not `a-3`. Without quotes

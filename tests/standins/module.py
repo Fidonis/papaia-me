@@ -90,6 +90,8 @@ class StandInModule:
     forbidden: bool = False
     contract: int = 1
     reject: dict[str, str] = field(default_factory=dict)  # key -> error code on PUT
+    # The whole answer to a new entry, a refusal in the module's own words for example.
+    answer_to_create: tuple[int, dict[str, Any]] | None = None
     # What a refused update changes in the entry, for example a count of attempts.
     on_reject: Callable[[dict[str, Any]], None] | None = None
     step_up_window: int = 300
@@ -324,6 +326,9 @@ class StandInModule:
                 return self.error(400, "malformed_request")
             if group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
+            if self.answer_to_create is not None:
+                status, said = self.answer_to_create
+                return JSONResponse(said, status)
             if self.create_refusal is not None:
                 extra: dict[str, Any] = {}
                 if self.retry_after is not None:

@@ -496,7 +496,7 @@ def test_unknown_or_bad_parameters_are_refused(area: TestClient, world: World, q
 def test_the_page_needs_a_session(area: TestClient) -> None:
     r = area.get("/activity")
     assert r.status_code == 303
-    assert r.headers["location"] == "/auth/login?next=/activity"
+    assert r.headers["location"] == "/auth/login?next=%2Factivity"
 
 
 @pytest.mark.concept("ME-35-A1", "PLT-64-A4")

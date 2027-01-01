@@ -102,6 +102,8 @@ class StandInModule:
     # Status and contract code every item create answers with instead of creating.
     create_refusal: tuple[int, str] | None = None
     extra_groups: dict[str, Any] = field(default_factory=dict)
+    # Groups left out of the answer: not meant for this person (contract, "Read all groups").
+    left_out: set[str] = field(default_factory=set)
     # Version 2 shapes (kit `contract/me-contract.md`): `status` in every error,
     # an `operation_id` in every write result and `Cache-Control: no-store`.
     v2_shapes: bool = False
@@ -262,6 +264,7 @@ class StandInModule:
                     "runtime": runtime,
                 }
             groups.update(self.extra_groups)
+            groups = {gid: body for gid, body in groups.items() if gid not in self.left_out}
             return JSONResponse({"contract": self.contract, "groups": groups})
 
         @app.put(base + "/{group}")

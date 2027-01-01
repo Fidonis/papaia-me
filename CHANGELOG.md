@@ -12,6 +12,32 @@ semantic versioning.
   herself to another module in the same browser, for example to give a delegation, the area
   called modules "gerade nicht erreichbar" for up to four minutes, and with them the pages for
   export and deletion. It now renews its own token once and asks again.
+- **Links into the area and the fresh sign-in work behind a proxy that blocks common exploits.**
+  The bundled proxy of papAIa answered 403 to a link to a settings page of a module while the
+  person was not signed in, and to the fresh sign-in a module asks for on such a page. The address
+  to return to is handed over with its slashes encoded.
+- **A step on an entry counts for the version the person saw.** Ending, deleting or renewing an
+  entry of a module, deleting an entry of the assistant's memory and calling off a reminder sent
+  the version the area had just read. If the entry had changed since the page was shown, the step
+  went through all the same. It is refused now, and the current version is shown. What is no version
+  for a header (quoted, visible ASCII) is never sent to a module, neither for an entry nor for the
+  settings of a group; a letter like `é` ended in an error 500 there.
+- **Settings count for the version the person saw, too.** A form of settings that came without a
+  usable version was saved over whatever stood there. It is treated like a change made elsewhere
+  now: nothing is saved and the current values are shown. This holds for the groups of the modules,
+  for "Benachrichtigungen" and for language and appearance, and for an undo on these pages. A module
+  has to send the version of a group in quotes, as the contract says (`"a-3"`, not `a-3`); without
+  them the version counts as none and the group shows no values.
+- **Entries of a module offer what the module names.** A field that is not editable no longer stands
+  in the form for a new entry, where a value typed into it was dropped without a word; in a settings
+  group it is shown as text. Renewing no longer needs a date field, and an entry that ended can be
+  deleted when the module offers it.
+- **The fresh sign-in comes before the form.** For a new entry of a sensitive group the area asks for
+  it first. After a fresh sign-in for a step on an entry, the form for a new entry no longer holds
+  what was sent with the step.
+- **A group that a module leaves out for a person is shown nowhere** (#108), neither on the overview
+  nor in the navigation or the search; its page answers "Nicht gefunden". The log names it
+  (`me.group_left_out`).
 
 ## [0.5.0] - 2026-12-29
 

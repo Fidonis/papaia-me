@@ -41,7 +41,7 @@ from app.routers import (
     reminders,
     welcome,
 )
-from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
+from conftest import PUBLIC_URL, World, csrf, hidden, sign_in, stamps
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -60,7 +60,7 @@ def in_days(n: int) -> str:
 
 
 def save(client: TestClient, path: str, data: dict[str, Any]) -> Any:
-    return client.post(path, data={"csrf_token": csrf(client, path), "_action": "save", **data})
+    return client.post(path, data={**stamps(client, path), "_action": "save", **data})
 
 
 def pattern_state(pattern: str, state: str) -> Any:
@@ -290,8 +290,8 @@ def test_saving_offers_undo_for_the_kit_window(client: TestClient, world: World)
     assert check_example(undo, pattern_state("confirm", "undo"), "de") == []
     assert f'data-pk-undo-ms="{UNDO_WINDOW_S * 1000}"' in page
     assert "Gespeichert." in undo.visible_text
-    token = csrf(client, "/m/flow/notifications")
-    r = client.post("/m/flow/notifications", data={"csrf_token": token, "_action": "undo"})
+    token = stamps(client, "/m/flow/notifications")
+    r = client.post("/m/flow/notifications", data={**token, "_action": "undo"})
     assert r.status_code == 303  # noqa: PLR2004
     assert world.flow.get(ANNA, "notifications")["digest"] == "off"
     assert "Rückgängig gemacht." in client.get("/m/flow/notifications").text
@@ -309,8 +309,8 @@ def test_undo_after_the_window_writes_nothing(
     page = client.get("/m/flow/notifications").text
     # After the window the line stays "Gespeichert." without the offer (MF-21 item 3).
     assert "data-pk-undo-ms" not in page and "Gespeichert." in page
-    token = hidden(page, "csrf_token")
-    r = client.post("/m/flow/notifications", data={"csrf_token": token, "_action": "undo"})
+    sent = {"csrf_token": hidden(page, "csrf_token"), "_etag": hidden(page, "_etag")}
+    r = client.post("/m/flow/notifications", data={**sent, "_action": "undo"})
     assert r.status_code == 409  # noqa: PLR2004
     text = visible(r.text)
     assert "Rückgängig ist nicht mehr möglich, die Frist ist abgelaufen." in text
@@ -422,7 +422,8 @@ def test_a_final_action_asks_first_and_nothing_changes_without_confirmation(
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "active"
 
     r = client.post(
-        "/m/flow/deputies/items/i1/end", data={"csrf_token": token, "_confirmed": "yes"}
+        "/m/flow/deputies/items/i1/end",
+        data={"csrf_token": token, "_confirmed": "yes", "_etag": hidden(page, "_etag")},
     )
     assert r.status_code == 303  # noqa: PLR2004
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
@@ -453,7 +454,7 @@ def test_a_delete_names_the_object_and_focuses_cancel(world: World) -> None:
         token = csrf(client, "/m/papaia-probe/tasks")
         r = client.post(
             "/m/papaia-probe/tasks/items/t1/delete",
-            data={"csrf_token": token, "_confirmed": "yes"},
+            data={"csrf_token": token, "_confirmed": "yes", "_etag": hidden(page, "_etag")},
         )
         assert r.status_code == 303  # noqa: PLR2004
         assert probe_api.items[(ANNA, "tasks")] == []

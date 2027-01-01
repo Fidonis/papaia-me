@@ -3,7 +3,13 @@
    Each type renders one kit field (pattern 2): `pk-field` with label or legend,
    the control, the hint with "Standard: …" and the error, both linked through
    aria-describedby (PLT-61-A9). #}
-{% if not fs.field.supported %}
+{% if not fs.field.editable and fs.field.supported %}
+<div class="pk-field">
+  <p id="{{ fs.id }}-title">{{ fs.title }}</p>
+  <p aria-labelledby="{{ fs.id }}-title">{{ fs.text or "–" }}</p>
+  {% if fs.hint %}<p>{{ fs.hint }}</p>{% endif %}
+</div>
+{% elif not fs.field.supported %}
 <div class="pk-field">
   <p>{{ fs.title }}</p>
   <p>{{ _("This setting can only be changed in the module.") }}</p>

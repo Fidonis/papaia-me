@@ -30,7 +30,7 @@ from fastapi.responses import RedirectResponse, Response
 from app.auth import fresh
 from app.core import memory, states
 from app.core import platform_memory as pm
-from app.core.modules import PAGE_TOKEN
+from app.core.modules import ETAG, PAGE_TOKEN
 from app.core.registry import Registry
 from app.i18n import ngettext_for
 from app.routers import memory as addon
@@ -406,7 +406,7 @@ async def _save(ctx: Ctx, item_id: str, group: str, page: str, mode: str) -> Res
     etag, key = values.get("_etag", ""), form_key(values.get("_idempotency", ""))
     if not pm.valid_id(item_id):
         return not_found_page(ctx.request)
-    if not memory.ETAG.match(etag):
+    if not ETAG.fullmatch(etag):
         return bad_request(ctx)
     typed = {k: values.get(k, "") for k in ("text", "kind", "scope")}
     sent, errors = _entry_values(values)
@@ -555,7 +555,7 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
         return stand_in
     _, count, etag = ctx._, values.get("count", ""), values.get("_etag", "")
     key = form_key(values.get("_idempotency", ""))
-    if not COUNT.match(count) or not memory.ETAG.match(etag):
+    if not COUNT.match(count) or not ETAG.fullmatch(etag):
         return bad_request(ctx)
     if values.get("confirm_count", "").strip() != count:
         # The dialog the person saw, with its number and version.
@@ -669,7 +669,7 @@ async def _decide(
     if not pm.valid_id(item_id):
         return not_found_page(ctx.request)
     etag = values.get("_etag", "")
-    if not memory.ETAG.match(etag):
+    if not ETAG.fullmatch(etag):
         return bad_request(ctx)
     if "_confirmed" in fields and values.get("_confirmed") != "yes":
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
@@ -976,7 +976,7 @@ async def settings_save(request: Request) -> Response:
     if isinstance(values, Response):
         return values
     etag, key = values.get("_etag", ""), form_key(values.get("_idempotency", ""))
-    if not memory.ETAG.match(etag):
+    if not ETAG.fullmatch(etag):
         return bad_request(ctx)
     _, typed = ctx._, _typed_switches(values)
     if typed["learning"] not in pm.MODES:

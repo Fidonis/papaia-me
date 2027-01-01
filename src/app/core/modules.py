@@ -78,7 +78,9 @@ FIELD_CODES = {
 }
 MAX_ITEMS = 500
 MAX_CATEGORIES = 100
-ETAG_MAX = 256
+# A version as a header carries it (RFC 9110): quoted, visible ASCII. Anything else is none,
+# whether a module or a form names it; it goes back in `If-Match`.
+ETAG = re.compile(r'(?:W/)?"[!#-~]{1,250}"')
 # Contract 3.3: a query of 2 to 64 characters, at most 20 persons of {id, display}.
 QUERY_MIN = 2
 QUERY_MAX = 64
@@ -390,7 +392,7 @@ def _seconds(raw: object) -> int | None:
 
 
 def _etag(raw: object) -> str | None:
-    if isinstance(raw, str) and 0 < len(raw) <= ETAG_MAX and raw.isprintable():
+    if isinstance(raw, str) and ETAG.fullmatch(raw):
         return raw
     return None
 
@@ -591,13 +593,23 @@ class ModuleClient:
         answered: dict[str, Any] = body["groups"]
         views: list[GroupView] = []
         # A collection's items come from its items route (contract 3.3).
-        collections = [g for g in module.groups if g.collection]
+        collections = [
+            g
+            for g in module.groups
+            if g.collection and (module.api < 2 or g.id in answered)  # noqa: PLR2004
+        ]
         items = await asyncio.gather(
             *(self._items(session, module, g) for g in collections), return_exceptions=True
         )
         item_answers: dict[str, Any] = dict(zip([g.id for g in collections], items, strict=True))
         for g in module.groups:
             entry = answered.get(g.id)
+            if g.id not in answered and (module.api >= 2 or not g.collection):  # noqa: PLR2004
+                # Not meant for this person, says the contract: it is shown nowhere. The line
+                # lets an operator find a module that forgets one. A collection of version 1
+                # need not be in this answer.
+                log.info("me.group_left_out module %s group %s", module.module, g.id)
+                continue
             if g.collection:
                 views.append(self._collection_view(module, g, entry, item_answers[g.id], today))
             else:

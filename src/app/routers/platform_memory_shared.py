@@ -25,7 +25,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from app.core import memory, states
 from app.core import platform_memory as pm
-from app.core.modules import WriteResult
+from app.core.modules import ETAG, WriteResult
 from app.routers import memory as addon
 from app.routers.memory import read_form
 from app.routers.platform_memory_page import (
@@ -657,7 +657,7 @@ async def entry_edit(request: Request, team: str, entry_id: str) -> Response:  #
     if not pm.valid_id(entry_id):
         return not_found_page(request)
     etag, key = values.get("_etag", ""), form_key(values.get("_idempotency", ""))
-    if not memory.ETAG.match(etag):
+    if not ETAG.fullmatch(etag):
         return bad_request(ctx)
     page, typed = f"{team_page(team)}/entries/{entry_id}", _typed(values)
     sent, errors = _values(values, full=True)
@@ -747,7 +747,7 @@ async def entry_withdraw(request: Request, team: str, entry_id: str) -> Response
     if not pm.valid_id(entry_id):
         return not_found_page(request)
     etag = values.get("_etag", "")
-    if not memory.ETAG.match(etag):
+    if not ETAG.fullmatch(etag):
         return bad_request(ctx)
     if values.get("_confirmed") != "yes":
         return RedirectResponse(request.url.path, 303)

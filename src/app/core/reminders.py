@@ -26,7 +26,7 @@ from papaia_kit.ui.formats import FormatError, Moment, format_moment
 
 from app.core import reminder_states
 from app.core.memory import check_text, plain_text
-from app.core.modules import ITEM_ID
+from app.core.modules import ETAG, ITEM_ID
 from app.core.registry import Group, Module, Registry
 
 ROLE = "reminders"
@@ -37,7 +37,6 @@ MAX_PAGES = 10
 TEXT_MAX = 500
 MAX_DAYS = 366
 ZONE_MAX = 64
-ETAG = re.compile(r'^(?:W/)?"[!#-~]{1,250}"$')
 AT = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME = re.compile(r"^\d{2}:\d{2}$")
@@ -220,7 +219,7 @@ def parse(raw: object, group: Group) -> Reminder | None:  # noqa: PLR0911
         delivered_at=delivered[0] if delivered else None,
         channel=channel if channel in CHANNELS else None,
         late=fields.get("late") is True,
-        etag=etag if isinstance(etag, str) and ETAG.match(etag) else None,
+        etag=etag if isinstance(etag, str) and ETAG.fullmatch(etag) else None,
         operations=frozenset(allowed),
     )
 

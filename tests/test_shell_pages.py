@@ -1027,7 +1027,7 @@ def test_module_groups_beyond_the_frames_limit_share_the_last_group() -> None:
         for i in range(15)
     ]
     request = SimpleNamespace(url=SimpleNamespace(path="/"))
-    session = SimpleNamespace(hidden_modules=set())
+    session = SimpleNamespace(hidden_modules=set(), hidden_groups=set())
     nav = frame_nav(request, SimpleNamespace(modules=modules), session, "de")
     groups = nav["groups"]
     assert len(groups) == MAX_NAV_GROUPS

@@ -2676,3 +2676,9 @@ msgstr "Ob hier etwas aus Gesprächen übernommen wird, lässt sich gerade nicht
 
 msgid "This list cannot be read right now. Switching the use of your conversations off deletes what waits, listed or not."
 msgstr "Diese Liste lässt sich gerade nicht lesen. Wenn Sie die Nutzung Ihrer Gespräche ausschalten, wird gelöscht, was wartet, ob es hier steht oder nicht."
+
+msgid "Sign-in confirmed. Please choose the step once more."
+msgstr "Anmeldung bestätigt. Bitte wählen Sie den Schritt noch einmal."
+
+msgid "For a new entry you sign in again first. The sign-in then counts for five minutes."
+msgstr "Für einen neuen Eintrag melden Sie sich zuerst noch einmal an. Die Anmeldung gilt dann fünf Minuten."

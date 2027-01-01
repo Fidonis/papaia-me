@@ -40,7 +40,7 @@ from app.auth.oidc import ModuleTokenError, OIDCError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
 from app.config import Settings, module_tls
-from app.core.modules import WriteResult
+from app.core.modules import ETAG, WriteResult
 from app.core.prefs import NO_ACCESS_CODE
 from prefs import model
 
@@ -278,7 +278,7 @@ class Preferences:
 
 
 def _etag(raw: str | None) -> str | None:
-    if raw and len(raw) <= ETAG_MAX and raw.isprintable():
+    if raw and ETAG.fullmatch(raw):
         return raw
     return None
 

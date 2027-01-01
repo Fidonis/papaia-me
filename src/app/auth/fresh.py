@@ -25,14 +25,13 @@ import secrets
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from urllib.parse import quote
 
 from fastapi import Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.audit import AuditLog
 from app.auth.session import Session
-from app.web import render
+from app.web import render, sign_in_path
 
 # The bound of ME-33 (platform decision PLT-17).
 FRESH_SECONDS = 300
@@ -174,7 +173,7 @@ def interstitial(
     )
     confirm, origin = action.pages(target)
     back = f"{confirm}?ticket={ticket}"
-    step_up = "/auth/step-up?next=" + quote(back, safe="/") + "&cancel=" + quote(origin, safe="/")
+    step_up = sign_in_path("/auth/step-up", back, cancel=origin)
     return render(
         request,
         "fresh_login.html",

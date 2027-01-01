@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -1206,7 +1207,8 @@ def test_a_fresh_sign_in_the_service_asks_for_keeps_the_text(
     with monkeypatch.context() as m:
         m.setattr(service, "_writable", ask)
         r = submit(anna, page, text="Bleibt stehen.", kind="rule")
-    assert (r.status_code, r.headers["location"]) == (303, f"/auth/step-up?next={page}")
+    step_up = "/auth/step-up?next=" + quote(page, safe="")
+    assert (r.status_code, r.headers["location"]) == (303, step_up)
     back = form_of(anna.get(page), page)
     assert (back["text"], back["kind"]) == ("Bleibt stehen.", "rule")
     assert form_of(anna.get(page), page)["text"] == "", "the draft is shown once"
@@ -1490,7 +1492,8 @@ def test_the_memory_of_the_assistant_stays_a_part_of_the_page(world: World) -> N
         assert anna.get("/memory/11").status_code == 200
         gone = anna.get("/memory/11/delete")
         assert soup(gone).select_one('form[action="/memory/assistant"]') is not None
-        data = {"csrf_token": hidden(gone.text, "csrf_token"), "_confirmed": "yes"}
+        data = {name: hidden(gone.text, name) for name in ("csrf_token", "_etag")}
+        data["_confirmed"] = "yes"
         done = anna.post("/memory/11/delete", data=data)
         assert done.headers["location"] == "/memory/assistant"
         assert "Gelöscht." in words(main_of(anna.get("/memory/assistant")))

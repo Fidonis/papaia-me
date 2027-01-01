@@ -13,7 +13,6 @@ knows the entries only for the request: nothing here is kept or logged.
 from __future__ import annotations
 
 import datetime as dt
-import re
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -22,7 +21,7 @@ from typing import Any
 from papaia_kit.ui.formats import FormatError, format_moment
 
 from app.core import memory_place
-from app.core.modules import ITEM_ID
+from app.core.modules import ETAG, ITEM_ID
 from app.core.registry import Group, Module, Registry
 from app.core.states import TIME_ZONE
 
@@ -34,7 +33,6 @@ LOOKUP_PAGES = 40
 LOOKUP_SIZE = 100
 QUERY_MIN, QUERY_MAX = 2, 64
 # An entity tag in quotes, as the modules send it; nothing else goes into If-Match.
-ETAG = re.compile(r'^(?:W/)?"[!#-~]{1,250}"$')
 TEXT_MAX = 4000
 # The first characters of an entry that name it in the deletion dialog (MF-14).
 NAME_MAX = 120
@@ -186,7 +184,7 @@ def parse_entry(raw: object, group: Group) -> MemoryEntry | None:
         label=label if label in LABELS else None,
         origin=_origin(fields.get("origin")),
         expires=_date(fields.get("expires")),
-        etag=etag if isinstance(etag, str) and ETAG.match(etag) else None,
+        etag=etag if isinstance(etag, str) and ETAG.fullmatch(etag) else None,
         can_update="update" in allowed,
         can_delete="delete" in allowed,
     )

@@ -7,6 +7,7 @@ stand-ins: `flow` and `assist` answer, `docs` is down, `files` answers 403.
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
 from collections.abc import Mapping
 
@@ -24,6 +25,7 @@ from conftest import (
     make_settings,
     query,
     sign_in,
+    stamps,
 )
 from standins.idp import PEOPLE
 
@@ -31,8 +33,7 @@ ANNA = PEOPLE["anna"].sub
 
 
 def save(client: TestClient, path: str, data: Mapping[str, object]) -> object:
-    token = csrf(client, path)
-    return client.post(path, data={"csrf_token": token, "_action": "save", **data})
+    return client.post(path, data={**stamps(client, path), "_action": "save", **data})
 
 
 ASSISTANT = {
@@ -235,7 +236,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     form["deputies.until"] = (dt.date.today() + dt.timedelta(days=10)).isoformat()
     r = client.post("/m/flow/deputies/items", data=form)
     assert r.status_code == 303
-    assert r.headers["location"] == "/auth/step-up?next=/m/flow/deputies"
+    assert r.headers["location"] == "/auth/step-up?next=%2Fm%2Fflow%2Fdeputies"
     r = client.get(r.headers["location"])
     q = query(r.headers["location"])
     assert q["prompt"] == "login" and q["max_age"] == "300"
@@ -312,8 +313,8 @@ def test_channel_order_moves_without_javascript_and_without_saving(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, world.idp, "anna")
-    token = csrf(client, "/m/flow/notifications")
-    data = {"csrf_token": token, "_action": "move:channels:chat:up", **NOTIFY}
+    token = stamps(client, "/m/flow/notifications")
+    data = {**token, "_action": "move:channels:chat:up", **NOTIFY}
     r = client.post("/m/flow/notifications", data=data)
     assert r.status_code == 200
     page = r.text
@@ -322,13 +323,37 @@ def test_channel_order_moves_without_javascript_and_without_saving(
     assert not [s for s in world.flow.seen if s.method == "PUT"]
 
 
+@pytest.mark.concept("3.6")
+@pytest.mark.parametrize("version", [None, "", "abc", '"é"'])
+@pytest.mark.parametrize("action", ["save", "undo", "reset", "move:channels:chat:up"])
+def test_settings_without_the_version_of_the_page_are_not_written(
+    client: TestClient, world: World, version: str | None, action: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    page = "/m/flow/notifications"
+    save(client, page, NOTIFY)
+    before = dict(world.flow.get(ANNA, "notifications"))
+    puts = len([s for s in world.flow.seen if s.method == "PUT"])
+    sent = {**stamps(client, page), **NOTIFY, "_action": action, "notifications.digest": "off"}
+    del sent["_etag"]
+    if version is not None:
+        sent["_etag"] = version
+    r = client.post(page, data=sent)
+    assert r.status_code == 409
+    assert "inzwischen an anderer Stelle geändert" in html.unescape(r.text)
+    assert len([s for s in world.flow.seen if s.method == "PUT"]) == puts
+    assert world.flow.get(ANNA, "notifications") == before
+    # What the form shows now is what the module holds, with its version.
+    assert hidden(r.text, "_etag") == stamps(client, page)["_etag"]
+
+
 @pytest.mark.concept("3.4")
 def test_undo_writes_the_previous_values_back(client: TestClient, world: World) -> None:
     sign_in(client, world.idp, "anna")
     save(client, "/m/flow/notifications", NOTIFY)
     assert world.flow.get(ANNA, "notifications")["digest"] == "daily"
-    token = csrf(client, "/m/flow/notifications")
-    r = client.post("/m/flow/notifications", data={"csrf_token": token, "_action": "undo"})
+    token = stamps(client, "/m/flow/notifications")
+    r = client.post("/m/flow/notifications", data={**token, "_action": "undo"})
     assert r.status_code == 303
     assert world.flow.get(ANNA, "notifications") == {
         "channels": ["mail"],
@@ -345,8 +370,8 @@ def test_reset_writes_the_declared_defaults(client: TestClient, world: World) ->
         "assistant",
         {"name": "Ada", "proactivity": 5, "topics": ["tasks"], "focus_time": None, "holiday": None},
     )
-    token = csrf(client, "/m/assist/assistant")
-    r = client.post("/m/assist/assistant", data={"csrf_token": token, "_action": "reset"})
+    token = stamps(client, "/m/assist/assistant")
+    r = client.post("/m/assist/assistant", data={**token, "_action": "reset"})
     assert r.status_code == 303
     assert world.assist.get(ANNA, "assistant") == {
         "name": "Fido",
@@ -397,7 +422,7 @@ def test_step_up_answer_with_max_age_is_understood(client: TestClient, world: Wo
     sign_in(client, world.idp, "anna")
     r = save(client, "/m/assist/assistant", ASSISTANT)
     assert r.status_code == 303  # type: ignore[attr-defined]
-    assert r.headers["location"] == "/auth/step-up?next=/m/assist/assistant"  # type: ignore[attr-defined]
+    assert r.headers["location"] == "/auth/step-up?next=%2Fm%2Fassist%2Fassistant"  # type: ignore[attr-defined]
 
 
 @pytest.mark.concept("3.4")
@@ -540,9 +565,7 @@ def test_a_deeply_nested_write_answer_is_a_refusal_not_a_crash(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, world.idp, "anna")
-    token = csrf(client, "/m/assist/assistant")
+    token = stamps(client, "/m/assist/assistant")
     world.assist.raw_write = DEEP
-    r = client.post(
-        "/m/assist/assistant", data={"csrf_token": token, "_action": "save", **ASSISTANT}
-    )
+    r = client.post("/m/assist/assistant", data={**token, "_action": "save", **ASSISTANT})
     assert r.status_code in (303, 502), r.text

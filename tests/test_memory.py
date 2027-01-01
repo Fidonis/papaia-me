@@ -189,7 +189,11 @@ def correct(client: TestClient, entry_id: str, text: str, **extra: str) -> Any:
 
 def delete_one(client: TestClient, entry_id: str, **extra: str) -> Any:
     path = f"/memory/{entry_id}/delete"
-    return client.post(path, data={"csrf_token": csrf(client, path), "_confirmed": "yes", **extra})
+    page = client.get(path).text
+    form = {"csrf_token": csrf(client, path), "_confirmed": "yes"}
+    if 'name="_etag"' in page:  # a dialog; an entry that is gone has none
+        form["_etag"] = hidden(page, "_etag")
+    return client.post(path, data={**form, **extra})
 
 
 # -- ME-03: see ------------------------------------------------------------------------
@@ -519,6 +523,37 @@ def test_a_confirmed_deletion_is_gone_from_list_and_assistant(
         BeautifulSoup(page, "html.parser").get_text().split()
     )
     assert memory.journal[-1]["correlation_id"] == cid
+
+
+@pytest.mark.concept("ME-05", "MF-14")
+def test_an_entry_changed_after_its_dialog_was_shown_is_not_deleted(
+    anna: TestClient, memory: MemoryModule
+) -> None:
+    dialog = anna.get("/memory/12/delete").text
+    form = {name: hidden(dialog, name) for name in ("csrf_token", "_etag")}
+    (entry,) = [e for e in memory.entries[ANNA] if e.id == "12"]
+    entry.text = "Kunde Z möchte nachmittags angerufen werden."
+    r = anna.post("/memory/12/delete", data={**form, "_confirmed": "yes"})
+    assert r.status_code == 409  # noqa: PLR2004
+    assert "inzwischen" in r.text and "Nichts wurde gelöscht." in r.text
+    assert entry in memory.entries[ANNA]
+    # A form without the version is refused before the module is asked.
+    del form["_etag"]
+    assert anna.post("/memory/12/delete", data={**form, "_confirmed": "yes"}).status_code == 400  # noqa: PLR2004
+
+
+def test_an_entry_whose_version_is_none_is_deleted_without_one(
+    anna: TestClient, memory: MemoryModule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(MemoryModule, "_tag", lambda *_: "ohne Anführung é")
+    dialog = anna.get("/memory/12/delete").text
+    assert 'name="_etag"' not in dialog
+    form = {"csrf_token": hidden(dialog, "csrf_token"), "_confirmed": "yes"}
+    for version in ({}, {"_etag": '"from-the-form"'}, {"_etag": "é"}):
+        r = anna.post("/memory/12/delete", data={**form, **version})
+        assert r.status_code not in (303, 500)
+        assert "if-match" not in memory.writes()[-1][3]
+    assert "12" in [e.id for e in memory.entries[ANNA]]
 
 
 # -- ME-05-A2, A3: delete everything -------------------------------------------------------

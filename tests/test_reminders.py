@@ -520,6 +520,33 @@ def test_a_change_of_a_reminder_changed_meanwhile_writes_nothing(
     assert reminders.reminders[ANNA][0].text == "An die Rechnung denken"
 
 
+@pytest.mark.concept("ME-06-A3", "MF-10")
+def test_a_reminder_changed_after_its_dialog_was_shown_is_not_cancelled(
+    anna: TestClient, reminders: RemindersModule
+) -> None:
+    dialog = anna.get("/reminders/r2/cancel").text
+    form = {name: hidden(dialog, name) for name in ("csrf_token", "_etag")}
+    (r2,) = [r for r in reminders.reminders[ANNA] if r.id == "r2"]
+    r2.text, r2.version = "Etwas ganz anderes", r2.version + 1
+    r = anna.post("/reminders/r2/cancel", data={**form, "_confirmed": "yes"})
+    assert r.status_code == 409  # noqa: PLR2004
+    assert "inzwischen an anderer Stelle geändert" in r.text
+    assert "r2" in groups(anna.get("/reminders").text)["planned"]
+
+
+def test_a_reminder_whose_version_is_none_is_called_off_without_one(
+    anna: TestClient, reminders: RemindersModule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(RemindersModule, "_tag", lambda *_: "ohne Anführung é")
+    dialog = anna.get("/reminders/r2/cancel").text
+    assert 'name="_etag"' not in dialog
+    form = {"csrf_token": hidden(dialog, "csrf_token"), "_confirmed": "yes"}
+    for version in ({}, {"_etag": '"from-the-form"'}, {"_etag": "é"}):
+        r = anna.post("/reminders/r2/cancel", data={**form, **version})
+        assert r.status_code not in (303, 500)
+        assert "if-match" not in reminders.writes()[-1][3]
+
+
 # -- ME-06-A3: cancel, restore, done, snooze -------------------------------------------
 
 
@@ -547,8 +574,9 @@ def test_a_cancelled_reminder_leaves_planned_and_is_not_delivered(
     anna: TestClient, reminders: RemindersModule, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
-    token = csrf(anna, "/reminders/r2/cancel")
-    r = anna.post("/reminders/r2/cancel", data={"csrf_token": token, "_confirmed": "yes"})
+    dialog = anna.get("/reminders/r2/cancel").text
+    form = {name: hidden(dialog, name) for name in ("csrf_token", "_etag")}
+    r = anna.post("/reminders/r2/cancel", data={**form, "_confirmed": "yes"})
     assert (r.status_code, r.headers["location"]) == (303, "/reminders")
     page = anna.get("/reminders").text
     assert "r2" not in groups(page)["planned"]

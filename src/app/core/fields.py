@@ -198,8 +198,10 @@ def narrow_group(group: Group, runtime: object) -> tuple[Field, ...]:
 
 
 def editable(f: Field) -> bool:
-    """A field the form can offer: supported, for choices with options, and not a
-    boolean the module fixed to one value."""
+    """A field the form can offer: declared editable, supported, for choices with options,
+    and not a boolean the module fixed to one value."""
+    if not f.editable:
+        return False
     if f.type == "boolean" and f.bools is not None and len(f.bools) < 2:  # noqa: PLR2004
         return False
     return f.supported and (f.type not in OPTION_TYPES or f.options is not None)

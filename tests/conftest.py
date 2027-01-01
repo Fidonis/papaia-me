@@ -174,6 +174,15 @@ def csrf(client: TestClient, path: str = "/") -> str:
     return hidden(page, "csrf_token" if 'name="csrf_token"' in page else "pk_csrf")
 
 
+def stamps(client: TestClient, path: str) -> dict[str, str]:
+    """What every form of a page of settings sends along: the CSRF token and the version
+    the page showed. Without the version (a module that is down) only the token."""
+    page = client.get(path).text
+    sent = {"csrf_token": hidden(page, "csrf_token")} if 'name="csrf_token"' in page else {}
+    sent = sent or {"csrf_token": hidden(page, "pk_csrf")}
+    return {**sent, "_etag": hidden(page, "_etag")} if 'name="_etag"' in page else sent
+
+
 def export_zip(client: TestClient) -> Any:
     """'Alle Daten exportieren' as the confirmation form sends it."""
     return client.post("/data/export.zip", data={"csrf_token": csrf(client, "/data/export")})

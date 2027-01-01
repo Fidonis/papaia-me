@@ -74,6 +74,7 @@ from app.web import (
     require_session,
     shown,
     sign_in_path,
+    time_zone_of,
     translator,
 )
 
@@ -568,6 +569,8 @@ def _entry(
     lang: str,
     _: Callable[[str], str],
     came_back: EntryForm | None,
+    *,
+    time_zone: str,
 ) -> dict[str, Any]:
     """One entry of a collection: its values, its form and its other operations."""
     fields = edit_fields(gv, item)
@@ -584,6 +587,7 @@ def _entry(
             lang,
             _,
             writable=gv.writable,
+            time_zone=time_zone,
             errors=back.errors if typed and back is not None else None,
             messages=back.messages if typed and back is not None else None,
             id_prefix=f"{item.id}--",
@@ -593,7 +597,7 @@ def _entry(
     dates = [f for f in gv.fields if f.type == "date" and editable(f)]
     return {
         "item": item,
-        "shown": _item_text(gv, item, lang, _, leave_out=in_form),
+        "shown": _item_text(gv, item, lang, _, time_zone=time_zone, leave_out=in_form),
         "offers": [op for op in OPERATIONS if _offers(gv, item, op)],
         "edit": states_of(fields, typed=True),
         "one_step": one_step,
@@ -622,7 +626,7 @@ def group_context(
     origin: str = "",
 ) -> dict[str, Any]:
     """What `_group.html` shows of one group. `origin`: the page its forms lead back to."""
-    lang = lang_of(request, session)
+    lang, time_zone = lang_of(request, session), time_zone_of(request, session)
     _ = translator(request)
     g = gv.group
     writable = gv.writable
@@ -635,13 +639,14 @@ def group_context(
             lang,
             _,
             writable=writable,
+            time_zone=time_zone,
             errors=errors,
             messages=messages,
             from_form=form_values is not None,
         )
     items = []
     if g.collection and gv.items is not None:
-        items = [_entry(gv, item, lang, _, entry_form) for item in gv.items]
+        items = [_entry(gv, item, lang, _, entry_form, time_zone=time_zone) for item in gv.items]
     create = []
     if g.collection:
         # A field that is not editable is shown with the entry; a form never asks for it.
@@ -652,6 +657,7 @@ def group_context(
             lang,
             _,
             writable=writable,
+            time_zone=time_zone,
             errors=create_errors,
             messages=messages,
             id_prefix="",
@@ -804,6 +810,7 @@ def _item_text(
     lang: str,
     _: Callable[[str], str],
     *,
+    time_zone: str,
     leave_out: Collection[str] = (),
 ) -> list[tuple[str, str]]:
     out = []
@@ -811,7 +818,11 @@ def _item_text(
         v = item.values.get(f.key)
         if v is None or f.key in leave_out:
             continue
-        shown = item.display[f.key] if f.key in item.display else value_text(f, v, lang, _)
+        shown = (
+            item.display[f.key]
+            if f.key in item.display
+            else value_text(f, v, lang, _, time_zone=time_zone)
+        )
         out.append((pick(f.title, lang), shown))
     return out
 
@@ -1453,7 +1464,7 @@ async def item_confirm(
     item = next((i for i in gv.items or [] if i.id == item_id), None)
     if not gv.writable or item is None or not _offers(gv, item, operation):
         return not_found_page(request)
-    shown = _item_text(gv, item, lang, _)
+    shown = _item_text(gv, item, lang, _, time_zone=time_zone_of(request, session))
     name = (shown[0][1] if shown else _("Entry"))[:OBJECT_MAX].strip() or _("Entry")
     name = " ".join(name.split())
     integration = pick(gv.module.title, lang)

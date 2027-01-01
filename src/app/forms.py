@@ -12,6 +12,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from papaia_kit.ui.formats import format_moment
 
@@ -19,7 +20,6 @@ from app.core.clock import wall_clock
 from app.core.fields import editable, form_name
 from app.core.modules import Person
 from app.core.registry import Field, Option
-from app.core.states import TIME_ZONE
 from app.core.text import pick
 
 
@@ -134,17 +134,44 @@ def _day(value: str, lang: str) -> str:
     return format_moment(moment, kind="log", lang=lang, time_zone="UTC").date
 
 
-def value_text(f: Field, value: Any, lang: str, _: Callable[[str], str]) -> str:
+def moment_text(value: object, lang: str, time_zone: str) -> str:
+    """A wall-clock time of the module as the person reads it in her `time_zone`.
+
+    An hour that occurs twice, when the clocks go back, is never passed off as certain. If the
+    module's clock showed it, the contract has no word for which of the two is meant: where that
+    makes a difference for the person, she sees the module's time with its zone. If her own clock
+    shows it twice, the offset stands with it. What no calendar holds in both zones is no text."""
+    found = wall_clock(value)
+    try:
+        return "" if found is None else _moment_text(*found, lang, time_zone)
+    except OverflowError:
+        return ""
+
+
+def _moment_text(moment: dt.datetime, zone_name: str, lang: str, time_zone: str) -> str:
+
+    def stamp(at: dt.datetime, zone: str) -> str:
+        return format_moment(at, kind="log", lang=lang, time_zone=zone).stamp
+
+    shown = stamp(moment, time_zone)
+    if moment.utcoffset() != moment.replace(fold=1).utcoffset():
+        if shown == stamp(moment.replace(fold=1), time_zone):
+            return shown
+        return f"{stamp(moment, zone_name)} ({zone_name})"
+    local = moment.astimezone(ZoneInfo(time_zone))
+    if local.replace(fold=0).utcoffset() != local.replace(fold=1).utcoffset():
+        return f"{shown} ({local:UTC%:z})"
+    return shown
+
+
+def value_text(f: Field, value: Any, lang: str, _: Callable[[str], str], *, time_zone: str) -> str:
     """A value of the module as text, for entries and for fields nobody can change here."""
     if f.type == "boolean":
         return _("Yes") if value else _("No")
     if f.type == "date":
         return _day(str(value), lang)
     if f.type == "datetime":
-        moment = wall_clock(value)
-        if moment is None:
-            return ""
-        return format_moment(moment[0], kind="log", lang=lang, time_zone=TIME_ZONE).stamp
+        return moment_text(value, lang, time_zone)
     if f.options:
         titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
         if isinstance(value, list):
@@ -262,6 +289,7 @@ def field_states(
     _: Callable[[str], str],
     *,
     writable: bool,
+    time_zone: str,
     errors: Mapping[str, str] | None = None,
     messages: Mapping[str, str] | None = None,
     id_prefix: str = "",
@@ -296,7 +324,7 @@ def field_states(
                 error=code,
                 error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
                 required=f.key in required,
-                text="" if raw is None else value_text(f, raw, lang, _),
+                text="" if raw is None else value_text(f, raw, lang, _, time_zone=time_zone),
                 options=list(f.options or ()),
                 search=choice,
                 search_text=search_text(choice, _) if choice is not None else "",

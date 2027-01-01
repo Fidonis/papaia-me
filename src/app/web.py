@@ -205,6 +205,12 @@ def lang_of(request: Request, session: Session | None) -> str:
     return choose(session.lang, session.token_locale, settings.default_lang)
 
 
+def time_zone_of(request: Request, session: Session) -> str:
+    """The time zone the person chose, else the one of the installation."""
+    settings: Settings = request.app.state.settings
+    return session.time_zone or settings.default_time_zone
+
+
 def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup]:
     hidden = session.hidden_modules if session else set()
     pages = {**OWN_PAGES, "memory": memory_place.addon_page(registry, hidden)}

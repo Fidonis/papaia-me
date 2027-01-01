@@ -18,6 +18,9 @@ semantic versioning.
 
 ### Changed
 
+- Entries show moments in the time zone the person chose under "Benachrichtigungen" or "Sprache und
+  Erscheinungsbild". In the hour that occurs twice when the clocks go back, the offset stands with
+  the time, or the module's own time with its zone where nobody can tell which of the two is meant.
 - Entries show days and moments in the person's format and yes/no as "Ja" and "Nein"; a moment was
   left out before. An empty list shows the sentence the module declares for it.
 

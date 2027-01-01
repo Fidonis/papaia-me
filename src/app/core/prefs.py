@@ -9,8 +9,8 @@ bounded in time and size and checked against the closed sets of `prefs` before
 anything of it is shown. The values are never logged.
 
 Before every page of a signed-in person the area compares the etag of the frame
-cookie `pk_ui` with the etag of the record its session took language and
-appearance from (`follow`, as the kit's `current_preferences` does); another
+cookie `pk_ui` with the etag of the record its session took language, appearance
+and time zone from (`follow`, as the kit's `current_preferences` does); another
 etag means another module changed them, and `prefs` is read again before the
 page renders, so its first byte is in the new language and appearance. A
 matching etag costs no call; a failed read keeps the session's values and is
@@ -93,6 +93,7 @@ class Platform:
         """The area's own pages follow the stored values from the next answer on."""
         session.lang = None if self.locale == "browser" else self.locale
         session.appearance = None if self.appearance == "system" else self.appearance
+        session.time_zone = self.time_zone
         session.prefs_etag = self.etag
 
 

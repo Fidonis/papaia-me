@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -19,8 +20,10 @@ from fastapi.testclient import TestClient
 from test_a11y import check_page
 from test_a11y_baseline import structure_problems
 from test_contract_v2 import _probe_pages
-from test_fresh_login import age, fresh_sign_in
+from test_fresh_login import age, fresh_sign_in, sessions
+from test_notifications import form as notifications_form
 
+from app.forms import moment_text
 from app.main import create_app
 from conftest import PUBLIC_URL, World, csrf, hidden, query, sign_in
 from standins.idp import PEOPLE
@@ -445,6 +448,92 @@ def test_the_module_page_shows_every_group_in_the_declared_order(
     assert "False" not in text and "2027-02-03" not in text.replace('value="2027-02-03"', "")
     # A settings field nobody can change is text.
     assert "Gold" in text and 'name="general.plan"' not in str(doc)
+
+
+def seen_text(client: TestClient, page: str = PAGE) -> str:
+    """What stands with "Gesehen" on the page."""
+    doc = BeautifulSoup(client.get(page).text, "html.parser")
+    (term,) = [t for t in doc.select("main dt") if t.get_text() == "Gesehen"]
+    value = term.find_next("dd")
+    assert value is not None
+    return value.get_text(strip=True)
+
+
+# The clocks of Berlin go back on 31 October 2027 at 03:00, those of New York a week later.
+MOMENTS = [
+    # An ordinary moment.
+    ("America/New_York", "2027-01-02T09:30", "Europe/Berlin", "02.01.2027, 03:30"),
+    ("Asia/Kolkata", "2027-01-02T20:00", "Europe/Berlin", "03.01.2027, 00:30"),
+    ("Europe/Berlin", "2027-01-02T09:30", "Europe/Berlin", "02.01.2027, 09:30"),
+    # The module's clock shows 02:30 twice; nobody can tell which one, and it matters.
+    (
+        "America/New_York",
+        "2027-10-31T02:30",
+        "Europe/Berlin",
+        "31.10.2027, 02:30 (Europe/Berlin)",
+    ),
+    # For a person with the same clock both read the same.
+    ("Europe/Berlin", "2027-10-31T02:30", "Europe/Berlin", "31.10.2027, 02:30"),
+    ("Europe/Vienna", "2027-10-31T02:30", "Europe/Berlin", "31.10.2027, 02:30"),
+    # The moment is certain, but the person's clock shows it twice.
+    ("Europe/Berlin", "2027-10-31T00:30", "UTC", "31.10.2027, 02:30 (UTC+02:00)"),
+    ("Europe/Berlin", "2027-10-31T01:30", "UTC", "31.10.2027, 02:30 (UTC+01:00)"),
+    ("America/New_York", "2027-11-07T06:30", "UTC", "07.11.2027, 01:30 (UTC-05:00)"),
+    # Just before and after the hour nothing is added.
+    ("Europe/Berlin", "2027-10-30T23:59", "UTC", "31.10.2027, 01:59"),
+    ("Europe/Berlin", "2027-10-31T02:00", "UTC", "31.10.2027, 03:00"),
+]
+
+
+@pytest.mark.concept("MF-11", "MF-12")
+@pytest.mark.parametrize("moment", MOMENTS, ids=lambda m: " ".join(m[:3]))
+def test_a_moment_is_shown_in_the_time_zone_of_the_person(
+    anna: TestClient, world: World, probe: StandInModule, moment: tuple[str, str, str, str]
+) -> None:
+    person, at, tz, text = moment
+    probe.items[(ANNA, "notes")] = [entry("n", "delete", text="Eins", seen={"at": at, "tz": tz})]
+    world.prefs.change_elsewhere(ANNA, {"time_zone": person})
+    sessions(anna)[0].prefs_etag = None  # the next page reads the record again
+    assert seen_text(anna) == text
+    assert seen_text(anna, f"/m/{MODULE}/notes") == text
+
+
+def test_a_moment_at_the_end_of_the_calendar_is_no_text_and_no_error() -> None:
+    for at, tz in (("9999-12-31T23:59", "America/New_York"), ("0001-01-01T00:00", "Asia/Tokyo")):
+        assert moment_text({"at": at, "tz": tz}, "de", "Europe/Berlin") == ""
+
+
+@pytest.mark.concept("MF-12")
+def test_a_time_zone_chosen_in_the_area_holds_from_the_next_page_on(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    full(probe)
+    assert seen_text(anna) == "02.01.2027, 09:30"
+    page = anna.get("/groups/platform").text
+    sent_along = {name: hidden(page, name) for name in ("csrf_token", "_etag")}
+    chosen = {"locale": "browser", "appearance": "system", "time_zone": "America/New_York"}
+    assert anna.post(
+        "/groups/platform", data={**sent_along, "_action": "save", **chosen}
+    ).is_redirect
+    assert seen_text(anna) == "02.01.2027, 03:30"
+    data = notifications_form(anna, time_zone="Asia/Kolkata")
+    assert anna.post("/notifications", data=data).is_redirect
+    assert seen_text(anna) == "02.01.2027, 14:00"
+
+
+@pytest.mark.concept("MF-12")
+def test_without_the_stored_zone_the_one_of_the_installation_holds(
+    world: World, probe: StandInModule
+) -> None:
+    full(probe)
+    world.net.down.add("prefs")
+    settings = replace(world.settings, default_time_zone="Europe/Lisbon")
+    with TestClient(
+        create_app(settings, transport=world.net), base_url=PUBLIC_URL, follow_redirects=False
+    ) as client:
+        sign_in(client, world.idp, "anna")
+        assert sessions(client)[0].time_zone is None
+        assert seen_text(client) == "02.01.2027, 08:30"
 
 
 @pytest.mark.concept("MF-11")

@@ -440,6 +440,9 @@ class PrefsClient:
         outcome: Result = "denied"
         if result.status == "ok":
             outcome = "allowed"
+            # The time zone is in the record every page takes over (app.core.prefs.follow):
+            # the next one reads it again.
+            session.prefs_etag = None
         elif result.status == "unreachable":
             outcome = "error"
         code = NO_ACCESS_CODE if result.status == "no_access" else result.status

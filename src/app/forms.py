@@ -33,6 +33,15 @@ class PersonChoice:
     persons: list[Person] = dc_field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class Link:
+    """An address of the module itself, shown as a button with the name of its field."""
+
+    title: str
+    href: str
+    new_tab: bool
+
+
 @dataclass
 class FieldState:
     field: Field
@@ -54,6 +63,8 @@ class FieldState:
     search_text: str = ""
     # The module's value as text, for a field that is not editable.
     text: str = ""
+    # That text is an address of the module itself (app.core.own_surface).
+    link: Link | None = None
 
     @property
     def anchor(self) -> str:

@@ -107,6 +107,8 @@
           {% endfor %}
         </dl>
         {% endif %}
+        {# Only addresses of the module itself (app.core.own_surface); any other one is text. #}
+        {% for l in row.links %}<p><a class="pk-btn" data-pk-variant="secondary" href="{{ l.href }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a></p>{% endfor %}
         {% if writable and row.edit %}
         <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/update") }}" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}

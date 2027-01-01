@@ -34,6 +34,7 @@ from app.auth.session import Session
 from app.config import Settings
 from app.core import states
 from app.core.modules import GroupView
+from app.core.own_surface import is_grant
 from app.core.prefs import (
     ETAG,
     FIELDS,
@@ -489,6 +490,8 @@ async def module_page(request: Request, module_id: str) -> Response:
         ]
         if view.state != "ok"
         else [],
+        # What the module may do in her name stands on the page for all of these.
+        grants=any(is_grant(module, g.group) for g in view.groups),
         # Entries can change without the person, for example when something arrives.
         reload=here if any(p["group"].collection for p in parts) else None,
         state_notice=notice,

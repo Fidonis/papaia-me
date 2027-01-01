@@ -44,6 +44,7 @@ from app.core.modules import (
     WriteResult,
     form_key_fits,
 )
+from app.core.own_surface import is_grant, own_link
 from app.core.prefs import WELCOME_KEY
 from app.core.prefs import Answer as PrefsAnswer
 from app.core.prefs import PrefsClient as PlatformPrefs
@@ -55,6 +56,7 @@ from app.core.tasks import my_tasks
 from app.core.text import pick
 from app.forms import (
     FieldState,
+    Link,
     PersonChoice,
     error_text,
     field_states,
@@ -106,6 +108,12 @@ def form_of(form: FormData) -> dict[str, list[str]]:
         if isinstance(value, str):
             out.setdefault(key, []).append(value)
     return out
+
+
+def catalog_of(request: Request) -> Catalog | None:
+    cache = request.app.state.registry
+    catalog: Catalog | None = cache.catalog.get() if cache.catalog is not None else None
+    return catalog
 
 
 def remember(session: Session, view: ModuleView) -> None:
@@ -495,6 +503,8 @@ async def account_page(request: Request) -> Response:
     }
     profile = session.profile or ({"name": session.name} if session.name else {})
     rows = [(labels[key], profile[key]) for key in PROFILE_CLAIMS if key in profile]
+    # What administrators tell accounts apart by; names repeat and can change.
+    rows.append((_("Account id"), session.sub))
     console = request.app.state.settings.account_console
     account, service = _("Account and security"), _("sign-in service")
     return render(
@@ -547,7 +557,7 @@ def edit_fields(gv: GroupView, item: Item) -> list[Field]:
     sent with this very entry. So the module decides per entry, and nothing else is taken
     from the form. A person is chosen when an entry is made, not exchanged in it; an order is
     shown, its arrows would send the form of the entry."""
-    if not _offers(gv, item, "update"):
+    if not offers(gv, item, "update"):
         return []
     left_out = ("person", "ordered_multi_choice")
     return [f for f in gv.fields if editable(f) and f.type not in left_out and f.key in item.sent]
@@ -565,7 +575,24 @@ def _one_step(gv: GroupView, item: Item, fields: list[Field]) -> bool:
     )
 
 
+def own_links(
+    request: Request, gv: GroupView, values: Mapping[str, Any] | None, lang: str
+) -> dict[str, Link]:
+    """The read-only texts among `values` that are addresses of the module itself."""
+    catalog = catalog_of(request)
+    found: dict[str, Link] = {}
+    for f in gv.fields:
+        if f.type != "text" or f.editable:
+            continue
+        address = (values or {}).get(f.key)
+        surface = own_link(catalog, gv.module, address)
+        if surface is not None:
+            found[f.key] = Link(pick(f.title, lang), str(address), surface.opens_in == "new_tab")
+    return found
+
+
 def _entry(
+    request: Request,
     gv: GroupView,
     item: Item,
     lang: str,
@@ -580,6 +607,7 @@ def _entry(
     one_step = _one_step(gv, item, fields)
     # A single field stands open at the entry; the list does not repeat it.
     in_form = {fields[0].key} if len(fields) == 1 else set()
+    links = own_links(request, gv, item.values, lang)
 
     def states_of(asked: list[Field], *, typed: bool) -> list[FieldState]:
         return field_states(
@@ -599,8 +627,11 @@ def _entry(
     dates = [f for f in gv.fields if f.type == "date" and editable(f)]
     return {
         "item": item,
-        "shown": _item_text(gv, item, lang, _, time_zone=time_zone, leave_out=in_form),
-        "offers": [op for op in OPERATIONS if _offers(gv, item, op)],
+        "shown": item_text(
+            gv, item, lang, _, time_zone=time_zone, leave_out=in_form | links.keys()
+        ),
+        "links": list(links.values()),
+        "offers": [op for op in OPERATIONS if offers(gv, item, op)],
         "edit": states_of(fields, typed=True),
         "one_step": one_step,
         "open": len(fields) == 1 or back is not None,
@@ -646,9 +677,13 @@ def group_context(
             messages=messages,
             from_form=form_values is not None,
         )
+        links = own_links(request, gv, gv.values, lang)
+        states = [replace(fs, link=links.get(fs.field.key)) for fs in states]
     items = []
     if g.collection and gv.items is not None:
-        items = [_entry(gv, item, lang, _, entry_form, time_zone=time_zone) for item in gv.items]
+        items = [
+            _entry(request, gv, item, lang, _, entry_form, time_zone=time_zone) for item in gv.items
+        ]
     create = []
     if g.collection:
         # A field that is not editable is shown with the entry; a form never asks for it.
@@ -729,15 +764,24 @@ def _group_page(
 # The hidden field with which a form on the page of the whole module says so.
 ORIGIN = "_page"
 MODULE_PAGE = "module"
+# The page "In meinem Namen" shows what modules may do in the person's name.
+GRANTS_PAGE = "delegations"
+DELEGATIONS = "/delegations"
 
 
 def _origin(form: dict[str, list[str]]) -> str:
-    return MODULE_PAGE if (form.get(ORIGIN) or [""])[-1] == MODULE_PAGE else ""
+    return _known_origin((form.get(ORIGIN) or [""])[-1])
+
+
+def _known_origin(raw: str) -> str:
+    return raw if raw in (MODULE_PAGE, GRANTS_PAGE) else ""
 
 
 def _page_of(request: Request, gv: GroupView, origin: str, *, at_group: bool = True) -> str:
     """Where a step on the group leads back to: its own page, or its place on the page of the
     whole module when the step began there."""
+    if origin == GRANTS_PAGE:
+        return keep_from(request, DELEGATIONS)
     if origin != MODULE_PAGE:
         return keep_from(request, f"/m/{gv.key}")
     page = keep_from(request, f"/groups/{gv.module.module}")
@@ -758,7 +802,7 @@ def _with_read_only(gv: GroupView, typed: dict[str, Any]) -> dict[str, Any]:
     return {**typed, **{f.key: stored.get(f.key) for f in gv.fields if not f.editable}}
 
 
-def _offers(gv: GroupView, item: Item, operation: str) -> bool:
+def offers(gv: GroupView, item: Item, operation: str) -> bool:
     """Whether the entry offers an operation now. The module says so per entry; where it says
     nothing (version 1), an entry that ended or expired offers none. Every step carries the
     version of the entry (contract, `If-Match`), so an entry without one offers none either."""
@@ -806,7 +850,7 @@ def _state_notice(gv: GroupView, lang: str, _: Callable[[str], str]) -> Notice |
     return Notice("info", text) if text else None
 
 
-def _item_text(
+def item_text(
     gv: GroupView,
     item: Item,
     lang: str,
@@ -1344,7 +1388,7 @@ async def _entry_changed(
 def _dialog(gv: GroupView, item_id: str, operation: str, origin: str) -> str:
     """The page that asks before a final step; it leads back to where the step began."""
     path = f"/m/{gv.key}/items/{item_id}/{operation}"
-    return f"{path}?page={MODULE_PAGE}" if origin else path
+    return f"{path}?page={origin}" if origin else path
 
 
 def _typed(
@@ -1386,7 +1430,7 @@ async def item_operation(
         or operation not in g.operations
         or operation == "create"
         or item is None
-        or not _offers(gv, item, operation)
+        or not offers(gv, item, operation)
     ):
         return not_found_page(request)
     origin = _origin(form)
@@ -1481,9 +1525,11 @@ async def item_confirm(
         return loaded
     _module, gv = loaded
     item = next((i for i in gv.items or [] if i.id == item_id), None)
-    if not gv.writable or item is None or not _offers(gv, item, operation):
+    if not gv.writable or item is None or not offers(gv, item, operation):
         return not_found_page(request)
-    shown = _item_text(gv, item, lang, _, time_zone=time_zone_of(request, session))
+    links = own_links(request, gv, item.values, lang)
+    zone = time_zone_of(request, session)
+    shown = item_text(gv, item, lang, _, time_zone=zone, leave_out=links)
     name = (shown[0][1] if shown else _("Entry"))[:OBJECT_MAX].strip() or _("Entry")
     name = " ".join(name.split())
     integration = pick(gv.module.title, lang)
@@ -1496,8 +1542,21 @@ async def item_confirm(
         title = states.pattern(lang, "confirm_title", integration=integration)
         sentence = _("“%(object)s” will be ended for good.") % {"object": name}
         submit = states.pattern(lang, "confirm_button")
-    origin = MODULE_PAGE if request.query_params.get("page") == MODULE_PAGE else ""
-    back = f"/groups/{module_name}" if origin else f"/m/{module_name}/{group_id}"
+    function = _("End")
+    if final == "muster_4" and is_grant(gv.module, gv.group):
+        function = _("Revoke authorisation")
+        title = _("Revoke the authorisation “%(purpose)s” for %(module)s?") % {
+            "purpose": name,
+            "module": integration,
+        }
+        sentence = _("%(module)s can then no longer do this in your name.") % {
+            "module": integration
+        }
+    origin = _known_origin(request.query_params.get("page", ""))
+    back = {
+        MODULE_PAGE: f"/groups/{module_name}",
+        GRANTS_PAGE: DELEGATIONS,
+    }.get(origin, f"/m/{module_name}/{group_id}")
     return render(
         request,
         "confirm.html",
@@ -1505,7 +1564,7 @@ async def item_confirm(
         title=title,
         final=final,
         integration=integration,
-        function=_("End"),
+        function=function,
         object=name,
         sentence=sentence,
         action=f"/m/{module_name}/{group_id}/items/{item_id}/{operation}",

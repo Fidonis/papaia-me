@@ -61,6 +61,43 @@
     {% endif %}
   </section>
   {% endfor %}
+  {# Other modules: what each keeps in its collection with the role `delegation`. #}
+  {% for g in grants %}
+  <section data-me-grant aria-labelledby="grant-{{ g.id }}">
+    <div class="pk-section-head">
+      <h3 id="grant-{{ g.id }}">{{ g.title }}</h3>
+      {% if g.grant_url %}
+      <a class="pk-btn" data-pk-variant="secondary" href="{{ g.grant_url }}">{{ pk_icon("plus") }}{{ _("Grant authorisation") }}</a>
+      {% endif %}
+    </div>
+    {% if g.outcome %}{% with outcome = g.outcome %}{% include "_outcome.html" %}{% endwith %}{% endif %}
+    {% if g.stopped %}
+    <div class="pk-alert" role="status" data-pk-tone="warning">
+      {{ pk_icon("warning") }}
+      <p class="pk-message-text">{{ g.stopped }}</p>
+    </div>
+    {% elif g.rows %}
+    <ul class="pk-list" aria-labelledby="grant-{{ g.id }}">
+      {% for r in g.rows %}
+      <li class="pk-list-row">
+        <div class="pk-list-body">
+          <p class="pk-list-primary">{{ r.name }}</p>
+          {% if not r.active %}<p class="pk-list-meta"><span class="pk-badge" data-pk-tone="neutral">{{ _("Ended") }}</span></p>{% endif %}
+          {% for label, text in r["values"] %}<p class="pk-list-meta">{{ label }}: {{ text }}</p>{% endfor %}
+        </div>
+        {% if r.revoke %}
+        <span class="pk-list-trail">
+          <a class="pk-btn" data-pk-variant="secondary" data-pk-size="sm" href="{{ r.revoke }}">{{ _("Revoke") }}</a>
+        </span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>{{ _("You have granted nothing here.") }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
   {% if registry %}
   {# ME-13: modules that use the person's linked accounts at the connection registry. #}
   <section data-me-registry aria-labelledby="registry-heading">

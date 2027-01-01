@@ -2691,3 +2691,15 @@ msgstr "Ja"
 
 msgid "No"
 msgstr "Nein"
+
+msgid "%(module)s can then no longer do this in your name."
+msgstr "%(module)s darf das dann nicht mehr in Ihrem Namen."
+
+msgid "You have granted nothing here."
+msgstr "Hier haben Sie nichts erteilt."
+
+msgid "What %(module)s may do in your name"
+msgstr "Was %(module)s in Ihrem Namen darf"
+
+msgid "Account id"
+msgstr "Kennung des Kontos"

@@ -15,9 +15,32 @@ semantic versioning.
 - **The page of a module shows all its groups** below one another, with their forms and entries, and
   every step leads back there. An empty list nobody can add to is left out. "Stand neu laden" shows
   what changed meanwhile.
+- **"In meinem Namen" shows what every module may do for the person.** Until now only Flow and the
+  assistant stood there. A module that keeps such authorisations in a collection with the role
+  `delegation` now has its own section, where the person takes each one back, and "Vollmacht
+  erteilen" leads to the page of that very module, as the platform catalog names it. Without such a
+  page in the catalog there is no button. Who stands in for the person (a collection with a field
+  for a person, as in Flow) stays where it was.
+- **A module can lead the person to one of its own pages.** A read-only text that is an address of
+  the module itself is a button with the name of its field. The address has to be `https` and match
+  scheme, host and port of the module in the platform catalog; any other one stays text.
+- "Konto" shows the id of the account, which administrators ask for.
 
 ### Changed
 
+- **For those who maintain a module for "Mein Bereich".** Nothing has to be changed in a module that
+  keeps to the contract. What you will see:
+  - Send every version (`etag`) in quotes, as the contract says: `"a-3"`, not `a-3`. Without quotes
+    it counts as none. A group of settings is then shown without values and cannot be saved, and
+    an entry has neither a form nor a button.
+  - A collection that declares `update` gets a form for its entries for the first time. It asks for
+    the editable fields you send with the entry and sends only what changed. Who does not want that
+    for an entry leaves `update` out of the entry's `operations`.
+  - The page of your module shows all its groups without a role, no longer only links to them.
+  - A field with `editable: false` is text, never an input, and is not sent back.
+  - A new entry in a group marked `sensitive` asks for a fresh sign-in before the form, not after.
+  - A group you leave out of the answer for a person is not shown to her, and the log of "Mein
+    Bereich" names it (`me.group_left_out`).
 - Entries show moments in the time zone the person chose under "Benachrichtigungen" or "Sprache und
   Erscheinungsbild". In the hour that occurs twice when the clocks go back, the offset stands with
   the time, or the module's own time with its zone where nobody can tell which of the two is meant.

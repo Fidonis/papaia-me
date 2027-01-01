@@ -25,7 +25,8 @@
 {% for g in groups %}{{ pk.card(g.title | shown, "group-" ~ loop.index, href=g.href) }}{% endfor %}
 {% endcall %}
 {% endcall %}
-{% else %}
+{% elif not grants %}
 <p>{{ _("This module offers no settings here.") }}</p>
 {% endif %}
+{% if grants %}<p><a href="/delegations">{{ _("What %(module)s may do in your name") | format(module=title) }}</a></p>{% endif %}
 {% endblock %}

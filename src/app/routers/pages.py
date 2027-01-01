@@ -28,6 +28,7 @@ from starlette.datastructures import FormData
 
 from app import shell
 from app.auth.csrf import csrf_ok
+from app.auth.fresh import is_fresh
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
 from app.core import memory_place, states
@@ -46,13 +47,13 @@ from app.core.modules import (
 from app.core.prefs import WELCOME_KEY
 from app.core.prefs import Answer as PrefsAnswer
 from app.core.prefs import PrefsClient as PlatformPrefs
-from app.core.registry import Module, Registry, surface_of
+from app.core.registry import OPERATIONS, Module, Registry, surface_of
 from app.core.reminders import is_reminders
 from app.core.states import Notice
 from app.core.summary import sentence
 from app.core.tasks import my_tasks
 from app.core.text import pick
-from app.forms import PersonChoice, error_text, field_states, move, submitted
+from app.forms import PersonChoice, error_text, field_states, move, submitted, value_text
 from app.i18n import ngettext_for
 from app.web import (
     contact_of,
@@ -98,10 +99,19 @@ def form_of(form: FormData) -> dict[str, list[str]]:
 
 
 def remember(session: Session, view: ModuleView) -> None:
+    """What this person is not to see: a module that refuses her, a group a module leaves out."""
+    name = view.module.module
     if view.state == "forbidden":
-        session.hidden_modules.add(view.module.module)
-    else:
-        session.hidden_modules.discard(view.module.module)
+        session.hidden_modules.add(name)
+        return
+    session.hidden_modules.discard(name)
+    if view.state == "ok":
+        answered = {g.group.id for g in view.groups}
+        for group in view.module.groups:
+            left_out = group.id not in answered
+            (session.hidden_groups.add if left_out else session.hidden_groups.discard)(
+                f"{name}/{group.id}"
+            )
 
 
 async def _load(
@@ -124,7 +134,10 @@ async def _load(
     remember(session, view)
     if view.state == "forbidden":
         return not_found_page(request)
-    gv = next(g for g in view.groups if g.group.id == group_id)
+    gv = next((g for g in view.groups if g.group.id == group_id), None)
+    if gv is None:
+        # The module leaves the group out for this person (contract, "Read all groups").
+        return not_found_page(request)
     return module, gv
 
 
@@ -172,7 +185,7 @@ async def home(request: Request) -> Response:
         remember(session, view)
     memory_page = memory_place.addon_page(registry, session.hidden_modules)
     for view in views:
-        if view.state == "forbidden":
+        if view.state == "forbidden" or (view.state == "ok" and not view.groups):
             continue
         tiles.append(
             {
@@ -535,7 +548,7 @@ def _group_page(
         states = field_states(
             g.id,
             gv.fields,
-            form_values if form_values is not None else gv.values,
+            _with_read_only(gv, form_values) if form_values is not None else gv.values,
             lang,
             _,
             writable=writable,
@@ -546,11 +559,12 @@ def _group_page(
     items = []
     if g.collection and gv.items is not None:
         for item in gv.items:
-            renew_fields = [f for f in gv.fields if f.type == "date"]
+            renew_fields = [f for f in gv.fields if f.type == "date" and editable(f)]
             items.append(
                 {
                     "item": item,
                     "shown": _item_text(gv, item, lang),
+                    "offers": [op for op in OPERATIONS if _offers(gv, item, op)],
                     "renew": field_states(
                         g.id,
                         renew_fields,
@@ -564,9 +578,10 @@ def _group_page(
             )
     create = []
     if g.collection:
+        # A field that is not editable is shown with the entry; a form never asks for it.
         create = field_states(
             g.id,
-            gv.fields,
+            [f for f in gv.fields if f.editable],
             create_values,
             lang,
             _,
@@ -623,7 +638,32 @@ def _group_page(
         form_etag=form_etag or gv.etag or "",
         # A UUID: version 2 modules take nothing else (Idempotency-Key, D-08).
         idempotency_key=str(uuid.uuid4()),
+        sign_in_first=_sign_in_first(request, session, gv) if create_values is None else None,
         foreign_type=_foreign_type(request, gv, lang, _),
+    )
+
+
+def _sign_in_first(request: Request, session: Session, gv: GroupView) -> str | None:
+    """Where a new entry of a sensitive collection starts while the sign-in is too old: with
+    the fresh sign-in, so nobody fills in a form twice. The module checks it all the same."""
+    if not (gv.group.collection and gv.group.sensitive and gv.writable) or is_fresh(session):
+        return None
+    return sign_in_path("/auth/step-up", keep_from(request, f"/m/{gv.key}"))
+
+
+def _with_read_only(gv: GroupView, typed: dict[str, Any]) -> dict[str, Any]:
+    """What a person typed, with the module's own values of the fields no form offers."""
+    stored = gv.values or {}
+    return {**typed, **{f.key: stored.get(f.key) for f in gv.fields if not f.editable}}
+
+
+def _offers(gv: GroupView, item: Item, operation: str) -> bool:
+    """Whether the entry offers an operation now. The module says so per entry; where it says
+    nothing (version 1), an entry that ended or expired offers none."""
+    return (
+        operation in gv.group.operations
+        and item.allows(operation)
+        and (item.operations is not None or item.state == "active")
     )
 
 
@@ -669,19 +709,7 @@ def _item_text(gv: GroupView, item: Item, lang: str) -> list[tuple[str, str]]:
         v = item.values.get(f.key)
         if v is None:
             continue
-        if f.key in item.display:
-            shown = item.display[f.key]
-        elif f.options:
-            titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
-            shown = (
-                ", ".join(titles.get(str(x), str(x)) for x in v)
-                if isinstance(v, list)
-                else titles.get(v, v)
-            )
-        elif isinstance(v, dict):
-            shown = f"{v.get('start', '')}–{v.get('end', '')}"
-        else:
-            shown = str(v)
+        shown = item.display[f.key] if f.key in item.display else value_text(f, v, lang)
         out.append((pick(f.title, lang), shown))
     return out
 
@@ -706,6 +734,10 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     flash = session.flash.pop(gv.key, None)
     draft = session.drafts.pop(gv.key, None)
     if draft is not None and gv.writable:
+        if "form" not in draft:
+            # A step on an entry: what it was is chosen again at the entry, as it stands now.
+            notice = _("Sign-in confirmed. Please choose the step once more.")
+            return _group_page(request, session, gv, notice=notice)
         form = draft["form"]
         notice = _("Sign-in confirmed. Please save once more.")
         if gv.group.collection:
@@ -790,15 +822,22 @@ def _after_write(
     create: bool = False,
     form_etag: str | None = None,
     searches: dict[str, PersonChoice] | None = None,
+    dialog: str | None = None,
+    entry: bool = False,
 ) -> Response | None:
-    """The common answers to a write; None when it succeeded."""
+    """The common answers to a write; None when it succeeded.
+
+    `entry`: the write was a step on an entry. Nothing of its form is kept over a fresh
+    sign-in, and a step with a dialog (`dialog`) goes back to that."""
     _ = translator(request)
     path = f"/m/{gv.module.module}/{gv.group.id}"
     if result.status == "ok":
         return None
     if result.status == "step_up":
+        if dialog is not None:
+            return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, dialog)), 303)
         # Keep what was typed, only in the server-side session, until the person is back.
-        session.drafts[gv.key] = {"form": form}
+        session.drafts[gv.key] = {} if entry else {"form": form}
         return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, path)), 303)
     if result.status == "invalid":
         if create:
@@ -1035,12 +1074,13 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
     g = gv.group
     if not g.collection or "create" not in g.operations:
         return not_found_page(request)
-    typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
+    fields = tuple(f for f in gv.fields if f.editable)
+    typed = {f.key: submitted(g.id, f, form) for f in fields}
     action = (form.get("_action") or ["create"])[-1]
     if action.startswith("search:"):
         # Ask the module whom the person may name; nothing is written (contract 3.3).
         key = action.split(":", 1)[1]
-        if not any(f.key == key and f.type == "person" for f in gv.fields):
+        if not any(f.key == key and f.type == "person" for f in fields):
             return not_found_page(request)
         searches = await _search_persons(request, session, gv, form, only=key)
         status = searches[key].status
@@ -1053,8 +1093,8 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
             create_errors={key: "query_too_short"} if status == "too_short" else None,
             searches=searches,
         )
-    values, errors = parse_form(g.id, gv.fields, form, dt.date.today())
-    for f in gv.fields:
+    values, errors = parse_form(g.id, fields, form, dt.date.today())
+    for f in fields:
         if f.type == "person" and values.get(f.key) is None:
             errors[f.key] = "choose_person"
     if errors:
@@ -1132,7 +1172,7 @@ async def item_operation(
         or operation not in g.operations
         or operation == "create"
         or item is None
-        or not item.allows(operation)
+        or not _offers(gv, item, operation)
     ):
         return not_found_page(request)
     if operation in CONFIRM and (form.get("_confirmed") or [""])[-1] != "yes":
@@ -1146,7 +1186,7 @@ async def item_operation(
         return await _entry_changed(request, session, module_name, group_id)
     values: dict[str, Any] = {}
     if operation == "renew":
-        date_fields = [f for f in gv.fields if f.type == "date"]
+        date_fields = [f for f in gv.fields if f.type == "date" and editable(f)]
         values, errors = parse_form(g.id, date_fields, form, dt.date.today())
         if errors:
             return _group_page(
@@ -1168,7 +1208,17 @@ async def item_operation(
     )
     if result.status == "stale":
         return await _entry_changed(request, session, module_name, group_id)
-    answer = _after_write(request, session, gv, result, form, retry_values=None)
+    here = f"/m/{module_name}/{group_id}/items/{item_id}/{operation}"
+    answer = _after_write(
+        request,
+        session,
+        gv,
+        result,
+        form,
+        retry_values=None,
+        entry=True,
+        dialog=here if operation in CONFIRM else None,
+    )
     if answer is not None:
         return answer
     if operation in CONFIRM:
@@ -1201,9 +1251,7 @@ async def item_confirm(
         return loaded
     _module, gv = loaded
     item = next((i for i in gv.items or [] if i.id == item_id), None)
-    if not gv.writable or operation not in gv.group.operations or item is None:
-        return not_found_page(request)
-    if not item.allows(operation):
+    if not gv.writable or item is None or not _offers(gv, item, operation):
         return not_found_page(request)
     shown = _item_text(gv, item, lang)
     name = (shown[0][1] if shown else _("Entry"))[:OBJECT_MAX].strip() or _("Entry")
@@ -1312,6 +1360,8 @@ async def search(request: Request, q: str = "") -> Response:
             if m.module in session.hidden_modules:
                 continue
             for g in m.groups:
+                if f"{m.module}/{g.id}" in session.hidden_groups:
+                    continue
                 base = f"/m/{m.module}/{g.id}"
                 if needle in (pick(g.title, lang) + " " + pick(g.description, lang)).casefold():
                     hits.append(

@@ -47,6 +47,8 @@ class FieldState:
     # Person fields: the search and the sentence that reports its result.
     search: PersonChoice | None = None
     search_text: str = ""
+    # The module's value as text, for a field that is not editable.
+    text: str = ""
 
     @property
     def anchor(self) -> str:
@@ -116,6 +118,18 @@ def typed_to_form(f: Field, value: Any) -> Any:  # noqa: PLR0911
         return {"start": "", "end": ""}
     if value is None:
         return ""
+    return str(value)
+
+
+def value_text(f: Field, value: Any, lang: str) -> str:
+    """A value of the module as text, for entries and for fields nobody can change here."""
+    if f.options:
+        titles: dict[str, str] = {o.value: pick(o.title, lang) for o in f.options}
+        if isinstance(value, list):
+            return ", ".join(titles.get(str(x), str(x)) for x in value)
+        return titles.get(str(value), str(value))
+    if isinstance(value, Mapping):
+        return f"{value.get('start', '')}–{value.get('end', '')}"
     return str(value)
 
 
@@ -238,6 +252,7 @@ def field_states(
     searches = searches or {}
     out: list[FieldState] = []
     for f in fields:
+        raw = (values or {}).get(f.key)
         base = f"{group}--{id_prefix}{f.key}"
         if from_form:
             value = (values or {}).get(f.key, typed_to_form(f, None))
@@ -259,6 +274,7 @@ def field_states(
                 error=code,
                 error_text=error_text(code, f, _, messages.get(f.key)) if code else "",
                 required=f.key in required,
+                text="" if raw is None else value_text(f, raw, lang),
                 options=list(f.options or ()),
                 search=choice,
                 search_text=search_text(choice, _) if choice is not None else "",

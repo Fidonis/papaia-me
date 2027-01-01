@@ -591,13 +591,23 @@ class ModuleClient:
         answered: dict[str, Any] = body["groups"]
         views: list[GroupView] = []
         # A collection's items come from its items route (contract 3.3).
-        collections = [g for g in module.groups if g.collection]
+        collections = [
+            g
+            for g in module.groups
+            if g.collection and (module.api < 2 or g.id in answered)  # noqa: PLR2004
+        ]
         items = await asyncio.gather(
             *(self._items(session, module, g) for g in collections), return_exceptions=True
         )
         item_answers: dict[str, Any] = dict(zip([g.id for g in collections], items, strict=True))
         for g in module.groups:
             entry = answered.get(g.id)
+            if g.id not in answered and (module.api >= 2 or not g.collection):  # noqa: PLR2004
+                # Not meant for this person, says the contract: it is shown nowhere. The line
+                # lets an operator find a module that forgets one. A collection of version 1
+                # need not be in this answer.
+                log.info("me.group_left_out module %s group %s", module.module, g.id)
+                continue
             if g.collection:
                 views.append(self._collection_view(module, g, entry, item_answers[g.id], today))
             else:

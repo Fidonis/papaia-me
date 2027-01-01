@@ -20,6 +20,16 @@ semantic versioning.
   entry of a module, deleting an entry of the assistant's memory and calling off a reminder sent
   the version the area had just read. If the entry had changed since the page was shown, the step
   went through all the same. It is refused now, and the current version is shown.
+- **Entries of a module offer what the module names.** A field that is not editable no longer stands
+  in the form for a new entry, where a value typed into it was dropped without a word; in a settings
+  group it is shown as text. Renewing no longer needs a date field, and an entry that ended can be
+  deleted when the module offers it.
+- **The fresh sign-in comes before the form.** For a new entry of a sensitive group the area asks for
+  it first. After a fresh sign-in for a step on an entry, the form for a new entry no longer holds
+  what was sent with the step.
+- **A group that a module leaves out for a person is shown nowhere** (#108), neither on the overview
+  nor in the navigation or the search; its page answers "Nicht gefunden". The log names it
+  (`me.group_left_out`).
 
 ## [0.5.0] - 2026-12-29
 

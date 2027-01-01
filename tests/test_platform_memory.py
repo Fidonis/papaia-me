@@ -1492,7 +1492,8 @@ def test_the_memory_of_the_assistant_stays_a_part_of_the_page(world: World) -> N
         assert anna.get("/memory/11").status_code == 200
         gone = anna.get("/memory/11/delete")
         assert soup(gone).select_one('form[action="/memory/assistant"]') is not None
-        data = {"csrf_token": hidden(gone.text, "csrf_token"), "_confirmed": "yes"}
+        data = {name: hidden(gone.text, name) for name in ("csrf_token", "_etag")}
+        data["_confirmed"] = "yes"
         done = anna.post("/memory/11/delete", data=data)
         assert done.headers["location"] == "/memory/assistant"
         assert "Gelöscht." in words(main_of(anna.get("/memory/assistant")))

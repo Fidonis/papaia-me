@@ -86,9 +86,9 @@
   <ul class="pk-list" aria-label="{{ _("Entries") }}">
     {% for row in items %}
     {% set ns = namespace(ops=[]) %}
-    {% if writable and row.item.state == "active" %}
+    {% if writable %}
     {% for op, label in [("end", _("End")), ("delete", _("Delete"))] %}
-    {% if op in group.operations and row.item.allows(op) %}{% set ns.ops = ns.ops + [(op, label)] %}{% endif %}
+    {% if op in row.offers %}{% set ns.ops = ns.ops + [(op, label)] %}{% endif %}
     {% endfor %}
     {% endif %}
     {% set ops = ns.ops %}
@@ -103,7 +103,7 @@
           {% endfor %}
         </dl>
         {% endif %}
-        {% if writable and row.item.state == "active" and "renew" in group.operations and row.item.allows("renew") and row.renew %}
+        {% if writable and "renew" in row.offers %}
         <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/renew") }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="_etag" value="{{ row.item.etag or '' }}">
@@ -135,7 +135,15 @@
   </ul>
   {% endif %}
 </section>
-{% if "create" in group.operations %}
+{% if "create" in group.operations and sign_in_first %}
+<section aria-labelledby="new-entry">
+  <div class="pk-section-head">
+    <h2 id="new-entry">{{ _("New entry") }}</h2>
+  </div>
+  <p>{{ _("For a new entry you sign in again first. The sign-in then counts for five minutes.") }}</p>
+  <p><a class="pk-btn" data-pk-variant="primary" href="{{ sign_in_first }}">{{ _("Sign in again") }}</a></p>
+</section>
+{% elif "create" in group.operations %}
 <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items") }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# One key per rendered form: posting it twice creates one entry (contract 3.3). #}

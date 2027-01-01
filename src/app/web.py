@@ -214,6 +214,8 @@ def nav(registry: Registry, session: Session | None, lang: str) -> list[NavGroup
         if m.module in hidden or memory_place.is_own(m):
             continue
         for g in m.groups:
+            if session is not None and f"{m.module}/{g.id}" in session.hidden_groups:
+                continue
             href = pages.get(g.role or "", "") if g.collection else ""
             href = href or f"/m/{m.module}/{g.id}"
             symbol = GROUP_SYMBOLS.get(g.role or "", GROUP_SYMBOL)

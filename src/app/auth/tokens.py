@@ -23,7 +23,13 @@ from papaia_kit.errors import ErrorClass, normalize_correlation_id
 from papaia_kit.exchange import ClientSecret, ExchangeClient, ExchangedToken, ExchangeError
 
 from app.audit import AuditLog
-from app.auth.oidc import ModuleTokenError, OIDCClient, OIDCError, check_module_token
+from app.auth.oidc import (
+    ModuleTokenError,
+    OIDCClient,
+    OIDCError,
+    ProviderUnavailableError,
+    check_module_token,
+)
 from app.auth.separation import taken_over
 from app.auth.session import ModuleToken, Session
 from app.shell import roles_of
@@ -117,7 +123,8 @@ class TokenKeeper:
     async def area_token(self, session: Session, *, instead_of: str | None = None) -> str:
         """The area's own token, renewed when it runs out. `instead_of` names a token that is
         no longer of use although it has not run out: of several requests that found it so,
-        the first renews it and the others take the new one."""
+        the first renews it and the others take the new one. The session then outlives a
+        provider that cannot be reached (`ProviderUnavailableError`); a refusal ends it."""
 
         def usable() -> bool:
             return (
@@ -133,6 +140,8 @@ class TokenKeeper:
             try:
                 tokens = await self.oidc.refresh(session.refresh_token)
             except OIDCError as exc:
+                if instead_of is not None and isinstance(exc, ProviderUnavailableError):
+                    raise
                 raise SessionEnded(str(exc)) from exc
             if tokens.claims.get("sub") != session.sub:
                 raise SessionEnded("the provider answered for another person")
@@ -161,10 +170,13 @@ class TokenKeeper:
             return await asyncio.to_thread(
                 self.exchange_client.exchange, subject, audience, correlation_id=cid
             )
-        except ExchangeError as exc:
-            if exc.reason != SIGNED_IN_SINCE:
+        except ExchangeError as refused:
+            if refused.reason != SIGNED_IN_SINCE:
                 raise
-        subject = await self.area_token(session, instead_of=subject)
+            try:
+                subject = await self.area_token(session, instead_of=subject)
+            except ProviderUnavailableError:
+                raise refused from None
         return await asyncio.to_thread(
             self.exchange_client.exchange, subject, audience, correlation_id=cid
         )

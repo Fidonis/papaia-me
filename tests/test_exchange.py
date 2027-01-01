@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -319,3 +320,46 @@ def test_a_session_somebody_took_over_is_not_renewed_into_a_token(
     assert r.headers["location"].startswith("/auth/login")
     assert list(client.app.state.sessions.all()) == []  # type: ignore[attr-defined]
     assert len(world.flow.seen) == asked
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize(("status", "stays"), [(None, True), (503, True), (400, False)])
+def test_only_a_refusal_ends_the_session_when_the_renewal_fails(  # noqa: PLR0917
+    client: TestClient,
+    world: World,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    status: int | None,
+    stays: bool,
+) -> None:
+    """The area's own token is still valid here, so a provider that cannot be reached (None)
+    or has a fault costs the module, not the sign-in."""
+    sign_in(client, world.idp, "anna")
+    forget_module_tokens(client)
+    world.idp.sign_in_elsewhere(ANNA)
+    keeper: TokenKeeper = client.app.state.modules.keeper  # type: ignore[attr-defined]
+    with monkeypatch.context() as broken:
+        world.idp.refresh_status = status
+        if status is None:
+
+            async def unreachable(*_args: object, **_more: object) -> httpx.Response:
+                raise httpx.ConnectError("down")
+
+            broken.setattr(keeper.oidc.http, "post", unreachable)
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="papaia.audit"):
+            r = client.get(FLOW_PAGE)
+    sessions = list(client.app.state.sessions.all())  # type: ignore[attr-defined]
+    if not stays:
+        assert (r.status_code, sessions) == (303, [])
+        return
+    assert r.status_code == 200
+    assert "gerade nicht erreichbar" in r.text
+    assert len(sessions) == 1
+    reasons = [
+        row["error_code"] for row in audit_rows(caplog) if row["event"] == "exchange_rejected"
+    ]
+    assert reasons and set(reasons) == {"auth_time_not_preserved"}
+    # The provider is back, and so is the module.
+    world.idp.refresh_status = None
+    assert "gerade nicht erreichbar" not in client.get(FLOW_PAGE).text

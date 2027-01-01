@@ -32,7 +32,7 @@ from app.auth.fresh import is_fresh
 from app.auth.profile import PROFILE_CLAIMS
 from app.auth.session import Session
 from app.core import memory_place, states
-from app.core.fields import editable, form_name, parse_form
+from app.core.fields import editable, form_name, line_ends, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
     ETAG,
@@ -545,10 +545,12 @@ class EntryForm:
 def edit_fields(gv: GroupView, item: Item) -> list[Field]:
     """What the form of an entry asks for: the fields a person can change that the module
     sent with this very entry. So the module decides per entry, and nothing else is taken
-    from the form. A person is chosen when an entry is made, not exchanged in it."""
+    from the form. A person is chosen when an entry is made, not exchanged in it; an order is
+    shown, its arrows would send the form of the entry."""
     if not _offers(gv, item, "update"):
         return []
-    return [f for f in gv.fields if editable(f) and f.type != "person" and f.key in item.sent]
+    left_out = ("person", "ordered_multi_choice")
+    return [f for f in gv.fields if editable(f) and f.type not in left_out and f.key in item.sent]
 
 
 def _one_step(gv: GroupView, item: Item, fields: list[Field]) -> bool:
@@ -1112,11 +1114,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
         return await _group_changed(request, session, gv, WriteResult("stale"), _origin(form))
 
     if action.startswith("move:"):
-        parts = action.split(":")
-        if len(parts) == 4 and parts[3] in ("up", "down"):  # noqa: PLR2004
-            key, value, direction = parts[1], parts[2], parts[3]
-            if key in typed and isinstance(typed[key], dict):
-                typed[key] = move(typed[key], value, direction)
+        _reorder(typed, action)
         return _group_page(
             request,
             session,
@@ -1241,6 +1239,17 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
             create_errors={key: "query_too_short"} if status == "too_short" else None,
             searches=searches,
         )
+    if action.startswith("move:"):
+        _reorder(typed, action)
+        return _group_page(
+            request,
+            session,
+            gv,
+            origin=_origin(form),
+            create_values=typed,
+            notice=_("Order changed, not saved yet."),
+            searches=await _search_persons(request, session, gv, form),
+        )
     values, errors = parse_form(g.id, fields, form, dt.date.today())
     for f in fields:
         if f.type == "person" and values.get(f.key) is None:
@@ -1279,6 +1288,16 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         "undo_token": _offer_undo(session, gv, result.undo_token),
     }
     return RedirectResponse(_page_of(request, gv, _origin(form)), 303)
+
+
+def _reorder(typed: dict[str, Any], action: str) -> None:
+    """An arrow of a field with an order (`move:<field>:<option>:up`): only what was typed
+    changes, nothing is sent to the module."""
+    parts = action.split(":")
+    if len(parts) == 4 and parts[3] in ("up", "down"):  # noqa: PLR2004
+        key, value, direction = parts[1], parts[2], parts[3]
+        if isinstance(typed.get(key), dict):
+            typed[key] = move(typed[key], value, direction)
 
 
 async def _group_changed(
@@ -1345,7 +1364,7 @@ def _as_shown(f: Field, value: Any) -> Any:
     shown = typed_to_form(f, value)
     if f.type == "multi_choice":
         return [o.value for o in f.options or () if o.value in shown]
-    return shown
+    return line_ends(shown) if f.type == "multiline_text" else shown
 
 
 @router.post("/m/{module_name}/{group_id}/items/{item_id}/{operation}")

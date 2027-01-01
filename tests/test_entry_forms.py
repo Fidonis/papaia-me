@@ -410,6 +410,96 @@ def test_an_entry_without_a_version_offers_nothing(
     assert sent(probe) == []
 
 
+LISTS = {
+    "id": "lists",
+    "kind": "collection",
+    "title": _t("Listen"),
+    "data_class": "personal",
+    "item": {
+        "fields": [
+            _f("name", "text", "Name", max_length=40),
+            _f("body", "multiline_text", "Inhalt", max_length=200),
+            _f(
+                "ways",
+                "ordered_multi_choice",
+                "Wege",
+                options=[{"value": v, "title": _t(v.upper())} for v in ("a", "b", "c")],
+            ),
+        ]
+    },
+    "operations": ["create", "update"],
+}
+
+
+@pytest.fixture
+def lists(world: World) -> Iterator[tuple[TestClient, StandInModule]]:
+    module = install(world, LISTS)
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        yield client, module
+
+
+@pytest.mark.concept("MF-41")
+@pytest.mark.parametrize("stored", ["Eins\nZwei", "Eins\r\nZwei", "\nEins\n\nZwei\n"])
+def test_a_text_of_several_lines_nobody_touched_is_not_sent(
+    lists: tuple[TestClient, StandInModule], stored: str
+) -> None:
+    client, module = lists
+    module.items[(ANNA, "lists")] = [entry("a", "update", name="Alt", body=stored)]
+    page = client.get(f"/m/{MODULE}/lists").text
+    form = form_of(page, "lists", "a")
+    assert form is not None
+    # As a browser sends it: without the first line break after the tag, line ends as CRLF.
+    raw = re.search(r'name="lists.body"[^>]*>(.*?)</textarea>', str(form), re.S)
+    assert raw is not None
+    body = raw[1].replace("\r\n", "\n").removeprefix("\n").replace("\n", "\r\n")
+    data = {**carried(form), "lists.name": "Neu", "lists.body": body}
+    assert client.post(str(form["action"]), data=data).status_code == 303
+    assert json.loads(sent(module)[-1].body) == {"name": "Neu"}
+    # A line more is a change, and the module gets its line ends.
+    form = form_of(client.get(f"/m/{MODULE}/lists").text, "lists", "a")
+    assert form is not None
+    data = {**carried(form), "lists.name": "Neu", "lists.body": body + "\r\nDrei"}
+    assert client.post(str(form["action"]), data=data).status_code == 303
+    (changed,) = json.loads(sent(module)[-1].body).values()
+    assert changed.endswith("\nDrei") and "\r" not in changed
+
+
+@pytest.mark.concept("MF-41")
+def test_an_order_is_shown_with_an_entry_and_not_asked_for(
+    lists: tuple[TestClient, StandInModule],
+) -> None:
+    client, module = lists
+    module.items[(ANNA, "lists")] = [entry("a", "update", name="Alt", ways=["c", "a"])]
+    page = client.get(f"/m/{MODULE}/lists").text
+    form = form_of(page, "lists", "a")
+    assert form is not None and asked(form) == {"name"}
+    assert "C, A" in BeautifulSoup(page, "html.parser").get_text()
+
+
+@pytest.mark.concept("MF-41")
+def test_an_arrow_in_the_form_for_a_new_entry_creates_nothing(
+    lists: tuple[TestClient, StandInModule],
+) -> None:
+    client, module = lists
+    page = f"/m/{MODULE}/lists"
+    data = {
+        "csrf_token": csrf(client, page),
+        "_action": "move:ways:b:up",
+        "lists.name": "Neu",
+        "lists.ways.order": ["a", "b", "c"],
+        "lists.ways": ["b"],
+    }
+    r = client.post(f"{page}/items", data=data)
+    assert r.status_code == 200 and sent(module) == []
+    doc = BeautifulSoup(r.text, "html.parser")
+    assert [i["value"] for i in doc.select('input[name="lists.ways.order"]')] == ["b", "a", "c"]
+    name = doc.select_one('input[name="lists.name"]')
+    assert name is not None and name["value"] == "Neu"
+    assert "Reihenfolge geändert, noch nicht gespeichert." in doc.get_text()
+
+
 # -- the page of the whole module ---------------------------------------------------------
 
 

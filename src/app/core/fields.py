@@ -357,6 +357,11 @@ def _one(form: Mapping[str, Sequence[str]], name: str) -> str:
     return values[-1].strip() if values else ""
 
 
+def line_ends(text: str) -> str:
+    """Browsers send the line breaks of a text area as CRLF; the module gets LF."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def parse_field_input(  # noqa: PLR0911
     group: str, f: Field, form: Mapping[str, Sequence[str]], today: dt.date
 ) -> tuple[Any, str | None]:
@@ -394,8 +399,7 @@ def parse_field_input(  # noqa: PLR0911
     elif t == "text":
         value = (form.get(name) or [""])[-1]
     elif t == "multiline_text":
-        # Browsers send the line breaks of a text area as CRLF; the module gets LF.
-        value = (form.get(name) or [""])[-1].replace("\r\n", "\n").replace("\r", "\n")
+        value = line_ends((form.get(name) or [""])[-1])
     elif t == "time_range":
         start, end = _one(form, name + ".start"), _one(form, name + ".end")
         if not start and not end:

@@ -11,7 +11,7 @@ semantic versioning.
 - **Entries of a module can be changed here.** The form of an entry asks for the fields the module
   sends with that entry, and sends only what changed. In a group that is marked sensitive, a single
   yes/no field that stands on "no" is one button with the field's name; the contract has no word yet
-  with which a module could ask for that elsewhere.
+  with which a module could ask for that elsewhere. A field with an order is shown, not asked for.
 - **The page of a module shows all its groups** below one another, with their forms and entries, and
   every step leads back there. An empty list nobody can add to is left out. "Stand neu laden" shows
   what changed meanwhile.
@@ -30,6 +30,8 @@ semantic versioning.
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with
   "Nichts wurde gespeichert.".
+- **An arrow in the form for a new entry only moves.** For a field with an order it created the entry
+  before; now the form comes back with the new order, as in the settings.
 - **An entry without a version offers no step.** The module refuses a step without the version of
   the entry, so the area shows neither a form nor a button for it.
 - **Modules stay reachable after a password entry elsewhere.** When a person had confirmed

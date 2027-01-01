@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from papaia_kit.ui.formats import format_moment
 
 from app.core.clock import wall_clock
-from app.core.fields import editable, form_name
+from app.core.fields import editable, form_name, line_ends
 from app.core.modules import Person
 from app.core.registry import Field, Option
 from app.core.text import pick
@@ -199,7 +199,8 @@ def submitted(group: str, f: Field, form: Mapping[str, Sequence[str]]) -> Any:
             "start": (form.get(name + ".start") or [""])[-1],
             "end": (form.get(name + ".end") or [""])[-1],
         }
-    return (form.get(name) or [""])[-1]
+    text = (form.get(name) or [""])[-1]
+    return line_ends(text) if t == "multiline_text" else text
 
 
 def move(state: Any, value: str, direction: str) -> Any:

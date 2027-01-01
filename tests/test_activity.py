@@ -46,7 +46,8 @@ TIME_ZONE = "Europe/Berlin"
 
 
 def stamp(moment: dt.datetime) -> str:
-    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+    # Not `strftime`: on Linux it writes the year 1 as "1", and that is no time of the contract.
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def ago(**delta: float) -> dt.datetime:

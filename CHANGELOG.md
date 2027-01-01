@@ -23,6 +23,12 @@ semantic versioning.
 
 ### Fixed
 
+- **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
+  for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
+  The sentence comes only after the sign-in now. What was typed into settings is still there, with
+  "Nichts wurde gespeichert.".
+- **An entry without a version offers no step.** The module refuses a step without the version of
+  the entry, so the area shows neither a form nor a button for it.
 - **Modules stay reachable after a password entry elsewhere.** When a person had confirmed
   herself to another module in the same browser, for example to give a delegation, the area
   called modules "gerade nicht erreichbar" for up to four minutes, and with them the pages for

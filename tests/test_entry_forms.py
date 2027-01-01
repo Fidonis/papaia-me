@@ -22,7 +22,7 @@ from test_contract_v2 import _probe_pages
 from test_fresh_login import age, fresh_sign_in
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, csrf, hidden, sign_in
+from conftest import PUBLIC_URL, World, csrf, hidden, query, sign_in
 from standins.idp import PEOPLE
 from standins.module import StandInModule
 
@@ -342,6 +342,69 @@ def test_what_was_typed_for_an_entry_is_not_kept_over_the_sign_in(
     assert "493817" not in repr([vars(s) for s in vars(store).get("_sessions", {}).values()])
     back = fresh_sign_in(anna, world, r.headers["location"]).headers["location"]
     assert "493817" not in anna.get(back).text
+
+
+@pytest.mark.concept("3.6", "ME-36")
+@pytest.mark.parametrize("place", [PAGE, f"/m/{MODULE}/keys"])
+@pytest.mark.parametrize("how", ["cancelled", "went back"])
+def test_without_the_sign_in_nothing_says_it_took_place(
+    anna: TestClient, world: World, probe: StandInModule, place: str, how: str
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "update", source="… 0001", mine=False)]
+    form = form_of(anna.get(place).text, "keys", "a")
+    assert form is not None
+    probe.step_up_window = 0
+    age(anna, 3600)
+    r = anna.post(str(form["action"]), data=carried(form))
+    assert r.headers["location"].startswith("/auth/step-up")
+    if how == "cancelled":
+        asked = query(anna.get(r.headers["location"]).headers["location"])
+        r = anna.get("/auth/callback", params={"state": asked["state"], "error": "access_denied"})
+        assert r.status_code == 303
+    assert "Anmeldung bestätigt" not in anna.get(place).text
+    # The mark is gone with it: a sign-in later, for something else, does not bring it back.
+    fresh_sign_in(anna, world, "/auth/step-up?next=%2F")
+    assert "Anmeldung bestätigt" not in anna.get(place).text
+
+
+@pytest.mark.concept("3.6", "ME-36")
+def test_settings_typed_before_a_cancelled_sign_in_are_shown_as_not_saved(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    page = f"/m/{MODULE}/general"
+    before = anna.get(page).text
+    sent_along = {name: hidden(before, name) for name in ("csrf_token", "_etag")}
+    probe.sensitive.add("general")  # the module asks for it, whatever it declared
+    probe.step_up_window = 0
+    age(anna, 3600)
+    r = anna.post(page, data={**sent_along, "_action": "save", "general.short": "on"})
+    assert r.headers["location"].startswith("/auth/step-up")
+    shown = anna.get(page).text
+    assert "Anmeldung bestätigt" not in shown and "Nichts wurde gespeichert." in shown
+    box = BeautifulSoup(shown, "html.parser").select_one('input[name="general.short"]')
+    assert box is not None and box.has_attr("checked")
+
+
+@pytest.mark.concept("MF-11")
+@pytest.mark.parametrize("version", [None, "abc", '"é"'])
+def test_an_entry_without_a_version_offers_nothing(
+    anna: TestClient,
+    probe: StandInModule,
+    monkeypatch: pytest.MonkeyPatch,
+    version: str | None,
+) -> None:
+    """The module refuses a step without the version, so the area does not offer one."""
+    probe.items[(ANNA, "keys")] = [entry("a", "update", "delete", source="… 0001", mine=False)]
+    monkeypatch.setattr(StandInModule, "item_etag", lambda *_: version)
+    for place in (PAGE, f"/m/{MODULE}/keys"):
+        shown = anna.get(place).text
+        assert "… 0001" in shown and "/items/a/" not in shown
+    r = anna.post(
+        f"/m/{MODULE}/keys/items/a/update", data={"csrf_token": csrf(anna), "keys.mine": "on"}
+    )
+    assert r.status_code == 404
+    assert anna.get(f"/m/{MODULE}/keys/items/a/delete").status_code == 404
+    assert sent(probe) == []
 
 
 # -- the page of the whole module ---------------------------------------------------------

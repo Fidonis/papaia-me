@@ -47,6 +47,7 @@ from app.core.states import Notice
 from app.core.text import pick
 from app.routers.pages import (
     MODULE_PAGE,
+    chosen_again,
     client_of,
     form_of,
     group_context,
@@ -511,6 +512,6 @@ def _part(request: Request, session: Session, gv: GroupView) -> dict[str, Any]:
     draft = session.drafts.get(gv.key)
     if draft is not None and "form" not in draft:
         del session.drafts[gv.key]
-        notice = translator(request)("Sign-in confirmed. Please choose the step once more.")
+        notice = chosen_again(session, draft, translator(request))
     outcome = outcome_of(session, gv, flash, lang_of(request, session), translator(request))
     return group_context(request, session, gv, notice=notice, outcome=outcome, origin=MODULE_PAGE)

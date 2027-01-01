@@ -13,7 +13,7 @@ import datetime as dt
 import logging
 import re
 import uuid
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -752,9 +752,11 @@ def _with_read_only(gv: GroupView, typed: dict[str, Any]) -> dict[str, Any]:
 
 def _offers(gv: GroupView, item: Item, operation: str) -> bool:
     """Whether the entry offers an operation now. The module says so per entry; where it says
-    nothing (version 1), an entry that ended or expired offers none."""
+    nothing (version 1), an entry that ended or expired offers none. Every step carries the
+    version of the entry (contract, `If-Match`), so an entry without one offers none either."""
     return (
         operation in gv.group.operations
+        and item.etag is not None
         and item.allows(operation)
         and (item.operations is not None or item.state == "active")
     )
@@ -836,11 +838,15 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     if draft is not None and gv.writable:
         if "form" not in draft:
             # A step on an entry: what it was is chosen again at the entry, as it stands now.
-            notice = _("Sign-in confirmed. Please choose the step once more.")
-            return _group_page(request, session, gv, notice=notice)
+            return _group_page(request, session, gv, notice=chosen_again(session, draft, _))
         form = draft["form"]
         origin = _origin(form)
-        notice = _("Sign-in confirmed. Please save once more.")
+        # Whoever cancelled the sign-in finds what was typed, and nothing said about a sign-in.
+        notice = (
+            _("Sign-in confirmed. Please save once more.")
+            if signed_in_since(session, draft)
+            else _("Nothing was saved.")
+        )
         if gv.group.collection:
             values = {f.key: submitted(gv.group.id, f, form) for f in gv.fields}
             return _group_page(
@@ -865,6 +871,19 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     return _group_page(
         request, session, gv, outcome=outcome_of(session, gv, flash, lang_of(request, session), _)
     )
+
+
+def signed_in_since(session: Session, draft: Mapping[str, Any]) -> bool:
+    """Whether the sign-in the module asked for took place. Who cancelled it, or went back to
+    the page without it, has the sign-in of before."""
+    return session.auth_time > int(draft.get("since", session.auth_time))
+
+
+def chosen_again(session: Session, draft: Mapping[str, Any], _: Callable[[str], str]) -> str:
+    """What the page says after a step on an entry was sent away for a fresh sign-in."""
+    if not signed_in_since(session, draft):
+        return ""
+    return _("Sign-in confirmed. Please choose the step once more.")
 
 
 def outcome_of(
@@ -942,7 +961,10 @@ def _after_write(
         if dialog is not None:
             return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, dialog)), 303)
         # Keep what was typed, only in the server-side session, until the person is back.
-        session.drafts[gv.key] = {} if entry is not None else {"form": form}
+        session.drafts[gv.key] = {
+            "since": session.auth_time,
+            **({} if entry is not None else {"form": form}),
+        }
         return RedirectResponse(sign_in_path("/auth/step-up", path), 303)
     if result.status == "invalid":
         if entry is not None:
@@ -1344,12 +1366,12 @@ async def item_operation(
     # The version the page or the dialog showed (If-Match), never the one just read: whoever
     # confirms an entry confirms what stood there, and a change in between is a conflict.
     seen = (form.get("_etag") or [""])[-1]
-    if item.etag is not None and not ETAG.fullmatch(seen):
+    if not ETAG.fullmatch(seen):
         return await _entry_changed(request, session, module_name, group_id, origin)
     values: dict[str, Any] = {}
     entry = EntryForm(item.id, {}, {}, {})
     if operation == "update":
-        if item.etag is not None and seen != item.etag:
+        if seen != item.etag:
             # What was typed is measured against the entry the person saw.
             return await _entry_changed(request, session, module_name, group_id, origin)
         asked = edit_fields(gv, item)
@@ -1380,7 +1402,7 @@ async def item_operation(
         session,
         gv.module,
         g,
-        replace(item, etag=seen if item.etag is not None else None),
+        replace(item, etag=seen),
         operation=operation,
         values=values,
         fields=gv.fields,
@@ -1459,7 +1481,7 @@ async def item_confirm(
         action=f"/m/{module_name}/{group_id}/items/{item_id}/{operation}",
         back=back,
         hidden={
-            **({"_etag": item.etag} if item.etag else {}),
+            "_etag": item.etag or "",
             **({ORIGIN: origin} if origin else {}),
         },
         labels={

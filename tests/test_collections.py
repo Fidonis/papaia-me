@@ -196,15 +196,13 @@ def test_a_step_with_what_is_no_version_never_reaches_the_module(
 
 @pytest.mark.concept("3.2")
 @pytest.mark.parametrize("version", NO_VERSION)
-def test_settings_are_saved_with_the_modules_version_where_the_form_has_none(
+def test_settings_with_what_is_no_version_never_reach_the_module(
     anna: TestClient, world: World, version: str
 ) -> None:
     form = {"csrf_token": csrf(anna, "/m/flow/notifications"), "_etag": version}
-    current = world.flow.etag(ANNA, "notifications")
     r = anna.post("/m/flow/notifications", data={**form, "notifications.channels": "mail"})
-    assert r.status_code == 303
-    (put,) = [s for s in world.flow.seen if s.method == "PUT"]
-    assert put.headers["if-match"] == current
+    assert r.status_code == 409
+    assert not [s for s in world.flow.seen if s.method == "PUT"]
 
 
 @pytest.mark.concept("3.2")

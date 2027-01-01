@@ -26,7 +26,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, audit_rows, csrf, export_zip, sign_in
+from conftest import PUBLIC_URL, World, audit_rows, csrf, export_zip, sign_in, stamps
 from standins.idp import PEOPLE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -208,12 +208,12 @@ def test_a_parameter_or_header_naming_another_person_changes_nothing(
             )
             # Kept as a substring check: a fixed id and name; hex ids cannot spell them.
             assert ANNA not in sent and "anna" not in sent, (path, str(req.url))
-    token = csrf(b, "/m/assist/assistant")
+    form = stamps(b, "/m/assist/assistant")
     r = b.post(
         "/m/assist/assistant",
         params=PERSON_PARAMS,
         headers=PERSON_HEADERS,
-        data={"csrf_token": token, "_action": "save", "assistant.name": "Bento", "sub": ANNA},
+        data={**form, "_action": "save", "assistant.name": "Bento", "sub": ANNA},
     )
     assert r.status_code == 303
     assert world.assist.get(BEN, "assistant")["name"] == "Bento"
@@ -398,10 +398,11 @@ def test_a_full_run_leaves_no_content_on_disk_or_in_any_log(
         sign_in(c, world.idp, "anna")
         everything_of(c)
         c.get("/search", params={"q": MARK_A})
-        token = csrf(c, "/m/assist/assistant")
+        sent = stamps(c, "/m/assist/assistant")
+        token = sent["csrf_token"]
         c.post(
             "/m/assist/assistant",
-            data={"csrf_token": token, "_action": "save", "assistant.name": MARK_A + "neu"},
+            data={**sent, "_action": "save", "assistant.name": MARK_A + "neu"},
         )
         c.post(
             "/m/flow/deputies/items",

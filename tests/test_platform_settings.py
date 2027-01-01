@@ -347,3 +347,18 @@ def test_under_kritis_prefs_is_never_called_over_plain_http(world: World) -> Non
         doc = page(client)
     assert doc.select_one("form fieldset").has_attr("disabled")
     assert world.prefs.calls == []
+
+
+@pytest.mark.parametrize("version", ["", "ä"])
+@pytest.mark.parametrize("action", ["save", "undo", "reset"])
+def test_without_the_version_of_the_page_nothing_is_written(
+    client: TestClient, world: World, version: str, action: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    save(client, appearance="dark")
+    before = dict(world.prefs.records[ANNA])
+    sent = {**form_of(client), "_etag": version}
+    r = save(client, sent, _action=action)
+    assert r.status_code == 409
+    assert world.prefs.records[ANNA] == before
+    assert hidden(r.text, "_etag") == form_of(client)["_etag"]

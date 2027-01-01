@@ -30,7 +30,7 @@ from papaia_kit import tokens_dir, ui_dist_dir
 from papaia_kit.ui.tokens import check_contrast, load_pairs, load_tokens
 
 from app.shell import own_module
-from conftest import PUBLIC_URL, World, csrf, sign_in
+from conftest import PUBLIC_URL, World, csrf, sign_in, stamps
 from standins.idp import PEOPLE
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -154,10 +154,10 @@ def test_error_states_have_the_baseline_structure(anna: TestClient) -> None:
     r = anna.get("/m/flow/does-not-exist")
     assert r.status_code == 404
     assert structure_problems(r.text, "de") == []
-    token = csrf(anna, "/m/assist/assistant")
+    token = stamps(anna, "/m/assist/assistant")
     r = anna.post(
         "/m/assist/assistant",
-        data={"csrf_token": token, "_action": "save", "assistant.name": "R2D2"},
+        data={**token, "_action": "save", "assistant.name": "R2D2"},
     )
     assert r.status_code == 422
     assert structure_problems(r.text, "de") == []
@@ -518,10 +518,10 @@ def test_the_account_menu_closes_and_keeps_the_focus_on_its_summary(anna: TestCl
 def test_messages_use_status_or_alert_and_never_go_away_by_themselves(
     anna: TestClient,
 ) -> None:
-    token = csrf(anna, "/m/flow/notifications")
+    token = stamps(anna, "/m/flow/notifications")
     r = anna.post(
         "/m/flow/notifications",
-        data={"csrf_token": token, "_action": "move:channels:chat:up"},
+        data={**token, "_action": "move:channels:chat:up"},
     )
     doc = soup(r.text)
     notice = doc.find(attrs={"autofocus": True})
@@ -538,10 +538,10 @@ def test_messages_use_status_or_alert_and_never_go_away_by_themselves(
 @pytest.mark.concept("3.4")
 def test_an_error_notice_is_an_alert(anna: TestClient, world: World) -> None:
     world.net.down.add("flow-api")
-    token = csrf(anna, "/m/assist/assistant")
+    token = stamps(anna, "/m/assist/assistant")
     r = anna.post(
         "/m/flow/notifications",
-        data={"csrf_token": token, "_action": "save", "notifications.digest": "off"},
+        data={**token, "_action": "save", "notifications.digest": "off"},
     )
     focus = soup(r.text).find(attrs={"autofocus": True})
     assert focus is not None and focus.get("role") == "alert"

@@ -275,11 +275,21 @@ def test_unknown_or_repeated_fields_are_refused(
     assert puts(world) == before
 
 
-def test_a_foreign_etag_is_not_sent_on(client: TestClient, world: World) -> None:
+@pytest.mark.parametrize("version", ["", "abc", '"ä"'])
+@pytest.mark.parametrize("action", ["save", "undo", "move:mail:up"])
+def test_without_the_version_of_the_page_nothing_is_written(
+    client: TestClient, world: World, version: str, action: str
+) -> None:
     sign_in(client, world.idp, "anna")
-    r = client.post(PAGE, data=form(client, _etag='"ä"'))
-    assert r.status_code == 303, r.text
-    assert world.prefs.writes[-1][1] == '"e-0"'
+    client.post(PAGE, data=form(client))
+    writes = puts(world)
+    sent = {**form(client, _etag=version, _action=action), "fallback_after": "60"}
+    r = client.post(PAGE, data=sent)
+    assert r.status_code == 409, r.text
+    assert puts(world) == writes
+    assert "inzwischen an anderer Stelle geändert" in html.unescape(r.text)
+    # The form stands there as it is stored now, ready for the next try.
+    assert hidden(r.text, "_etag") == hidden(client.get(PAGE).text, "_etag")
 
 
 def test_saving_needs_the_form_token(client: TestClient, world: World) -> None:

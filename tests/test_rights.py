@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, csrf, export_zip, sign_in
+from conftest import PUBLIC_URL, World, csrf, export_zip, sign_in, stamps
 from standins.idp import PEOPLE
 
 ANNA, BEN = PEOPLE["anna"].sub, PEOPLE["ben"].sub
@@ -44,10 +44,10 @@ def test_no_request_to_a_module_carries_a_person_id(
         c.get("/m/flow/deputies")
         c.get("/data")
         export_zip(c)
-        token = csrf(c, "/m/assist/assistant")
+        token = stamps(c, "/m/assist/assistant")
         c.post(
             "/m/assist/assistant",
-            data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+            data={**token, "_action": "save", "assistant.name": "Fiona"},
         )
     ids = [ANNA, BEN, "anna", "ben"]
     for req in world.net.seen:
@@ -87,10 +87,10 @@ def test_each_person_sees_only_their_own_values(
 @pytest.mark.concept("3.3")
 def test_a_save_by_a_changes_nothing_of_b(two: tuple[TestClient, TestClient], world: World) -> None:
     a, _b = two
-    token = csrf(a, "/m/assist/assistant")
+    token = stamps(a, "/m/assist/assistant")
     a.post(
         "/m/assist/assistant",
-        data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+        data={**token, "_action": "save", "assistant.name": "Fiona"},
     )
     assert world.assist.get(ANNA, "assistant")["name"] == "Fiona"
     assert world.assist.get(BEN, "assistant")["name"] == "Fido"
@@ -133,13 +133,13 @@ def test_undo_state_of_a_is_not_usable_by_b(
     two: tuple[TestClient, TestClient], world: World
 ) -> None:
     a, b = two
-    token = csrf(a, "/m/assist/assistant")
+    token = stamps(a, "/m/assist/assistant")
     a.post(
         "/m/assist/assistant",
-        data={"csrf_token": token, "_action": "save", "assistant.name": "Fiona"},
+        data={**token, "_action": "save", "assistant.name": "Fiona"},
     )
-    token_b = csrf(b, "/m/assist/assistant")
-    r = b.post("/m/assist/assistant", data={"csrf_token": token_b, "_action": "undo"})
+    token_b = stamps(b, "/m/assist/assistant")
+    r = b.post("/m/assist/assistant", data={**token_b, "_action": "undo"})
     assert r.status_code == 409
     assert world.assist.get(BEN, "assistant")["name"] == "Fido"
 

@@ -23,7 +23,7 @@ from test_fresh_login import age, start
 from test_states import NOTIFY, fragment, pattern_state, save
 
 from app.main import create_app
-from conftest import PUBLIC_URL, World, csrf, sign_in
+from conftest import PUBLIC_URL, World, csrf, sign_in, stamps
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
@@ -153,10 +153,10 @@ def test_a_default_is_a_hint_of_its_field(anna: TestClient) -> None:
 
 @pytest.mark.concept("MF-44", "PLT-61-A9")
 def test_errors_keep_the_kit_summary_and_field_markup(anna: TestClient) -> None:
-    token = csrf(anna, "/m/assist/assistant")
+    token = stamps(anna, "/m/assist/assistant")
     r = anna.post(
         "/m/assist/assistant",
-        data={"csrf_token": token, "_action": "save", "assistant.proactivity": "x"},
+        data={**token, "_action": "save", "assistant.proactivity": "x"},
     )
     whole = fragment(r.text, 'id="pk-main"')
     assert check_example(whole, pattern_state("form", "error"), "de") == []

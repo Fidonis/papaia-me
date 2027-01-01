@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from papaia_kit import tokens_dir, ui_dist_dir
 from papaia_kit.ui.tokens import check_contrast, load_pairs, load_tokens
 
-from conftest import World, csrf, sign_in
+from conftest import World, sign_in, stamps
 from standins.idp import PEOPLE
 
 KIT_VERSION = papaia_kit.__version__
@@ -120,11 +120,11 @@ def test_error_summary_has_focus_jump_links_and_linked_fields(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, world.idp, "anna")
-    token = csrf(client, "/m/assist/assistant")
+    token = stamps(client, "/m/assist/assistant")
     r = client.post(
         "/m/assist/assistant",
         data={
-            "csrf_token": token,
+            **token,
             "_action": "save",
             "assistant.name": "R2D2",
             "assistant.proactivity": "x",

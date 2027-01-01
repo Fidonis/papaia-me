@@ -958,9 +958,11 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     typed = {f.key: submitted(g.id, f, form) for f in gv.fields}
     if gv.etag is None or gv.values is None:
         return _group_page(request, session, gv, status_code=409)
-    # The version the form was built from; a change in between is a conflict (412).
-    seen = (form.get("_etag") or [""])[-1]
-    etag = seen if ETAG.fullmatch(seen) else gv.etag
+    # The version the form was built from; a change in between is a conflict (412). Without
+    # a usable one nobody can tell what the person saw, so nothing is written either.
+    etag = (form.get("_etag") or [""])[-1]
+    if not ETAG.fullmatch(etag):
+        return await _group_changed(request, session, module_name, group_id, WriteResult("stale"))
 
     if action.startswith("move:"):
         parts = action.split(":")
@@ -1015,17 +1017,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
     values, raw_keys = keep_unread(gv, values)
     result = await client.put_group(session, gv.module, g, values, etag, raw_keys=raw_keys)
     if result.status == "stale":
-        fresh = await _load(request, session, module_name, group_id)
-        if isinstance(fresh, Response):
-            return fresh
-        lang = lang_of(request, session)
-        return _group_page(
-            request,
-            session,
-            fresh[1],
-            status_code=409,
-            notice=states.for_write(result, lang, pick(gv.module.title, lang), _) or "",
-        )
+        return await _group_changed(request, session, module_name, group_id, result)
     answer = _after_write(request, session, gv, result, form, retry_values=typed, form_etag=etag)
     if answer is not None:
         return answer
@@ -1130,6 +1122,24 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
         "undo_token": _offer_undo(session, gv, result.undo_token),
     }
     return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
+
+
+async def _group_changed(
+    request: Request, session: Session, module_name: str, group_id: str, result: WriteResult
+) -> Response:
+    """Nothing was saved: the settings are no longer the ones the person saw."""
+    fresh = await _load(request, session, module_name, group_id)
+    if isinstance(fresh, Response):
+        return fresh
+    lang = lang_of(request, session)
+    title = pick(fresh[1].module.title, lang)
+    return _group_page(
+        request,
+        session,
+        fresh[1],
+        status_code=409,
+        notice=states.for_write(result, lang, title, translator(request)) or "",
+    )
 
 
 async def _entry_changed(

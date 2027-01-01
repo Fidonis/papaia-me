@@ -381,6 +381,21 @@ def _change(
     return change
 
 
+async def _changed(request: Request, session: Session, cid: str) -> Response:
+    """Nothing was saved: the record is not the one the person saw, or nobody can tell."""
+    _ = translator(request)
+    _attempt(request, session, cid, "denied", "conflict")
+    fresh = await _prefs(request).read(session, cid)
+    notice = Notice(
+        "warning",
+        _("These settings were changed elsewhere in the meantime."),
+        "",
+        _("Check the current version below and change it again."),
+        cid,
+    )
+    return _page(request, session, fresh, status_code=409, notice=notice)
+
+
 @router.post(PAGE)
 async def platform_post(request: Request) -> Response:  # noqa: PLR0911
     session = require_session(request)
@@ -401,24 +416,16 @@ async def platform_post(request: Request) -> Response:  # noqa: PLR0911
     current = await client.read(session, cid)
     if current.platform is None:
         return _failed(request, session, current, current)
-    seen = fields.get("_etag", "")
-    etag = seen if ETAG.fullmatch(seen) else current.platform.etag
+    etag = fields.get("_etag", "")
+    if not ETAG.fullmatch(etag):
+        return await _changed(request, session, cid)
 
     change = _change(request, session, current, action=action, fields=fields, cid=cid)
     if isinstance(change, Response):
         return change
     answer = await client.write(session, change, etag, cid)
     if answer.status == "stale":
-        _attempt(request, session, cid, "denied", "conflict")
-        fresh = await client.read(session, cid)
-        notice = Notice(
-            "warning",
-            _("These settings were changed elsewhere in the meantime."),
-            "",
-            _("Check the current version below and change it again."),
-            cid,
-        )
-        return _page(request, session, fresh, status_code=409, notice=notice)
+        return await _changed(request, session, cid)
     if answer.platform is None:
         return _failed(request, session, current, answer)
 

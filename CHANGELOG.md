@@ -22,6 +22,12 @@ semantic versioning.
   went through all the same. It is refused now, and the current version is shown. What is no version
   for a header (quoted, visible ASCII) is never sent to a module, neither for an entry nor for the
   settings of a group; a letter like `é` ended in an error 500 there.
+- **Settings count for the version the person saw, too.** A form of settings that came without a
+  usable version was saved over whatever stood there. It is treated like a change made elsewhere
+  now: nothing is saved and the current values are shown. This holds for the groups of the modules,
+  for "Benachrichtigungen" and for language and appearance, and for an undo on these pages. A module
+  has to send the version of a group in quotes, as the contract says (`"a-3"`, not `a-3`); without
+  them the version counts as none and the group shows no values.
 - **Entries of a module offer what the module names.** A field that is not editable no longer stands
   in the form for a new entry, where a value typed into it was dropped without a word; in a settings
   group it is shown as text. Renewing no longer needs a date field, and an entry that ended can be

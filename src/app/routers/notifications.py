@@ -295,8 +295,13 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
     form = prefs.keep_switched_off(form, loaded.values, disabled)
     action = (form.get("_action") or ["save"])[-1]
     typed = prefs.submitted(form)
-    seen = (form.get("_etag") or [""])[-1]
-    etag = seen if ETAG.fullmatch(seen) else loaded.etag
+    # The version the page showed, also for an undo; without one nothing is written.
+    etag = (form.get("_etag") or [""])[-1]
+    if not ETAG.fullmatch(etag):
+        stale = WriteResult("stale")
+        return await _refused(
+            request, session, loaded=loaded, result=stale, typed=typed, etag=loaded.etag
+        )
 
     if action.startswith("move:"):
         parts = action.split(":")
@@ -335,7 +340,6 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
             )
         values = dict(previous[0])
         typed = dict(loaded.values)
-        etag = loaded.etag
     elif action == "save":
         values, errors = prefs.parse_form(form)
         if not errors:

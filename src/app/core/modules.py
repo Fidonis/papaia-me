@@ -52,6 +52,7 @@ from app.core.delegations import (
 from app.core.fields import from_module, narrow, person_display, to_module
 from app.core.registry import OPERATIONS, V2_SCHEMA, DataCategory, Field, Group, Module
 from app.core.text import HINT_MAX, TITLE_MAX, TextError, clean, localized
+from app.i18n import choose
 
 log = logging.getLogger(__name__)
 access_log = logging.getLogger("app.access")
@@ -272,13 +273,14 @@ def contract_code(body: dict[str, Any]) -> str | None:
     return None
 
 
-def _message(body: dict[str, Any]) -> dict[str, str]:
-    """A module's own message, plain text and bounded, under the key ""."""
-    raw = body.get("message")
-    if not isinstance(raw, str):
-        return {}
-    text = clean(raw)[:HINT_MAX].strip()
-    return {"": text} if text else {}
+def _message(body: dict[str, Any], *names: str) -> dict[str, str]:
+    """A module's own message, plain text and bounded, under the key "". `names`: where it may
+    stand besides `message`; version 2 has `detail` for it (contract, "Errors")."""
+    for name in ("message", *names):
+        raw = body.get(name)
+        if isinstance(raw, str) and (text := clean(raw)[:HINT_MAX].strip()):
+            return {"": text}
+    return {}
 
 
 def module_body(
@@ -502,6 +504,8 @@ class ModuleClient:
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
             CORRELATION_HEADER: correlation_id or new_correlation_id(),
+            # The language of this page, for a reason the module gives in its own words.
+            "Accept-Language": choose(session.lang, session.token_locale, self.s.default_lang),
         }
         if if_match is not None:
             headers["If-Match"] = if_match
@@ -807,6 +811,7 @@ class ModuleClient:
                 pending=pending if isinstance(pending, bool) else None,
             )
         code = contract_code(body)
+        reason = _message(body, *(["detail"] if api >= 2 else []))  # noqa: PLR2004
         if status == 403 and code == "step_up_required":  # noqa: PLR2004
             return WriteResult("step_up")
         # 412 stale; 428 the module wants If-Match: both mean "read again" (contract 3.6).
@@ -818,7 +823,7 @@ class ModuleClient:
         if api >= 2 and status == 409 and code in ("conflict", "undo_expired"):  # noqa: PLR2004
             return WriteResult(code)
         if status in (401, 403):
-            return WriteResult("forbidden")
+            return WriteResult("forbidden", messages=reason if status == 403 else {})  # noqa: PLR2004
         if status == 429 or code == "rate_limited":  # noqa: PLR2004
             return WriteResult("rate_limited", retry_after=_seconds(body.get("retry_after")))
         if status == 503 and code == "maintenance":  # noqa: PLR2004
@@ -826,22 +831,24 @@ class ModuleClient:
         if status >= 500:  # noqa: PLR2004
             return WriteResult("unreachable")
         if status == 422 or code == "invalid":  # noqa: PLR2004
-            errors, messages = self._errors(body)
+            errors, messages = self._errors(body, reason)
             return WriteResult(
                 "invalid", errors=errors, messages=messages, codes=self._module_codes(body)
             )
         if status in (405, 409) or code == "not_allowed_now":  # noqa: PLR2004
             # not_allowed_now: the operation does not fit the item's state.
-            return WriteResult("not_now", messages=_message(body))
+            return WriteResult("not_now", messages=reason)
         return WriteResult("refused")
 
     @staticmethod
-    def _errors(body: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+    def _errors(
+        body: dict[str, Any], reason: dict[str, str]
+    ) -> tuple[dict[str, str], dict[str, str]]:
         out: dict[str, str] = {}
         messages: dict[str, str] = {}
         raw = body.get("errors")
         if not isinstance(raw, list):
-            return {"": "invalid"}, _message(body)
+            return {"": "invalid"}, reason
         for err in raw[:50]:
             if not isinstance(err, dict):
                 continue
@@ -853,7 +860,8 @@ class ModuleClient:
             text = _message(err).get("")
             if text and key not in messages:
                 messages[key] = text
-        return (out or {"": "invalid"}), messages
+        # What the module says of the form as a whole.
+        return (out or {"": "invalid"}), reason | messages
 
     @staticmethod
     def _module_codes(body: dict[str, Any]) -> dict[str, str]:

@@ -44,6 +44,16 @@ const focused = (page) =>
     return el ? el.id || el.textContent.trim().replace(/\s+/g, " ") : "";
   });
 
+/* Whether this gets the focus. The browser gives it to an `autofocus` element only with the next
+   frame after the page is there, so a look at the very moment comes too early now and then. */
+const lands = (page, wanted) =>
+  page
+    .waitForFunction((name) => {
+      const el = document.activeElement;
+      return el && (el.id || el.textContent.trim().replace(/\s+/g, " ")) === name;
+    }, wanted, { timeout: 3_000 })
+    .then(() => true, () => false);
+
 /* Presses Tab until the element with this text or id has the focus. */
 async function tabTo(page, wanted) {
   for (let i = 0; i < 150; i += 1) {
@@ -102,18 +112,18 @@ async function walk(script) {
   await tabTo(page, "Speichern");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#text-error");
-  check(`${tag}: a refused text puts the focus on the summary`, (await focused(page)) === "error-summary");
+  check(`${tag}: a refused text puts the focus on the summary`, await lands(page, "error-summary"));
   await look(page, "form-refused");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  check(`${tag}: the summary leads to the field`, (await focused(page)) === "text");
+  check(`${tag}: the summary leads to the field`, await lands(page, "text"));
   check(`${tag}: the text is kept`, (await page.inputValue("#text")) === "Habe eine Krankheit.");
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("Trinkt Tee.");
   await tabTo(page, "Speichern");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/memory/mine");
-  check(`${tag}: the message has the focus`, (await focused(page)) === "notice");
+  check(`${tag}: the message has the focus`, await lands(page, "notice"));
   await look(page, "mine-saved");
   await tabTo(page, "Rückgängig");
   await page.keyboard.press("Enter");
@@ -124,7 +134,7 @@ async function walk(script) {
   await tabTo(page, "Löschen");
   await page.keyboard.press("Enter");
   await page.waitForSelector("dialog[open]");
-  check(`${tag}: the dialog starts on Abbrechen`, (await focused(page)) === "Abbrechen");
+  check(`${tag}: the dialog starts on Abbrechen`, await lands(page, "Abbrechen"));
   await look(page, "delete-dialog");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/memory\/mine\??$/);
@@ -157,7 +167,7 @@ async function walk(script) {
   await page.goto(`${base}${TEAM}/new`);
   await page.locator("#text").fill("Bitte [[no-check]] beachten.");
   await page.locator('#pk-main form button[type="submit"]').click();
-  check(`${tag}: a check that is not there is said`, (await focused(page)) === "notice");
+  check(`${tag}: a check that is not there is said`, await lands(page, "notice"));
   await look(page, "check-unavailable");
   await page.goto(`${base}/memory/mine`);
   const first = await page.locator('[data-mine] a:has-text("Ändern")').first().getAttribute("href");

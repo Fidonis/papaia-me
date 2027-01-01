@@ -20,10 +20,16 @@ from collections.abc import Mapping
 
 import httpx
 from papaia_kit.errors import ErrorClass, normalize_correlation_id
-from papaia_kit.exchange import ClientSecret, ExchangeClient, ExchangeError
+from papaia_kit.exchange import ClientSecret, ExchangeClient, ExchangedToken, ExchangeError
 
 from app.audit import AuditLog
-from app.auth.oidc import ModuleTokenError, OIDCClient, OIDCError, check_module_token
+from app.auth.oidc import (
+    ModuleTokenError,
+    OIDCClient,
+    OIDCError,
+    ProviderUnavailableError,
+    check_module_token,
+)
 from app.auth.separation import taken_over
 from app.auth.session import ModuleToken, Session
 from app.shell import roles_of
@@ -32,6 +38,8 @@ SKEW = 30.0
 MAX_LOCKS = 4096
 # What the exchange client reads of a token response at most (as its own transport).
 MAX_TOKEN_RESPONSE = 64 * 1024
+# The kit's word for an exchanged token with another sign-in time than the area's own.
+SIGNED_IN_SINCE = "auth_time_not_preserved"
 
 
 class SessionEnded(Exception):  # noqa: N818 - a state of the session, not a failure
@@ -112,15 +120,28 @@ class TokenKeeper:
         """Drop every exchanged token of a person (sign-out, back-channel sign-out)."""
         self.exchange_client.forget(sub)
 
-    async def area_token(self, session: Session) -> str:
-        if session.access_expires_at - time.time() > SKEW:
+    async def area_token(self, session: Session, *, instead_of: str | None = None) -> str:
+        """The area's own token, renewed when it runs out. `instead_of` names a token that is
+        no longer of use although it has not run out: of several requests that found it so,
+        the first renews it and the others take the new one. The session then outlives a
+        provider that cannot be reached (`ProviderUnavailableError`); a refusal ends it."""
+
+        def usable() -> bool:
+            return (
+                session.access_expires_at - time.time() > SKEW
+                and session.access_token != instead_of
+            )
+
+        if usable():
             return session.access_token
         async with self._lock(session):
-            if session.access_expires_at - time.time() > SKEW:
+            if usable():
                 return session.access_token
             try:
                 tokens = await self.oidc.refresh(session.refresh_token)
             except OIDCError as exc:
+                if instead_of is not None and isinstance(exc, ProviderUnavailableError):
+                    raise
                 raise SessionEnded(str(exc)) from exc
             if tokens.claims.get("sub") != session.sub:
                 raise SessionEnded("the provider answered for another person")
@@ -135,6 +156,31 @@ class TokenKeeper:
             session.module_tokens.clear()
             return session.access_token
 
+    async def _exchange(self, session: Session, audience: str, cid: str) -> ExchangedToken:
+        """Exchange the area's own token.
+
+        The provider keeps the time of the last password entry per browser session. When
+        the person confirms herself to another module, an exchanged token carries that new
+        time while the area's own token still has the old one, and the exchange client
+        refuses it. A renewed token has the new time as well, so this is done once, with
+        every check of a renewal: the same person, and nobody who took the session over.
+        """
+        subject = await self.area_token(session)
+        try:
+            return await asyncio.to_thread(
+                self.exchange_client.exchange, subject, audience, correlation_id=cid
+            )
+        except ExchangeError as refused:
+            if refused.reason != SIGNED_IN_SINCE:
+                raise
+            try:
+                subject = await self.area_token(session, instead_of=subject)
+            except ProviderUnavailableError:
+                raise refused from None
+        return await asyncio.to_thread(
+            self.exchange_client.exchange, subject, audience, correlation_id=cid
+        )
+
     async def module_token(self, session: Session, audience: str) -> str:
         # Only a single name can be a cache key; anything else goes to the
         # exchange client, which refuses it before any request.
@@ -142,12 +188,9 @@ class TokenKeeper:
         cached = session.module_tokens.get(audience) if isinstance(raw, str) else None
         if cached is not None and cached.expires_at - time.time() > SKEW:
             return cached.raw
-        subject = await self.area_token(session)
         cid = normalize_correlation_id(None)
         try:
-            issued = await asyncio.to_thread(
-                self.exchange_client.exchange, subject, audience, correlation_id=cid
-            )
+            issued = await self._exchange(session, audience, cid)
         except ExchangeError as exc:
             self.audit.exchange_rejected(
                 sub=session.sub, audience=exc.audience, reason=exc.reason, correlation_id=cid

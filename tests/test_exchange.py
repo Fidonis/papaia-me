@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -214,3 +215,151 @@ def test_a_refused_exchange_is_audited_without_a_token(
         assert row["sub"] == PEOPLE["anna"].sub
     assert world.idp.issued
     assert_no_jwt_in_text(caplog.text, issued=world.idp.issued)
+
+
+# -- a password entry for another module in the same browser session ------------------------
+
+ANNA = PEOPLE["anna"].sub
+FLOW_PAGE = "/m/flow/notifications"
+
+
+def forget_module_tokens(client: TestClient) -> None:
+    """As when they ran out: the area's own token stays."""
+    for session in client.app.state.sessions.all():  # type: ignore[attr-defined]
+        session.module_tokens.clear()
+    client.app.state.modules.keeper.forget(ANNA)  # type: ignore[attr-defined]
+
+
+@pytest.mark.concept("3.3")
+def test_a_password_entry_elsewhere_leaves_the_modules_reachable(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The sign-in time of the provider session moves between two exchanges."""
+    sign_in(client, world.idp, "anna")
+    assert client.get(FLOW_PAGE).status_code == 200
+    forget_module_tokens(client)
+    world.idp.sign_in_elsewhere(ANNA)
+    exchanges, refreshes = len(world.idp.exchanges), world.idp.refreshes
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="papaia.audit"):
+        r = client.get(FLOW_PAGE)
+    assert r.status_code == 200
+    assert "gerade nicht erreichbar" not in r.text
+    asked = [e["audience"] for e in world.idp.exchanges[exchanges:]]
+    assert asked[:2] == ["flow", "flow"], "refused once, then with the renewed token"
+    assert world.idp.refreshes == refreshes + 1
+    assert not [row for row in audit_rows(caplog) if row["event"] == "exchange_rejected"]
+    # The module sees the time of the last password entry.
+    grant = next(iter(world.idp.refresh.values()))
+    token = [q for q in world.net.seen if q.url.host == "flow-api"][-1].headers["authorization"]
+    assert jwt.decode(token[7:], options={"verify_signature": False})["auth_time"] == (
+        grant.auth_time
+    )
+
+
+@pytest.mark.concept("3.3")
+def test_requests_side_by_side_renew_the_token_once(client: TestClient, world: World) -> None:
+    sign_in(client, world.idp, "anna")
+    keeper: TokenKeeper = client.app.state.modules.keeper  # type: ignore[attr-defined]
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    world.idp.sign_in_elsewhere(ANNA)
+    refreshes = world.idp.refreshes
+
+    async def both() -> list[str]:
+        return await asyncio.gather(
+            *(keeper.module_token(session, audience) for audience in ("flow", "assist-api"))
+        )
+
+    assert client.portal is not None
+    assert all(client.portal.call(both))
+    assert world.idp.refreshes == refreshes + 1
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize(
+    ("mode", "asked", "renewed"),
+    [("other_auth_time", 2, 1), ("other_sid", 1, 0), ("wrong_sub", 1, 0), ("refuse", 1, 0)],
+)
+def test_the_exchange_is_repeated_once_and_for_the_sign_in_time_alone(  # noqa: PLR0917
+    client: TestClient,
+    world: World,
+    caplog: pytest.LogCaptureFixture,
+    mode: str,
+    asked: int,
+    renewed: int,
+) -> None:
+    sign_in(client, world.idp, "anna")
+    keeper: TokenKeeper = client.app.state.modules.keeper  # type: ignore[attr-defined]
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    world.idp.exchange_mode = mode
+    exchanges, refreshes = len(world.idp.exchanges), world.idp.refreshes
+    assert client.portal is not None
+    caplog.clear()
+    with (
+        caplog.at_level(logging.INFO, logger="papaia.audit"),
+        pytest.raises(ModuleTokenError),
+    ):
+        client.portal.call(keeper.module_token, session, "flow")
+    assert len(world.idp.exchanges) - exchanges == asked
+    assert world.idp.refreshes - refreshes == renewed
+    rows = [row for row in audit_rows(caplog) if row["event"] == "exchange_rejected"]
+    assert len(rows) == 1, "one row for one refused token"
+
+
+@pytest.mark.concept("3.3")
+def test_a_session_somebody_took_over_is_not_renewed_into_a_token(
+    client: TestClient, world: World
+) -> None:
+    """ME-34-A2 holds on this way too: the renewal finds the other identity."""
+    sign_in(client, world.idp, "anna")
+    forget_module_tokens(client)
+    world.idp.sign_in_elsewhere(ANNA, act={"sub": PEOPLE["ben"].sub})
+    asked = len(world.flow.seen)
+    r = client.get(FLOW_PAGE, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/auth/login")
+    assert list(client.app.state.sessions.all()) == []  # type: ignore[attr-defined]
+    assert len(world.flow.seen) == asked
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize(("status", "stays"), [(None, True), (503, True), (400, False)])
+def test_only_a_refusal_ends_the_session_when_the_renewal_fails(  # noqa: PLR0917
+    client: TestClient,
+    world: World,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    status: int | None,
+    stays: bool,
+) -> None:
+    """The area's own token is still valid here, so a provider that cannot be reached (None)
+    or has a fault costs the module, not the sign-in."""
+    sign_in(client, world.idp, "anna")
+    forget_module_tokens(client)
+    world.idp.sign_in_elsewhere(ANNA)
+    keeper: TokenKeeper = client.app.state.modules.keeper  # type: ignore[attr-defined]
+    with monkeypatch.context() as broken:
+        world.idp.refresh_status = status
+        if status is None:
+
+            async def unreachable(*_args: object, **_more: object) -> httpx.Response:
+                raise httpx.ConnectError("down")
+
+            broken.setattr(keeper.oidc.http, "post", unreachable)
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="papaia.audit"):
+            r = client.get(FLOW_PAGE)
+    sessions = list(client.app.state.sessions.all())  # type: ignore[attr-defined]
+    if not stays:
+        assert (r.status_code, sessions) == (303, [])
+        return
+    assert r.status_code == 200
+    assert "gerade nicht erreichbar" in r.text
+    assert len(sessions) == 1
+    reasons = [
+        row["error_code"] for row in audit_rows(caplog) if row["event"] == "exchange_rejected"
+    ]
+    assert reasons and set(reasons) == {"auth_time_not_preserved"}
+    # The provider is back, and so is the module.
+    world.idp.refresh_status = None
+    assert "gerade nicht erreichbar" not in client.get(FLOW_PAGE).text

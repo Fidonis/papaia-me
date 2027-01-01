@@ -54,6 +54,10 @@ class OIDCError(Exception):
     """A step of the sign-in or of a token request failed; the text carries no token."""
 
 
+class ProviderUnavailableError(OIDCError):
+    """The provider could not be reached or had a fault of its own (5xx). It refused nothing."""
+
+
 class LogoutTokenError(OIDCError):
     """A logout token that fails a check; `reason` is a fixed word, `sub` set once known."""
 
@@ -177,7 +181,11 @@ class OIDCClient:
         try:
             r = await self.http.post(self.token_endpoint, data=data, timeout=self.s.idp_timeout)
         except httpx.HTTPError as exc:
-            raise OIDCError(f"token request failed: {exc.__class__.__name__}") from exc
+            raise ProviderUnavailableError(
+                f"token request failed: {exc.__class__.__name__}"
+            ) from exc
+        if r.status_code >= httpx.codes.INTERNAL_SERVER_ERROR:
+            raise ProviderUnavailableError(f"token request failed with HTTP {r.status_code}")
         if r.status_code != httpx.codes.OK:
             raise OIDCError(f"token request refused with HTTP {r.status_code}")
         try:
@@ -272,7 +280,9 @@ class OIDCClient:
                     self._jwks = r.json()
                     self._jwks_at = time.monotonic()
                 except (httpx.HTTPError, json.JSONDecodeError) as exc:
-                    raise OIDCError(f"signing keys unavailable: {exc.__class__.__name__}") from exc
+                    raise ProviderUnavailableError(
+                        f"signing keys unavailable: {exc.__class__.__name__}"
+                    ) from exc
             if self._jwks is None:
                 raise OIDCError("signing keys unavailable")
             return self._jwks

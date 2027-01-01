@@ -53,7 +53,7 @@ PAGE = "/memory"
 DELETE_ALL = "/memory/delete-all"
 NO_STORE = {"Cache-Control": "no-store"}
 EDIT_FIELDS = frozenset({"csrf_token", "text", "_etag", "_idempotency"})
-DELETE_FIELDS = frozenset({"csrf_token", "_confirmed"})
+DELETE_FIELDS = frozenset({"csrf_token", "_confirmed", "_etag"})
 DELETE_ALL_FIELDS = frozenset(
     {"csrf_token", "_confirmed", "count", "confirm_count", "_etag", "_idempotency"}
 )
@@ -629,6 +629,7 @@ async def delete_confirm(request: Request, entry_id: str) -> Response:
         sentence=sentence % {"entry": entry.name},
         action=f"/memory/{entry.id}/delete",
         back=_page(request, session),
+        hidden={"_etag": entry.etag} if entry.etag else {},
         labels={**_dialog_labels(lang), "submit": _("Delete for good")},
     )
     return _no_store(response)
@@ -651,7 +652,11 @@ async def delete_entry(request: Request, entry_id: str) -> Response:
     if values.get("_confirmed") != "yes":
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
         return RedirectResponse(f"/memory/{entry.id}/delete", 303)
-    item = Item(entry.id, "active", {}, entry.etag)
+    seen = values.get("_etag", "")
+    if entry.etag is not None and not memory.ETAG.match(seen):
+        return error_page(request, 400, _("Error"), _("The request failed."))
+    # The version the dialog named, not the one just read: a change in between is a conflict.
+    item = Item(entry.id, "active", {}, seen or None)
     result = await _client(request).operate_item(
         session, module, group, item, operation="delete", values={}
     )

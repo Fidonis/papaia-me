@@ -11,12 +11,21 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import World, csrf, sign_in
+from conftest import World, csrf, hidden, sign_in
 from standins.idp import PEOPLE
 
 ANNA = PEOPLE["anna"].sub
 # Ending is final: the dialog's form adds this field (MF-10, ui/write-actions.yaml).
 CONFIRMED = {"_confirmed": "yes"}
+
+
+END = "/m/flow/deputies/items/i1/end"
+
+
+def seen(client: TestClient, path: str) -> dict[str, str]:
+    """What a form of the page at `path` carries: the session's token and the entry's version."""
+    page = client.get(path).text
+    return {"csrf_token": hidden(page, "csrf_token"), "_etag": hidden(page, "_etag")}
 
 
 def in_days(n: int) -> str:
@@ -73,13 +82,13 @@ def test_end_and_renew_call_the_item_operations(anna: TestClient, world: World) 
     page = anna.get("/m/flow/deputies").text
     assert 'action="/m/flow/deputies/items/i1/end"' in page
     assert 'action="/m/flow/deputies/items/i1/renew"' in page
-    token = csrf(anna, "/m/flow/deputies")
     r = anna.post(
-        "/m/flow/deputies/items/i1/renew", data={"csrf_token": token, "deputies.until": in_days(30)}
+        "/m/flow/deputies/items/i1/renew",
+        data={**seen(anna, "/m/flow/deputies"), "deputies.until": in_days(30)},
     )
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["fields"]["until"] == in_days(30)
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post(END, data={**seen(anna, END), **CONFIRMED})
     assert r.status_code == 303
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
     # An ended entry offers no operation any more.
@@ -107,7 +116,7 @@ def test_items_in_the_contract_shape(anna: TestClient, world: World) -> None:
     assert 'action="/m/flow/deputies/items/i2/end"' not in page
     token = csrf(anna, "/m/flow/deputies")
     tag = world.flow.item_etag(world.flow.items[(ANNA, "deputies")][0])
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post(END, data={**seen(anna, END), **CONFIRMED})
     assert r.status_code == 303
     end = [s for s in world.flow.seen if s.method == "POST"][-1]
     assert end.headers["if-match"] == tag
@@ -122,11 +131,43 @@ def test_an_operation_that_no_longer_fits_says_so(anna: TestClient, world: World
     world.flow.items[(ANNA, "deputies")] = [
         {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
     ]
-    token = csrf(anna, "/m/flow/deputies")
     world.flow.not_now.add("i1")
-    r = anna.post("/m/flow/deputies/items/i1/end", data={"csrf_token": token, **CONFIRMED})
+    r = anna.post(END, data={**seen(anna, END), **CONFIRMED})
     assert r.status_code == 409
     assert "Schon beendet." in r.text
+
+
+@pytest.mark.concept("3.2")
+@pytest.mark.parametrize("operation", ["end", "renew"])
+def test_an_entry_that_changed_after_it_was_shown_is_left_alone(
+    anna: TestClient, world: World, operation: str
+) -> None:
+    """The person confirms what the page showed her, not what the entry says by now."""
+    item = {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
+    world.flow.items[(ANNA, "deputies")] = [item]
+    form = seen(anna, END if operation == "end" else "/m/flow/deputies")
+    item["fields"] = {"delegate": "p-cem", "until": in_days(5)}  # somewhere else
+    data = {**form, **CONFIRMED, "deputies.until": in_days(30)}
+    r = anna.post(f"/m/flow/deputies/items/i1/{operation}", data=data)
+    assert r.status_code == 409
+    assert "inzwischen" in r.text and "Cem Yilmaz" in r.text
+    assert (item["state"], item["fields"]) == (
+        "active",
+        {"delegate": "p-cem", "until": in_days(5)},
+    )
+    # The page shown again carries the current version.
+    assert hidden(r.text, "_etag") == world.flow.item_etag(item)
+
+
+@pytest.mark.concept("3.2")
+def test_a_form_without_the_entrys_version_does_nothing(anna: TestClient, world: World) -> None:
+    world.flow.items[(ANNA, "deputies")] = [
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
+    ]
+    token = csrf(anna, "/m/flow/deputies")
+    r = anna.post(END, data={"csrf_token": token, **CONFIRMED})
+    assert r.status_code == 409
+    assert not [s for s in world.flow.seen if s.method == "POST"]
 
 
 @pytest.mark.concept("3.2")

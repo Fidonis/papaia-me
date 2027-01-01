@@ -106,6 +106,7 @@
         {% if writable and row.item.state == "active" and "renew" in group.operations and row.item.allows("renew") and row.renew %}
         <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/renew") }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="_etag" value="{{ row.item.etag or '' }}">
           {% for fs in row.renew %}
           {% include "_field.html" %}
           {% endfor %}

@@ -16,6 +16,10 @@ semantic versioning.
   The bundled proxy of papAIa answered 403 to a link to a settings page of a module while the
   person was not signed in, and to the fresh sign-in a module asks for on such a page. The address
   to return to is handed over with its slashes encoded.
+- **A step on an entry counts for the version the person saw.** Ending, deleting or renewing an
+  entry of a module, deleting an entry of the assistant's memory and calling off a reminder sent
+  the version the area had just read. If the entry had changed since the page was shown, the step
+  went through all the same. It is refused now, and the current version is shown.
 
 ## [0.5.0] - 2026-12-29
 

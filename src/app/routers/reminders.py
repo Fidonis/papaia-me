@@ -57,7 +57,7 @@ FORM_FIELDS = frozenset(
 )
 NEW_FIELDS = FORM_FIELDS | {"_step"}
 EDIT_FIELDS = FORM_FIELDS | {"_etag"}
-CANCEL_FIELDS = frozenset({"csrf_token", "_confirmed"})
+CANCEL_FIELDS = frozenset({"csrf_token", "_confirmed", "_etag"})
 ACT_FIELDS = frozenset({"csrf_token", "_etag"})
 FIELD_MAX = 300
 # Final operations of this page and their dialog (MF-10, ui/write-actions.yaml).
@@ -656,6 +656,7 @@ async def cancel_confirm(request: Request, reminder_id: str) -> Response:
         object=r.name,
         sentence=sentence,
         action=f"{PAGE}/{r.id}/cancel",
+        hidden={"_etag": r.etag} if r.etag else {},
         back=f"{PAGE}/{r.id}",
         labels={
             "integration": states.pattern(lang, "confirm_integration"),
@@ -726,7 +727,12 @@ async def cancel(request: Request, reminder_id: str) -> Response:
     if values.get("_confirmed", [""])[0] != "yes":
         # Nothing is sent before the dialog was confirmed (PLT-59-A1).
         return RedirectResponse(f"{PAGE}/{r.id}/cancel", 303)
-    return await _operate(request, session, module, group, r, action="cancel", etag=r.etag)
+    seen = values.get("_etag", [""])[0]
+    if r.etag is not None and not reminders.ETAG.match(seen):
+        _ = translator(request)
+        return error_page(request, 400, _("Error"), _("The request failed."))
+    # The version the dialog named, not the one just read: a change in between is a conflict.
+    return await _operate(request, session, module, group, r, action="cancel", etag=seen or None)
 
 
 async def _direct(request: Request, reminder_id: str, action: str) -> Response:

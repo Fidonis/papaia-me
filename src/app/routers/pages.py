@@ -14,6 +14,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -33,6 +34,7 @@ from app.core import memory_place, states
 from app.core.fields import editable, form_name, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
+    ETAG_MAX,
     ITEM_ID,
     GroupView,
     Item,
@@ -1090,6 +1092,27 @@ async def item_create(request: Request, module_name: str, group_id: str) -> Resp
     return RedirectResponse(keep_from(request, f"/m/{module_name}/{group_id}"), 303)
 
 
+async def _entry_changed(
+    request: Request, session: Session, module_name: str, group_id: str
+) -> Response:
+    """Nothing was done: the entry is no longer the one the person saw."""
+    _ = translator(request)
+    fresh = await _load(request, session, module_name, group_id)
+    if isinstance(fresh, Response):
+        return fresh
+    return _group_page(
+        request,
+        session,
+        fresh[1],
+        status_code=409,
+        notice_kind="warning",
+        notice=_(
+            "This entry was changed elsewhere in the meantime. The current version "
+            "has been reloaded."
+        ),
+    )
+
+
 @router.post("/m/{module_name}/{group_id}/items/{item_id}/{operation}")
 async def item_operation(
     request: Request, module_name: str, group_id: str, item_id: str, operation: str
@@ -1116,6 +1139,11 @@ async def item_operation(
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
         confirm = f"/m/{module_name}/{group_id}/items/{item_id}/{operation}"
         return RedirectResponse(keep_from(request, confirm), 303)
+    # The version the page or the dialog showed (If-Match), never the one just read: whoever
+    # confirms an entry confirms what stood there, and a change in between is a conflict.
+    seen = (form.get("_etag") or [""])[-1]
+    if item.etag is not None and not (seen and len(seen) <= ETAG_MAX and seen.isprintable()):
+        return await _entry_changed(request, session, module_name, group_id)
     values: dict[str, Any] = {}
     if operation == "renew":
         date_fields = [f for f in gv.fields if f.type == "date"]
@@ -1130,23 +1158,16 @@ async def item_operation(
                 notice=_("Please check the new date."),
             )
     result = await client_of(request).operate_item(
-        session, gv.module, g, item, operation=operation, values=values, fields=gv.fields
+        session,
+        gv.module,
+        g,
+        replace(item, etag=seen if item.etag is not None else None),
+        operation=operation,
+        values=values,
+        fields=gv.fields,
     )
     if result.status == "stale":
-        fresh = await _load(request, session, module_name, group_id)
-        if isinstance(fresh, Response):
-            return fresh
-        return _group_page(
-            request,
-            session,
-            fresh[1],
-            status_code=409,
-            notice_kind="warning",
-            notice=_(
-                "This entry was changed elsewhere in the meantime. The current version "
-                "has been reloaded."
-            ),
-        )
+        return await _entry_changed(request, session, module_name, group_id)
     answer = _after_write(request, session, gv, result, form, retry_values=None)
     if answer is not None:
         return answer
@@ -1210,6 +1231,7 @@ async def item_confirm(
         sentence=sentence,
         action=f"{back}/items/{item_id}/{operation}",
         back=back,
+        hidden={"_etag": item.etag} if item.etag else {},
         labels={
             "integration": states.pattern(lang, "confirm_integration"),
             "function": states.pattern(lang, "confirm_function"),

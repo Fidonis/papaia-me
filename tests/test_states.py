@@ -422,7 +422,8 @@ def test_a_final_action_asks_first_and_nothing_changes_without_confirmation(
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "active"
 
     r = client.post(
-        "/m/flow/deputies/items/i1/end", data={"csrf_token": token, "_confirmed": "yes"}
+        "/m/flow/deputies/items/i1/end",
+        data={"csrf_token": token, "_confirmed": "yes", "_etag": hidden(page, "_etag")},
     )
     assert r.status_code == 303  # noqa: PLR2004
     assert world.flow.items[(ANNA, "deputies")][0]["state"] == "ended"
@@ -453,7 +454,7 @@ def test_a_delete_names_the_object_and_focuses_cancel(world: World) -> None:
         token = csrf(client, "/m/papaia-probe/tasks")
         r = client.post(
             "/m/papaia-probe/tasks/items/t1/delete",
-            data={"csrf_token": token, "_confirmed": "yes"},
+            data={"csrf_token": token, "_confirmed": "yes", "_etag": hidden(page, "_etag")},
         )
         assert r.status_code == 303  # noqa: PLR2004
         assert probe_api.items[(ANNA, "tasks")] == []

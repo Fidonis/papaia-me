@@ -298,6 +298,35 @@ def test_after_a_refused_value_the_form_stands_on_the_entry_as_it_is_now(world: 
         assert summary is not None and "nicht erlaubt" in summary.get_text()
 
 
+@pytest.mark.concept("3.6", "MF-41")
+@pytest.mark.parametrize("alone", [True, False], ids=["one field", "two fields"])
+def test_what_was_typed_for_another_value_does_not_go_on_with_the_new_version(
+    world: World, *, alone: bool
+) -> None:
+    module = install(world, CODES)
+    fields = {"note": "A"} if alone else {"note": "A", "code": ""}
+    module.items[(ANNA, "codes")] = [entry("a", "update", "delete", **fields, left=3)]
+
+    def elsewhere(item: dict[str, Any]) -> None:
+        item["fields"]["note"] = "B"
+
+    module.reject, module.on_reject = {"note": "pattern_mismatch"}, elsewhere
+    page = f"/m/{MODULE}/codes"
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        form = form_of(client.get(page).text, "codes", "a")
+        assert form is not None
+        r = client.post(str(form["action"]), data={**carried(form), "codes.note": "C"})
+        assert r.status_code == 409 and len(sent(module)) == 1
+        doc = BeautifulSoup(r.text, "html.parser")
+        assert "inzwischen an anderer Stelle geändert" in doc.get_text()
+        # The value stored now is what the page shows, and nothing of what was typed.
+        note = doc.select_one('main input[name="codes.note"]')
+        assert note is not None and note["value"] == "B"
+        assert not doc.select('main input[value="C"]')
+
+
 @pytest.mark.concept("MF-41")
 def test_an_entry_that_changed_meanwhile_is_not_measured_against_the_new_one(
     anna: TestClient, probe: StandInModule

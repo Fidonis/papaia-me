@@ -51,7 +51,8 @@ semantic versioning.
 
 - **After a refused value the form stands on the entry as it is now.** A module may change an entry
   when it refuses a value, for example count an attempt. The form came back with the old state, and
-  the next try was refused as changed elsewhere. What the person typed is still there.
+  the next try was refused as changed elsewhere. What the person typed is still there. If the field
+  she typed in was changed elsewhere, nothing is sent and the page says so.
 - **Nothing speaks of a sign-in that did not take place.** When a module asked for a fresh sign-in
   for a step and the person cancelled it, the next visit said "Anmeldung bestätigt" all the same.
   The sentence comes only after the sign-in now. What was typed into settings is still there, with

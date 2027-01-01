@@ -1408,10 +1408,13 @@ async def _as_it_stands(
     at: tuple[Session, GroupView, Item],
     entry: EntryForm,
     result: WriteResult,
-) -> tuple[GroupView, EntryForm, WriteResult]:
+) -> tuple[GroupView, EntryForm, WriteResult] | None:
     """The entry as the module has it after it refused a value: the next step is measured
     against this version. What the person typed stays; a field she left alone shows its
-    current value. What was refused and is not asked for any more is told for the whole form."""
+    current value. What was refused and is not asked for any more is told for the whole form.
+
+    None when a field she typed in holds another value now: what she typed was meant for the
+    value she saw, so it does not go on with the new version."""
     session, gv, before = at
     loaded = await _load(request, session, gv.module.module, gv.group.id)
     if isinstance(loaded, Response) or loaded[1].state != "ok":
@@ -1420,9 +1423,14 @@ async def _as_it_stands(
     item = next((i for i in now.items or [] if i.id == before.id), None)
     values: dict[str, Any] = {}
     for f in edit_fields(now, item) if item is not None else []:
-        typed = entry.values.get(f.key)
-        left_alone = f.key not in entry.values or typed == _as_shown(f, before.values.get(f.key))
-        values[f.key] = typed_to_form(f, item.values.get(f.key)) if item and left_alone else typed
+        typed, seen = entry.values.get(f.key), before.values.get(f.key)
+        stored = item.values.get(f.key) if item is not None else None
+        if f.key not in entry.values or typed == _as_shown(f, seen):
+            values[f.key] = typed_to_form(f, stored)
+        elif stored != seen:
+            return None
+        else:
+            values[f.key] = typed
     errors = {k: v for k, v in result.errors.items() if not k or k in values}
     messages = {k: v for k, v in result.messages.items() if not k or k in values}
     gone = next((k for k in result.errors if k and k not in values), None)
@@ -1513,7 +1521,10 @@ async def item_operation(
         return await _entry_changed(request, session, module_name, group_id, origin)
     if result.status == "invalid":
         # What was refused may have changed the entry, for example a count of attempts.
-        gv, entry, result = await _as_it_stands(request, (session, gv, item), entry, result)
+        current = await _as_it_stands(request, (session, gv, item), entry, result)
+        if current is None:
+            return await _entry_changed(request, session, module_name, group_id, origin)
+        gv, entry, result = current
     answer = _after_write(
         request,
         session,

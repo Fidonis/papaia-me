@@ -235,6 +235,98 @@ def test_an_error_stands_at_the_field_of_its_entry(anna: TestClient, probe: Stan
     assert (bad["id"], bad["value"]) == ("notes--n--text", "Neu")
 
 
+CODES = {
+    "id": "codes",
+    "kind": "collection",
+    "title": _t("Zahlen"),
+    "data_class": "personal",
+    "item": {
+        "fields": [
+            _f("code", "text", "Zahl", max_length=6),
+            _f("note", "text", "Notiz", max_length=40),
+            _f("left", "integer", "Versuche", min=0, max=3, editable=False),
+        ]
+    },
+    "operations": ["update", "delete"],
+}
+
+
+@pytest.mark.concept("3.6", "MF-41")
+def test_after_a_refused_value_the_form_stands_on_the_entry_as_it_is_now(world: World) -> None:
+    """A refusal may change the entry. The next step goes out with the new version, and what
+    somebody else changed meanwhile is not written back."""
+    module = install(world, CODES)
+    module.items[(ANNA, "codes")] = [entry("a", "update", "delete", code="", note="Alt", left=3)]
+    page = f"/m/{MODULE}/codes"
+
+    def count(item: dict[str, Any]) -> None:
+        item["fields"]["left"] -= 1
+        item["fields"]["note"] = "Von woanders"
+        if not item["fields"]["left"]:
+            del item["fields"]["code"], item["fields"]["note"]
+
+    module.reject, module.on_reject = {"code": "pattern_mismatch"}, count
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        shown = client.get(page).text
+        for left in (2, 1):
+            form = form_of(shown, "codes", "a")
+            assert form is not None
+            note = form.select_one('input[name="codes.note"]')
+            assert note is not None
+            typed = {**carried(form), "codes.code": "111111", "codes.note": note["value"]}
+            r = client.post(str(form["action"]), data=typed)
+            # Each attempt reaches the module; none fails for an old version.
+            assert r.status_code == 422 and len(sent(module)) == 3 - left
+            assert json.loads(sent(module)[-1].body) == {"code": "111111"}
+            shown = r.text
+            doc = BeautifulSoup(shown, "html.parser")
+            (bad,) = doc.select('[aria-invalid="true"]')
+            assert (bad["name"], bad["value"]) == ("codes.code", "111111")
+            fields = {str(i["name"]): i.get("value") for i in doc.select("main input[name]")}
+            assert fields["codes.note"] == "Von woanders"
+            (told,) = [d for d in doc.select("main dt") if d.get_text() == "Versuche"]
+            count_now = told.find_next("dd")
+            assert count_now is not None and count_now.get_text() == str(left)
+        # The last one: nothing is asked for any more, and the reason is still told.
+        form = form_of(shown, "codes", "a")
+        assert form is not None
+        r = client.post(str(form["action"]), data={**carried(form), "codes.code": "222222"})
+        assert r.status_code == 422 and form_of(r.text, "codes", "a") is None
+        summary = BeautifulSoup(r.text, "html.parser").select_one("#error-summary")
+        assert summary is not None and "nicht erlaubt" in summary.get_text()
+
+
+@pytest.mark.concept("3.6", "MF-41")
+@pytest.mark.parametrize("alone", [True, False], ids=["one field", "two fields"])
+def test_what_was_typed_for_another_value_does_not_go_on_with_the_new_version(
+    world: World, *, alone: bool
+) -> None:
+    module = install(world, CODES)
+    fields = {"note": "A"} if alone else {"note": "A", "code": ""}
+    module.items[(ANNA, "codes")] = [entry("a", "update", "delete", **fields, left=3)]
+
+    def elsewhere(item: dict[str, Any]) -> None:
+        item["fields"]["note"] = "B"
+
+    module.reject, module.on_reject = {"note": "pattern_mismatch"}, elsewhere
+    page = f"/m/{MODULE}/codes"
+    app = create_app(world.settings, transport=world.net)
+    with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
+        sign_in(client, world.idp, "anna")
+        form = form_of(client.get(page).text, "codes", "a")
+        assert form is not None
+        r = client.post(str(form["action"]), data={**carried(form), "codes.note": "C"})
+        assert r.status_code == 409 and len(sent(module)) == 1
+        doc = BeautifulSoup(r.text, "html.parser")
+        assert "inzwischen an anderer Stelle geändert" in doc.get_text()
+        # The value stored now is what the page shows, and nothing of what was typed.
+        note = doc.select_one('main input[name="codes.note"]')
+        assert note is not None and note["value"] == "B"
+        assert not doc.select('main input[value="C"]')
+
+
 @pytest.mark.concept("MF-41")
 def test_an_entry_that_changed_meanwhile_is_not_measured_against_the_new_one(
     anna: TestClient, probe: StandInModule

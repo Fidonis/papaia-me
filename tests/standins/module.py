@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -89,6 +90,8 @@ class StandInModule:
     forbidden: bool = False
     contract: int = 1
     reject: dict[str, str] = field(default_factory=dict)  # key -> error code on PUT
+    # What a refused update changes in the entry, for example a count of attempts.
+    on_reject: Callable[[dict[str, Any]], None] | None = None
     step_up_window: int = 300
     export_padding: int = 0
     # Memory entries per person; a module with this set holds the category
@@ -389,6 +392,8 @@ class StandInModule:
                 items.remove(item)
                 return JSONResponse({"operation_id": f"op-del-{item_id}"})
             elif operation == "update" and self.reject:
+                if self.on_reject is not None:
+                    self.on_reject(item)
                 return self.invalid([(k, c) for k, c in self.reject.items() if k in body])
             elif operation in ("renew", "update"):
                 item["fields"].update(body)

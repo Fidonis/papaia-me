@@ -24,8 +24,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from app.auth.session import Session
-from app.core.memory import ETAG, plain_text
-from app.core.modules import PAGE_TOKEN, Answer, ModuleClient, WriteResult
+from app.core.memory import plain_text
+from app.core.modules import ETAG, PAGE_TOKEN, Answer, ModuleClient, WriteResult
 from app.core.registry import Module
 from app.core.text import TITLE_MAX
 
@@ -318,7 +318,7 @@ def _number(raw: object, where: str) -> int:
 
 
 def _match(raw: object, pattern: re.Pattern[str], where: str) -> str:
-    if not isinstance(raw, str) or not pattern.match(raw):
+    if not isinstance(raw, str) or not pattern.fullmatch(raw):
         raise ShapeError(where)
     return raw
 

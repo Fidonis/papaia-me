@@ -29,7 +29,7 @@ from app.auth.csrf import csrf_ok
 from app.auth.session import Session
 from app.config import Settings
 from app.core import reminder_states, reminders, states
-from app.core.modules import ITEM_ID, Item, ItemsPage, ModuleClient, WriteResult
+from app.core.modules import ETAG, ITEM_ID, Item, ItemsPage, ModuleClient, WriteResult
 from app.core.registry import Group, Module, Registry
 from app.core.reminders import Draft, Reminder
 from app.core.text import pick
@@ -577,7 +577,7 @@ async def reminder_change(request: Request, reminder_id: str) -> Response:
     if not r.offers("change"):
         return _gone(request, session, (module, group))
     seen = values.get("_etag", [""])[0]
-    if not reminders.ETAG.match(seen):
+    if not ETAG.fullmatch(seen):
         return error_page(request, 400, _("Error"), _("The request failed."))
     draft = reminders.check(
         values, now=_now(), tz=r.tz, limit=reminders.text_max(group), days=reminders.max_days(group)
@@ -728,11 +728,13 @@ async def cancel(request: Request, reminder_id: str) -> Response:
         # Nothing is sent before the dialog was confirmed (PLT-59-A1).
         return RedirectResponse(f"{PAGE}/{r.id}/cancel", 303)
     seen = values.get("_etag", [""])[0]
-    if r.etag is not None and not reminders.ETAG.match(seen):
+    if r.etag is not None and not ETAG.fullmatch(seen):
         _ = translator(request)
         return error_page(request, 400, _("Error"), _("The request failed."))
     # The version the dialog named, not the one just read: a change in between is a conflict.
-    return await _operate(request, session, module, group, r, action="cancel", etag=seen or None)
+    # A reminder without a version names none; the module refuses a step without one.
+    etag = seen if r.etag is not None else None
+    return await _operate(request, session, module, group, r, action="cancel", etag=etag)
 
 
 async def _direct(request: Request, reminder_id: str, action: str) -> Response:
@@ -748,7 +750,7 @@ async def _direct(request: Request, reminder_id: str, action: str) -> Response:
     if not r.offers(action):
         return _gone(request, session, (module, group))
     seen = values.get("_etag", [""])[0]
-    if not reminders.ETAG.match(seen):
+    if not ETAG.fullmatch(seen):
         return error_page(request, 400, _("Error"), _("The request failed."))
     return await _operate(request, session, module, group, r, action=action, etag=seen)
 

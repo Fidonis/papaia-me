@@ -78,7 +78,9 @@ FIELD_CODES = {
 }
 MAX_ITEMS = 500
 MAX_CATEGORIES = 100
-ETAG_MAX = 256
+# A version as a header carries it (RFC 9110): quoted, visible ASCII. Anything else is none,
+# whether a module or a form names it; it goes back in `If-Match`.
+ETAG = re.compile(r'(?:W/)?"[!#-~]{1,250}"')
 # Contract 3.3: a query of 2 to 64 characters, at most 20 persons of {id, display}.
 QUERY_MIN = 2
 QUERY_MAX = 64
@@ -390,7 +392,7 @@ def _seconds(raw: object) -> int | None:
 
 
 def _etag(raw: object) -> str | None:
-    if isinstance(raw, str) and 0 < len(raw) <= ETAG_MAX and raw.isprintable():
+    if isinstance(raw, str) and ETAG.fullmatch(raw):
         return raw
     return None
 

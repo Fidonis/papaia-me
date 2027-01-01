@@ -32,6 +32,7 @@ from app.auth.session import Session
 from app.core import memory, memory_place, states
 from app.core.memory import MemoryEntry
 from app.core.modules import (
+    ETAG,
     ITEM_ID,
     PAGE_TOKEN,
     CollectionHead,
@@ -388,7 +389,7 @@ async def delete_all(request: Request) -> Response:  # noqa: PLR0911
     module, group, head = found
     count, typed = values.get("count", ""), values.get("confirm_count", "").strip()
     etag = values.get("_etag", "")
-    if not COUNT.match(count) or not memory.ETAG.match(etag):
+    if not COUNT.match(count) or not ETAG.fullmatch(etag):
         return error_page(request, 400, _("Error"), _("The request failed."))
     if typed != count:
         error = _("Please type the number %(count)s.") % {"count": count}
@@ -506,7 +507,7 @@ async def entry_correct(request: Request, entry_id: str) -> Response:  # noqa: P
     if not entry.can_update:
         return not_found_page(request)
     seen = values.get("_etag", "")
-    if not memory.ETAG.match(seen):
+    if not ETAG.fullmatch(seen):
         return error_page(request, 400, _("Error"), _("The request failed."))
     limit = memory.text_max(group)
     text, code = memory.check_text(values.get("text", ""), limit)
@@ -653,10 +654,11 @@ async def delete_entry(request: Request, entry_id: str) -> Response:
         # Not reversible: nothing is sent before the dialog was confirmed (PLT-59-A1).
         return RedirectResponse(f"/memory/{entry.id}/delete", 303)
     seen = values.get("_etag", "")
-    if entry.etag is not None and not memory.ETAG.match(seen):
+    if entry.etag is not None and not ETAG.fullmatch(seen):
         return error_page(request, 400, _("Error"), _("The request failed."))
     # The version the dialog named, not the one just read: a change in between is a conflict.
-    item = Item(entry.id, "active", {}, seen or None)
+    # An entry without a version names none; the module refuses a step without one.
+    item = Item(entry.id, "active", {}, seen if entry.etag is not None else None)
     result = await _client(request).operate_item(
         session, module, group, item, operation="delete", values={}
     )

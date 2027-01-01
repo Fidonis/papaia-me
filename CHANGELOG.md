@@ -19,7 +19,9 @@ semantic versioning.
 - **A step on an entry counts for the version the person saw.** Ending, deleting or renewing an
   entry of a module, deleting an entry of the assistant's memory and calling off a reminder sent
   the version the area had just read. If the entry had changed since the page was shown, the step
-  went through all the same. It is refused now, and the current version is shown.
+  went through all the same. It is refused now, and the current version is shown. What is no version
+  for a header (quoted, visible ASCII) is never sent to a module, neither for an entry nor for the
+  settings of a group; a letter like `é` ended in an error 500 there.
 - **Entries of a module offer what the module names.** A field that is not editable no longer stands
   in the form for a new entry, where a value typed into it was dropped without a word; in a settings
   group it is shown as text. Renewing no longer needs a date field, and an entry that ended can be

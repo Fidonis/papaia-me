@@ -177,6 +177,51 @@ def test_a_form_without_the_entrys_version_does_nothing(anna: TestClient, world:
     assert not [s for s in world.flow.seen if s.method == "POST"]
 
 
+# What no header can carry, or what is no version at all (RFC 9110).
+NO_VERSION = ["", "é", '"é"', "abc", '"a b"', '"a"b"', '"a"\n', '"a"\r\nX: y', f'"{"a" * 251}"']
+
+
+@pytest.mark.concept("3.2")
+@pytest.mark.parametrize("version", NO_VERSION)
+def test_a_step_with_what_is_no_version_never_reaches_the_module(
+    anna: TestClient, world: World, version: str
+) -> None:
+    world.flow.items[(ANNA, "deputies")] = [
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
+    ]
+    form = {"csrf_token": csrf(anna, "/m/flow/deputies"), "_etag": version}
+    assert anna.post(END, data={**form, **CONFIRMED}).status_code == 409
+    assert not [s for s in world.flow.seen if s.method == "POST"]
+
+
+@pytest.mark.concept("3.2")
+@pytest.mark.parametrize("version", NO_VERSION)
+def test_settings_are_saved_with_the_modules_version_where_the_form_has_none(
+    anna: TestClient, world: World, version: str
+) -> None:
+    form = {"csrf_token": csrf(anna, "/m/flow/notifications"), "_etag": version}
+    current = world.flow.etag(ANNA, "notifications")
+    r = anna.post("/m/flow/notifications", data={**form, "notifications.channels": "mail"})
+    assert r.status_code == 303
+    (put,) = [s for s in world.flow.seen if s.method == "PUT"]
+    assert put.headers["if-match"] == current
+
+
+@pytest.mark.concept("3.2")
+def test_an_entry_whose_version_is_none_is_sent_without_one(
+    anna: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The form's word does not replace it: the module refuses a step without a version."""
+    world.flow.items[(ANNA, "deputies")] = [
+        {"id": "i1", "state": "active", "fields": {"delegate": "p-ben", "until": in_days(5)}}
+    ]
+    monkeypatch.setattr(StandInModule, "item_etag", lambda *_: "ohne Anführung é")
+    form = {"csrf_token": csrf(anna, "/m/flow/deputies"), "_etag": '"from-the-form"'}
+    assert anna.post(END, data={**form, **CONFIRMED}).status_code != 303
+    (post,) = [s for s in world.flow.seen if s.method == "POST"]
+    assert "if-match" not in post.headers
+
+
 @pytest.mark.concept("3.2")
 def test_undeclared_operation_is_refused_by_the_area(anna: TestClient, world: World) -> None:
     world.flow.items[(ANNA, "deputies")] = [

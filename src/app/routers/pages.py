@@ -35,7 +35,7 @@ from app.core import memory_place, states
 from app.core.fields import editable, form_name, parse_form
 from app.core.memory import is_memory
 from app.core.modules import (
-    ETAG_MAX,
+    ETAG,
     ITEM_ID,
     GroupView,
     Item,
@@ -960,7 +960,7 @@ async def group_post(request: Request, module_name: str, group_id: str) -> Respo
         return _group_page(request, session, gv, status_code=409)
     # The version the form was built from; a change in between is a conflict (412).
     seen = (form.get("_etag") or [""])[-1]
-    etag = seen if seen and len(seen) <= 256 and seen.isprintable() else gv.etag  # noqa: PLR2004
+    etag = seen if ETAG.fullmatch(seen) else gv.etag
 
     if action.startswith("move:"):
         parts = action.split(":")
@@ -1182,7 +1182,7 @@ async def item_operation(
     # The version the page or the dialog showed (If-Match), never the one just read: whoever
     # confirms an entry confirms what stood there, and a change in between is a conflict.
     seen = (form.get("_etag") or [""])[-1]
-    if item.etag is not None and not (seen and len(seen) <= ETAG_MAX and seen.isprintable()):
+    if item.etag is not None and not ETAG.fullmatch(seen):
         return await _entry_changed(request, session, module_name, group_id)
     values: dict[str, Any] = {}
     if operation == "renew":

@@ -36,7 +36,7 @@ from app.core import notifications as prefs
 from app.core import states
 from app.core.channel_test import CHANNELS as TEST_CHANNELS
 from app.core.channel_test import ChannelTester, Outcome
-from app.core.modules import WriteResult
+from app.core.modules import ETAG, WriteResult
 from app.core.states import Notice
 from app.forms import error_text
 from app.web import (
@@ -296,8 +296,7 @@ async def notifications_save(request: Request) -> Response:  # noqa: PLR0911
     action = (form.get("_action") or ["save"])[-1]
     typed = prefs.submitted(form)
     seen = (form.get("_etag") or [""])[-1]
-    # Sent on as If-Match: printable ASCII only, at most 256 characters (check_names).
-    etag = seen if seen and seen.isascii() and seen.isprintable() else loaded.etag
+    etag = seen if ETAG.fullmatch(seen) else loaded.etag
 
     if action.startswith("move:"):
         parts = action.split(":")

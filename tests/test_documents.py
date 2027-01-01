@@ -440,7 +440,7 @@ def test_the_export_holds_every_text_and_needs_a_fresh_sign_in(
     assert r.status_code == 200 and "attachment" not in r.headers.get("content-disposition", "")
     assert "export_personal_documents" not in tools(server)
     link = step_up_link(r.text)
-    assert "next=/documents/export" in link
+    assert "next=%2Fdocuments%2Fexport" in link
     age(anna, 0)
     r = anna.post("/documents/export.json", data={"csrf_token": csrf(anna, "/documents/export")})
     assert r.status_code == 200

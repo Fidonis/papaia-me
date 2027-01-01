@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -1206,7 +1207,8 @@ def test_a_fresh_sign_in_the_service_asks_for_keeps_the_text(
     with monkeypatch.context() as m:
         m.setattr(service, "_writable", ask)
         r = submit(anna, page, text="Bleibt stehen.", kind="rule")
-    assert (r.status_code, r.headers["location"]) == (303, f"/auth/step-up?next={page}")
+    step_up = "/auth/step-up?next=" + quote(page, safe="")
+    assert (r.status_code, r.headers["location"]) == (303, step_up)
     back = form_of(anna.get(page), page)
     assert (back["text"], back["kind"]) == ("Bleibt stehen.", "rule")
     assert form_of(anna.get(page), page)["text"] == "", "the draft is shown once"

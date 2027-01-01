@@ -12,6 +12,10 @@ semantic versioning.
   herself to another module in the same browser, for example to give a delegation, the area
   called modules "gerade nicht erreichbar" for up to four minutes, and with them the pages for
   export and deletion. It now renews its own token once and asks again.
+- **Links into the area and the fresh sign-in work behind a proxy that blocks common exploits.**
+  The bundled proxy of papAIa answered 403 to a link to a settings page of a module while the
+  person was not signed in, and to the fresh sign-in a module asks for on such a page. The address
+  to return to is handed over with its slashes encoded.
 
 ## [0.5.0] - 2026-12-29
 

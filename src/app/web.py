@@ -138,8 +138,17 @@ def safe_next(raw: str | None) -> str:
     return raw
 
 
+def sign_in_path(path: str, back: str, *, cancel: str | None = None) -> str:
+    """`path` of the sign-in (`/auth/login`, `/auth/step-up`) with where to go afterwards.
+
+    The slashes are encoded as well: the rules against common exploits of a proxy in front
+    refuse a parameter that reads `=/m/`, as every page of a module's group has it."""
+    query = "next=" + quote(back, safe="")
+    return f"{path}?{query}" + (f"&cancel={quote(cancel, safe='')}" if cancel is not None else "")
+
+
 def login_redirect(path: str) -> RedirectResponse:
-    return RedirectResponse("/auth/login?next=" + quote(safe_next(path), safe="/"), 303)
+    return RedirectResponse(sign_in_path("/auth/login", safe_next(path)), 303)
 
 
 def current_session(request: Request) -> Session | None:

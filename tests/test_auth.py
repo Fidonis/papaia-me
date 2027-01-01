@@ -5,11 +5,13 @@ Checked against the stand-in identity provider, not on a live system.
 
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.web import sign_in_path
 from conftest import World, csrf, query, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
 from token_checks import assert_no_jwt_in_text
@@ -19,7 +21,29 @@ from token_checks import assert_no_jwt_in_text
 def test_unauthenticated_page_redirects_to_sign_in(client: TestClient) -> None:
     r = client.get("/m/flow/notifications")
     assert r.status_code == 303
-    assert r.headers["location"] == "/auth/login?next=/m/flow/notifications"
+    assert r.headers["location"] == "/auth/login?next=%2Fm%2Fflow%2Fnotifications"
+
+
+@pytest.mark.concept("3.3")
+def test_no_sign_in_address_looks_like_a_path_handed_over_in_a_parameter() -> None:
+    """Proxies with the common "block exploits" rules answer such a query with 403, and the
+    person never reaches the sign-in (`=/m/` of a group's page matches)."""
+    rule = re.compile(r"[a-zA-Z0-9_]=/([a-z0-9_.]//?)+")
+    assert rule.search("next=/m/flow/deputies")
+    for path in ("/auth/login", "/auth/step-up"):
+        address = sign_in_path(path, "/m/flow/deputies?from=flow:home:-", cancel="/m/x/y")
+        assert not rule.search(address)
+        assert query(address) == {"next": "/m/flow/deputies?from=flow:home:-", "cancel": "/m/x/y"}
+
+
+@pytest.mark.concept("3.3")
+def test_the_way_back_after_the_sign_in_is_the_page_asked_for(
+    client: TestClient, world: World
+) -> None:
+    started = client.get(client.get("/m/flow/notifications").headers["location"])
+    code, state = world.idp.authorize(started.headers["location"], "anna")
+    done = client.get("/auth/callback", params={"code": code, "state": state})
+    assert done.headers["location"] == "/m/flow/notifications"
 
 
 @pytest.mark.concept("3.3")

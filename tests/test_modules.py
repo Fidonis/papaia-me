@@ -235,7 +235,7 @@ def test_step_up_required_leads_through_a_fresh_sign_in(client: TestClient, worl
     form["deputies.until"] = (dt.date.today() + dt.timedelta(days=10)).isoformat()
     r = client.post("/m/flow/deputies/items", data=form)
     assert r.status_code == 303
-    assert r.headers["location"] == "/auth/step-up?next=/m/flow/deputies"
+    assert r.headers["location"] == "/auth/step-up?next=%2Fm%2Fflow%2Fdeputies"
     r = client.get(r.headers["location"])
     q = query(r.headers["location"])
     assert q["prompt"] == "login" and q["max_age"] == "300"
@@ -397,7 +397,7 @@ def test_step_up_answer_with_max_age_is_understood(client: TestClient, world: Wo
     sign_in(client, world.idp, "anna")
     r = save(client, "/m/assist/assistant", ASSISTANT)
     assert r.status_code == 303  # type: ignore[attr-defined]
-    assert r.headers["location"] == "/auth/step-up?next=/m/assist/assistant"  # type: ignore[attr-defined]
+    assert r.headers["location"] == "/auth/step-up?next=%2Fm%2Fassist%2Fassistant"  # type: ignore[attr-defined]
 
 
 @pytest.mark.concept("3.4")

@@ -14,7 +14,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import quote
 
 from fastapi import Request
 from fastapi.responses import RedirectResponse, Response
@@ -34,6 +33,7 @@ from app.web import (
     lang_of,
     render,
     require_session,
+    sign_in_path,
     translator,
 )
 
@@ -427,7 +427,7 @@ def step_up(ctx: Ctx, page: str, typed: dict[str, str] | None = None) -> Respons
     if typed is not None:
         kept = {k: v for k, v in typed.items() if k != "csrf_token"}
         ctx.session.drafts[page] = {"form": kept}
-    return RedirectResponse("/auth/step-up?next=" + quote(page, safe="/"), 303)
+    return RedirectResponse(sign_in_path("/auth/step-up", page), 303)
 
 
 def draft_of(ctx: Ctx, page: str) -> dict[str, str] | None:

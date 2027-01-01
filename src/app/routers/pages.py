@@ -15,7 +15,6 @@ import re
 import uuid
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
@@ -62,6 +61,7 @@ from app.web import (
     render,
     require_session,
     shown,
+    sign_in_path,
     translator,
 )
 
@@ -797,9 +797,7 @@ def _after_write(
     if result.status == "step_up":
         # Keep what was typed, only in the server-side session, until the person is back.
         session.drafts[gv.key] = {"form": form}
-        return RedirectResponse(
-            "/auth/step-up?next=" + quote(keep_from(request, path), safe="/"), 303
-        )
+        return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, path)), 303)
     if result.status == "invalid":
         if create:
             return _group_page(

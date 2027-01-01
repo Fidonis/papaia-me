@@ -129,7 +129,7 @@ def test_the_page_shows_one_group_with_the_five_fields(client: TestClient, world
 def test_the_page_needs_a_session(client: TestClient) -> None:
     r = client.get(PAGE)
     assert r.status_code == 303
-    assert r.headers["location"] == "/auth/login?next=/notifications"
+    assert r.headers["location"] == "/auth/login?next=%2Fnotifications"
 
 
 def test_the_navigation_lists_the_page_under_settings(client: TestClient, world: World) -> None:

@@ -233,21 +233,18 @@ def test_the_head_of_a_group_names_module_and_data_class_in_a_list(anna: TestCli
     assert "Modul:" not in main.get_text(" ")
 
 
-# -- entries: list rows, "Weitere Aktionen", empty state -----------------------------------
+# -- entries: list rows, their steps, empty state --------------------------------------------
 
 
 @pytest.mark.concept("MF-44", "PLT-76")
-def test_entries_are_list_rows_with_more_actions(anna: TestClient, world: World) -> None:
+def test_entries_are_list_rows_with_their_steps(anna: TestClient, world: World) -> None:
     _deputy(world)
     main = main_of(anna.get("/m/flow/deputies").text)
     rows = main.select("ul.pk-list > li.pk-list-row")
     assert len(rows) == 1
     row = rows[0]
     assert "Ben Muster" in row.get_text(" ")
-    menu = row.find("details", class_="pk-menu")
-    assert menu is not None
-    assert menu.find("summary")["aria-label"] == "Weitere Aktionen"
-    items = menu.select(".pk-menu-panel .pk-menu-item")
+    items = row.select(".pk-list-trail button.pk-btn")
     assert [i.get_text(strip=True) for i in items] == ["Beenden"]
     form = items[0].find_parent("form")
     assert form["method"] == "post" and form["action"] == "/m/flow/deputies/items/i1/end"
@@ -255,7 +252,7 @@ def test_entries_are_list_rows_with_more_actions(anna: TestClient, world: World)
 
 
 @pytest.mark.concept("MF-44", "PLT-76")
-def test_a_delete_in_the_menu_is_marked_destructive(world: World) -> None:
+def test_a_delete_at_an_entry_leads_to_the_dialog_that_marks_it(world: World) -> None:
     probe_api = _probe_pages(world)
     probe_api.items[(ANNA, "tasks")] = [
         {
@@ -269,8 +266,10 @@ def test_a_delete_in_the_menu_is_marked_destructive(world: World) -> None:
     with TestClient(app, base_url=PUBLIC_URL, follow_redirects=False) as client:
         sign_in(client, world.idp, "anna")
         main = main_of(client.get("/m/papaia-probe/tasks").text)
-    item = main.select_one(".pk-menu-panel [data-pk-destructive]")
-    assert item is not None and item.get_text(strip=True) == "Löschen"
+        item = main.select_one(".pk-list-trail button")
+        assert item is not None and item.get_text(strip=True) == "Löschen"
+        dialog = main_of(client.get(str(item.find_parent("form")["action"])).text)
+    assert dialog.select_one('dialog button[data-pk-variant="danger"]') is not None
 
 
 @pytest.mark.concept("MF-44", "PLT-76")
@@ -454,8 +453,6 @@ def test_save_and_delete_with_confirmation_work_without_script(
     assert "Gespeichert." in kb.page.get_text(" ")
     _deputy(world)
     kb = Keyboard(anna, "/m/flow/deputies")
-    kb.tab_to_named("Weitere Aktionen")
-    kb.enter()
     kb.tab_to_named("Beenden")
     kb.enter()
     assert kb.path() == "/m/flow/deputies/items/i1/end"

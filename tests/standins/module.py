@@ -388,7 +388,7 @@ class StandInModule:
                 return self.error(412, "stale")
             if item.get("state", "active") != "active" or item_id in self.not_now:
                 return self.error(409, "not_allowed_now", message="Schon beendet.")
-            if operation in ("renew", "update") and group in self.sensitive and not fresh(request):
+            if operation != "end" and group in self.sensitive and not fresh(request):
                 return self.error(403, "step_up_required")
             body = json.loads(await request.body() or b"{}")
             if operation == "end":

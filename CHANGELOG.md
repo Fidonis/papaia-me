@@ -28,6 +28,12 @@ semantic versioning.
 
 ### Changed
 
+- "Beenden" and "Löschen" stand at an entry as buttons, no longer in the menu "…".
+- A sign-in that comes between a person and a step on an entry leads to the dialog of exactly that
+  entry for "Beenden" and "Löschen", and to the group for every other step. The page says once that
+  the sign-in is confirmed and the step is still to be taken. Nothing is carried out by itself.
+- The dialog before "Beenden" and "Löschen" shows every field of the entry in full, below its
+  buttons, so that the question stays in sight with a long entry too.
 - **The person reads why a module refused.** The contract has `detail` for it (version 2), and it was
   ignored. It now stands above the form, as plain text, and what was typed stays. A module that gives
   no reason is shown as before. Every request carries `Accept-Language` with the language of the page,

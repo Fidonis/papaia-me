@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
@@ -907,6 +908,10 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     _module, gv = loaded
     flash = session.flash.pop(gv.key, None)
     draft = session.drafts.pop(gv.key, None)
+    if came_back(request, session):
+        return _group_page(
+            request, session, gv, notice=_("Sign-in confirmed. Please choose the step once more.")
+        )
     if draft is not None and gv.writable:
         if "form" not in draft:
             # A step on an entry: what it was is chosen again at the entry, as it stands now.
@@ -943,6 +948,15 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     lang, zone = lang_of(request, session), time_zone_of(request, session)
     outcome = outcome_of(session, gv, flash, lang, _, time_zone=zone)
     return _group_page(request, session, gv, outcome=outcome)
+
+
+def came_back(request: Request, session: Session) -> bool:
+    """Whether the person is back on this page from a sign-in that came between her and a step;
+    the step was not carried out. Told once, and only on the page she comes back to."""
+    if session.again is None or session.again[0] != request.url.path:
+        return False
+    before, session.again = session.again[1], None
+    return session.auth_time > before
 
 
 def signed_in_since(session: Session, draft: Mapping[str, Any]) -> bool:
@@ -1037,6 +1051,7 @@ def _after_write(
         return None
     if result.status == "step_up":
         if dialog is not None:
+            session.again = (urlsplit(dialog).path, session.auth_time)
             return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, dialog)), 303)
         # Keep what was typed, only in the server-side session, until the person is back.
         session.drafts[gv.key] = {
@@ -1647,10 +1662,15 @@ async def item_confirm(
         "confirm.html",
         session,
         title=title,
+        notice=_("Sign-in confirmed. Nothing has been carried out yet.")
+        if came_back(request, session)
+        else "",
         final=final,
         integration=integration,
         function=function,
         object=name,
+        # All fields: entries can share the first one, and the title shortens it.
+        details=shown,
         sentence=sentence,
         action=f"/m/{module_name}/{group_id}/items/{item_id}/{operation}",
         back=back,

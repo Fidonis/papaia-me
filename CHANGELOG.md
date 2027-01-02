@@ -32,6 +32,11 @@ semantic versioning.
 - A sign-in that comes between a person and a step on an entry leads to the dialog of exactly that
   entry for "Beenden" and "Löschen", and to the group for every other step. The page says once that
   the sign-in is confirmed and the step is still to be taken. Nothing is carried out by itself.
+- The session goes on when the area renews its token. Keycloak sends no ID token with a renewal once
+  a token was exchanged for a module; that is allowed, and the area took it for the end of the
+  session, after about three and a half minutes. Who the session belongs to is now read from the
+  new access token then, with the same checks. The time of the sign-in stays the one of the last
+  password. The log names the reason when a session ends.
 - "Löschen" at an entry of a group that is marked sensitive asks for the fresh sign-in first, when the
   last one is too old. The dialog comes after it, and one confirmation is enough. "Beenden" leaves it
   to the module whether it asks.

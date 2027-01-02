@@ -76,6 +76,8 @@ class Grant:
     # impersonator mappers (`impersonator.id`, `impersonator.username`) or the
     # actor claim of RFC 8693 (`act.sub`).
     acting: dict[str, Any] = field(default_factory=dict)
+    # Whether a token of this session was exchanged for a module.
+    exchanged: bool = False
 
 
 @dataclass
@@ -94,6 +96,8 @@ class IdP:
     refreshes: int = 0
     # Answer a renewal with this status instead of tokens.
     refresh_status: int | None = None
+    # Members that replace the ones of a renewal's answer.
+    renewal_change: dict[str, Any] = field(default_factory=dict)
     ended: list[str] = field(default_factory=list)
     ignore_prompt_login: bool = False
     clock_offset: int = 0
@@ -203,11 +207,17 @@ class IdP:
         if grant is None:
             return JSONResponse({"error": "invalid_grant"}, self.refresh_status or 400)
         self.refreshes += 1
-        return JSONResponse(self._token_set(grant))
+        answer = self._token_set(grant)
+        if grant.exchanged:
+            # Keycloak 26.7: after a token exchange in this session, whose scope has no
+            # `openid`, a renewal brings no ID token.
+            del answer["id_token"]
+        return JSONResponse({**answer, **self.renewal_change})
 
     def exchanged(self, subject: dict[str, Any], audience: str) -> dict[str, Any]:
         grants = [g for g in self.refresh.values() if g.person.sub == subject["sub"]]
         grant = next((g for g in grants if g.sid == subject.get("sid")), grants[0])
+        grant.exchanged = True
         # `auth_time` is the one of the provider session now, not of the subject token: a
         # password entry for another client of the same session moves it (Keycloak).
         claims = self._base(grant, aud=audience)

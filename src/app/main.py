@@ -357,6 +357,8 @@ def _error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(SessionEnded)
     async def session_ended(request: Request, exc: SessionEnded) -> Response:
+        # The reason is a fixed text of the area, never one of the provider and never a token.
+        log.info("session ended: %s", exc)
         session = current_session(request)
         if session is not None:
             request.app.state.sessions.drop(session.id)

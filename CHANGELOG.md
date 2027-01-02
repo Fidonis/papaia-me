@@ -44,7 +44,7 @@ semantic versioning.
 - Signing out uses the internal address of the sign-in service. When the service does not confirm it,
   the page says so and offers to sign out there. For those who run it: without `ME_OIDC_LOGOUT_URL` the address is the
   one of `ME_OIDC_INTERNAL_ISSUER`, else of the realm of `OIDC_TOKEN_URL`, else of the issuer. The log
-  warns once after the start when it does not answer.
+  warns once when it does not answer within a few minutes after the start.
 - "Löschen" at an entry of a group that is marked sensitive asks for the fresh sign-in first, when the
   last one is too old. The dialog comes after it, and one confirmation is enough. "Beenden" leaves it
   to the module whether it asks.

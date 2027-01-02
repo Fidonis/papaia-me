@@ -140,6 +140,8 @@ def check_module_token(
         raise ModuleTokenError("token lives longer than 300 s", "token_lifetime")
 
 
+# Seconds between the checks of the sign-out address after the start, about four minutes in all.
+CHECK_PAUSES = (2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0)
 # The `state` with which the provider's sign-out page leads back to the callback.
 SIGNED_OUT_STATE = "signed-out"
 # The endpoints of a Keycloak realm. Those of another provider cannot be guessed from one another,
@@ -312,18 +314,29 @@ class OIDCClient:
             return
         raise OIDCError(f"logout refused with HTTP {r.status_code}")
 
-    async def check_logout_endpoint(self) -> None:
-        """Once, after the start: a warning when the address of the sign-out does not answer. It
-        names the host only, never the whole address."""
-        host = urlsplit(self.logout_endpoint).hostname
+    async def _logout_problem(self) -> str | None:
+        """What is wrong with the address of the sign-out now, or None when it answers."""
         try:
             r = await self.http.get(self.logout_endpoint, timeout=self.s.idp_timeout)
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
-            problem = exc.__class__.__name__
-        else:
-            if r.status_code != httpx.codes.NOT_FOUND and not r.is_server_error:
+            return exc.__class__.__name__
+        if r.status_code == httpx.codes.NOT_FOUND or r.is_server_error:
+            return f"HTTP {r.status_code}"
+        return None
+
+    async def check_logout_endpoint(self) -> None:
+        """After the start: a warning when the address of the sign-out never answers. The provider
+        may start later than the area, so it is asked again for a few minutes first, without a
+        word. The warning names the host only, never the whole address."""
+        host = urlsplit(self.logout_endpoint).hostname
+        problem = await self._logout_problem()
+        for pause in CHECK_PAUSES:
+            if problem is None:
                 return
-            problem = f"HTTP {r.status_code}"
+            await asyncio.sleep(pause)
+            problem = await self._logout_problem()
+        if problem is None:
+            return
         log.warning(
             "the sign-out address of the provider does not answer (host %s: %s); signing out here "
             "then leaves the session there open (ME_OIDC_LOGOUT_URL)",

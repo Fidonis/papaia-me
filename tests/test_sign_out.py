@@ -6,6 +6,7 @@ stand-in provider; the answers it gives are the ones of Keycloak 26.7."""
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,8 +16,9 @@ import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
-from app.auth.oidc import OIDCClient
-from conftest import World, audit_rows, csrf, make_settings, query, sign_in
+from app.auth.oidc import CHECK_PAUSES, OIDCClient
+from app.main import create_app
+from conftest import PUBLIC_URL, World, audit_rows, csrf, make_settings, query, sign_in
 from standins.idp import PEOPLE
 
 REALM = "/realms/papaia/protocol/openid-connect"
@@ -167,20 +169,71 @@ def test_without_a_known_sign_out_page_there_is_no_button(tmp_path: Path) -> Non
     assert other.sign_out_page() is None
 
 
-@pytest.mark.parametrize(
-    ("status", "warned"),
-    [(200, False), (400, False), (405, False), (404, True), (502, True), (0, True)],
-)
-def test_the_address_is_checked_once_after_the_start(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture, status: int, warned: bool
-) -> None:
+def _checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *answers: int
+) -> tuple[int, list[float]]:
+    """(requests, pauses) of the check after the start. The provider gives `answers` one after
+    the other and then the last one again; 0 is no connection."""
+    asked: list[httpx.Request] = []
+    pauses: list[float] = []
+
     def answer(request: httpx.Request) -> httpx.Response:
+        status = answers[min(len(asked), len(answers) - 1)]
+        asked.append(request)
         if not status:
             raise httpx.ConnectError("no route")
         return httpx.Response(status)
 
+    async def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+
+    monkeypatch.setattr("app.auth.oidc.asyncio.sleep", sleep)
     client = _client(tmp_path, answer, logout_url="https://user:geheim@in.test/out?key=geheim")
     asyncio.run(client.check_logout_endpoint())
-    assert ("sign-out address" in caplog.text) is warned
-    assert ("host in.test" in caplog.text) is warned
+    return len(asked), pauses
+
+
+@pytest.mark.parametrize(
+    ("answers", "asked"),
+    [((200,), 1), ((400,), 1), ((405,), 1), ((0, 0, 200), 3), ((0, 503, 404, 405), 4)],
+)
+def test_a_provider_that_starts_later_than_the_area_gives_no_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    answers: tuple[int, ...],
+    asked: int,
+) -> None:
+    assert _checked(tmp_path, monkeypatch, *answers)[0] == asked
+    assert "sign-out address" not in caplog.text
+    # Also when only the very last check is answered.
+    last = (*[0] * len(CHECK_PAUSES), 200)
+    assert _checked(tmp_path, monkeypatch, *last)[0] == len(CHECK_PAUSES) + 1
+    assert "sign-out address" not in caplog.text
+
+
+@pytest.mark.parametrize("status", [0, 404, 502])
+def test_an_address_that_never_answers_gives_one_warning_without_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    asked, pauses = _checked(tmp_path, monkeypatch, status)
+    assert asked == len(pauses) + 1
+    assert pauses == sorted(set(pauses)) and 120 <= sum(pauses) <= 600
+    warnings = [m for m in caplog.messages if "sign-out address" in m]
+    assert len(warnings) == 1 and "host in.test" in warnings[0]
     assert "geheim" not in caplog.text
+
+
+def test_the_check_neither_delays_the_start_nor_outlives_the_service(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """It still waits for the provider here, in a pause or in a request without an answer."""
+    for hangs in (0.0, 30.0):
+        world.net.down.add("idp.test")
+        world.net.delay["idp.test"] = hangs
+        began = time.monotonic()
+        with TestClient(create_app(world.settings, transport=world.net), base_url=PUBLIC_URL) as c:
+            assert c.get("/healthz").status_code == 200
+        assert time.monotonic() - began < 2 + 3  # the first pause is 2 s, the request 5 s
+    assert "sign-out address" not in caplog.text
+    assert "never retrieved" not in caplog.text and "was destroyed" not in caplog.text

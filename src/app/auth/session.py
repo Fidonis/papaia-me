@@ -90,8 +90,9 @@ class Session:
     memory_undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     # A step that was sent away for a sign-in and not carried out: the page the person comes back
-    # to, which says so once, and the time of the sign-in before.
-    again: tuple[str, int] | None = None
+    # to, which says so once, and whether she was asked to sign in. The provider may have answered
+    # from its own session instead, without asking her.
+    again: tuple[str, bool] | None = None
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)
     # Groups a module left out of its answer for this person: `<module>/<group>`.

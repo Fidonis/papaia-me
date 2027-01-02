@@ -70,7 +70,7 @@ actions:
     class: endgültig
     confirm: muster_5
     undo: false
-    fresh_login: "no"
+    fresh_login: groups with sensitive true
   - id: notifications_save
     method: POST
     path: /notifications

@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import replace
@@ -29,7 +30,7 @@ from app.core.text import clean
 from app.forms import moment_text
 from app.main import create_app
 from conftest import PUBLIC_URL, World, csrf, hidden, query, sign_in
-from standins.idp import PEOPLE
+from standins.idp import ISSUER, PASSWORDS, PEOPLE, SSO_COOKIE
 from standins.module import StandInModule
 
 ANNA = PEOPLE["anna"].sub
@@ -893,9 +894,15 @@ def test_a_deletion_comes_back_to_its_own_dialog_and_says_that_nothing_happened(
     assert "… 0002" in page and told not in page
     yes = BeautifulSoup(page, "html.parser").select_one("dialog form[method=post]")
     assert yes is not None
-    _stale(probe, anna)
+    # The sign-in is recent for the area and too old for the module.
+    probe.step_up_window = 0
+    time.sleep(1.1)
     r = anna.post(str(yes["action"]), data=carried(yes))
-    assert query(r.headers["location"]) == {"next": f"{dialog}?page=module"}
+    assert query(r.headers["location"]) == {
+        "next": f"{dialog}?page=module",
+        "cancel": PAGE,
+        "again": "1",
+    }
     # Without the sign-in the dialog says nothing about one.
     assert told not in anna.get(dialog).text
     r = anna.post(str(yes["action"]), data=carried(yes))
@@ -988,3 +995,110 @@ def test_the_dialog_shows_in_full_what_its_title_shortens(
     assert dialog.select_one(".pk-dialog-actions ~ dl#confirm-details") is not None
     assert "confirm-details" in str(dialog["aria-describedby"]).split()
     assert check_page(page) == []
+
+
+def _browser(client: TestClient, world: World, url: str, *, password: bool) -> Any:
+    """Follow the redirects as a browser does, to the page the person sees. `password`: whether
+    she has to enter it on the way; asked for it or not otherwise, the test fails."""
+    asked = False
+    with TestClient(world.idp.app(), base_url="http://idp.test", follow_redirects=False) as idp:
+        idp.cookies.set(SSO_COOKIE, "anna")
+        for _hop in range(12):
+            here = idp if url.startswith(ISSUER) else client
+            r = here.get(url)
+            if here is idp and r.status_code == 200:
+                form = BeautifulSoup(r.text, "html.parser").select_one("form")
+                assert form is not None and not asked
+                asked = True
+                data = {"username": "anna", "password": PASSWORDS["anna"]}
+                r = idp.post(str(form["action"]), data=data)
+            if r.status_code not in (302, 303):
+                assert asked is password
+                return r
+            url = r.headers["location"]
+    raise AssertionError("no end of redirects")
+
+
+def _old_sign_in(client: TestClient, world: World, seconds: int) -> None:
+    """The password was entered so long ago, at the provider as well."""
+    age(client, seconds)
+    for grant in world.idp.refresh.values():
+        grant.auth_time = int(time.time()) - seconds
+    for s in sessions(client):
+        s.module_tokens.clear()
+        client.app.state.modules.keeper.forget(s.sub)  # type: ignore[attr-defined]
+
+
+NOTHING_YET = "Es wurde noch nichts ausgeführt."
+
+
+@pytest.mark.concept("3.6", "MF-20", "MF-10")
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize(("seconds", "password"), [(10, False), (320, True)])
+def test_a_deletion_asks_for_the_password_first_and_is_confirmed_once(  # noqa: PLR0913, PLR0917
+    anna: TestClient, world: World, probe: StandInModule, lost: bool, seconds: int, password: bool
+) -> None:
+    """Also when the area's session was lost and the provider signs her in without asking: that
+    counts for nothing and is not called a sign-in."""
+    probe.items[(ANNA, "keys")] = [entry("a", "delete", source="… 1"), entry("b", "delete")]
+    group = f"/m/{MODULE}/keys"
+    token = csrf(anna, group)
+    _old_sign_in(anna, world, seconds)
+    if lost:
+        for s in sessions(anna):
+            anna.app.state.sessions.drop(s.id)  # type: ignore[attr-defined]
+    r = anna.post(f"{group}/items/a/delete", data={"csrf_token": token})
+    assert r.status_code == 303
+    page = _browser(anna, world, r.headers["location"], password=password)
+    assert page.status_code == 200 and (NOTHING_YET in page.text) is password
+    assert ("Anmeldung bestätigt" in page.text) is password
+    assert sent(probe) == []
+    yes = BeautifulSoup(page.text, "html.parser").select_one("dialog form[method=post]")
+    assert yes is not None
+    r = anna.post(str(yes["action"]), data=carried(yes))
+    assert r.headers["location"] == group
+    assert [i["id"] for i in probe.items[(ANNA, "keys")]] == ["b"]
+
+
+@pytest.mark.concept("3.6", "MF-05")
+def test_a_step_after_a_silent_sign_in_is_not_called_confirmed(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "update", source="… 1", mine=False)]
+    group = f"/m/{MODULE}/keys"
+    token = csrf(anna, group)
+    _old_sign_in(anna, world, 320)
+    for s in sessions(anna):
+        anna.app.state.sessions.drop(s.id)  # type: ignore[attr-defined]
+    r = anna.post(f"{group}/items/a/update", data={"csrf_token": token, "keys.mine": "on"})
+    page = _browser(anna, world, r.headers["location"], password=False)
+    assert "Anmeldung bestätigt" not in page.text
+    assert f"{NOTHING_YET} Bitte wählen Sie den Schritt noch einmal." in page.text
+    assert sent(probe) == []
+
+
+@pytest.mark.concept("3.6", "ME-33")
+def test_a_sign_in_given_up_leaves_no_word_about_it_for_later(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "delete", source="… 1")]
+    dialog = f"/m/{MODULE}/keys/items/a/delete"
+    _old_sign_in(anna, world, 320)
+    r = anna.get(dialog)
+    assert r.status_code == 303 and r.headers["location"].startswith("/auth/step-up?")
+    assert query(r.headers["location"])["cancel"] == f"/m/{MODULE}/keys"
+    # She signs in again on another way; nobody asked her to for this step.
+    fresh_sign_in(anna, world, "/auth/step-up?next=%2F")
+    page = anna.get(dialog)
+    assert page.status_code == 200 and "Anmeldung bestätigt" not in page.text
+
+
+@pytest.mark.concept("3.6", "MF-10")
+def test_ending_an_entry_leaves_the_fresh_sign_in_to_the_module(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "delete", source="… 1")]
+    _old_sign_in(anna, world, 320)
+    world.flow.items[(ANNA, "deputies")] = [{**entry("i1", "end"), "fields": {}}]
+    r = anna.get("/m/flow/deputies/items/i1/end")
+    assert r.status_code == 200

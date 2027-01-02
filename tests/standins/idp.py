@@ -57,6 +57,8 @@ PEOPLE = {
 }
 
 
+# The browser's session at the stand-in's login page.
+SSO_COOKIE = "stand_in_session"
 # Passwords of the stand-in persons at the stand-in's login page; test values only.
 PASSWORDS = {"anna": "stand-in-password-anna", "ben": "stand-in-password-ben"}
 
@@ -134,6 +136,23 @@ class IdP:
             acting=dict(acting or {}),
         )
         return code, query["state"]
+
+    def answers_silently(self, query: str, username: str) -> bool:
+        """Whether an open session of `username` answers this request without the login page."""
+        asked = parse_qs(query)
+        times = [g.auth_time for g in self.refresh.values() if g.person.username == username]
+        if not times or asked.get("prompt") == ["login"]:
+            return False
+        max_age = asked.get("max_age")
+        return max_age is None or self.now() - max(times) <= int(max_age[0])
+
+    def signed_in(self, query: str, username: str) -> Response:
+        """Back to the area, with a session of the browser here."""
+        code, state = self.authorize(f"{ISSUER}/protocol/openid-connect/auth?{query}", username)
+        back = f"{parse_qs(query)['redirect_uri'][0]}?{urlencode({'code': code, 'state': state})}"
+        answer = RedirectResponse(back, 302)
+        answer.set_cookie(SSO_COOKIE, username, path="/", httponly=True)
+        return answer
 
     # -- tokens ---------------------------------------------------------------
     def sign(self, claims: dict[str, Any]) -> str:
@@ -378,9 +397,14 @@ class IdP:
             )
 
         # The login page a browser sees (the realm's form, without scripts).
+        # As Keycloak does, it answers without the page while the browser has a session here, except
+        # with `prompt=login` or when the sign-in is older than `max_age`.
         @app.get(base + "/auth")
         async def auth(request: Request) -> Response:
-            return login_page(request.url.query, failed=False)
+            username = request.cookies.get(SSO_COOKIE, "")
+            if username not in PEOPLE or not self.answers_silently(request.url.query, username):
+                return login_page(request.url.query, failed=False)
+            return self.signed_in(request.url.query, username)
 
         @app.post(base + "/login-actions/authenticate")
         async def authenticate(
@@ -389,10 +413,7 @@ class IdP:
             known = PASSWORDS.get(username)
             if known is None or not hmac.compare_digest(known, password):
                 return login_page(request.url.query, failed=True)
-            query = request.url.query
-            code, state = self.authorize(f"{ISSUER}/protocol/openid-connect/auth?{query}", username)
-            redirect = parse_qs(query)["redirect_uri"][0]
-            return RedirectResponse(f"{redirect}?{urlencode({'code': code, 'state': state})}", 302)
+            return self.signed_in(request.url.query, username)
 
         @app.post(base + "/logout")
         async def logout(refresh_token: str = Form("")) -> Response:

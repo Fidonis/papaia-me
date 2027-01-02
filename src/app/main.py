@@ -344,6 +344,8 @@ def _lifespan(
                 yield
             finally:
                 checked.cancel()
+                # Its end is awaited before the HTTP client it uses closes.
+                await asyncio.gather(checked, return_exceptions=True)
                 await module_http.aclose()
                 await app.state.prefs.aclose()
                 # Rows written outside a request, before the client to prefs closes.

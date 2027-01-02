@@ -59,6 +59,8 @@ semantic versioning.
   - The page of your module shows all its groups without a role, no longer only links to them.
   - A field with `editable: false` is text, never an input, and is not sent back.
   - A new entry in a group marked `sensitive` asks for a fresh sign-in before the form, not after.
+  - Deleting an entry of a group marked `sensitive` always asks for a fresh sign-in first, also where
+    the module does not demand one.
   - A group you leave out of the answer for a person is not shown to her, and the log of "Mein
     Bereich" names it (`me.group_left_out`).
 - Entries show moments in the time zone the person chose under "Benachrichtigungen" or "Sprache und

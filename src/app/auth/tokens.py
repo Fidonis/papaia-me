@@ -145,6 +145,9 @@ class TokenKeeper:
                 raise SessionEnded(str(exc)) from exc
             if tokens.claims.get("sub") != session.sub:
                 raise SessionEnded("the provider answered for another person")
+            sid = session.provider_sid
+            if sid is not None and tokens.claims.get("sid", sid) != sid:
+                raise SessionEnded("the provider answered for another session")
             if taken_over(tokens.claims) is not None:
                 # Another identity acts in this session now (ME-34-A2).
                 raise SessionEnded("the session was taken over")

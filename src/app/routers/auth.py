@@ -191,6 +191,9 @@ def _confirmed_again(
     session.access_token = tokens.access_token
     session.access_expires_at = tokens.access_expires_at
     session.auth_time = auth_time
+    # A fresh sign-in may open a new session at the provider; its sign-out names that one.
+    sid = tokens.claims.get("sid")
+    session.provider_sid = sid if isinstance(sid, str) else None
     session.again = again
     session.module_tokens.clear()
 

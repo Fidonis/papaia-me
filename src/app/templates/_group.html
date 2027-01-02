@@ -143,17 +143,12 @@
         {% endif %}
       </div>
       {% if ops %}
-      {# "Weitere Aktionen": a details menu, so it opens without script; each entry is a
-         form of its own, and a final one asks first on its confirmation page (MF-10). #}
-      <span class="pk-list-trail">
-        <details class="pk-menu">
-          <summary class="pk-btn" data-pk-variant="ghost" data-pk-icon-only aria-label="{{ pk_ui.fixed(lang, 'patterns', 'row_actions') }}">{{ pk_icon("ellipsis") }}</summary>
-          <ul class="pk-menu-panel">
-            {% for op, label in ops %}
-            <li><form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/" ~ op) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}<button type="submit" class="pk-menu-item"{% if op == "delete" %} data-pk-destructive{% endif %}>{{ label }}</button></form></li>
-            {% endfor %}
-          </ul>
-        </details>
+      {# At most two, so they stand there as buttons and not in a menu. Each is a form of its own,
+         and a final one asks first on its confirmation page (MF-10). #}
+      <span class="pk-list-trail pk-cluster">
+        {% for op, label in ops %}
+        <form method="post" action="{{ keep("/m/" ~ module.module ~ "/" ~ group.id ~ "/items/" ~ row.item.id ~ "/" ~ op) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ origin_field }}<button type="submit" class="pk-btn" data-pk-variant="secondary">{{ label }}</button></form>
+        {% endfor %}
       </span>
       {% endif %}
     </li>

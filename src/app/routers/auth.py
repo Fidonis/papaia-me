@@ -20,6 +20,7 @@ import logging
 import secrets
 import time
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -73,6 +74,7 @@ def _start(
     step_up_session: str | None,
     previous: int,
     cancel: str = "/",
+    again: bool = False,
 ) -> Response:
     settings: Settings = request.app.state.settings
     oidc: OIDCClient = request.app.state.oidc
@@ -89,6 +91,7 @@ def _start(
             step_up_session=step_up_session,
             previous_auth_time=previous,
             cancel=safe_next(cancel),
+            again=again,
         )
     )
     url = oidc.authorize_url(state, challenge, nonce, step_up=step_up_session is not None)
@@ -110,13 +113,13 @@ def _start(
 
 
 @router.get("/login")
-async def login(request: Request, next: str = "/") -> Response:  # noqa: A002
+async def login(request: Request, next: str = "/", again: str = "") -> Response:  # noqa: A002
     oidc: OIDCClient = request.app.state.oidc
     if not await oidc.ready():
         # MF-08 last row (ME-43-A3): a page that says so, not a redirect to a service
         # that does not answer and back again.
         return _sign_in_down(request)
-    return _start(request, next, step_up_session=None, previous=0)
+    return _start(request, next, step_up_session=None, previous=0, again=again == "1")
 
 
 def _sign_in_down(request: Request) -> Response:
@@ -257,6 +260,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         token_locale=locale if isinstance(locale, str) else None,
         roles=roles_of(claims, tokens.access_claims),
         profile=profile_claims(claims),
+        again=(urlsplit(pending.next).path, 0) if pending.again else None,
     )
     response = RedirectResponse(pending.next, 302)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN

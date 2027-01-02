@@ -53,7 +53,7 @@ KEYS = {
     "sensitive": True,
     "item": {
         "fields": [
-            _f("source", "text", "Kam von", max_length=80, editable=False, content=True),
+            _f("source", "text", "Kam von", max_length=200, editable=False, content=True),
             _f("mine", "boolean", "Das ist meiner", hint=_t("Erst danach gilt er."), default=False),
             _f(
                 "code", "text", "Zahl", max_length=6, hint=_t("Nur die Zahl, die Sie selbst lesen.")
@@ -854,3 +854,137 @@ def test_only_version_2_has_the_reason_in_detail(world: World) -> None:
     raw = json.dumps({"code": "not_allowed_now", "detail": "state=ENDED"}).encode()
     assert client._write_result(409, raw, None, 1).messages == {}  # noqa: SLF001
     assert client._write_result(409, raw, None, 2).messages == {"": "state=ENDED"}  # noqa: SLF001
+
+
+# -- a step and the sign-in that comes between ----------------------------------------------
+
+
+@pytest.mark.concept("MF-10")
+def test_final_steps_are_buttons_and_hide_in_no_menu(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "notes")] = [entry("n", "delete", "end", text="Eins", tags=[])]
+    row = BeautifulSoup(anna.get(f"/m/{MODULE}/notes").text, "html.parser").select_one(
+        ".pk-list-row"
+    )
+    assert row is not None and row.select("details") == []
+    shown = {str(f["action"]).rsplit("/", 1)[1]: f.text.strip() for f in row.select("form")}
+    assert shown == {"end": "Beenden", "delete": "Löschen"}
+
+
+def _stale(probe: StandInModule, client: TestClient) -> None:
+    probe.step_up_window = 0
+    age(client, 3600)
+
+
+@pytest.mark.concept("3.6", "MF-20", "MF-10")
+def test_a_deletion_comes_back_to_its_own_dialog_and_says_that_nothing_happened(
+    anna: TestClient, world: World, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [
+        entry("a", "delete", source="… 0001"),
+        entry("b", "delete", source="… 0002"),
+    ]
+    dialog = f"/m/{MODULE}/keys/items/b/delete"
+    told = "Es wurde noch nichts ausgeführt."
+    r = anna.post(dialog, data={"csrf_token": csrf(anna, f"/m/{MODULE}/keys"), "_page": "module"})
+    assert r.headers["location"] == f"{dialog}?page=module"
+    page = anna.get(r.headers["location"]).text
+    assert "… 0002" in page and told not in page
+    yes = BeautifulSoup(page, "html.parser").select_one("dialog form[method=post]")
+    assert yes is not None
+    _stale(probe, anna)
+    r = anna.post(str(yes["action"]), data=carried(yes))
+    assert query(r.headers["location"]) == {"next": f"{dialog}?page=module"}
+    # Without the sign-in the dialog says nothing about one.
+    assert told not in anna.get(dialog).text
+    r = anna.post(str(yes["action"]), data=carried(yes))
+    probe.step_up_window = 300
+    before = len(sent(probe))
+    back = fresh_sign_in(anna, world, r.headers["location"]).headers["location"]
+    assert back == f"{dialog}?page=module"
+    assert told not in anna.get(f"/m/{MODULE}/keys/items/a/delete").text  # another entry
+    page = anna.get(back).text
+    assert "… 0002" in page and told in page and check_page(page) == []
+    assert told not in anna.get(back).text  # said once
+    assert len(sent(probe)) == before and len(probe.items[(ANNA, "keys")]) == 2
+    yes = BeautifulSoup(page, "html.parser").select_one("dialog form[method=post]")
+    assert yes is not None
+    r = anna.post(str(yes["action"]), data=carried(yes))
+    assert r.headers["location"] == f"{PAGE}#part-keys"
+    assert [i["id"] for i in probe.items[(ANNA, "keys")]] == ["a"]
+
+
+@pytest.mark.concept("MF-05", "MF-10")
+@pytest.mark.parametrize(
+    ("step", "back", "told"),
+    [
+        ("items/a/delete", "items/a/delete", "Es wurde noch nichts ausgeführt."),
+        ("items/a/update", "", "Bitte wählen Sie den Schritt noch einmal."),
+        ("items/a/renew", "", "Bitte wählen Sie den Schritt noch einmal."),
+        ("items", "", "Bitte wählen Sie den Schritt noch einmal."),
+    ],
+)
+def test_a_step_with_a_lost_session_leads_back_after_the_sign_in(  # noqa: PLR0913, PLR0917
+    anna: TestClient, world: World, probe: StandInModule, step: str, back: str, told: str
+) -> None:
+    probe.items[(ANNA, "keys")] = [entry("a", "update", "delete", source="… 0001", mine=False)]
+    group = f"/m/{MODULE}/keys"
+    token = csrf(anna, group)
+    for s in sessions(anna):
+        anna.app.state.sessions.drop(s.id)  # type: ignore[attr-defined]
+    data = {"csrf_token": token, "_confirmed": "yes", "keys.mine": "on"}
+    r = anna.post(f"{group}/{step}", data=data)
+    page = "/".join(filter(None, (group, back)))
+    assert query(r.headers["location"]) == {"next": page, "again": "1"}
+    r = anna.get(r.headers["location"])
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    r = anna.get("/auth/callback", params={"code": code, "state": state})
+    assert r.headers["location"] == page
+    answer = anna.get(page)
+    assert answer.status_code == 200 and told in answer.text and "… 0001" in answer.text
+    assert told not in anna.get(page).text
+    assert sent(probe) == [] and len(probe.items[(ANNA, "keys")]) == 1
+
+
+@pytest.mark.concept("MF-05")
+def test_an_ordinary_sign_in_says_nothing_about_a_step(anna: TestClient, world: World) -> None:
+    sign_in(anna, world.idp, "anna", f"/m/{MODULE}/rooms")
+    assert "Anmeldung bestätigt" not in anna.get(f"/m/{MODULE}/rooms").text
+
+
+@pytest.mark.concept("MF-10")
+def test_the_dialog_tells_entries_with_the_same_first_field_apart(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    probe.items[(ANNA, "keys")] = [
+        entry("a", "delete", source="Gleich", code="eins"),
+        entry("b", "delete", source="Gleich", code="<b>"),
+    ]
+    page = anna.get(f"/m/{MODULE}/keys/items/b/delete").text
+    dialog = BeautifulSoup(page, "html.parser").select_one("dialog")
+    assert dialog is not None
+    told = dialog.get_text(" ")
+    assert "Gleich" in told and "<b>" in told and "eins" not in told
+    assert dialog.select("b") == [] and check_page(page) == []
+
+
+@pytest.mark.concept("MF-10")
+def test_the_dialog_shows_in_full_what_its_title_shortens(
+    anna: TestClient, probe: StandInModule
+) -> None:
+    same = "x" * 100
+    probe.items[(ANNA, "keys")] = [
+        entry("a", "delete", source=f"{same} eins"),
+        entry("b", "delete", source=f"{same} zwei"),
+    ]
+    page = anna.get(f"/m/{MODULE}/keys/items/b/delete").text
+    dialog = BeautifulSoup(page, "html.parser").select_one("dialog")
+    assert dialog is not None
+    title = dialog.select_one("h2")
+    assert title is not None and "zwei" not in title.text
+    assert [d.text for d in dialog.select("dd")] == [f"{same} zwei"]
+    # However long the entry is: the question and the buttons come first.
+    assert dialog.select_one(".pk-dialog-actions ~ dl#confirm-details") is not None
+    assert "confirm-details" in str(dialog["aria-describedby"]).split()
+    assert check_page(page) == []

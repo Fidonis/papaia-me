@@ -3,8 +3,10 @@
 {% block content %}
 {# A dialog as its own page, so it works without script (MF-44). The default focus is on
    "Abbrechen", which only leads back and writes nothing; Enter therefore deletes nothing (PLT-62-A4). #}
-<dialog class="pk-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text" open>
+<dialog class="pk-dialog" aria-labelledby="confirm-title" aria-describedby="{% if notice is defined and notice %}confirm-note {% endif %}confirm-text{% if details is defined and details %} confirm-details{% endif %}" open>
   <h2 id="confirm-title">{{ title }}</h2>
+  {# Back from a sign-in the same question stands here again: why, and that nothing has happened. #}
+  {% if notice is defined and notice %}<p id="confirm-note"><strong>{{ notice }}</strong></p>{% endif %}
   {% if final == "muster_4" %}
   <dl class="pk-confirm">
     <dt>{{ labels.integration }}</dt><dd data-pk-confirm="integration">{{ integration }}</dd>
@@ -13,6 +15,7 @@
   </dl>
   {% endif %}
   <p id="confirm-text">{{ sentence }}</p>
+  <div class="pk-stack">
   <div class="pk-dialog-actions">
     <form method="get" action="{{ back }}">
       {% if from_value %}<input type="hidden" name="from" value="{{ from_value }}">{% endif %}
@@ -24,6 +27,16 @@
       {% for name, value in (hidden if hidden is defined else {}).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
       <button type="submit" class="pk-btn" data-pk-variant="{{ 'danger' if final == 'muster_5' else 'primary' }}">{{ labels.submit }}</button>
     </form>
+  </div>
+  {# Below the buttons: the browser scrolls to the focused one, and a long entry above it would push
+     the question and the notice out of sight. The description still reads it out with them. #}
+  {% if details is defined and details %}
+  <dl class="pk-dl" id="confirm-details">
+    {% for label, text in details %}
+    <dt>{{ label }}</dt><dd>{{ text }}</dd>
+    {% endfor %}
+  </dl>
+  {% endif %}
   </div>
 </dialog>
 {% endblock %}

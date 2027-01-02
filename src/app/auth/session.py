@@ -89,6 +89,9 @@ class Session:
     # write, time). Dropped after the undo window (MF-21).
     memory_undo: dict[str, tuple[dict[str, Any], float]] = field(default_factory=dict, repr=False)
     drafts: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+    # A step that was sent away for a sign-in and not carried out: the page the person comes back
+    # to, which says so once, and the time of the sign-in before.
+    again: tuple[str, int] | None = None
     # Modules that answered 403 to this person: not shown anywhere (concept 3.3).
     hidden_modules: set[str] = field(default_factory=set)
     # Groups a module left out of its answer for this person: `<module>/<group>`.
@@ -109,6 +112,8 @@ class PendingLogin:
     previous_auth_time: int = 0
     # Where a cancelled step-up returns to: the page the operation started from.
     cancel: str = "/"
+    # The sign-in interrupted a step of the person: the page she comes back to says so.
+    again: bool = False
 
 
 def login_cookie(state: str) -> str:

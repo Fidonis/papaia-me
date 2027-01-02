@@ -99,9 +99,23 @@ env.filters["shown"] = shown
 
 
 class NeedsLogin(Exception):  # noqa: N818 - a redirect, not a failure
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, *, again: bool = False) -> None:
         super().__init__(path)
-        self.path = path
+        self.path, self.again = path, again
+
+
+# A step on the entries of a group. Only a final one has a page of its own, its dialog.
+_STEP = re.compile(r"(/m/[^/]+/[^/]+)/items(?:/[^/]+/(?P<step>[^/]+))?")
+_WITH_DIALOG = frozenset({"end", "delete"})
+
+
+def page_of_step(request: Request) -> str | None:
+    """The page a person comes back to when a sign-in came between her and a step on an entry:
+    the dialog of a final step, else the group. None when the request is no such step."""
+    step = _STEP.fullmatch(request.url.path) if request.method == "POST" else None
+    if step is None:
+        return None
+    return request.url.path if step["step"] in _WITH_DIALOG else step[1]
 
 
 @dataclass
@@ -148,8 +162,10 @@ def sign_in_path(path: str, back: str, *, cancel: str | None = None) -> str:
     return f"{path}?{query}" + (f"&cancel={quote(cancel, safe='')}" if cancel is not None else "")
 
 
-def login_redirect(path: str) -> RedirectResponse:
-    return RedirectResponse(sign_in_path("/auth/login", safe_next(path)), 303)
+def login_redirect(path: str, *, again: bool = False) -> RedirectResponse:
+    """`again`: the sign-in interrupts a step, which is not carried out by itself afterwards."""
+    url = sign_in_path("/auth/login", safe_next(path))
+    return RedirectResponse(f"{url}&again=1" if again else url, 303)
 
 
 def current_session(request: Request) -> Session | None:
@@ -161,7 +177,8 @@ def require_session(request: Request) -> Session:
     session = current_session(request)
     if session is None:
         # The way back (MF-05) survives the sign-in: the page is asked for again with it.
-        raise NeedsLogin(keep_from(request, request.url.path))
+        step = page_of_step(request)
+        raise NeedsLogin(keep_from(request, step or request.url.path), again=step is not None)
     return session
 
 

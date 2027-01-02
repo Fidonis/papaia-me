@@ -56,6 +56,7 @@ from app.web import (
     error_page,
     login_redirect,
     not_found_page,
+    page_of_step,
     translator,
 )
 from prefs.relay import RelayError, Signer
@@ -352,14 +353,15 @@ def _lifespan(
 def _error_handlers(app: FastAPI) -> None:
     @app.exception_handler(NeedsLogin)
     async def needs_login(request: Request, exc: NeedsLogin) -> Response:
-        return login_redirect(exc.path)
+        return login_redirect(exc.path, again=exc.again)
 
     @app.exception_handler(SessionEnded)
     async def session_ended(request: Request, exc: SessionEnded) -> Response:
         session = current_session(request)
         if session is not None:
             request.app.state.sessions.drop(session.id)
-        response = login_redirect(request.url.path)
+        step = page_of_step(request)
+        response = login_redirect(step or request.url.path, again=step is not None)
         expire_cookie(response, COOKIE, "/", secure=request.app.state.settings.secure_cookies)
         return response
 

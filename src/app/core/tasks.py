@@ -22,8 +22,10 @@ from papaia_kit.catalog import Catalog, Surface
 from papaia_kit.errors import normalize_correlation_id
 from papaia_kit.exchange import ExchangeClient, ExchangeError
 
+from app.auth.oidc import ProviderUnavailableError
 from app.auth.session import Session
 from app.auth.tokens import SessionEnded, TokenKeeper
+from app.i18n import gettext_for
 
 
 class LoopGetTransport:
@@ -138,7 +140,11 @@ async def my_tasks(
     """The person's tasks from every installed source, or none without a catalog."""
     if catalog is None:
         return MyTasks((), 0, 0, ())
-    subject = await keeper.area_token(session)
+    try:
+        subject = await keeper.area_token(session)
+    except ProviderUnavailableError:
+        _ = gettext_for(lang)
+        return MyTasks((), 0, 0, (_("Your tasks cannot be read right now."),))
     # A module the person has no role for has no tasks for them: it is not asked,
     # so it shows no "not reachable" line either (papaia-kit task_sources_for).
     sources = pk_tasks.task_sources_for(catalog, session.roles)

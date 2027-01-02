@@ -36,6 +36,8 @@ from app.shell import roles_of
 
 SKEW = 30.0
 MAX_LOCKS = 4096
+# Seconds after which a renewal without an answer counts as waited for in vain.
+HANGS = 1.0
 # What the exchange client reads of a token response at most (as its own transport).
 MAX_TOKEN_RESPONSE = 64 * 1024
 # The kit's word for an exchanged token with another sign-in time than the area's own.
@@ -95,6 +97,8 @@ class TokenKeeper:
         self.exchange_client = exchange_client
         self.audit = audit
         self._locks: dict[str, asyncio.Lock] = {}
+        # Monotonic time until which a provider that kept a renewal waiting is not asked again.
+        self._hangs_until = 0.0
 
     @classmethod
     def create(cls, oidc: OIDCClient, http: httpx.AsyncClient, audit: AuditLog) -> TokenKeeper:
@@ -123,8 +127,10 @@ class TokenKeeper:
     async def area_token(self, session: Session, *, instead_of: str | None = None) -> str:
         """The area's own token, renewed when it runs out. `instead_of` names a token that is
         no longer of use although it has not run out: of several requests that found it so,
-        the first renews it and the others take the new one. The session then outlives a
-        provider that cannot be reached (`ProviderUnavailableError`); a refusal ends it."""
+        the first renews it and the others take the new one. A provider that cannot be
+        reached (`ProviderUnavailableError`) refused nothing, so the session is kept; without a
+        token no module answers. A refusal ends it, also one that follows from an answer that
+        was lost on the way: a refresh token counts once."""
 
         def usable() -> bool:
             return (
@@ -137,11 +143,19 @@ class TokenKeeper:
         async with self._lock(session):
             if usable():
                 return session.access_token
+            started = time.monotonic()
+            if started < self._hangs_until:
+                raise ProviderUnavailableError("the provider did not answer a moment ago")
             try:
                 tokens = await self.oidc.refresh(session.refresh_token)
+            except ProviderUnavailableError:
+                # A page asks several times. Where the answer was waited for in vain, it waits once:
+                # the provider is left alone for as long. After a quick failure it is asked again.
+                now = time.monotonic()
+                if now - started > HANGS:
+                    self._hangs_until = now + (now - started)
+                raise
             except OIDCError as exc:
-                if instead_of is not None and isinstance(exc, ProviderUnavailableError):
-                    raise
                 raise SessionEnded(str(exc)) from exc
             if tokens.claims.get("sub") != session.sub:
                 raise SessionEnded("the provider answered for another person")

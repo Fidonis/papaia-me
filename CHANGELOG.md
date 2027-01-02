@@ -37,6 +37,14 @@ semantic versioning.
   session, after about three and a half minutes. Who the session belongs to is now read from the
   new access token then, with the same checks. The time of the sign-in stays the one of the last
   password. The log names the reason when a session ends.
+- When the sign-in service cannot be reached while the area renews its token, the session is kept and
+  the next page asks again. What needs the service is shown as not reachable until then. The session
+  can still end, for example when the answer to a renewal was lost on the way. A renewal the service
+  refuses ends it as before.
+- Signing out uses the internal address of the sign-in service. When the service does not confirm it,
+  the page says so and offers to sign out there. For those who run it: without `ME_OIDC_LOGOUT_URL` the address is the
+  one of `ME_OIDC_INTERNAL_ISSUER`, else of the realm of `OIDC_TOKEN_URL`, else of the issuer. The log
+  warns once after the start when it does not answer.
 - "Löschen" at an entry of a group that is marked sensitive asks for the fresh sign-in first, when the
   last one is too old. The dialog comes after it, and one confirmation is enough. "Beenden" leaves it
   to the module whether it asks.

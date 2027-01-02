@@ -5,6 +5,7 @@ Checked against the stand-in identity provider, not on a live system.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from typing import Any
@@ -14,6 +15,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from app.auth.oidc import ProviderUnavailableError
 from app.web import sign_in_path
 from conftest import World, csrf, query, sign_in
 from standins.idp import CLIENT_ID, PEOPLE
@@ -276,6 +278,50 @@ def test_a_fresh_sign_in_with_a_new_session_at_the_provider_can_be_renewed(
     assert client.get("/auth/callback", params={"code": code, "state": state}).status_code == 302
     assert session.provider_sid not in (None, before)
     assert _renew(client).status_code == 200
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize("fault", ["no connection", "HTTP 503"])
+def test_a_provider_that_does_not_answer_a_renewal_does_not_end_the_session(
+    client: TestClient, world: World, fault: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert "gerade nicht erreichbar" not in client.get("/m/flow/notifications").text
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    signed_in, asked, flow = session.auth_time, len(world.net.seen), len(world.flow.seen)
+    if fault == "no connection":
+        world.net.down.add("idp.test")
+    else:
+        world.idp.refresh_status = 503
+    page = _renew(client)
+    assert page.status_code == 200
+    # No module is asked without a token.
+    assert [r for r in world.net.seen[asked:] if r.url.host == "idp.test"]
+    assert len(world.flow.seen) == flow
+    assert list(client.app.state.sessions.all()) == [session]  # type: ignore[attr-defined]
+    world.net.down.discard("idp.test")
+    world.idp.refresh_status = None
+    # The next page has everything again, without a new sign-in.
+    assert "gerade nicht erreichbar" not in client.get("/m/flow/notifications").text
+    assert session.auth_time == signed_in
+
+
+def test_a_page_waits_only_once_for_a_provider_that_hangs(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.get("/").status_code == 200
+    asked = []
+
+    async def hangs(_token: str) -> None:
+        asked.append(1)
+        await asyncio.sleep(0.2)
+        raise ProviderUnavailableError("timeout")
+
+    monkeypatch.setattr("app.auth.tokens.HANGS", 0.1)
+    monkeypatch.setattr(client.app.state.oidc, "refresh", hangs)  # type: ignore[attr-defined]
+    assert _renew(client).status_code == 200
+    assert len(asked) == 1
 
 
 @pytest.mark.concept("3.3")

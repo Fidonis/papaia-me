@@ -21,12 +21,13 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import jwt
@@ -139,6 +140,21 @@ def check_module_token(
         raise ModuleTokenError("token lives longer than 300 s", "token_lifetime")
 
 
+# The `state` with which the provider's sign-out page leads back to the callback.
+SIGNED_OUT_STATE = "signed-out"
+# The endpoints of a Keycloak realm. Those of another provider cannot be guessed from one another,
+# and a guess would send the refresh token to the wrong place.
+_REALM_ENDPOINT = re.compile(
+    r"(?P<realm>https?://[^/?#]+(?:/[^?#]*)?/realms/[^/?#]+/protocol/openid-connect)/(?:token|auth)"
+)
+
+
+def _realm_logout(endpoint: str | None) -> str | None:
+    """The sign-out address beside another endpoint of the same Keycloak realm, or None."""
+    realm = _REALM_ENDPOINT.fullmatch(endpoint or "")
+    return f"{realm['realm']}/logout" if realm else None
+
+
 def _runs_out(body: Mapping[str, Any]) -> float:
     """When the access token of a token response runs out."""
     expires_in = body.get("expires_in")
@@ -152,7 +168,10 @@ class OIDCClient:
         base = settings.backchannel + "/protocol/openid-connect"
         self.token_endpoint = settings.token_url or base + "/token"
         self.jwks_endpoint = settings.jwks_url or base + "/certs"
-        self.logout_endpoint = settings.logout_url or base + "/logout"
+        # The area ends the session itself, so on an address of its own network where it knows one:
+        # the public one of the issuer need not be reachable from here.
+        beside_token = None if settings.internal_issuer else _realm_logout(settings.token_url)
+        self.logout_endpoint = settings.logout_url or beside_token or base + "/logout"
         self.auth_endpoint = (
             settings.auth_url or settings.issuer.rstrip("/") + "/protocol/openid-connect/auth"
         )
@@ -287,8 +306,45 @@ class OIDCClient:
             r = await self.http.post(self.logout_endpoint, data=data, timeout=self.s.idp_timeout)
         except httpx.HTTPError as exc:
             raise OIDCError(f"logout failed: {exc.__class__.__name__}") from exc
-        if r.status_code not in (200, 204, 400):
-            raise OIDCError(f"logout refused with HTTP {r.status_code}")
+        # Keycloak answers 204 for a session that is over already, too. A 400 `invalid_grant` says
+        # that the refresh token is of no use, and the session may go on: that is no sign-out.
+        if r.status_code in (httpx.codes.OK, httpx.codes.NO_CONTENT):
+            return
+        raise OIDCError(f"logout refused with HTTP {r.status_code}")
+
+    async def check_logout_endpoint(self) -> None:
+        """Once, after the start: a warning when the address of the sign-out does not answer. It
+        names the host only, never the whole address."""
+        host = urlsplit(self.logout_endpoint).hostname
+        try:
+            r = await self.http.get(self.logout_endpoint, timeout=self.s.idp_timeout)
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+            problem = exc.__class__.__name__
+        else:
+            if r.status_code != httpx.codes.NOT_FOUND and not r.is_server_error:
+                return
+            problem = f"HTTP {r.status_code}"
+        log.warning(
+            "the sign-out address of the provider does not answer (host %s: %s); signing out here "
+            "then leaves the session there open (ME_OIDC_LOGOUT_URL)",
+            host,
+            problem,
+        )
+
+    def sign_out_page(self) -> str | None:
+        """Where the person ends the provider's session in the browser; None when the address is
+        not known. The provider asks her first, as the address carries no token that says who
+        she is. Back she comes to the one address of the area every realm has for it, the
+        callback of the sign-in, with SIGNED_OUT_STATE."""
+        page = _realm_logout(self.auth_endpoint)
+        if page is None:
+            return None
+        params = {
+            "client_id": self.s.client_id,
+            "post_logout_redirect_uri": self.s.redirect_uri,
+            "state": SIGNED_OUT_STATE,
+        }
+        return f"{page}?{urlencode(params)}"
 
     # -- signatures ------------------------------------------------------------------------
     async def _keys(self, *, force: bool = False) -> dict[str, Any]:

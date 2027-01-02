@@ -29,7 +29,14 @@ from papaia_kit.errors import load_catalog
 from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.fresh import CANCELLED
-from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, TokenSet, pkce_pair
+from app.auth.oidc import (
+    SIGNED_OUT_STATE,
+    LogoutTokenError,
+    OIDCClient,
+    OIDCError,
+    TokenSet,
+    pkce_pair,
+)
 from app.auth.profile import profile_claims
 from app.auth.separation import taken_over
 from app.auth.session import (
@@ -58,6 +65,8 @@ from app.web import (
 
 log = logging.getLogger(__name__)
 SIGNED_OUT = "/_kit/signed-out"
+# The same page when only the area's own session is known to have ended.
+SIGNED_OUT_HERE = f"{SIGNED_OUT}?only=here"
 router = APIRouter(prefix="/auth")
 BACKCHANNEL_PATH = "/auth/backchannel-logout"
 # A form with one logout token of at most 16 KiB, URL-encoded.
@@ -208,6 +217,9 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
     oidc: OIDCClient = request.app.state.oidc
     failed = _("The sign-in could not be completed. Please start again.")
     seal: PendingSeal = request.app.state.pending
+    if state == SIGNED_OUT_STATE and not code and not error:
+        # Whoever still has a session here is not told otherwise, for example by a foreign link.
+        return RedirectResponse(SIGNED_OUT if current_session(request) is None else "/", 303)
     if error:
         # The provider's text is not shown: it is input from the address bar.
         log.info("sign-in ended by the provider")
@@ -312,29 +324,37 @@ async def logout(
     csrf_token: Annotated[str, Form()] = "",
     pk_csrf: Annotated[str, Form()] = "",
 ) -> Response:
-    """End the provider's session too, so the next visit asks for the password again."""
+    """End the provider's session too, so the next visit asks for the password again. Where that
+    did not happen, or cannot be known, the page says so and leads to the provider."""
     _ = translator(request)
     session = current_session(request)
     if session is None:
-        return RedirectResponse(SIGNED_OUT, 303)
+        return RedirectResponse(SIGNED_OUT_HERE, 303)
     # The frame's account menu sends `pk_csrf`, older forms `csrf_token`.
     if not csrf_ok(request, session, pk_csrf or csrf_token):
         return error_page(
             request, 403, _("Request refused"), _("The form has expired. Please reload the page.")
         )
     oidc: OIDCClient = request.app.state.oidc
+    page, failed = SIGNED_OUT, None
     try:
         await oidc.end_session(session.refresh_token)
     except OIDCError as exc:
         # An unreachable provider must not keep the person signed in here.
+        page, failed = SIGNED_OUT_HERE, "provider_sign_out_failed"
         log.warning("could not end the provider session: %s", exc)
     request.app.state.sessions.drop(session.id)
     request.app.state.modules.keeper.forget(session.sub)
     audit: AuditLog = request.app.state.audit
     audit.operation(
-        operation="logout", effect="delete", result="allowed", sub=session.sub, role="server"
+        operation="logout",
+        effect="delete",
+        result="allowed" if failed is None else "error",
+        sub=session.sub,
+        role="server",
+        error_code=failed,
     )
-    response = RedirectResponse(SIGNED_OUT, 303)
+    response = RedirectResponse(page, 303)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_OUT
     expire_cookie(response, COOKIE, "/", secure=request.app.state.settings.secure_cookies)
     return response

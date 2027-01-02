@@ -425,9 +425,10 @@ class RegistryClient:
             if exc.error_class == ErrorClass.FORBIDDEN_OR_NOT_FOUND:
                 code = load_catalog().class_codes[ErrorClass.FORBIDDEN_OR_NOT_FOUND]
                 raise RegistryNotReleased(build_envelope(code, correlation_id=cid)) from None
-            raise _error(ErrorClass.FORBIDDEN_OR_NOT_FOUND, cid) from None
+            raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, cid) from None
         except OIDCError:
-            raise _error(ErrorClass.FORBIDDEN_OR_NOT_FOUND, cid) from None
+            # No token for now, for example because the provider does not answer: not a refusal.
+            raise _error(ErrorClass.UPSTREAM_UNAVAILABLE, cid) from None
 
     async def _read(self, session: Session, path: str) -> object:
         base, cid = self._base(), new_correlation_id()

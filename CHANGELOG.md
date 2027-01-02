@@ -32,6 +32,16 @@ semantic versioning.
 - A sign-in that comes between a person and a step on an entry leads to the dialog of exactly that
   entry for "Beenden" and "Löschen", and to the group for every other step. The page says once that
   the sign-in is confirmed and the step is still to be taken. Nothing is carried out by itself.
+- The session goes on when the area renews its token. Keycloak sends no ID token with a renewal once
+  a token was exchanged for a module; that is allowed, and the area took it for the end of the
+  session, after about three and a half minutes. Who the session belongs to is now read from the
+  new access token then, with the same checks. The time of the sign-in stays the one of the last
+  password. The log names the reason when a session ends.
+- "Löschen" at an entry of a group that is marked sensitive asks for the fresh sign-in first, when the
+  last one is too old. The dialog comes after it, and one confirmation is enough. "Beenden" leaves it
+  to the module whether it asks.
+- "Anmeldung bestätigt" stands there only when the person was asked to sign in, and not when the
+  sign-in of the platform was still open and answered for her.
 - The dialog before "Beenden" and "Löschen" shows every field of the entry in full, below its
   buttons, so that the question stays in sight with a long entry too.
 - **The person reads why a module refused.** The contract has `detail` for it (version 2), and it was
@@ -49,6 +59,8 @@ semantic versioning.
   - The page of your module shows all its groups without a role, no longer only links to them.
   - A field with `editable: false` is text, never an input, and is not sent back.
   - A new entry in a group marked `sensitive` asks for a fresh sign-in before the form, not after.
+  - Deleting an entry of a group marked `sensitive` always asks for a fresh sign-in first, also where
+    the module does not demand one.
   - A group you leave out of the answer for a person is not shown to her, and the log of "Mein
     Bereich" names it (`me.group_left_out`).
 - Entries show moments in the time zone the person chose under "Benachrichtigungen" or "Sprache und

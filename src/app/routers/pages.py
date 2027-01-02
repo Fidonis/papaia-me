@@ -16,7 +16,6 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
@@ -908,10 +907,14 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     _module, gv = loaded
     flash = session.flash.pop(gv.key, None)
     draft = session.drafts.pop(gv.key, None)
-    if came_back(request, session):
-        return _group_page(
-            request, session, gv, notice=_("Sign-in confirmed. Please choose the step once more.")
+    asked = came_back(request, session)
+    if asked is not None:
+        notice = (
+            _("Sign-in confirmed. Please choose the step once more.")
+            if asked
+            else _("Nothing has been carried out yet. Please choose the step once more.")
         )
+        return _group_page(request, session, gv, notice=notice)
     if draft is not None and gv.writable:
         if "form" not in draft:
             # A step on an entry: what it was is chosen again at the entry, as it stands now.
@@ -950,13 +953,13 @@ async def group_page(request: Request, module_name: str, group_id: str) -> Respo
     return _group_page(request, session, gv, outcome=outcome)
 
 
-def came_back(request: Request, session: Session) -> bool:
-    """Whether the person is back on this page from a sign-in that came between her and a step;
-    the step was not carried out. Told once, and only on the page she comes back to."""
+def came_back(request: Request, session: Session) -> bool | None:
+    """Whether she was asked to sign in when she is back on this page from a sign-in that came
+    between her and a step, which was not carried out; None when she is not. Told once."""
     if session.again is None or session.again[0] != request.url.path:
-        return False
-    before, session.again = session.again[1], None
-    return session.auth_time > before
+        return None
+    asked, session.again = session.again[1], None
+    return asked
 
 
 def signed_in_since(session: Session, draft: Mapping[str, Any]) -> bool:
@@ -1051,8 +1054,10 @@ def _after_write(
         return None
     if result.status == "step_up":
         if dialog is not None:
-            session.again = (urlsplit(dialog).path, session.auth_time)
-            return RedirectResponse(sign_in_path("/auth/step-up", keep_from(request, dialog)), 303)
+            back = sign_in_path(
+                "/auth/step-up", keep_from(request, dialog), cancel=path, again=True
+            )
+            return RedirectResponse(back, 303)
         # Keep what was typed, only in the server-side session, until the person is back.
         session.drafts[gv.key] = {
             "since": session.auth_time,
@@ -1627,6 +1632,13 @@ async def item_confirm(
     item = next((i for i in gv.items or [] if i.id == item_id), None)
     if not gv.writable or item is None or not offers(gv, item, operation):
         return not_found_page(request)
+    origin = _known_origin(request.query_params.get("page", ""))
+    if operation == "delete" and gv.group.sensitive and not is_fresh(session):
+        # First the sign-in, then the question, so that she confirms once. Not for "end": a module
+        # may let her take something back without it, and asks for it where it does not.
+        here = keep_from(request, _dialog(gv, item_id, operation, origin))
+        cancel = _page_of(request, gv, origin, at_group=False)
+        return RedirectResponse(sign_in_path("/auth/step-up", here, cancel=cancel, again=True), 303)
     links = own_links(request, gv, item.values, lang)
     zone = time_zone_of(request, session)
     shown = item_text(gv, item, lang, _, time_zone=zone, leave_out=links)
@@ -1652,7 +1664,6 @@ async def item_confirm(
         sentence = _("%(module)s can then no longer do this in your name.") % {
             "module": integration
         }
-    origin = _known_origin(request.query_params.get("page", ""))
     back = {
         MODULE_PAGE: f"/groups/{module_name}",
         GRANTS_PAGE: DELEGATIONS,

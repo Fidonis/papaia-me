@@ -29,7 +29,7 @@ from papaia_kit.errors import load_catalog
 from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
 from app.auth.fresh import CANCELLED
-from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, pkce_pair
+from app.auth.oidc import LogoutTokenError, OIDCClient, OIDCError, TokenSet, pkce_pair
 from app.auth.profile import profile_claims
 from app.auth.separation import taken_over
 from app.auth.session import (
@@ -38,6 +38,7 @@ from app.auth.session import (
     LOGIN_TTL,
     PendingLogin,
     PendingSeal,
+    Session,
     SessionStore,
     expire_cookie,
     login_cookie,
@@ -134,14 +135,24 @@ def _sign_in_down(request: Request) -> Response:
 
 
 @router.get("/step-up")
-async def step_up(request: Request, next: str = "/", cancel: str = "/") -> Response:  # noqa: A002
+async def step_up(
+    request: Request,
+    next: str = "/",  # noqa: A002
+    cancel: str = "/",
+    again: str = "",
+) -> Response:
     """A fresh sign-in, asked for when a module answers `step_up_required` or a
     sensitive operation finds the session's sign-in too old (MF-20)."""
     session = current_session(request)
     if session is None:
-        return login_redirect(safe_next(next))
+        return login_redirect(safe_next(next), again=again == "1")
     return _start(
-        request, next, step_up_session=session.id, previous=session.auth_time, cancel=cancel
+        request,
+        next,
+        step_up_session=session.id,
+        previous=session.auth_time,
+        cancel=cancel,
+        again=again == "1",
     )
 
 
@@ -163,6 +174,28 @@ def _step_up_cancelled(request: Request, seal: PendingSeal, state: str) -> Respo
     response = RedirectResponse(pending.cancel, 303)
     expire_cookie(response, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
     return response
+
+
+def _interrupted(pending: PendingLogin, auth_time: int) -> tuple[str, bool] | None:
+    """The page that says a step was not carried out, and whether this sign-in asked the person.
+    An open session at the provider answers without asking; the time is then an earlier one."""
+    if not pending.again:
+        return None
+    return urlsplit(pending.next).path, auth_time >= int(pending.created)
+
+
+def _confirmed_again(
+    session: Session, tokens: TokenSet, auth_time: int, again: tuple[str, bool] | None
+) -> None:
+    session.refresh_token = tokens.refresh_token
+    session.access_token = tokens.access_token
+    session.access_expires_at = tokens.access_expires_at
+    session.auth_time = auth_time
+    # A fresh sign-in may open a new session at the provider; its sign-out names that one.
+    sid = tokens.claims.get("sid")
+    session.provider_sid = sid if isinstance(sid, str) else None
+    session.again = again
+    session.module_tokens.clear()
 
 
 @router.get("/callback")
@@ -235,11 +268,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
                 _("Sign-in not confirmed"),
                 _("The fresh sign-in could not be confirmed. Nothing was changed."),
             )
-        session.refresh_token = tokens.refresh_token
-        session.access_token = tokens.access_token
-        session.access_expires_at = tokens.access_expires_at
-        session.auth_time = auth_time
-        session.module_tokens.clear()
+        _confirmed_again(session, tokens, auth_time, _interrupted(pending, auth_time))
         response = RedirectResponse(pending.next, 302)
         expire_cookie(response, cookie, "/auth", secure=request.app.state.settings.secure_cookies)
         return response
@@ -260,7 +289,7 @@ async def callback(  # noqa: PLR0911 - one answer per way a sign-in can fail
         token_locale=locale if isinstance(locale, str) else None,
         roles=roles_of(claims, tokens.access_claims),
         profile=profile_claims(claims),
-        again=(urlsplit(pending.next).path, 0) if pending.again else None,
+        again=_interrupted(pending, auth_time),
     )
     response = RedirectResponse(pending.next, 302)
     response.headers["Clear-Site-Data"] = CLEAR_ON_SIGN_IN

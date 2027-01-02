@@ -2677,6 +2677,9 @@ msgstr "Diese Liste lässt sich gerade nicht lesen. Wenn Sie die Nutzung Ihrer G
 msgid "Sign-in confirmed. Please choose the step once more."
 msgstr "Anmeldung bestätigt. Bitte wählen Sie den Schritt noch einmal."
 
+msgid "Nothing has been carried out yet. Please choose the step once more."
+msgstr "Es wurde noch nichts ausgeführt. Bitte wählen Sie den Schritt noch einmal."
+
 msgid "Sign-in confirmed. Nothing has been carried out yet."
 msgstr "Anmeldung bestätigt. Es wurde noch nichts ausgeführt."
 

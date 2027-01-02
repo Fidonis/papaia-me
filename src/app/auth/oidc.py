@@ -139,6 +139,12 @@ def check_module_token(
         raise ModuleTokenError("token lives longer than 300 s", "token_lifetime")
 
 
+def _runs_out(body: Mapping[str, Any]) -> float:
+    """When the access token of a token response runs out."""
+    expires_in = body.get("expires_in")
+    return time.time() + (float(expires_in) if isinstance(expires_in, int | float) else 60.0)
+
+
 class OIDCClient:
     def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
         self.s = settings
@@ -218,13 +224,11 @@ class OIDCClient:
             raise OIDCError("id_token nonce does not match")
         if not isinstance(claims.get("sub"), str) or not claims["sub"]:
             raise OIDCError("id_token lacks sub")
-        expires_in = body.get("expires_in")
-        lifetime = float(expires_in) if isinstance(expires_in, int | float) else 60.0
         return TokenSet(
             claims,
             access,
             refresh,
-            time.time() + lifetime,
+            _runs_out(body),
             await self._access_claims(access, claims),
         )
 
@@ -255,7 +259,23 @@ class OIDCClient:
     async def refresh(self, refresh_token: str) -> TokenSet:
         body = await self._token({"grant_type": "refresh_token", "refresh_token": refresh_token})
         body.setdefault("refresh_token", refresh_token)
+        if body.get("id_token") is None:
+            return await self._renewed_without_id_token(body)
         return await self._token_set(body, nonce=None)
+
+    async def _renewed_without_id_token(self, body: dict[str, Any]) -> TokenSet:
+        """A renewal may come without an ID token (OpenID Connect Core 1.0, 12.2); Keycloak
+        leaves it out once the area has exchanged a token for a module in this session. Who the
+        session belongs to is then read from the access token, with the same checks."""
+        access, refresh = body.get("access_token"), body.get("refresh_token")
+        if not (isinstance(access, str) and isinstance(refresh, str) and access and refresh):
+            raise OIDCError("token response lacks a token")
+        claims = await self.verify(access, audience=None)
+        if claims.get("azp") != self.s.client_id:
+            raise OIDCError("access token was issued to another client")
+        if not isinstance(claims.get("sub"), str) or not claims["sub"]:
+            raise OIDCError("access token lacks sub")
+        return TokenSet(claims, access, refresh, _runs_out(body), claims)
 
     async def end_session(self, refresh_token: str) -> None:
         data = {

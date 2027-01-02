@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import re
 import time
+from typing import Any
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app.web import sign_in_path
@@ -181,6 +184,98 @@ def test_expired_access_token_is_refreshed(client: TestClient, world: World) -> 
     # The refresh token was used once and rotated.
     assert set(world.idp.refresh).isdisjoint(before)
     assert "Per E-Mail" in r.text or "E-Mail" in r.text
+
+
+def _renew(client: TestClient) -> Any:
+    """The next page needs a new token of the area."""
+    for s in client.app.state.sessions.all():  # type: ignore[attr-defined]
+        s.access_expires_at = time.time() - 1
+        s.module_tokens.clear()
+    return client.get("/")
+
+
+@pytest.mark.concept("3.3", "3.6")
+def test_a_renewal_without_an_id_token_keeps_the_session_and_its_sign_in_time(
+    client: TestClient, world: World
+) -> None:
+    """Keycloak sends none once a token was exchanged for a module."""
+    sign_in(client, world.idp, "anna")
+    assert client.get("/").status_code == 200 and world.idp.exchanges
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    session.auth_time -= 320
+    signed_in = session.auth_time
+    for turn in (1, 2):
+        assert _renew(client).status_code == 200
+        assert world.idp.refreshes == turn
+    assert list(client.app.state.sessions.all()) == [session]  # type: ignore[attr-defined]
+    # A renewal without the person never counts as a fresh sign-in.
+    assert session.auth_time == signed_in
+
+
+@pytest.mark.concept("3.3", "ME-34")
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"azp": "papaia-other"}, "another client"),
+        ({"azp": None}, "another client"),
+        ({"sub": PEOPLE["ben"].sub}, "another person"),
+        ({"sid": "00000000-0000-4000-8000-000000000000"}, "another session"),
+        ({"act": {"sub": "admin"}}, "taken over"),
+        ({"impersonator": {"id": "admin"}}, "taken over"),
+        ({"iss": "http://elsewhere.test/realms/papaia"}, "InvalidIssuerError"),
+        ({"exp": 1}, "ExpiredSignatureError"),
+        ("not.a.token", "malformed"),
+        ("", "lacks a token"),
+    ],
+)
+def test_a_renewal_without_an_id_token_is_checked_by_its_access_token(
+    client: TestClient, world: World, caplog: pytest.LogCaptureFixture, change: Any, reason: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.get("/").status_code == 200 and world.idp.exchanges
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    access = change
+    if isinstance(change, dict):
+        claims = {**world.idp.decode_unverified(session.access_token), **change}
+        access = world.idp.sign({k: v for k, v in claims.items() if v is not None})
+    world.idp.renewal_change = {"access_token": access}
+    with caplog.at_level("INFO"):
+        r = _renew(client)
+    assert r.status_code == 303 and r.headers["location"].startswith("/auth/login")
+    assert list(client.app.state.sessions.all()) == []  # type: ignore[attr-defined]
+    ended = [m for m in caplog.messages if m.startswith("session ended: ")]
+    assert ended and reason in ended[0]
+    assert not any(t in caplog.text for t in world.idp.issued)
+
+
+@pytest.mark.concept("3.3")
+@pytest.mark.parametrize("kid", ["stand-in-1", "unknown"])
+def test_a_renewal_signed_with_a_foreign_key_ends_the_session(
+    client: TestClient, world: World, kid: str
+) -> None:
+    sign_in(client, world.idp, "anna")
+    assert client.get("/").status_code == 200 and world.idp.exchanges
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    claims = world.idp.decode_unverified(session.access_token)
+    foreign = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    forged = jwt.encode(claims, foreign, algorithm="RS256", headers={"kid": kid})
+    world.idp.renewal_change = {"access_token": forged}
+    assert _renew(client).status_code == 303
+    assert list(client.app.state.sessions.all()) == []  # type: ignore[attr-defined]
+
+
+@pytest.mark.concept("3.3", "3.6")
+def test_a_fresh_sign_in_with_a_new_session_at_the_provider_can_be_renewed(
+    client: TestClient, world: World
+) -> None:
+    sign_in(client, world.idp, "anna")
+    (session,) = client.app.state.sessions.all()  # type: ignore[attr-defined]
+    before = session.provider_sid
+    r = client.get("/auth/step-up")
+    code, state = world.idp.authorize(r.headers["location"], "anna")
+    assert client.get("/auth/callback", params={"code": code, "state": state}).status_code == 302
+    assert session.provider_sid not in (None, before)
+    assert _renew(client).status_code == 200
 
 
 @pytest.mark.concept("3.3")

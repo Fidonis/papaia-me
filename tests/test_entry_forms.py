@@ -944,6 +944,8 @@ def test_a_step_with_a_lost_session_leads_back_after_the_sign_in(  # noqa: PLR09
     r = anna.post(f"{group}/{step}", data=data)
     page = "/".join(filter(None, (group, back)))
     assert query(r.headers["location"]) == {"next": page, "again": "1"}
+    # Her session at the provider has ended as well: it asks for the password.
+    world.idp.refresh.clear()
     r = anna.get(r.headers["location"])
     code, state = world.idp.authorize(r.headers["location"], "anna")
     r = anna.get("/auth/callback", params={"code": code, "state": state})

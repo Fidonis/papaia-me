@@ -109,7 +109,7 @@ def test_every_page_passes_the_automated_checks(client: TestClient, world: World
 
 @pytest.mark.concept("3.4")
 def test_signed_out_and_error_pages_pass_too(client: TestClient) -> None:
-    for path in ["/_kit/signed-out"]:
+    for path in ["/_kit/signed-out", "/_kit/signed-out?only=here"]:
         assert check_page(client.get(path).text) == [], path
     r = client.get("/auth/callback", params={"state": "x"})
     assert check_page(r.text) == []

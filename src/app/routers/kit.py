@@ -27,6 +27,7 @@ from papaia_kit import ui_dist_dir
 
 from app.audit import AuditLog
 from app.auth.csrf import csrf_ok
+from app.auth.oidc import OIDCClient
 from app.auth.session import Session
 from app.config import Settings
 from app.routers.groups import not_saved_page, set_ui_cookie, write_one
@@ -190,5 +191,9 @@ async def language(request: Request) -> Response:
 
 
 @router.get("/_kit/signed-out", include_in_schema=False)
-async def signed_out(request: Request) -> Response:
-    return render(request, "signed_out.html", None)
+async def signed_out(request: Request, only: str = "") -> Response:
+    """`only=here`: the provider's session may still be open, so nobody is told it has ended."""
+    if only != "here":
+        return render(request, "signed_out.html", None)
+    oidc: OIDCClient = request.app.state.oidc
+    return render(request, "signed_out_here.html", None, sign_out_page=oidc.sign_out_page())

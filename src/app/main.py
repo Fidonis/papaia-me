@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import os
@@ -337,9 +338,12 @@ def _lifespan(
             )
             # Language, appearance and time zone in `prefs` (MF-13), same audience.
             app.state.platform_prefs = PlatformPrefsClient(settings, prefs_http, keeper)
+            # Beside the start, which does not wait for the provider.
+            checked = asyncio.create_task(oidc.check_logout_endpoint())
             try:
                 yield
             finally:
+                checked.cancel()
                 await module_http.aclose()
                 await app.state.prefs.aclose()
                 # Rows written outside a request, before the client to prefs closes.

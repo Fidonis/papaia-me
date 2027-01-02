@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Sign-out not complete") }}{% endblock %}
+{% block content %}
+{# The area's own session has ended; the one of the sign-in service perhaps not. #}
+<p>{{ _("You are signed out of papaia Me. You may still be signed in to the platform.") }}</p>
+{% if sign_out_page %}
+<p><a class="pk-btn" data-pk-variant="primary" href="{{ sign_out_page }}">{{ _("Sign out there as well") }}</a></p>
+{% else %}
+<p>{{ _("Close all windows of this browser if other people use this computer.") }}</p>
+{% endif %}
+{% endblock %}

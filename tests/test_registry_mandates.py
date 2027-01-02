@@ -273,6 +273,26 @@ def test_an_unreachable_registry_shows_the_kit_error_text(
     assert error.select_one("[data-pk-part=id]") is not None
 
 
+@pytest.mark.parametrize("fault", ["no connection", "HTTP 503"])
+def test_an_unreachable_provider_reads_not_reachable_not_forbidden(
+    world: World, registry: StandInRegistry, anna: TestClient, fault: str
+) -> None:
+    """The area has no token for the registry then; nobody refused anything."""
+    for s in anna.app.state.sessions.all():  # type: ignore[attr-defined]
+        s.access_expires_at = 0
+        s.module_tokens.clear()
+    if fault == "no connection":
+        world.net.down.add("idp.test")
+    else:
+        world.idp.refresh_status = 503
+    r = anna.get(PAGE)
+    assert r.status_code == 200
+    error = soup(r.text).select_one("main .pk-error")
+    assert error is not None
+    assert "Ein beteiligter Dienst ist gerade nicht erreichbar." in error.get_text()
+    assert registry_requests(world) == []
+
+
 # --- absent without the registry --------------------------------------------------
 
 

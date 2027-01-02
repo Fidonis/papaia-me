@@ -2709,3 +2709,18 @@ msgstr "Was %(module)s in Ihrem Namen darf"
 
 msgid "Account id"
 msgstr "Kennung des Kontos"
+
+msgid "Sign-out not complete"
+msgstr "Abmeldung nicht vollständig"
+
+msgid "You are signed out of papaia Me. You may still be signed in to the platform."
+msgstr "Sie sind in papaia Me abgemeldet. Die Anmeldung an der Plattform besteht vielleicht noch."
+
+msgid "Sign out there as well"
+msgstr "Dort auch abmelden"
+
+msgid "Close all windows of this browser if other people use this computer."
+msgstr "Schließen Sie alle Fenster dieses Browsers, wenn andere diesen Computer benutzen."
+
+msgid "Your tasks cannot be read right now."
+msgstr "Ihre Aufgaben lassen sich gerade nicht lesen."
